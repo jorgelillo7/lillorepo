@@ -20,7 +20,7 @@ Skills + hooks for Claude Code live under `.claude/`.
 
 ## Subagent roles (`system/agents/`)
 
-Five roles, each a file with its own model and tool set. They are shared by
+Six roles, each a file with its own model and tool set. They are shared by
 every repo the owner works in, so they live in [`system/agents/`](system/agents/)
 and `scripts/install-system.sh` installs them into `~/.claude/agents/`. The
 orchestrating session stays whoever you are talking to; none of these can be
@@ -33,6 +33,7 @@ that.
 | `reviewer` | opus | Cold-eyed review of a branch, against the repo's traps | Findings with the input that breaks them |
 | `security` | opus | Cold-eyed review of a diff for untrusted input used unchecked, credentials reaching services that do not need them, tests that bless the unsafe path | Findings with the input that breaks them, plus what it traced and found bounded |
 | `spec` | opus | Writing or checking `openspec/` | Spec deltas and the spec check's output |
+| `designer` | opus | Art a game or app lacks: 3D models and clips in Blender by script (`scripts/install-blender.sh` installs it) from CC0 libraries, 2D illustrations with Gemini's image models | The files, the scripts and prompts that make them, sources and licences, previews |
 
 Each role starts by reading the repo's `CLAUDE.md` and its `AGENTS.md`, so what
 is specific to a repo goes in that repo's `AGENTS.md` (the section below is
