@@ -52,10 +52,11 @@ ICONS = {
         "yellow impact burst. No leg, no person, only the boot.",
     },
     "interactive-fiction": {
-        "prompt": "An open antique storybook seen from the front, a deep blue leather cover and thick "
-        "cream pages, and standing upright in the middle of the pages one single tall arched wooden "
-        "door, wide open, its doorway glowing bright warm gold, a few tiny glowing motes rising "
-        "from it. The door is large and clear, about half the height of the whole picture.",
+        "prompt": "An open antique storybook seen slightly from above, a deep blue leather cover and "
+        "thick cream pages, and standing on the open pages one old brass oil lantern, lit, its "
+        "flame glowing warm gold and lighting the pages around it. Only the book and the lantern; "
+        "the lantern is large and clear, about half the height of the whole picture. No frame, "
+        "no tile, no rounded square and no shape of any kind behind the book.",
     },
     "wishlist": {
         "prompt": "A chunky cream-white gift box with a bright red ribbon crossing the lid and "
