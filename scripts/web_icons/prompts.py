@@ -7,6 +7,9 @@ puts it on its background and cuts every size the apps serve.
   python3 scripts/web_icons/prompts.py <name>     redraw one master (billed per image)
   python3 scripts/web_icons/prompts.py            list the names
 
+Each `.prompt.txt` records the exact prompt, model and aspect that drew its master; a master
+drawn before a later edit of STYLE keeps its own record.
+
 Drawing goes through lillo-android-apps `scripts/gemini_image.py` (cloned beside this repo),
 which reads the paid Gemini key into memory from Secret Manager and never writes it anywhere.
 Look at every new master large before cutting sizes: stray text, a frame or tile drawn
