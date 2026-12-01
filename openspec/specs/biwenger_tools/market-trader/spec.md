@@ -106,12 +106,20 @@ advised for sale whatever his price does: a manager's only keeper cannot be
 claused, a second one exposes both. Auto-bid only signs a keeper who would start
 (`auto-bid`), so this is the step that flags the one he replaces.
 
-**A goalkeeper SHALL NEVER be sold by the trader**, for any reason — second
-keeper, falling price, low projection or long absence. Every keeper the rules
-below would sell goes to a "Te aconsejo vender (portero: lo vendes tú)" block of
-the report instead, no offer for him is accepted, and he still counts towards
-the squad (and is not among the players the offers step treats as gone). The
-owner sells him by hand, from the offers inbox's buttons or the app. The minimum squad, the
+**The only goalkeeper, and the one who starts, SHALL NEVER be sold by the
+trader**, for any reason — falling price, low projection or long absence. The
+one exception is the **spare keeper**: with two or more keepers, the one the best
+eleven leaves out is sold once the starting keeper's clause lock has ended,
+behind `TRADER_KEEPER_SALE` (`off` / `dry_run` / `live`, default `dry_run`).
+Only the exact value `live` sells him, and only through a live trader: the
+accepted offer goes through the same `sale_offers` share as any other sale, and
+he then counts as gone for the offers step. In `dry_run` the report names him
+under "Vendería el portero" and nothing is sold; in any other value he is
+advised under "Te aconsejo vender (portero: lo vendes tú)" as before. Every
+other keeper the rules below would sell is advised, no offer for him is
+accepted, and he still counts towards the squad (and is not among the players
+the offers step treats as gone). The owner sells him by hand, from the offers
+inbox's buttons or the app. The minimum squad, the
 eleven-that-plays guard and the signing hold still apply: a new keeper who drops
 out of the eleven for a week is not sold cheap days after he was bought. And
 while the starting keeper is inside his own signing hold the old one SHALL be
@@ -219,6 +227,20 @@ most days, so it sold players still gaining value.
   `test_a_falling_keeper_is_advised_and_stays_in_the_squad`,
   `test_the_report_advises_the_keeper_sale_for_the_owner_to_make`,
   `test_a_live_run_never_accepts_an_offer_for_a_keeper`
+- **WHEN** keeper sales are `live` and the starting keeper's clause lock has
+  ended **THEN** the spare keeper is sold, once; never the starter, never the
+  only keeper; inside the lock he is held
+- **WHEN** keeper sales are `dry_run` **THEN** the report names the sale and
+  nothing reaches Biwenger; any value other than `live` never sells
+- *Verifies:*
+  `test_with_keeper_sales_on_the_spare_keeper_is_sold`,
+  `test_keeper_sales_never_sell_the_keeper_who_starts`,
+  `test_keeper_sales_never_sell_the_only_keeper`,
+  `test_keeper_sales_wait_for_the_starting_keepers_clause_lock`,
+  `test_keeper_sales_off_by_default_only_advise`,
+  `test_keeper_sale_live_accepts_the_spare_keepers_offer_once`,
+  `test_keeper_sale_dry_run_reports_what_it_would_sell_and_sells_nothing`,
+  `test_keeper_sale_only_acts_on_exactly_live`
 - **WHEN** the squad holds two keepers **THEN** the one out of the eleven is
   advised on a flat price, never the one who starts, and never below the minimum
   squad; a new keeper who drops out of the eleven is held while the signing

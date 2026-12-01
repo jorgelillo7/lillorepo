@@ -73,6 +73,12 @@ AUTO_BID_PAUSED_UNTIL = os.getenv("AUTO_BID_PAUSED_UNTIL", "2026-09-01")
 # (the day's price snapshot is still stored). Switch without a deploy:
 #   gcloud run services update biwenger-api --update-env-vars TRADER_MODE=dry_run
 TRADER_MODE = os.getenv("TRADER_MODE", "live").lower()
+# The keeper the best eleven leaves out, once the starting keeper's clause lock
+# has ended: a second keeper exposes both to a clause and holds money the
+# market needs. `live` sells him through the trader (which must be live too);
+# `dry_run` names him in the report as the sale it would make; anything else
+# only advises, as before. Only the exact value `live` sells.
+TRADER_KEEPER_SALE = os.getenv("TRADER_KEEPER_SALE", "dry_run").strip().lower()
 # How far below zero the wallet may end away from a round's eve, in euros.
 TRADER_NEGATIVE_LIMIT = int(os.getenv("TRADER_NEGATIVE_LIMIT", "1000000"))
 TRADER_SELL_AFTER_FALLS = 2

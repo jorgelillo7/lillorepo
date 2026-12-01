@@ -1068,3 +1068,79 @@ def test_production_rules_keep_line_reserves():
     from packages.biwenger_tools.api.logic import trader_run
 
     assert trader_run._rules().keep_line_reserves is True
+
+
+# --- the spare keeper is sold once the starter can be claused ----------------
+
+
+def _keeper_rules(**extra):
+    return Rules(**{**RULES.__dict__, "sell_spare_keeper": True, **extra})
+
+
+def test_with_keeper_sales_on_the_spare_keeper_is_sold():
+    squad = _eleven() + [_player(2, 350, GK), _player(40, 380, MID)]
+    result = plan(
+        squad,
+        [],
+        _flat(),
+        cash=0,
+        round_eve=False,
+        negative_limit=0,
+        rules=_keeper_rules(),
+    )
+    assert [m.row["bw_id"] for m in result.sells] == [2]
+    assert result.advised == []
+
+
+def test_keeper_sales_never_sell_the_keeper_who_starts():
+    squad = _eleven() + [_player(2, 900, GK), _player(40, 380, MID)]
+    result = plan(
+        squad,
+        [],
+        _flat(),
+        cash=0,
+        round_eve=False,
+        negative_limit=0,
+        rules=_keeper_rules(),
+    )
+    assert [m.row["bw_id"] for m in result.sells] == [1]
+    assert 2 not in {m.row["bw_id"] for m in result.sells}
+
+
+def test_keeper_sales_never_sell_the_only_keeper():
+    """A falling, low-projected only keeper still stays."""
+    squad = _eleven() + [_player(40, 380, MID)]
+    rules = _keeper_rules(dead_sf=500)
+    result = plan(
+        squad,
+        [],
+        _history(p1=-50_000),
+        cash=0,
+        round_eve=False,
+        negative_limit=0,
+        rules=rules,
+    )
+    assert 1 not in {m.row["bw_id"] for m in result.sells}
+
+
+def test_keeper_sales_wait_for_the_starting_keepers_clause_lock():
+    now = 1_800_000_000.0
+    starter = {**_player(1, 900, GK), "acq_date": now - 5 * 86_400}
+    squad = [starter] + _eleven()[1:] + [_player(2, 350, GK), _player(40, 380, MID)]
+    rules = _keeper_rules(clause_lock_days=14)
+    result = plan(
+        squad,
+        [],
+        _flat(),
+        cash=0,
+        round_eve=False,
+        negative_limit=0,
+        rules=rules,
+        now=now,
+    )
+    assert result.sells == []
+    assert 2 in {r["bw_id"] for r, _ in result.held}
+
+
+def test_keeper_sales_off_by_default_only_advise():
+    assert RULES.sell_spare_keeper is False

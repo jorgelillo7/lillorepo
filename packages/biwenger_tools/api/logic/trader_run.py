@@ -45,6 +45,7 @@ def _rules() -> trader.Rules:
         star_price=config.TRADER_STAR_PRICE,
         keep_line_reserves=True,
         max_per_club=config.MAX_PLAYERS_PER_CLUB,
+        sell_spare_keeper=config.TRADER_KEEPER_SALE == "live",
     )
 
 
@@ -111,7 +112,9 @@ def run(
             recently_owned=owned_before,
             kickoffs=kickoffs,
         )
-    text = trader.report(result, live=live)
+    text = trader.report(
+        result, live=live, keeper_dry_run=config.TRADER_KEEPER_SALE == "dry_run"
+    )
     if len(history) < _HISTORY_DAYS:
         text = (
             f"ℹ️ Solo hay {len(history)} días de precios; hacen falta "
