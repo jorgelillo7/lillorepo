@@ -52,11 +52,13 @@ it full screen: `base.html` links `/manifest.webmanifest` and registers
 no network — it caches nothing else, so a deploy shows on the next load. On
 Android, Chrome offers "Instalar"; on iPhone, Safari → Share → "Añadir a
 pantalla de inicio". The icons (`static/icon-*.png`, `apple-touch-icon.png`) are
-the trophy with a ball, in the same flat style as the other apps listed on
+a glossy golden trophy holding a football, on the site's green, in the same
+style as the other apps listed on
 [jorgelillo7.github.io](https://jorgelillo7.github.io/); the maskable one keeps
 it inside the safe zone. They are generated, not drawn by hand:
-`python3 scripts/generate_web_icons.py biwenger-web` rewrites all four, from the
-same script that draws every web and bot icon of the repo.
+`python3 scripts/generate_web_icons.py biwenger-web` rewrites all four from the
+Gemini master in `scripts/web_icons/` (its prompt is in `prompts.py` there),
+the same script that cuts every web and bot icon of the repo.
 
 ## ⚙️ Local dev
 
