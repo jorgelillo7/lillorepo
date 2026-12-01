@@ -212,7 +212,7 @@ def _deadwood(row: dict, rules: Rules, now: float = 0.0, kickoffs=()) -> bool:
     return lineup.projected_sf(row) < rules.dead_sf
 
 
-def _bench_lines(rows: list[dict]) -> set:
+def bench_lines(rows: list[dict]) -> set:
     """The outfield lines the squad has a reserve for: a player outside the
     best eleven whom the projection expects to play, in any line he can play.
     The keeper's line is left out — a second keeper is a sale of its own."""
@@ -307,7 +307,7 @@ def plan_sells(
         if (
             rules.keep_line_reserves
             and not spare
-            and _bench_lines(keep) - _bench_lines(rest)
+            and bench_lines(keep) - bench_lines(rest)
         ):
             # One injury in his line and the eleven would play a man short.
             held.append((row, "único suplente de su línea"))

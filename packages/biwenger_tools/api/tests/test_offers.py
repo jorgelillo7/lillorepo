@@ -958,3 +958,183 @@ def test_the_floor_reason_names_the_trader_only_when_he_sells():
     offers.apply_squad_floor(scored, squad_size=15, trader_sells=set(), min_squad=15)
     (reason,) = [r for r in scored[0]["reasons"] if "15" in r]
     assert "trader" not in reason and "tienes 15" in reason.lower()
+
+
+# --- accepting without the tap: OFFERS_AUTO_ACCEPT ---------------------------
+
+from packages.biwenger_tools.api.logic.lineup import DEF, FWD, GK, MID  # noqa: E402
+
+
+def _row(bw_id, sf, position):
+    return {
+        "bw_id": bw_id,
+        "name": f"P{bw_id}",
+        "price": 2_000_000,
+        "position_id": position,
+        "alt_positions": [],
+        "jp_player": {
+            "status": "ok",
+            "nextMatch": {"status": "pending", "playerInLineup": True},
+            "predict": [{"type": 2, "rate": sf}],
+        },
+    }
+
+
+def _team():
+    """A 4-4-2 eleven, a spare keeper, and a bench of two defenders and two
+    midfielders: P40 and P41 cover defence, P50 and P51 midfield."""
+    return (
+        [_row(1, 500, GK)]
+        + [_row(10 + i, 500, DEF) for i in range(4)]
+        + [_row(20 + i, 500, MID) for i in range(4)]
+        + [_row(30 + i, 500, FWD) for i in range(2)]
+        + [_row(2, 100, GK)]
+        + [_row(40, 200, DEF), _row(41, 150, DEF)]
+        + [_row(50, 200, MID), _row(51, 150, MID)]
+    )
+
+
+def _offer_for(player_id, amount=3_000_000, offer_id=None, pct=10.0):
+    return {
+        **_accept(player_id, vs_market_pct=pct),
+        "offer_id": offer_id or player_id,
+        "offer_amount": amount,
+        "is_starter": False,
+        "name": f"P{player_id}",
+    }
+
+
+def _xi(team):
+    from packages.biwenger_tools.api.logic import lineup
+
+    return lineup.xi_snapshot([dict(r) for r in team])["starter_ids"]
+
+
+def _picks(scored, team=None, min_squad=11, trader_sells=frozenset(), xi=True):
+    team = team or _team()
+    return offers.auto_accept_picks(
+        scored,
+        team,
+        _xi(team) if xi else None,
+        min_squad=min_squad,
+        trader_sells=set(trader_sells),
+    )
+
+
+def test_auto_accept_takes_a_bench_player_s_accepted_offer():
+    assert [s["offer_id"] for s in _picks([_offer_for(40)])] == [40]
+
+
+def test_auto_accept_never_takes_a_starter_of_the_best_eleven():
+    assert _picks([_offer_for(10)]) == []
+
+
+def test_auto_accept_never_takes_a_player_in_the_saved_lineup():
+    assert _picks([{**_offer_for(40), "is_starter": True}]) == []
+
+
+def test_auto_accept_never_takes_a_goalkeeper():
+    assert _picks([_offer_for(2)]) == []
+
+
+def test_auto_accept_only_takes_offers_scored_accept_and_not_held():
+    doubtful = {**_offer_for(40), "recommendation": offers.REC_DOUBTFUL}
+    held = {**_offer_for(41), "floor_held": True}
+    assert _picks([doubtful, held]) == []
+
+
+def test_auto_accept_leaves_the_trader_s_sales_to_the_trader():
+    assert _picks([_offer_for(40)], trader_sells={40}) == []
+
+
+def test_auto_accept_stands_down_without_the_best_eleven():
+    assert _picks([_offer_for(40)], xi=False) == []
+
+
+def test_auto_accept_keeps_the_last_reserve_of_a_line():
+    """P40 and P41 both cover defence: one may go, not both."""
+    picked = _picks([_offer_for(40, pct=30.0), _offer_for(41, pct=5.0)])
+    assert [s["offer_id"] for s in picked] == [40]
+
+
+def test_auto_accept_rechecks_the_minimum_squad_after_each_sale():
+    team = _team()
+    picked = _picks(
+        [_offer_for(40, pct=30.0), _offer_for(50, pct=20.0)],
+        team=team,
+        min_squad=len(team) - 1,
+    )
+    assert [s["offer_id"] for s in picked] == [40]
+
+
+def test_auto_accept_takes_one_offer_per_player_the_best():
+    picked = _picks(
+        [
+            _offer_for(40, amount=3_000_000, offer_id=7),
+            _offer_for(40, amount=3_500_000, offer_id=8),
+        ]
+    )
+    assert [s["offer_id"] for s in picked] == [8]
+
+
+def _inbox_run(mode, auto_accept=True, decide=None):
+    ctx = _ctx_with_offers([{"id": 40}])
+    ctx.biwenger.decide_offer.side_effect = decide or (
+        lambda *_: {"status": "processed"}
+    )
+    with (
+        patch.object(offers.config, "OFFERS_AUTO_ACCEPT", mode),
+        patch.object(offers.config, "TRADER_MIN_SQUAD", 11),
+        patch(_p("require_telegram"), return_value=("tok", "chat")),
+        patch(_p("send_telegram_message")) as mock_send,
+        patch(_p("_starter_ids"), return_value=set()),
+        patch(_p("build_squad_rows"), return_value=_team()),
+        patch(_p("read_fixture_runs"), return_value=None),
+        patch(_p("_score_offer"), side_effect=[_offer_for(40)]),
+        patch(
+            _p("_format_offer_message"),
+            side_effect=lambda s: "card " + " ".join(s["reasons"]),
+        ),
+    ):
+        result = offers.run_offers_inbox(ctx, only_accept=True, auto_accept=auto_accept)
+    return ctx, mock_send, result
+
+
+def test_auto_accept_live_accepts_once_and_says_so_without_buttons():
+    ctx, mock_send, result = _inbox_run("live")
+    ctx.biwenger.decide_offer.assert_called_once_with(40, offers.DECISION_ACCEPT)
+    (call,) = mock_send.call_args_list
+    assert "aceptada" in call.kwargs["text"].lower()
+    assert call.kwargs.get("reply_markup") is None
+    assert result["auto_accepted"] == [40]
+
+
+def test_auto_accept_dry_run_says_what_it_would_do_and_keeps_the_buttons():
+    ctx, mock_send, result = _inbox_run("dry_run")
+    ctx.biwenger.decide_offer.assert_not_called()
+    (call,) = mock_send.call_args_list
+    assert "la aceptaría" in call.kwargs["text"]
+    assert call.kwargs.get("reply_markup") is not None
+    assert result["auto_accept_would"] == [40]
+
+
+def test_auto_accept_acts_only_on_exactly_live():
+    for mode in ("on", "true", "off", ""):
+        ctx, _, _ = _inbox_run(mode)
+        ctx.biwenger.decide_offer.assert_not_called()
+
+
+def test_auto_accept_never_runs_on_demand():
+    ctx, _, _ = _inbox_run("live", auto_accept=False)
+    ctx.biwenger.decide_offer.assert_not_called()
+
+
+def test_a_failed_auto_accept_is_tried_once_and_falls_back_to_the_card():
+    def boom(*_):
+        raise RuntimeError("biwenger down")
+
+    ctx, mock_send, result = _inbox_run("live", decide=boom)
+    assert ctx.biwenger.decide_offer.call_count == 1
+    (call,) = mock_send.call_args_list
+    assert call.kwargs.get("reply_markup") is not None
+    assert result["auto_accepted"] == []

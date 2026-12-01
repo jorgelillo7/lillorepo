@@ -160,6 +160,14 @@ REBUILD_PLAN_TTL_SECONDS = int(os.getenv("REBUILD_PLAN_TTL_SECONDS", "1800"))
 #     --update-env-vars OFFERS_MUTE_REJECTED=0
 OFFERS_MUTE_REJECTED = os.getenv("OFFERS_MUTE_REJECTED", "1") not in ("0", "false", "")
 
+# Offers the morning digest may accept without the owner's tap: scored ACEPTAR,
+# for a player outside the best eleven and the saved lineup, never a keeper,
+# with the squad left above `TRADER_MIN_SQUAD`, an eleven that plays and a
+# reserve in every line. `live` accepts; `dry_run` keeps the card and says it
+# would have; anything else leaves every offer to the owner. Only the exact
+# value `live` accepts.
+OFFERS_AUTO_ACCEPT = os.getenv("OFFERS_AUTO_ACCEPT", "dry_run").strip().lower()
+
 # --- ORÁCULO BLEND (see logic/custom_prediction.py) ------------------------
 # A second opinion nudges the JP-based projection; it never replaces it. All
 # five knobs are env-tunable without a deploy, calibrated against a real

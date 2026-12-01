@@ -212,7 +212,9 @@ def _safe_run_offers_inbox(ctx, trader_sells: set) -> dict:
     trader's sells count as gone, so the two never sell the squad below its
     minimum between them."""
     try:
-        return offers.run_offers_inbox(ctx, only_accept=True, trader_sells=trader_sells)
+        return offers.run_offers_inbox(
+            ctx, only_accept=True, trader_sells=trader_sells, auto_accept=True
+        )
     except Exception as exc:
         logger.exception("Offers inbox step failed inside daily digest.")
         return {"error": str(exc)}
