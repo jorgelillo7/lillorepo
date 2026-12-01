@@ -1446,3 +1446,113 @@ def test_the_lineup_message_stars_whoever_is_on_an_oraculo_list():
     yuri = msg.split("Yuri", 1)[1].splitlines()[0]
     assert "⭐" in yuri and "def·cap" in yuri
     assert "⭐" not in msg.split("Keeper", 1)[1].splitlines()[0]
+
+
+# --- the captain is part of the eleven's value ------------------------------
+
+_DEAR = 5_000_000
+
+
+def _dear_eleven():
+    """A 4-4-2 of players over the captain cap, so none of them can captain."""
+    return (
+        [_player(1, 400, GK, price=_DEAR)]
+        + [_player(10 + i, 300 - i, DEF, price=_DEAR) for i in range(4)]
+        + [_player(20 + i, 200 - i, MID, price=_DEAR) for i in range(4)]
+        + [_player(30 + i, 100 - i, FWD, price=_DEAR) for i in range(2)]
+    )
+
+
+def test_the_eleven_is_chosen_with_its_captain_counted():
+    """A cheap forward a few points short of the dear one he displaces is worth
+    more on the pitch: his points count twice."""
+    squad = _dear_eleven() + [_player(40, 95, FWD, price=2_000_000)]
+    result = pick_lineup(squad)
+    assert result["captain"] is not None
+    assert result["captain"]["bw_id"] == 40
+    assert 40 in {r["bw_id"] for r, _ in result["starters"]}
+
+
+def test_total_sf_stays_the_plain_sum_and_the_captain_is_reported_apart():
+    squad = _dear_eleven() + [_player(40, 95, FWD, price=2_000_000)]
+    result = pick_lineup(squad)
+    assert result["total_sf"] == sum(_sf(r) for r, _ in result["starters"])
+    assert result["captain_sf"] == 95
+
+
+def test_a_squad_with_an_eligible_player_who_plays_never_goes_without_a_captain():
+    """Even when he costs more on the pitch than his captaincy brings back."""
+    squad = _dear_eleven() + [_player(40, 50, FWD, price=2_000_000)]
+    result = pick_lineup(squad)
+    assert result["captain"] is not None
+    assert result["captain"]["bw_id"] == 40
+
+
+def test_a_captain_who_cannot_play_is_never_forced_into_the_eleven():
+    squad = _dear_eleven() + [
+        _player(40, 90, FWD, price=2_000_000, status="injured"),
+    ]
+    result = pick_lineup(squad)
+    assert 40 not in {r["bw_id"] for r, _ in result["starters"]}
+    assert result["captain"] is None
+
+
+def test_a_cheap_captain_outside_the_trimmed_pool_is_still_found():
+    """The search trims each line to its best few; the captaincy looks at the
+    whole squad."""
+    forwards = [_player(30 + i, 100 - i, FWD, price=_DEAR) for i in range(9)]
+    squad = (
+        [_player(1, 400, GK, price=_DEAR)]
+        + [_player(10 + i, 300 - i, DEF, price=_DEAR) for i in range(4)]
+        + [_player(20 + i, 200 - i, MID, price=_DEAR) for i in range(4)]
+        + forwards
+        + [_player(50, 60, FWD, price=2_000_000)]
+    )
+    result = pick_lineup(squad)
+    assert result["captain"] is not None
+    assert result["captain"]["bw_id"] == 50
+
+
+def _oracle_value(squad):
+    """Best (has captain, projection + captain) over every eleven of primary
+    positions, by brute force."""
+    from itertools import combinations
+
+    best = (False, -1)
+    for eleven in combinations(squad, 11):
+        counts = {p: 0 for p in (GK, DEF, MID, FWD)}
+        for r in eleven:
+            counts[r["position_id"]] += 1
+        if not any(
+            counts[GK] == 1
+            and counts[DEF] == d
+            and counts[MID] == m
+            and counts[FWD] == f
+            for _, d, m, f in FORMATIONS
+        ):
+            continue
+        captains = [
+            _sf(r) for r in eleven if lineup.captain_eligible(r) and lineup.plays(r)
+        ]
+        value = sum(_sf(r) for r in eleven) + max(captains, default=0)
+        best = max(best, (bool(captains), value))
+    return best
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_the_captain_aware_search_matches_a_brute_force_oracle(seed):
+    import random
+
+    rng = random.Random(seed)
+    squad = [_player(1, rng.randint(100, 500), GK, price=_DEAR)]
+    positions = [DEF] * 5 + [MID] * 5 + [FWD] * 3
+    for i, pos in enumerate(positions):
+        price = rng.choice([_DEAR, _DEAR, 1_500_000, 2_800_000])
+        squad.append(_player(10 + i, rng.randint(20, 600), pos, price=price))
+    result = pick_lineup(squad)
+    starters = [r for r, _ in result["starters"]]
+    captains = [
+        _sf(r) for r in starters if lineup.captain_eligible(r) and lineup.plays(r)
+    ]
+    got = (bool(captains), sum(_sf(r) for r in starters) + max(captains, default=0))
+    assert got == _oracle_value(squad)

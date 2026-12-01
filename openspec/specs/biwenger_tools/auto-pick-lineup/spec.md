@@ -307,6 +307,39 @@ we can't see. When no starter qualifies it SHALL return `None` (caller PUTs
   `test_pick_captain_returns_none_when_all_prices_unknown`,
   `test_pick_captain_ignores_unknown_price_when_known_options_exist`
 
+### Requirement: The captain is part of the eleven's value
+
+The captain's points count twice, so the search SHALL value an eleven as its
+projected total plus the projection of its best captain — a starter who passes
+`captain_eligible` and whom the projection expects to play. The captain is not
+chosen after the eleven is fixed: an eleven that fields a cheap captain can beat
+one that projects a few points more and has nobody to captain.
+
+When the squad holds at least one player who could captain and is expected to
+play, the lineup SHALL NOT go out without a captain, even when fielding him
+costs more than his captaincy brings back. A player who cannot play is never
+forced into the eleven to captain it. Captain candidates come from the whole
+squad, not from the per-line pool the search trims.
+
+`total_sf` stays the plain sum of the eleven's projections, the unit the offers
+bands, the preview delta and the ledger read; the captain's projection is
+reported apart as `captain_sf`.
+
+#### Scenario: captain in the objective
+- **WHEN** a cheap forward projects a little less than the dear one he would
+  replace **THEN** the eleven fields him and he captains
+- **WHEN** any eligible player who plays exists **THEN** the lineup has a
+  captain; **WHEN** the only eligible one cannot play **THEN** he is not forced in
+- **WHEN** the cheap captain ranks below the trimmed pool **THEN** he is still found
+- **WHEN** small squads are solved **THEN** the value matches a brute-force oracle
+- **THEN** `total_sf` is the plain sum and `captain_sf` the captain's projection
+- *Verifies:* `test_the_eleven_is_chosen_with_its_captain_counted`,
+  `test_a_squad_with_an_eligible_player_who_plays_never_goes_without_a_captain`,
+  `test_a_captain_who_cannot_play_is_never_forced_into_the_eleven`,
+  `test_a_cheap_captain_outside_the_trimmed_pool_is_still_found`,
+  `test_the_captain_aware_search_matches_a_brute_force_oracle`,
+  `test_total_sf_stays_the_plain_sum_and_the_captain_is_reported_apart`
+
 ### Requirement: Message rendering
 
 `format_lineup_message` SHALL render the lineup, omitting the © captain marker

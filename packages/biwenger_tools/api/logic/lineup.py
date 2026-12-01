@@ -359,31 +359,35 @@ def _is_promoted(row: dict) -> bool:
 def _best_eleven(squad_rows: list) -> dict | None:
     """Best (formation, starters, reserves, captain) at the current marks.
 
+    An eleven is worth its projection plus its captain's, since the captain
+    scores twice. Elevens with a captain rank first whenever the squad holds
+    an eligible player who plays: the lineup never goes out without one it
+    could have had.
+
     Raises `LineupSearchExhausted` when every formation hit the node ceiling —
     see that exception for why it is not `None`.
     """
     available = [r for r in squad_rows if _is_available(r)]
     available.sort(key=_sf, reverse=True)
     available = _trim_pool_by_position(available)
+    # From the whole squad, not the trimmed pool: a cheap captain can rank
+    # below the per-line trim and still be worth his double.
+    captains = sorted((r for r in squad_rows if _can_captain(r)), key=_sf, reverse=True)
 
     best: dict | None = None
-    # Lexicographic (sum_sf, back_bias). Same tiebreaker as `_try_fill`, so
-    # ties between formations (3-4-3 vs 4-4-2 with the same SF) are broken in
-    # favour of the one that places more players further back than their
-    # primary position.
-    # Lexicographic (sum_sf, fallback projection, back_bias, fewest moved).
-    # The fallback
-    # projection outranks the bias deliberately: the bias is worth a point or
-    # two of goal bonus, while the gap between two fallbacks is hundreds of
-    # projected points. Ranked the other way round, a 197 who gains +1 by
-    # dropping back beat a 316 who does not.
-    best_score: tuple[int, int, int, int] = (-1, -1, -(10**9), -(10**9))
+    # Lexicographic (has captain, sum_sf + captain, fallback projection,
+    # back_bias, fewest moved). The fallback projection outranks the bias
+    # deliberately: the bias is worth a point or two of goal bonus, while the
+    # gap between two fallbacks is hundreds of projected points. Ranked the
+    # other way round, a 197 who gains +1 by dropping back beat a 316 who
+    # does not.
+    best_score: tuple = (False, -1, -1, -(10**9), -(10**9))
 
     abandoned = 0
     for label, n_def, n_mid, n_fwd in FORMATIONS:
         slots = {GK: 1, DEF: n_def, MID: n_mid, FWD: n_fwd}
         try:
-            assignment = _try_fill(available, slots)
+            options = _captained_assignments(available, slots, captains)
         except _SearchTooWide:
             # One formation of fourteen. The others are searched normally, and
             # the eleven that comes back is the best of those — worse than the
@@ -399,32 +403,33 @@ def _best_eleven(squad_rows: list) -> dict | None:
             )
             abandoned += 1
             continue
-        if assignment is None:
-            continue
 
-        total_sf = sum(_sf(r) for r, _ in assignment)
-        total_bias = _back_bias(assignment)
-        score = (
-            total_sf,
-            _fallback_total(assignment),
-            total_bias,
-            -_displacements(assignment),
-        )
-        if score <= best_score:
-            continue
+        for assignment in options:
+            total_sf = sum(_sf(r) for r, _ in assignment)
+            captain_sf = _captain_value(assignment)
+            score = (
+                captain_sf is not None,
+                total_sf + (captain_sf or 0),
+                _fallback_total(assignment),
+                _back_bias(assignment),
+                -_displacements(assignment),
+            )
+            if score <= best_score:
+                continue
 
-        starter_ids = {r["bw_id"] for r, _ in assignment}
-        reserves = _pick_reserves(squad_rows, starter_ids)
-        captain = _pick_captain([r for r, _ in assignment])
+            starter_ids = {r["bw_id"] for r, _ in assignment}
+            reserves = _pick_reserves(squad_rows, starter_ids)
+            captain = _pick_captain([r for r, _ in assignment])
 
-        best_score = score
-        best = {
-            "formation": label,
-            "starters": assignment,
-            "reserves": reserves,
-            "captain": captain,
-            "total_sf": total_sf,
-        }
+            best_score = score
+            best = {
+                "formation": label,
+                "starters": assignment,
+                "reserves": reserves,
+                "captain": captain,
+                "captain_sf": _sf(captain) if captain else 0,
+                "total_sf": total_sf,
+            }
 
     if best is None and abandoned == len(FORMATIONS):
         # Nothing was searched to completion, so we know nothing about this
@@ -434,6 +439,60 @@ def _best_eleven(squad_rows: list) -> dict | None:
             f"all {abandoned} formations hit the {_MAX_SEARCH_NODES}-state ceiling"
         )
     return best
+
+
+def _can_captain(row: dict) -> bool:
+    """Eligible for the armband and expected to play: forcing a player who
+    will not play into the eleven to captain him doubles nothing."""
+    return captain_eligible(row) and plays(row)
+
+
+def _captain_value(assignment: list) -> int | None:
+    """The best captain's projection in an assignment, or `None` without one."""
+    return max((_sf(r) for r, _ in assignment if _can_captain(r)), default=None)
+
+
+def _captained_assignments(players: list, slots: dict, captains: list) -> list:
+    """The candidate assignments for one formation: the plain best, plus the
+    best one built around each captain who could beat it.
+
+    Exact for "projection plus the best captain": the value of an eleven with
+    captain `c` is at most the plain optimum's sum plus `c`'s projection, so
+    candidates are walked best first and the walk stops once that bound
+    cannot beat what is already in hand.
+    """
+    plain = _try_fill(players, slots)
+    options = [plain] if plain is not None else []
+    plain_sum = sum(_sf(r) for r, _ in plain) if plain is not None else None
+    in_plain = {r["bw_id"] for r, _ in plain or []}
+    plain_captain = _captain_value(plain) if plain is not None else None
+    best_value = None if plain_captain is None else (plain_sum or 0) + plain_captain
+
+    for captain in captains:
+        if captain["bw_id"] in in_plain:
+            continue
+        if plain_captain is not None and _sf(captain) <= plain_captain:
+            break
+        if (
+            best_value is not None
+            and plain_sum is not None
+            and plain_sum + _sf(captain) <= best_value
+        ):
+            break
+        rest = [r for r in players if r["bw_id"] != captain["bw_id"]]
+        for pos in sorted(_positions(captain)):
+            if slots.get(pos, 0) <= 0:
+                continue
+            fewer = {**slots, pos: slots[pos] - 1}
+            sub = _try_fill(rest, fewer)
+            if sub is None:
+                continue
+            assignment = [*sub, (captain, pos)]
+            options.append(assignment)
+            value = sum(_sf(r) for r, _ in assignment) + _sf(captain)
+            if best_value is None or value > best_value:
+                best_value = value
+    return options
 
 
 def _demote_surplus_promotions(starters: list) -> bool:
