@@ -29,8 +29,10 @@ Run/test/deploy commands, webhook registration and `.env` configuration live
 in [`OPERATIONS.md`](OPERATIONS.md).
 
 The landing page (`bot/templates/index.html`) can be added to a phone's home
-screen as "ChuckBot" with Chuck's icon; the icons in `bot/static/` come from
-`python3 scripts/generate_web_icons.py chucknorris-web`.
+screen as "ChuckBot" with its icon, a cowboy boot kicking a speech bubble
+(no likeness of anyone); the icons in `bot/static/` come from
+`python3 scripts/generate_web_icons.py chucknorris-web`, cut from the Gemini
+master in `scripts/web_icons/`.
 
 ## Origin
 
