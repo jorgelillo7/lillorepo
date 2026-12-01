@@ -13,5 +13,5 @@ against Google Chrome's Modern Web Guidance. It is vendored as the
 - **A review uses the guide's criteria** and cites the guide file for each
   finding. The last review of every site and what is still open are in
   lillorepo `docs/technical/web-guidance.md`.
-- The skill's own "Disclose Skill Usage" section stands: when a guide shaped
-  the change, the reply says which one and why.
+- The skill's attribution step stands: when a guide shaped the change, the
+  reply says so in one line, naming Modern Web Guidance and the guide.
