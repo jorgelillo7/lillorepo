@@ -73,8 +73,8 @@ wishlist/
 ├── photos/               # Its 1280 px JPEGs without metadata, shipped as static assets
 ├── web/                  # The list page, the admin page, styles and scripts
 ├── web/fonts/            # Fraunces (latin subset) and its OFL licence, served by the site
-├── assets/icon.svg       # Home-screen icon; web/ holds it as SVG and 180, 192, 512 px PNGs
-├── assets/admin-icon.svg # The same gift in green with a tick, for the /admin shortcut
+├── web/icon-*.png        # Home-screen icon and favicon (180, 192, 512 px), generated: see "Icon"
+├── web/admin-icon-*.png  # The same gift on green with a golden key, for the /admin shortcut
 ├── src/app.ts            # Routes, claims, Basic auth; src/worker.ts only exports it
 ├── src/gifts.ts          # The list in D1, and adding, editing, hiding, deleting, photos
 ├── src/jpeg.ts           # EXIF orientation, metadata stripping, the baseline rebuild; the
@@ -109,11 +109,13 @@ Day-to-day steps (adding gifts from the phone, a new occasion, fixing a claim) a
 
 ## Icon
 
-`assets/icon.svg` is the source. After changing it, render the PNGs with headless
-Chrome at 180 (`web/apple-touch-icon.png`, iOS), 192 and 512 (`web/icon-*.png`, the
-manifest for Android), and copy the SVG to `web/icon.svg`. `assets/admin-icon.svg` goes the same way to
-`web/admin-touch-icon.png`, `web/admin-icon-*.png` and `web/admin-icon.svg`. Use a throwaway
-`--user-data-dir` and a new file name each time, because Chrome caches a `file://`
-image. A phone keeps the icon it saved, so the shortcut has to be added again.
+The icons are a glossy gift (red background) and, for `/admin`, the same gift
+with a golden key (green background). Both come from the Gemini masters in
+`scripts/web_icons/` at the repo root, whose prompts are in `prompts.py` there:
+`python3 scripts/generate_web_icons.py wishlist-web` writes
+`web/apple-touch-icon.png` (180, iOS), `web/icon-192.png` and `web/icon-512.png`
+(the manifest for Android; the 192 is also the favicon), and
+`web/admin-touch-icon.png`, `web/admin-icon-192.png`, `web/admin-icon-512.png`.
+A phone keeps the icon it saved, so the shortcut has to be added again.
 
 What changed, release by release: [`release-notes.md`](release-notes.md).
