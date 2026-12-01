@@ -315,3 +315,65 @@ def test_a_collected_matchday_reads_every_part_of_it():
     args, kwargs = outcome_calls[0]
     assert args[1] == 4920
     assert kwargs["matchday"] == [4920, 5300]
+
+
+# --- every manager's lineup, from the payload already read -----------------
+
+
+def test_a_finished_round_stores_every_manager_s_lineup():
+    ctx = _ctx({1: 5})
+    written = []
+    with (
+        patch.object(cap, "reports_for_rounds", lambda reports, ids: reports),
+        patch.object(
+            cap, "personalizado", lambda m, pos: {"points": m[0]["pts"] if m else 0}
+        ),
+        patch.object(cap.time, "sleep", lambda s: None),
+        patch.object(
+            cap.projection_ledger_store,
+            "write_league_lineups",
+            lambda season, rid, lineups: written.append((season, rid, lineups)),
+        ),
+    ):
+        cap._outcome_for(ctx, 4910, squad_ids=[1], season="26-27")
+
+    ((season, round_id, lineups),) = written
+    assert (season, round_id) == ("26-27", 4910)
+    assert [(m["id"], m["formation"], m["captain_id"]) for m in lineups] == [
+        (7, "4-4-2", 1),
+        (8, None, None),
+    ]
+
+
+def test_the_lineups_are_stored_even_when_the_outcome_is_incomplete():
+    ctx = _ctx({})
+    written = []
+    with (
+        patch.object(cap.time, "sleep", lambda s: None),
+        patch.object(
+            cap.projection_ledger_store,
+            "write_league_lineups",
+            lambda season, rid, lineups: written.append(rid),
+        ),
+    ):
+        outcome, _ = cap._outcome_for(ctx, 4910, squad_ids=[], season="26-27")
+    assert outcome is None or outcome
+    assert written == [4910]
+
+
+def test_a_failed_lineup_write_never_costs_the_outcome():
+    ctx = _ctx({1: 5})
+
+    def boom(*_):
+        raise RuntimeError("firestore down")
+
+    with (
+        patch.object(cap, "reports_for_rounds", lambda reports, ids: reports),
+        patch.object(
+            cap, "personalizado", lambda m, pos: {"points": m[0]["pts"] if m else 0}
+        ),
+        patch.object(cap.time, "sleep", lambda s: None),
+        patch.object(cap.projection_ledger_store, "write_league_lineups", boom),
+    ):
+        outcome, _ = cap._outcome_for(ctx, 4910, squad_ids=[1], season="26-27")
+    assert outcome["applied_total"] == 10

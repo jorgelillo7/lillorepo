@@ -642,3 +642,40 @@ def test_oraculo_scales_ignores_a_pick_for_another_fixture():
     }
 
     assert pl.oraculo_scales(page, picks) == {}
+
+
+def test_league_lineups_keep_every_manager_and_the_raw_lineup():
+    import json
+
+    data = {
+        "league": {
+            "standings": [
+                {
+                    "id": 1,
+                    "name": "A",
+                    "position": 2,
+                    "lineup": {
+                        "type": "3-4-3",
+                        "players": [5, None, 6],
+                        "captain": {"id": 6},
+                        "points": 50,
+                        "date": 1_790_000_000,
+                    },
+                },
+                {"id": 2, "name": "B"},
+            ]
+        }
+    }
+    lineups = pl.extract_league_lineups(data)
+    assert lineups[0] == {
+        "id": 1,
+        "name": "A",
+        "position": 2,
+        "formation": "3-4-3",
+        "player_ids": [5, 6],
+        "captain_id": 6,
+        "points": 50,
+        "saved_at": 1_790_000_000,
+        "lineup": json.dumps(data["league"]["standings"][0]["lineup"], sort_keys=True),
+    }
+    assert lineups[1]["formation"] is None and lineups[1]["player_ids"] == []

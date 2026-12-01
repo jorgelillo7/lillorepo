@@ -483,6 +483,31 @@ bidding, so a retried half-run does not double-bid.
   double-bid on retry) rather than skipping every candidate
 - *Verifies:* `test_already_bid_ids_returns_empty_set_on_firestore_error`
 
+### Requirement: Every bid's outcome is written back
+
+The market trader's bids SHALL be logged in the same `auto_bid_log`, with
+`source` `trader` (auto-bid's carry `auto_bid`); a failed log write never costs
+the bid. Each morning the digest SHALL settle the last three days' unsettled
+bids from the board it read: the first market auction for that player closed
+after the bid and within three days gives `won`, `winning_bid`, `winner`,
+`winner_id`, `runner_up` and `closed`, merged so the log's own fields stay. A
+bid with no matching auction stays unsettled, never marked lost; a settled bid
+is not written again.
+
+#### Scenario: outcomes
+- **WHEN** the auction closed after the bid **THEN** the outcome names the winner,
+  the winning bid and the runner-up; **WHEN** it closed before **THEN** nothing
+- **WHEN** no auction matches **THEN** the bid stays unsettled
+- **WHEN** the trader bids **THEN** the bid is logged as the trader's
+- *Verifies:* `test_a_won_bid_records_the_winning_bid_and_the_runner_up`,
+  `test_a_lost_bid_names_the_winner`,
+  `test_an_auction_closed_before_the_bid_does_not_settle_it`,
+  `test_settling_writes_the_outcome_and_keeps_the_log_s_fields`,
+  `test_a_bid_with_no_matching_auction_stays_unsettled`,
+  `test_a_settled_bid_is_not_written_again`,
+  `test_the_trader_s_bids_are_logged_beside_auto_bid_s`,
+  `test_a_failed_log_write_never_costs_the_bid`
+
 ### Requirement: A Biwenger rejection does not abort the run
 
 If Biwenger rejects one bid (4xx), the system SHALL log it and continue to the

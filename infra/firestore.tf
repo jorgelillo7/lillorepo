@@ -68,7 +68,7 @@ resource "google_firestore_index" "messages" {
 }
 
 # Fields exempt from single-field indexing (large or never queried), plus the
-# TTLs on bids.expires_at and price_snapshots.expires_at.
+# TTLs on bids, price_snapshots and league_snapshots.expires_at.
 locals {
   field_overrides = {
     "messages.contenido" = { project = local.biwenger, collection = "messages", field = "contenido", ttl = false }
@@ -84,6 +84,14 @@ locals {
     }
     "price_snapshots.expires_at" = {
       project = local.biwenger, collection = "price_snapshots", field = "expires_at", ttl = true
+    }
+    # Every manager's cash each morning, a small map nobody queries, deleted
+    # sixty days after its date like the price snapshots.
+    "league_snapshots.cash" = {
+      project = local.biwenger, collection = "league_snapshots", field = "cash", ttl = false
+    }
+    "league_snapshots.expires_at" = {
+      project = local.biwenger, collection = "league_snapshots", field = "expires_at", ttl = true
     }
     # The projection ledger's Jornada Perfecta SF for every player (~550 keys),
     # read whole by a script, never queried.

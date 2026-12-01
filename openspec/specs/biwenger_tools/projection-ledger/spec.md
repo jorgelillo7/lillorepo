@@ -278,6 +278,25 @@ projection, and round-trip per-player points as integer keys.
   `test_a_document_without_player_points_is_left_alone`,
   `test_a_rewritten_outcome_keeps_nothing_of_the_old_one`
 
+### Requirement: Every manager's lineup is kept with the round
+
+When a finished round's payload is read for its outcome, the ledger SHALL store
+every manager's fielded lineup as `league_lineups` on the round's document:
+formation, the ids fielded (empty slots dropped), captain, round points,
+standing position, `saved_at` when the payload dates it, and the raw lineup as
+JSON. It is written whenever the payload was read, even when the outcome itself
+is refused for a missing report, and a failed write never costs the outcome. It
+costs no extra read: the payload is the one the outcome already reads.
+
+#### Scenario: rivals' lineups
+- **WHEN** a finished round is collected **THEN** every manager's lineup is stored
+- **WHEN** the outcome is incomplete **THEN** the lineups are stored anyway
+- **WHEN** the write fails **THEN** the outcome is still returned
+- *Verifies:* `test_a_finished_round_stores_every_manager_s_lineup`,
+  `test_the_lineups_are_stored_even_when_the_outcome_is_incomplete`,
+  `test_a_failed_lineup_write_never_costs_the_outcome`,
+  `test_league_lineups_keep_every_manager_and_the_raw_lineup`
+
 ### Requirement: The opponent effect compares each player with himself
 
 `opponent_effect` SHALL measure each appearance against a given opponent as

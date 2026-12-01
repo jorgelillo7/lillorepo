@@ -206,3 +206,22 @@ stored balance would freeze its bugs.
   `test_the_archive_keeps_entries_the_board_lost`,
   `test_a_board_read_without_its_season_start_is_archived_with_a_warning`,
   `test_the_archive_skips_last_season_after_the_rollover`
+
+The morning digest SHALL archive by the same rule
+(`packages/biwenger_tools/board_archive.py`) the board's newest page, read once
+at the URL the prize check reads, paging back only until a page holds an
+archived entry, runs short, or five pages are read. Both writers SHALL archive
+only entries older than Biwenger's fold window (15 minutes): Biwenger folds a
+move made minutes later into the same entry under a new date, and archiving it
+early would store the same money twice under two keys.
+
+#### Scenario: the morning's page
+- **WHEN** the morning's first page reaches an archived entry **THEN** it reads
+  no further; **WHEN** none does **THEN** it pages back at most five pages
+- **WHEN** an entry is younger than the fold window **THEN** it waits for the
+  next run, in the scraper and in the digest
+- *Verifies:* `test_the_morning_reads_one_page_when_it_reaches_the_archive`,
+  `test_the_first_page_uses_the_url_the_prize_check_reads`,
+  `test_the_morning_pages_back_until_the_archive_but_no_further_than_a_bound`,
+  `test_new_settled_money_entries_are_archived_once`,
+  `test_an_entry_still_inside_the_fold_window_waits_for_the_next_run`

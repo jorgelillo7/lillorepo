@@ -7,7 +7,12 @@ start it. A failed run may be retried, and one that never finished (an
 instance killed mid-run) stops blocking after `STALE_S`.
 """
 
+import json
+
 from core.sdk import firestore as fs
+from core.utils import get_logger
+
+logger = get_logger(__name__)
 
 COLLECTION = "digest_runs"
 STALE_S = 900
@@ -37,11 +42,32 @@ def claim(day: str, now: float) -> bool:
     return fs.run_transaction(txn)
 
 
-def finish(day: str, *, ok: bool, now: float) -> None:
-    """Close the day's run: `done` blocks the day, `failed` leaves it open."""
+def finish(day: str, *, ok: bool, now: float, summary: dict | None = None) -> None:
+    """Close the day's run: `done` blocks the day, `failed` leaves it open.
+
+    `summary`, what the digest decided, is stored after the status and on its
+    own: a summary Firestore refuses must not leave the day open to a second
+    run.
+    """
     fs.set_document(
         COLLECTION,
         day,
         {"status": "done" if ok else "failed", "finished_at": now},
         merge=True,
+    )
+    if summary is None:
+        return
+    try:
+        fs.set_document(COLLECTION, day, {"summary": _storable(summary)}, merge=True)
+    except Exception:
+        logger.exception("Digest summary not stored.", extra={"day": day})
+
+
+def _storable(value):
+    """Sets as sorted lists, map keys as strings, anything else not JSON as text."""
+    return json.loads(
+        json.dumps(
+            value,
+            default=lambda v: sorted(v) if isinstance(v, (set, frozenset)) else str(v),
+        )
     )

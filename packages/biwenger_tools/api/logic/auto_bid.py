@@ -496,8 +496,11 @@ def _already_bid_ids(day: str) -> set[int]:
         return set()
 
 
-def _log_bid(day: str, candidate: dict, bid_amount: int, offer: dict) -> None:
-    """Record a successful bid so a retried run won't repeat it."""
+def _log_bid(
+    day: str, candidate: dict, bid_amount: int, offer: dict, source: str = "auto_bid"
+) -> None:
+    """Record a successful bid so a retried run won't repeat it. `source` says
+    which step placed it; the next morning's digest writes its outcome here."""
     now = datetime.now(MADRID_TZ)
     firestore.set_document(
         _log_collection_path(day),
@@ -510,6 +513,7 @@ def _log_bid(day: str, candidate: dict, bid_amount: int, offer: dict) -> None:
             "bid": bid_amount,
             "offer_id": offer.get("id"),
             "status": offer.get("status"),
+            "source": source,
             "created_at": now.isoformat(),
             # Firestore TTL field — the policy on the `bids` collection-group
             # deletes the doc once this timestamp is in the past. Shift in UTC:

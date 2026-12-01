@@ -161,6 +161,7 @@ def _digest_env(
 
     # The trading step writes Firestore; tests that need it re-patch it.
     stack.enter_context(patch(_patches("trader_run.run"), return_value={}))
+    stack.enter_context(patch(_patches("daily_record.run"), return_value={}))
 
     mock_cfg.USER_SQUAD_URL = "x/{manager_id}"
     mock_cfg.MARKET_URL = "x"
@@ -777,3 +778,50 @@ def test_run_daily_reads_each_round_and_the_squad_once_and_shares_its_session():
     assert ctx_biwenger.get_manager_squad.call_count == 1
     (shared,) = mock_auto_bid.call_args.args
     assert shared.biwenger is mock_offers.call_args.args[0].biwenger
+
+
+# --- what the morning keeps --------------------------------------------------
+
+
+def test_the_digest_keeps_its_record_after_the_money_steps():
+    stack, _, _, mock_offers = _digest_env()
+    order = []
+    mock_offers.side_effect = lambda *a, **k: order.append("offers") or {}
+    record = stack.enter_context(
+        patch(
+            _patches("daily_record.run"),
+            side_effect=lambda ctx: order.append("record") or {"archive": {}},
+        )
+    )
+    try:
+        from packages.biwenger_tools.api.logic import digests
+
+        result = digests.run_daily()
+    finally:
+        stack.close()
+    record.assert_called_once()
+    assert order == ["offers", "record"]
+    assert result["record"] == {"archive": {}}
+
+
+def test_a_failing_record_never_costs_the_digest():
+    stack, _, _, _ = _digest_env()
+    stack.enter_context(
+        patch(_patches("daily_record.run"), side_effect=RuntimeError("firestore"))
+    )
+    try:
+        from packages.biwenger_tools.api.logic import digests
+
+        result = digests.run_daily()
+    finally:
+        stack.close()
+    assert "error" in result["record"]
+
+
+def test_the_digest_s_decisions_are_stored_with_its_run(runs):
+    _, finish = runs
+    with patch(_patches("_run_daily_inner"), return_value={"sent": 2, "x": {1}}):
+        from packages.biwenger_tools.api.logic import digests
+
+        digests.run_daily()
+    assert finish.call_args.kwargs["summary"] == {"sent": 2, "x": {1}}

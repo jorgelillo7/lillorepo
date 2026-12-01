@@ -279,6 +279,38 @@ deadline a round, a single self-gating tick is enough.
 
 ---
 
+### Requirement: The morning keeps what it read
+
+After every step that moves money, the digest SHALL keep what it read
+(`daily_record.run`), each part guarded so one failing never costs the others or
+the digest: the board's newest page into `board_archive` (`league-scraper`); the
+last three days' bid outcomes (`auto-bid`); and `league_snapshots/{day}`, every
+manager's cash rebuilt from the board and its archive, kept 60 days. That costs
+one board read a morning and no other Biwenger call. Rivals' squads with clause,
+cost and lock are not taken: they need one read per manager.
+
+The day's run SHALL store what it returned as `digest_runs/{day}.summary`,
+written after the status and on its own, so a summary Firestore refuses never
+leaves the day open to a second run.
+
+#### Scenario: the record
+- **WHEN** the digest runs **THEN** the record runs after the offers step and its
+  result is in the summary; **WHEN** it fails **THEN** the digest still returns
+- **WHEN** a record part fails **THEN** the parts after it still run
+- **THEN** the cash snapshot needs no read beyond the board page
+- **WHEN** the run finishes **THEN** the status is written first, then the
+  summary, storable (sets as lists, keys as strings); a refused summary is logged
+- *Verifies:* `test_the_digest_keeps_its_record_after_the_money_steps`,
+  `test_a_failing_record_never_costs_the_digest`,
+  `test_one_failing_step_never_costs_the_others`,
+  `test_the_cash_snapshot_is_rebuilt_from_the_board_with_no_extra_read`,
+  `test_the_digest_s_decisions_are_stored_with_its_run`,
+  `test_finishing_stores_the_status_then_the_summary`,
+  `test_a_summary_that_cannot_be_stored_never_costs_the_status`,
+  `test_the_summary_is_made_storable`
+
+---
+
 ### Requirement: Config-driven auto-bid pause
 
 While today is before `AUTO_BID_PAUSED_UNTIL` (an `YYYY-MM-DD` config value),

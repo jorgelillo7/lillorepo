@@ -31,6 +31,7 @@ from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import (
     actions,
     auto_bid,
+    daily_record,
     digest_runs,
     fixture_run,
     offers,
@@ -240,6 +241,16 @@ def _safe_run_trader(ctx, rows: dict, rounds, token: str, chat_id: str) -> dict:
         return {"error": str(exc)}
 
 
+def _safe_record(ctx) -> dict:
+    """Keep the morning's reads (board archive, bid outcomes, league cash).
+    Never raises: it runs after every step that moves money."""
+    try:
+        return daily_record.run(ctx)
+    except Exception as exc:
+        logger.exception("Daily record step failed inside daily digest.")
+        return {"error": str(exc)}
+
+
 def _notify_digest_failure(exc: Exception) -> None:
     """Best-effort error notification when `run_daily` blows up.
 
@@ -285,7 +296,7 @@ def run_daily() -> dict:
         digest_runs.finish(day, ok=False, now=time.time())
         _notify_digest_failure(exc)
         raise
-    digest_runs.finish(day, ok=True, now=time.time())
+    digest_runs.finish(day, ok=True, now=time.time(), summary=result)
     return result
 
 
@@ -362,6 +373,7 @@ def _run_daily_inner() -> dict:
     if trader_result.get("sold") and not _auto_bid_pause_active():
         second_bid = _safe_run_auto_bid(ctx, quiet_if_idle=True)
     offers_result = _safe_run_offers_inbox(ctx, set(trader_result.get("selling") or []))
+    record_result = _safe_record(ctx)
 
     sent_count = int(team_sent) + int(market_sent)
     logger.info(
@@ -387,5 +399,6 @@ def _run_daily_inner() -> dict:
         "protection": protection_result,
         "offers": offers_result,
         "trader": trader_result,
+        "record": record_result,
         **({"auto_bid_after_sales": second_bid} if second_bid is not None else {}),
     }

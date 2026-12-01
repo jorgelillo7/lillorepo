@@ -19,6 +19,7 @@ from core.sdk.telegram import send_telegram_message
 from core.utils import get_logger
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import (
+    auto_bid,
     lineup,
     price_history,
     price_history_store,
@@ -141,6 +142,26 @@ def recently_owned(squads: list[set[int]], current: set[int]) -> set[int]:
     return set().union(*squads) - current if squads else set()
 
 
+def _log_bid(now: float, move: trader.Move, offer) -> None:
+    """Log a placed bid beside auto-bid's, so its outcome is settled the next
+    morning. Never raises: the bid is placed whatever the log does."""
+    try:
+        auto_bid._log_bid(
+            datetime.fromtimestamp(now, MADRID_TZ).date().isoformat(),
+            {
+                "player_id": move.row["bw_id"],
+                "name": move.row.get("name"),
+                "sf": lineup.projected_sf(move.row),
+                "price": int(move.row.get("price") or 0),
+            },
+            move.amount,
+            offer if isinstance(offer, dict) else {},
+            source="trader",
+        )
+    except Exception:
+        logger.exception("Trader bid not logged.", extra={"player": move.row["bw_id"]})
+
+
 def _act(
     ctx,
     squad_rows,
@@ -203,12 +224,15 @@ def _act(
     placed: list[trader.Move] = []
     for move in planned_buys:
         try:
-            biwenger.place_market_bid(player_id=move.row["bw_id"], amount=move.amount)
+            offer = biwenger.place_market_bid(
+                player_id=move.row["bw_id"], amount=move.amount
+            )
         except Exception:
             logger.exception("A bid failed.", extra={"player": move.row["bw_id"]})
             skipped.append((move.row, "Biwenger rechazó la puja"))
             continue
         placed.append(move)
+        _log_bid(now, move, offer)
 
     wallet = cash + sum(m.amount for m in sold) - committed
     wallet -= sum(m.amount for m in placed)

@@ -122,3 +122,38 @@ def overbid_by_winner(
     return {
         name: (len(values), round(median(values), 4)) for name, values in shares.items()
     }
+
+
+# How long after a bid its auction may close and still be its own: a bid placed
+# at 07:15 settles at the next 07:00.
+_SETTLE_WINDOW_S = 3 * 86_400
+
+
+def bid_outcome(bid: dict, rows: list[Auction]) -> dict | None:
+    """What became of one logged bid (`player_id`, ISO `created_at`): the first
+    auction for that player closed after the bid and within three days, or
+    `None` when there is none — the bid is then left unsettled, never lost."""
+    try:
+        placed = datetime.fromisoformat(bid["created_at"]).timestamp()
+    except (KeyError, TypeError, ValueError):
+        return None
+    matches = sorted(
+        (
+            r
+            for r in rows
+            if r.player_id == bid.get("player_id")
+            and placed < r.closed <= placed + _SETTLE_WINDOW_S
+        ),
+        key=lambda r: r.closed,
+    )
+    if not matches:
+        return None
+    auction = matches[0]
+    return {
+        "won": auction.won_by_me,
+        "winning_bid": auction.winning_bid,
+        "winner": auction.winner_name,
+        "winner_id": auction.winner_id,
+        "runner_up": auction.runner_up,
+        "closed": auction.closed,
+    }

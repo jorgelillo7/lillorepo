@@ -11,6 +11,7 @@ Pure functions only; `projection_ledger_store.py` owns the one collection
 this needs, so a Firestore failure can never reach here.
 """
 
+import json
 from datetime import datetime, timedelta
 
 from core.sdk.jp import get_predict_rate
@@ -192,6 +193,32 @@ def outcome_totals(document: dict) -> tuple[int, int] | None:
         for xi in elevens
     )
     return blended, jp_only
+
+
+def extract_league_lineups(round_league_data: dict) -> list[dict]:
+    """Every manager's fielded lineup for a round, from `get_round_league()`'s
+    payload: formation, eleven and bench ids in Biwenger's order (empty slots
+    dropped), captain, round points, standing position, and `saved_at` when the
+    payload dates it. `lineup` keeps the raw block as JSON, so a field not
+    modelled here is not lost."""
+    standings = (round_league_data.get("league") or {}).get("standings") or []
+    out = []
+    for entry in standings:
+        lineup = entry.get("lineup") or {}
+        out.append(
+            {
+                "id": entry.get("id"),
+                "name": entry.get("name"),
+                "position": entry.get("position"),
+                "formation": lineup.get("type"),
+                "player_ids": [pid for pid in (lineup.get("players") or []) if pid],
+                "captain_id": (lineup.get("captain") or {}).get("id"),
+                "points": lineup.get("points"),
+                "saved_at": lineup.get("date"),
+                "lineup": json.dumps(lineup, sort_keys=True),
+            }
+        )
+    return out
 
 
 def extract_league_points(round_league_data: dict) -> list[dict]:

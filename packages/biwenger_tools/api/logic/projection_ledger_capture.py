@@ -136,7 +136,7 @@ _PLAYER_READ_DELAY = 1.0
 
 
 def _outcome_for(
-    ctx, round_id: int, squad_ids=(), matchday=None
+    ctx, round_id: int, squad_ids=(), matchday=None, season: str | None = None
 ) -> tuple[dict | None, list]:
     """One finished round's real points — for the eleven fielded and for
     every other player in `squad_ids`, so the record shows what the bench
@@ -149,6 +149,8 @@ def _outcome_for(
     """
     matchday = matchday or [round_id]
     round_league = ctx.biwenger.get_round_league(round_id)
+    if season is not None:
+        _store_league_lineups(season, round_id, round_league)
     applied = projection_ledger.extract_applied_lineup(
         round_league, ctx.biwenger.user_id
     )
@@ -179,6 +181,17 @@ def _outcome_for(
             applied["player_ids"], applied["captain_id"], points
         ),
     }, []
+
+
+def _store_league_lineups(season: str, round_id: int, round_league: dict) -> None:
+    """Every manager's lineup from the payload just read. Never raises: it is
+    the extra, the outcome is the record."""
+    try:
+        projection_ledger_store.write_league_lineups(
+            season, round_id, projection_ledger.extract_league_lineups(round_league)
+        )
+    except Exception:
+        logger.exception("League lineups not stored; the outcome goes on.")
 
 
 def collect(ctx) -> dict:
@@ -219,7 +232,9 @@ def collect(ctx) -> dict:
             return {"covered": round_id, "by": covering}
 
         squad_ids = [p["bw_id"] for p in snapshot.get("players") or []]
-        outcome, missing = _outcome_for(ctx, round_id, squad_ids, matchday=matchday)
+        outcome, missing = _outcome_for(
+            ctx, round_id, squad_ids, matchday=matchday, season=season
+        )
         if outcome is None:
             now = datetime.now(MADRID_TZ)
             if missing and projection_ledger.refusal_is_final(snapshot, now):
