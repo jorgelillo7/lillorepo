@@ -1,0 +1,5 @@
+model: gemini-3-pro-image
+aspect: 1:1
+transparent: True (green)
+
+A big, chubby clear-blue plastic mineral-water bottle filling the frame with a white cap and a plain white label showing one big blue water drop, slightly tilted, with a small splash of water and two round droplets jumping off its side. A single glossy 3D-cartoon object for a mobile app icon, in the polished style of top casual mobile games: chunky rounded proportions, bold saturated flat colours with soft shading, a crisp glossy highlight on the upper left, a thick dark outline around the whole silhouette, front three-quarter view, centred, filling most of the frame with a small margin. Only the object, floating alone: no background scene, no app-icon tile, no rounded square, no card, no frame, no letterbox bars, no circle behind it, no cast shadow, no glow, no text, no letters, no numbers, no logos, no brands, no people.
