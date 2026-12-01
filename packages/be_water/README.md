@@ -94,8 +94,10 @@ composition.
 - **Installable app** — `base.html` links `/manifest.webmanifest` and registers
   `/sw.js` (`static/sw.js`), whose only job is `static/offline.html` when there
   is no network; it caches nothing else. Android: Chrome → "Instalar app";
-  iPhone: Safari → Compartir → "Añadir a pantalla de inicio". The bottle icons
-  in `static/` come from `python3 scripts/generate_web_icons.py be-water-web`.
+  iPhone: Safari → Compartir → "Añadir a pantalla de inicio". The icons in
+  `static/` (a glossy water bottle on blue, also the tab's favicon) come from
+  `python3 scripts/generate_web_icons.py be-water-web`, which cuts them from the
+  Gemini master in `scripts/web_icons/`.
 
 ## Data trust model
 
