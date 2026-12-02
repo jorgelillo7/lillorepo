@@ -33,6 +33,7 @@ from packages.biwenger_tools.api.logic import (
     public_cache,
     public_members_store,
     round_context,
+    round_fixtures,
     tick_checks,
     top_players,
     trader,
@@ -865,6 +866,18 @@ def _diff_against_saved_lineup(biwenger, result: dict, my_team: list) -> dict:
     return lineup_logic.diff_against_current(result, my_team, current)
 
 
+def _lineup_header(biwenger, result: dict, ctx) -> str:
+    """Where the season is, plus the warning for a round that is not an
+    ordinary one."""
+    lines = [
+        round_context.format_line(_round_context(biwenger)),
+        round_fixtures.note(
+            [row for row, _ in result["starters"]], getattr(ctx, "rounds", None)
+        ),
+    ]
+    return "\n".join(line for line in lines if line)
+
+
 def run_kickoff_lineup(now: datetime | None = None) -> dict:
     """Set the lineup if the round's first kick-off is half an hour away.
 
@@ -919,6 +932,13 @@ def run_auto_pick_lineup(dry_run: bool = False, ctx=None) -> dict:
         my_squad, biwenger_players, jp_index, oraculo_index, oraculo_scale=oraculo_scale
     )
 
+    round_fixtures.annotate(
+        my_team,
+        getattr(ctx, "rounds", None),
+        getattr(ctx, "oraculo_target_index", None),
+        oraculo_scale,
+    )
+
     by_status = _squad_breakdown(my_team)
     logger.info(
         "Squad ready for auto-pick.",
@@ -945,7 +965,7 @@ def run_auto_pick_lineup(dry_run: bool = False, ctx=None) -> dict:
     if dry_run:
         diff = _diff_against_saved_lineup(biwenger, result, my_team)
         preview = format_preview_message(result, diff, my_team)
-        header = round_context.format_line(_round_context(biwenger))
+        header = _lineup_header(biwenger, result, ctx)
         if header:
             preview = f"{header}\n\n{preview}"
         send_telegram_message_or_raise(bot_token=token, chat_id=chat_id, text=preview)
@@ -1008,7 +1028,7 @@ def run_auto_pick_lineup(dry_run: bool = False, ctx=None) -> dict:
         return {"sent": 1, "applied": False, "reason": "biwenger_put_failed"}
 
     applied = format_lineup_message(result)
-    header = round_context.format_line(_round_context(biwenger))
+    header = _lineup_header(biwenger, result, ctx)
     if header:
         applied = f"{header}\n\n{applied}"
     send_telegram_message_or_raise(bot_token=token, chat_id=chat_id, text=applied)

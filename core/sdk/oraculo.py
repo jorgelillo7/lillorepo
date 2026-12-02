@@ -40,6 +40,9 @@ SISTEMA_BIWENGER = "biwenger-sofascore"
 
 _API_HOST = "https://server.analiticafantasy.com"
 PREDICTIONS_URL = "https://www.analiticafantasy.com/biwenger/predicciones"
+_ROUND_PREDICTIONS_URL = (
+    PREDICTIONS_URL + "/la-liga/temporada-{season}/jornada-{number}"
+)
 CALENDAR_URL = "https://www.analiticafantasy.com/la-liga/calendario-predictor"
 
 # Identifies itself on purpose. The site keeps the ability to see, rate-limit
@@ -204,6 +207,65 @@ def fetch_predictions() -> list[dict]:
         return list(rows.values())
 
     return _cached("predictions", produce)
+
+
+def round_predictions_url(season: int, number: int) -> str:
+    return _ROUND_PREDICTIONS_URL.format(season=int(season), number=int(number))
+
+
+def round_name(number: int) -> str:
+    """The name the routes know matchday `number` by."""
+    return f"Regular Season - {int(number)}"
+
+
+def fetch_round_predictions(season: Optional[int], number: Optional[int]) -> list[dict]:
+    """The player rows of one matchday's predictions page, one per player.
+
+    The round-less page carries each player's next fixture, whichever
+    matchday it belongs to; this one carries a single matchday, for the
+    players who had it as their next game when the site last rebuilt it
+    (`with_missing_from` completes it). Points are Diario AS, as on the
+    round-less page.
+    """
+    if not season or not number:
+        raise OraculoError("Round predictions need the season and the matchday")
+
+    def produce() -> list[dict]:
+        html = _get(round_predictions_url(season, number)).text
+        rows = {
+            row["playerId"]: row
+            for row in _objects(_flight_payload(html), "playerId")
+            if row.get("playerId") is not None
+        }
+        if not rows:
+            raise OraculoError(f"Predictions page for matchday {number} had no rows")
+        logger.info(
+            "Oráculo round predictions read.",
+            extra={"matchday": number, "rows": len(rows)},
+        )
+        return list(rows.values())
+
+    return _cached(f"round_predictions:{season}:{number}", produce)
+
+
+def with_missing_from(
+    page_rows: list[dict], next_fixture_rows: Iterable[dict]
+) -> list[dict]:
+    """`page_rows` (one matchday's page) plus the row of `next_fixture_rows`
+    (the round-less page) for every player the matchday's page lacks.
+
+    The matchday's page is rebuilt less often than the round-less one, so a
+    club that had not finished its previous game at the last rebuild is
+    missing from it. An added row keeps its own fixture: when that is a game
+    of another matchday, `with_points_from` gives it no points for this one,
+    which is right, because until the site projects this matchday for him the
+    all-player route holds a placeholder (chance 50, deflated points).
+    """
+    listed = {row.get("playerId") for row in page_rows}
+    added = [
+        row for row in next_fixture_rows or [] if row.get("playerId") not in listed
+    ]
+    return list(page_rows) + added
 
 
 def fantasy_points_url() -> str:

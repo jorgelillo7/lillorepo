@@ -16,6 +16,7 @@ from packages.biwenger_tools.api.logic import (
     league_compare,
     projection_ledger,
     projection_ledger_store,
+    round_fixtures,
 )
 from packages.biwenger_tools.api.logic.real_points import (
     missing_reports,
@@ -95,6 +96,13 @@ def capture(ctx) -> dict:
             ctx.jp_index,
             ctx.oraculo_index,
             oraculo_scale=ctx.oraculo_scale,
+        )
+        # The same valuation the pick itself uses for this round.
+        round_fixtures.annotate(
+            rows,
+            getattr(ctx, "rounds", None),
+            getattr(ctx, "oraculo_target_index", None),
+            ctx.oraculo_scale,
         )
         round_name = _round_name_for(round_data, round_id)
         snapshot = projection_ledger.build_snapshot(

@@ -324,3 +324,46 @@ def test_a_pick_for_another_fixture_does_not_lend_its_points():
     picks = {"porteros": [{"playerId": 1, "fixtureId": 8, "predictedPoints": 7.0}]}
 
     assert oraculo.in_sofascore(page, picks)[0]["predictedPoints"] is None
+
+
+# --- one matchday's page ---------------------------------------------------
+
+
+def test_a_matchdays_page_is_asked_by_season_and_number_and_cached(predictions_html):
+    url = oraculo.round_predictions_url(2026, 23)
+    assert url.endswith("/biwenger/predicciones/la-liga/temporada-2026/jornada-23")
+    with requests_mock.Mocker() as m:
+        m.get(url, text=predictions_html)
+        first = oraculo.fetch_round_predictions(2026, 23)
+        second = oraculo.fetch_round_predictions(2026, 23)
+
+    assert {r["playerId"] for r in first} == {10, 11, 12}
+    assert first == second
+    assert m.call_count == 1
+    assert oraculo.round_name(23) == "Regular Season - 23"
+
+
+def test_a_matchdays_page_without_a_matchday_is_an_error_and_no_request():
+    with requests_mock.Mocker() as m:
+        with pytest.raises(oraculo.OraculoError):
+            oraculo.fetch_round_predictions(2026, None)
+    assert m.call_count == 0
+
+
+def test_a_matchdays_page_is_completed_with_the_players_it_lacks():
+    """The matchday's page lags: a player missing from it is taken from the
+    round-less page, with his own fixture. The page's row wins for a player
+    on both."""
+    page = [{"playerId": 1, "fixtureId": 70, "chance": 80}]
+    next_fixture = [
+        {"playerId": 1, "fixtureId": 70, "chance": 10},
+        {"playerId": 2, "fixtureId": 70, "chance": 60},
+        {"playerId": 3, "fixtureId": 99, "chance": 90},
+    ]
+
+    rows = oraculo.with_missing_from(page, next_fixture)
+
+    assert rows == [page[0], next_fixture[1], next_fixture[2]]
+    # A game of another matchday lends the row no points for this one.
+    scored = [{"playerId": 3, "fixtureId": 70, "predictedPoints": 0.7}]
+    assert oraculo.with_points_from(rows, scored)[2]["predictedPoints"] is None

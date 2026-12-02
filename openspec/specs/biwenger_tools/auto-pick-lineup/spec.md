@@ -70,6 +70,71 @@ morning lineup is a floor"); it is what stands if this tick fails.
   `test_lineups_kickoff_calls_run_kickoff_lineup`,
   `test_fetch_round_needs_no_login`
 
+### Requirement: The eleven is valued for the round it lands on
+
+A lineup is registered for one Biwenger round at that round's first kick-off
+and scores that round's games only, whenever they are played. A matchday
+brought forward for a few clubs is such a round: in 2026/27 "Jornada 23" had
+two games on 2 December and eight in February, and the eleven frozen at the
+first of them scores all ten; "Jornada 6" was frozen on 3 September and paid
+on 22 October. The weekend's round after it is another round, with its own
+eleven and its own kick-off tick.
+
+The round's games SHALL come from Biwenger's round read by id
+(`round_fixtures.read_open`): the round-less read's `next.games` lists only
+the games about to be played. Before the search, `round_fixtures.annotate`
+SHALL value each squad row for his club's game in that round:
+
+- a club with no game in the round scores 0 in the search, so he is fielded
+  only when nobody else can fill the slot;
+- when Jornada Perfecta's next match for him (`nextMatch.rivalTeamIdRemote`)
+  is another game and Oráculo has the round's game, he takes Oráculo's number
+  converted to Jornada Perfecta's scale, and Jornada Perfecta's guess at the
+  eleven, which is for the other game, is not applied;
+- when it is another game and nobody has the round's game, he keeps his number
+  as the best guide left.
+
+When some of the round's games are played in another week, or a starter has
+no game in it, the lineup message SHALL say so in one line: how many of the
+eleven play their game later, how many are valued on another game's numbers,
+how many have no game. A round in play, when Jornada Perfecta still answers
+for the game a club has yet to play, adds nothing. The projection ledger captures the same valuation. An unreadable
+calendar leaves the rows as they are. Every other table (market, offers,
+trader, clauses) keeps valuing a player on his next game.
+
+#### Scenario: a matchday brought forward
+- **WHEN** two games of a later matchday are played midweek **THEN** the tick
+  is due half an hour before the first of them, for that round
+- **WHEN** the target round is read **THEN** every club of the matchday has its
+  game, also the ones played months later, and Jornada Perfecta is placed on
+  the round its fixtures belong to
+- **WHEN** a club has no game in the round **THEN** its players score 0 in the
+  search
+- **WHEN** Jornada Perfecta's number is for another game **THEN** Oráculo's
+  number for the round's game replaces it, or it is kept and marked when there
+  is none; a number for the round's own game is left alone
+- **WHEN** the round is split **THEN** the message says how many of the eleven
+  play later and how many are valued on another game; an ordinary round, or
+  one targeted while the previous is in play, adds nothing; a starter with no
+  game is named
+- **WHEN** the calendar cannot be read **THEN** the pick goes ahead on each
+  player's next game
+- *Verifies:* `test_an_advanced_game_is_the_deadline_of_its_own_round`,
+  `test_the_matchday_number_is_read_from_the_round_name`,
+  `test_every_club_of_the_round_has_its_game_from_the_round_read_by_id`,
+  `test_the_target_round_is_read_whole_and_jp_is_placed_on_the_round_after`,
+  `test_an_ordinary_round_is_both_the_target_and_jps`,
+  `test_an_unreadable_calendar_is_no_rounds_not_an_error`,
+  `test_a_club_with_no_game_in_the_round_scores_nothing_in_the_search`,
+  `test_jps_number_for_another_game_gives_way_to_oraculos_for_the_rounds_game`,
+  `test_a_number_for_another_game_is_kept_and_marked_when_nobody_has_the_rounds`,
+  `test_a_number_for_the_rounds_own_game_is_left_alone`,
+  `test_rows_are_untouched_without_the_calendar`,
+  `test_the_message_warns_of_a_split_round_and_is_silent_on_an_ordinary_one`,
+  `test_a_round_in_play_does_not_read_as_a_split_one`,
+  `test_a_starter_with_no_game_in_the_round_is_named_in_the_message`,
+  `test_the_pick_values_the_squad_for_the_round_it_lands_on_and_says_so`
+
 ---
 
 ### Requirement: The search has a ceiling, and abandoning it is not "no lineup"

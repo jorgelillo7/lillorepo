@@ -144,6 +144,54 @@ player of a club whose next game was an advanced or postponed fixture.
   `test_rows_are_filtered_to_one_matchday`,
   `test_lists_a_player_belongs_to_are_resolvable`
 
+### Requirement: A matchday is read from its own page
+
+`fetch_round_predictions(season, number)` SHALL return the player rows of
+`/biwenger/predicciones/la-liga/temporada-{season}/jornada-{number}`, one per
+`playerId`, cached an hour; without a season or a number it SHALL raise and
+send nothing. `with_missing_from` SHALL complete those rows with the round-less
+page's row for every player the matchday's page lacks; such a row keeps its
+own fixture, so it takes points only when that fixture is one of the
+matchday's.
+
+The matchday's page is rebuilt less often than the round-less one: on 2
+December 2026 the Jornada 15 page dated from 30 November and lacked two clubs
+that played that evening. It also lacks every club with an earlier game still
+to play, and for those the all-player route holds a placeholder (chance 50 for
+all 114 players of the four clubs, Mbappé on 3.19 against 13.6 for the game
+he was about to play), so they SHALL keep their row and `chance` and take no
+points until the site projects that matchday for them.
+
+The context SHALL read Oráculo by Biwenger's rounds
+(`round_fixtures.read_open`): `oraculo_index` over the matchday Jornada
+Perfecta's fixtures belong to, so the blend compares the same game, and
+`oraculo_target_index` over the round the lineup lands on when that is
+another matchday. Points come from the all-player route for that matchday, for
+the same player and fixture. When the calendar or the matchday's page cannot
+be read, the index is over each player's next fixture from the round-less
+page, as before.
+
+#### Scenario: Oráculo by matchday
+- **WHEN** a matchday's page is asked for **THEN** the request names the season
+  and the number, and a second call within the TTL is served from the cache
+- **WHEN** the number is missing **THEN** it is an error and no request is sent
+- **WHEN** the page lacks a player **THEN** his round-less row completes it,
+  and takes no points when its fixture is in another matchday
+- **WHEN** a matchday is brought forward while Jornada Perfecta projects the
+  weekend **THEN** the blend's index is the weekend's and the lineup's index
+  the advanced matchday's
+- **WHEN** a club's next fixture is the advanced game **THEN** its players take
+  no placeholder for the weekend
+- **WHEN** the matchday's page fails, or the calendar cannot be read **THEN**
+  the index is each player's next fixture
+- *Verifies:* `test_a_matchdays_page_is_asked_by_season_and_number_and_cached`,
+  `test_a_matchdays_page_without_a_matchday_is_an_error_and_no_request`,
+  `test_a_matchdays_page_is_completed_with_the_players_it_lacks`,
+  `test_oraculo_is_read_for_the_round_jp_projects_and_for_the_target_round`,
+  `test_a_player_not_yet_projected_for_a_matchday_takes_no_placeholder`,
+  `test_an_unreadable_matchday_page_falls_back_to_each_players_next_fixture`,
+  `test_without_the_calendar_oraculo_is_read_as_each_players_next_fixture`
+
 ### Requirement: Polite by construction
 
 Every request SHALL identify itself with a `lillorepo` user agent and never

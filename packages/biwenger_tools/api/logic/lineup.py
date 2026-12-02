@@ -299,20 +299,30 @@ def _sf(row: dict) -> int:
     - the projection for a "no convocado" whose rate clears
       `LINEUP_SUB_STARTS_ABOVE`, then `_UNCALLED_SF` (1) below it — or when
       `_apply_promotion_cap` capped him to keep his line's bet singular,
-    - `_DOUBTFUL_SF` (0) for injured, sanctioned, no fixture, or no JP data.
+    - `_DOUBTFUL_SF` (0) for injured, sanctioned, no fixture, or no JP data,
+      and for a club with no game in the round the lineup lands on
+      (`no_round_game`, set by `round_fixtures.annotate`).
+
+    A row valued by Oráculo for the round's game (`round_source`
+    `"oraculo"`) skips Jornada Perfecta's guess at the eleven, which is for
+    another game.
 
     Below the threshold the fallbacks never displace someone who is actually
     going to play. Above it that is exactly what they do, and the point: a
     projection of 659 outranks a certain starter on 228, because JP is
     predicting the XI rather than reporting it.
     """
+    if row.get("no_round_game"):
+        return _DOUBTFUL_SF
     jp = row.get("jp_player") or {}
     if jp.get("status") in CANNOT_PLAY:
         return _DOUBTFUL_SF
+    rate = shown_score(row) or 0
+    if row.get("round_source") == "oraculo":
+        return rate or _DOUBTFUL_SF
     next_match = jp.get("nextMatch") or {}
     if next_match.get("status") == "break":
         return _DOUBTFUL_SF
-    rate = shown_score(row) or 0
     if next_match.get("playerInLineup") is False:
         if row.get("_promotion_capped"):
             return _UNCALLED_SF

@@ -259,6 +259,33 @@ paths:
             text/html:
               schema: {$ref: "#/components/schemas/PredictedPlayer"}
 
+  /biwenger/predicciones/la-liga/temporada-{season}/jornada-{number}:
+    servers:
+      - url: https://www.analiticafantasy.com
+    get:
+      tags: [pages]
+      summary: "Page: one matchday's predicted points, Diario AS scale"
+      description: |
+        The same rows as `/biwenger/predicciones`, for one matchday: only the
+        players who had it as their next fixture when the page was last
+        rebuilt. On 2026-12-02 `jornada-23` (two games brought forward) had
+        105 rows and `jornada-15` 354, rebuilt on 30 November: six clubs
+        missing, two because their previous game was that evening and four
+        because their next game was the advanced one. The payload names the
+        round (`"round": "Regular Season - 15"`, `updatedAt`) and lists
+        `availableRounds`.
+      x-verified-at: "2026-12-02"
+      x-used-by: "core/sdk/oraculo.py: fetch_round_predictions — identity, chance and fixture for the matchday Jornada Perfecta projects and for the round the lineup lands on; completed by with_missing_from, points from fetch_fantasy_points"
+      parameters:
+        - {name: season, in: path, required: true, schema: {type: integer}}
+        - {name: number, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200":
+          description: HTML; rows are objects opening with `playerId`.
+          content:
+            text/html:
+              schema: {$ref: "#/components/schemas/PredictedPlayer"}
+
   /la-liga/calendario-predictor:
     servers:
       - url: https://www.analiticafantasy.com

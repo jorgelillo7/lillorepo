@@ -275,3 +275,125 @@ def test_a_league_under_the_coverage_floor_keeps_the_index_and_drops_the_scale()
     assert ctx.oraculo_ok is True
     assert ctx.oraculo_scale is None
     assert ctx.oraculo_index["lists_by_slug"]["punta-2"] == ["delanteros"]
+
+
+# --- Oráculo by Biwenger round -----------------------------------------------
+
+
+def _round(round_id, name, games, next_id=None):
+    return {
+        "id": round_id,
+        "name": name,
+        "games": [
+            {"id": gid, "home": {"id": home}, "away": {"id": away}, "date": date}
+            for gid, home, away, date in games
+        ],
+        "next": {"id": next_id} if next_id else {},
+    }
+
+
+_FAR = 4102444800  # a kick-off that is always still to come
+_ADVANCED = _round(23, "Jornada 23", [(1, 1, 2, _FAR)], next_id=15)
+_WEEKEND = _round(15, "Jornada 15", [(2, 1, 3, _FAR + 86400)])
+_ROUND_LESS = {"id": 14, "games": [], "next": _ADVANCED}
+_JP_ON_WEEKEND = [
+    {"name": "Local", "teamRemote": 1, "nextMatch": {"rivalTeamIdRemote": 3}},
+    {"name": "Visita", "teamRemote": 3, "nextMatch": {"rivalTeamIdRemote": 1}},
+]
+_PAGES = {
+    # The weekend's page has not caught up with club 1, which plays tonight.
+    15: [{"playerId": 7, "playerName": "Visita", "slug": "v-7", "fixtureId": 150}],
+    23: [{"playerId": 8, "playerName": "Local", "slug": "l-8", "fixtureId": 230}],
+}
+_POINTS = {
+    "Regular Season - 15": [
+        {"playerId": 7, "fixtureId": 150, "predictedPoints": 5.0},
+        {"playerId": 8, "fixtureId": 150, "predictedPoints": 0.7},
+    ],
+    "Regular Season - 23": [{"playerId": 8, "fixtureId": 230, "predictedPoints": 9.0}],
+}
+
+
+def _context_by_round(page_for=None):
+    def get_round(round_id=None):
+        return {None: _ROUND_LESS, 23: _ADVANCED, 15: _WEEKEND}[round_id]
+
+    with ExitStack() as stack:
+        _base_patches(stack)
+        stack.enter_context(patch.object(orchestration.config, "ORACULO_POINTS", "all"))
+        stack.enter_context(
+            patch(_patch("fetch_all_players"), return_value=_JP_ON_WEEKEND)
+        )
+        biwenger = orchestration.build_biwenger_session()
+        biwenger.get_round.side_effect = get_round
+        stack.enter_context(
+            patch(
+                _patch("fetch_picks"),
+                return_value={
+                    **PICKS_RESULT,
+                    "season": 2026,
+                    "round": "Regular Season - 15",
+                },
+            )
+        )
+        stack.enter_context(
+            patch(
+                _patch("fetch_round_predictions"),
+                page_for or (lambda season, matchday: _PAGES[matchday]),
+            )
+        )
+        # The round-less page: each player's next fixture.
+        roundless = stack.enter_context(
+            patch(_patch("fetch_predictions"), return_value=_PAGES[23] + _PAGES[15])
+        )
+        stack.enter_context(
+            patch(
+                _patch("fetch_fantasy_points"),
+                lambda round_name, season: _POINTS[round_name],
+            )
+        )
+        return orchestration.build_context(), roundless
+
+
+def _points(index, name):
+    match = find_player_match(name, index)
+    return match["_oraculo"]["predictedPoints"] if match else "absent"
+
+
+def test_oraculo_is_read_for_the_round_jp_projects_and_for_the_target_round():
+    """Jornada 23 is brought forward for club 1 while Jornada Perfecta is on
+    Jornada 15: the blend reads Jornada 15, the lineup's index Jornada 23."""
+    ctx, _ = _context_by_round()
+
+    assert (ctx.rounds.target["id"], ctx.rounds.jp["id"]) == (23, 15)
+    assert _points(ctx.oraculo_index, "Visita") == 5.0
+    assert _points(ctx.oraculo_target_index, "Local") == 9.0
+
+
+def test_a_player_not_yet_projected_for_a_matchday_takes_no_placeholder():
+    """Club 1's next fixture is tonight's, so the site has not projected the
+    weekend for it: his row stays, and the all-player route's 0.7 for the
+    weekend, a placeholder, does not reach it."""
+    ctx, _ = _context_by_round()
+
+    assert _points(ctx.oraculo_index, "Local") is None
+    assert find_player_match("Local", ctx.oraculo_index)["_oraculo"]["fixtureId"] == 230
+
+
+def test_an_unreadable_matchday_page_falls_back_to_each_players_next_fixture():
+    def broken(season, matchday):
+        raise OraculoError("boom")
+
+    ctx, roundless = _context_by_round(page_for=broken)
+
+    assert ctx.oraculo_ok is True
+    assert roundless.called
+    assert _points(ctx.oraculo_index, "Visita") == 5.0
+    assert ctx.oraculo_target_index is None
+
+
+def test_without_the_calendar_oraculo_is_read_as_each_players_next_fixture():
+    ctx = _context_reading_everyone(lambda round_name, season: EVERYONE)
+
+    assert ctx.rounds is None
+    assert ctx.oraculo_target_index is None
