@@ -2,6 +2,14 @@
 
 Every drop of progress, documented. 💧
 
+### **v1.14 - Read Like the Label (2 December 2026)**
+
+* **🎨 A new look, all of it**: the site now reads like the analysis panel on a bottle: a deep-blue bar, tall narrow figures, and the same frame as the league web.
+* **📏 The mineralization scale**: every water shows where its dry residue falls among the four classes, from muy débil to muy fuerte, in the class's own colour.
+* **📱 A tab bar on the phone**: Catálogo, De viaje, Comunidad, Mi perfil and Añadir sit at the bottom of the screen, one tap away.
+* **🔑 Entrar lives on your profile**: the bar keeps one "Entrar" button, and the nickname form and Google's button are on the profile, where they fit any phone.
+* **🧭 Clearer pages**: the composition reads as one list with the source of each value, the community as one ranking, and a mistyped address gets a page of its own that leads back to the catalogue.
+
 ### **v1.13 - Sign in With Google, and Waters From Abroad (26 November 2026)**
 
 * **🔑 Google Sign-In is live**: the G button signs you in, and with it the admin, the studio photo and the ficha editor are back.

@@ -227,8 +227,8 @@ def community_page():
         aesan=aesan.coverage(catalog_names),
         pending=aesan.pending_waters(catalog_names),
         achievements=[
-            {"emoji": emoji, "name": name, "description": description}
-            for emoji, name, description, _ in community.ACHIEVEMENTS
+            {"icon": icon, "name": name, "description": description}
+            for icon, name, description, _ in community.ACHIEVEMENTS
         ],
         meta_description=(
             "La comunidad de Be Water: quién añade y verifica las aguas del catálogo."
@@ -369,8 +369,8 @@ def manifest():
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
-        "background_color": "#f8fafc",
-        "theme_color": "#0ea5e9",
+        "background_color": "#0b3a66",
+        "theme_color": "#0b3a66",
         "icons": [
             _icon("icon-192.png", "192x192"),
             _icon("icon-512.png", "512x512"),

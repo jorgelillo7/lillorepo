@@ -1,5 +1,6 @@
 """Domain model for be_water: a bottled water and its mineral vector."""
 
+import math
 from dataclasses import dataclass, field, replace
 from typing import Optional
 
@@ -94,6 +95,34 @@ def mineralization_label(tds: Optional[float]) -> str:
     if tds < 1500:
         return "fuerte"
     return "muy fuerte"
+
+
+_TONES = {"desconocida": 0, "muy débil": 1, "débil": 2, "fuerte": 3, "muy fuerte": 4}
+# The scale's four segments, one per class, as dry-residue bounds in mg/L. The
+# outer bounds only place a mark inside the end segments.
+_SEGMENTS = ((5, 50), (50, 500), (500, 1500), (1500, 4000))
+
+
+def mineralization_tone(label: str) -> int:
+    """The class's colour index on the page: 0 unknown, 1 muy débil … 4 muy fuerte."""
+    return _TONES.get(label, 0)
+
+
+def scale_position(tds: Optional[float]) -> Optional[float]:
+    """Where `tds` sits on the mineralization scale, 0–100, or None without one.
+
+    Four equal segments, one per class, so the mark always lands in its own
+    class; inside a segment the position is logarithmic, as the classes are.
+    """
+    if tds is None:
+        return None
+    index = mineralization_tone(mineralization_label(tds)) - 1
+    low, high = _SEGMENTS[index]
+    clamped = min(max(tds, low), high)
+    within = (math.log10(clamped) - math.log10(low)) / (
+        math.log10(high) - math.log10(low)
+    )
+    return round((index + within) * 25, 1)
 
 
 def analysis_is_older(incoming: Optional[str], existing: Optional[str]) -> bool:

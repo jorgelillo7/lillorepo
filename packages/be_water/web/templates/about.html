@@ -1,83 +1,92 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
 {% block title %}Acerca de · Be Water{% endblock %}
 
 {% block content %}
-<article class="max-w-2xl mx-auto space-y-6">
-    <header class="text-center">
-        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">💧 Acerca de Be Water</h1>
+<article class="prose-col">
+    <header class="page-head">
+        <h1 class="page-title">Acerca de Be Water</h1>
     </header>
 
-    <section class="bg-white rounded-3xl ring-1 ring-slate-200 p-6 sm:p-8">
-        <h2 class="font-bold text-lg text-slate-900 mb-3">La historia</h2>
-        <p class="text-sm text-slate-600 leading-relaxed">
+    <section class="section" aria-labelledby="historia">
+        <h2 id="historia" class="section-title mb-2">La historia</h2>
+        <p>
             Todo empezó con un problema muy tonto y muy real: estás fuera de casa,
             en la estantería no están tus aguas de siempre, y acabas eligiendo al
-            tuntún — a veces bien, a veces… Bezoya. Be Water es un catálogo abierto
-            de aguas minerales españolas que conoce tu gusto (tus favoritas dibujan
-            tu perfil mineral) y te dice qué pedir estés donde estés.
+            tuntún. Be Water es un catálogo abierto de aguas minerales españolas
+            que conoce tu gusto (tus favoritas dibujan tu perfil mineral) y te dice
+            qué pedir estés donde estés.
         </p>
-        <p class="text-sm text-slate-600 leading-relaxed mt-3">
+        <p>
             Es un proyecto personal y colaborativo, sin ánimo comercial, construido
             sobre software libre y con la manía de costar cero euros al mes.
         </p>
     </section>
 
-    <section class="bg-white rounded-3xl ring-1 ring-slate-200 p-6 sm:p-8">
-        <h2 id="fuentes" class="font-bold text-lg text-slate-900 mb-3 scroll-mt-24">De dónde salen los datos</h2>
-        <p class="text-sm text-slate-500 mb-3">
+    <section class="section" aria-labelledby="fuentes">
+        <h2 id="fuentes" class="section-title mb-2">De dónde salen los datos</h2>
+        <p>
             Cada número de cada ficha lleva escrito de dónde sale. Estas son las
             tres procedencias, de la más fiable a la menos. Un agua que nadie ha
             fotografiado todavía no muestra composición: aquí solo hay números que
             salen de una etiqueta o de quien los aportó.
         </p>
-        <ul class="text-sm text-slate-600 leading-relaxed space-y-3">
-            <li id="fuente-etiqueta" class="scroll-mt-24">
-                <span class="text-teal-500 font-bold">✓ Fotos de etiquetas reales</span> —
-                la fuente primaria. Cuando un valor lleva el check
-                <span class="text-teal-500">✓</span>, alguien fotografió la botella y
-                la composición se leyó de la etiqueta (con ayuda de IA y revisión
-                humana). La foto original de cada etiqueta se conserva como prueba
-                y puede verse desde la ficha del agua.
+        <ul class="card rows mt-4">
+            <li id="fuente-etiqueta" class="row items-start scroll-mt-24">
+                <span class="src--label mt-0.5">{{ icon('check') }}</span>
+                <div class="row__main">
+                    <p class="row__title">Fotos de etiquetas reales</p>
+                    <p class="text-ink-2 mt-1">La fuente primaria. Cuando un valor lleva
+                    <span class="src--label font-semibold">✓ etiqueta</span>, alguien fotografió la botella y
+                    la composición se leyó de la etiqueta (con ayuda de IA y revisión
+                    humana). La foto original de cada etiqueta se conserva como prueba
+                    y puede verse desde la ficha del agua.</p>
+                </div>
             </li>
-            <li id="fuente-a-mano" class="scroll-mt-24">
-                <span class="font-semibold text-amber-600">A mano</span> —
-                alguien tecleó ese valor al dar de alta el agua y no viene de una
-                etiqueta fotografiada. No se puede contrastar con nada: si ves un
-                número así y tienes la botella delante, fotografía la etiqueta y el
-                ✓ lo sustituye.
+            <li id="fuente-a-mano" class="row items-start scroll-mt-24">
+                <span class="src--manual mt-0.5">{{ icon('edit') }}</span>
+                <div class="row__main">
+                    <p class="row__title">A mano</p>
+                    <p class="text-ink-2 mt-1">Alguien tecleó ese valor al dar de alta el agua y no viene de una
+                    etiqueta fotografiada. No se puede contrastar con nada: si ves un
+                    número así y tienes la botella delante, fotografía la etiqueta y el
+                    ✓ lo sustituye.</p>
+                </div>
             </li>
-            <li id="fuente-aesan" class="scroll-mt-24">
-                <span class="font-semibold text-slate-700">Lista oficial AESAN</span> —
-                España reconoce oficialmente <strong>{{ aesan.total }}</strong> aguas
-                minerales naturales distintas — el registro tiene {{ aesan.entries }}
-                entradas, porque una marca con varios manantiales figura una vez por
-                cada uno. El catálogo ({{ catalog_size }} fichas) cubre ya
-                <strong>{{ aesan.covered }}</strong> de ellas. Las procedencias
-                (manantial, municipio, provincia) se contrastan — y se autorellenan
-                al dar de alta — con la
-                <a href="https://food.ec.europa.eu/food-safety/labelling-and-nutrition/natural-mineral-waters-and-spring-water_en"
-                   target="_blank" rel="noopener" class="text-sky-600 underline hover:text-sky-700">lista
-                oficial</a>. El registro solo aporta identidad, nunca composiciones:
-                esas salen siempre de una etiqueta o de quien las aportó.
+            <li id="fuente-aesan" class="row items-start scroll-mt-24">
+                <span class="text-ink-3 mt-0.5">{{ icon('shield') }}</span>
+                <div class="row__main">
+                    <p class="row__title">Lista oficial AESAN</p>
+                    <p class="text-ink-2 mt-1">España reconoce oficialmente <strong>{{ aesan.total }}</strong> aguas
+                    minerales naturales distintas; el registro tiene {{ aesan.entries }}
+                    entradas, porque una marca con varios manantiales figura una vez por
+                    cada uno. El catálogo ({{ catalog_size }} fichas) cubre ya
+                    <strong>{{ aesan.covered }}</strong> de ellas. Las procedencias
+                    (manantial, municipio, provincia) se contrastan, y se autorellenan
+                    al dar de alta, con la
+                    <a href="https://food.ec.europa.eu/food-safety/labelling-and-nutrition/natural-mineral-waters-and-spring-water_en"
+                       target="_blank" rel="noopener" class="link">lista oficial</a>.
+                    El registro solo aporta identidad, nunca composiciones:
+                    esas salen siempre de una etiqueta o de quien las aportó.</p>
+                </div>
             </li>
         </ul>
     </section>
 
-    <section class="bg-white rounded-3xl ring-1 ring-slate-200 p-6 sm:p-8">
-        <h2 class="font-bold text-lg text-slate-900 mb-3">Lo que Be Water no es</h2>
-        <p class="text-sm text-slate-600 leading-relaxed">
+    <section class="section" aria-labelledby="no-es">
+        <h2 id="no-es" class="section-title mb-2">Lo que Be Water no es</h2>
+        <p>
             No es consejo médico ni nutricional. Si tu médico te ha pautado aguas con
             determinada composición (dietas bajas en sodio, litiasis, etc.), la
             referencia válida es siempre la etiqueta física de la botella y tu
-            profesional sanitario — no este catálogo.
+            profesional sanitario, no este catálogo.
         </p>
     </section>
 
-    <p class="text-center text-xs text-slate-500">
+    <p class="alert mt-8">{{ icon('camera') }}<span>
         ¿Ves un dato mal? Haz una foto a la etiqueta y
-        <a href="{{ url_for('add_water') }}" class="text-sky-600 underline hover:text-sky-700">súbela</a> —
-        así se corrige esto.
-    </p>
+        <a href="{{ url_for('add_water') }}" class="link">súbela</a>: así se corrige.
+    </span></p>
 </article>
 {% endblock %}

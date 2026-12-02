@@ -1,63 +1,49 @@
-{# One catalog card. Expects: w (Water), favorite_ids (set); optional: eager (the
+{# One catalog tile. Expects: w (Water), favorite_ids (set); optional: eager (the
    photo is in the first screen, so it loads at once), first (also the largest paint),
    card_heading (h2 when the card sits right under the page's h1; h3 by default). #}
+{% from "_icons.html" import icon, scale %}
 {% set hx = card_heading | default('h3') %}
 {% set tds = w.tds %}
-{% set tone = 'sky' if w.mineralization == 'muy débil'
-   else 'teal' if w.mineralization == 'débil'
-   else 'amber' if w.mineralization == 'fuerte'
-   else 'rose' if w.mineralization == 'muy fuerte' else 'slate' %}
 <a href="{{ url_for('water_detail', water_id=w.id) }}"
-   class="water-card group block bg-white rounded-2xl ring-1 ring-slate-200 hover:ring-sky-300 hover:shadow-lg hover:-translate-y-0.5 transition-all overflow-hidden"
+   class="water-card water"
+   data-tone="{{ w.mineralization | tone }}"
    data-name="{{ w.name | lower }} {{ w.brand | lower }} {{ w.province | lower }} {{ w.community | lower }}"
    data-min="{{ w.mineralization }}"
    data-gas="{{ '1' if w.sparkling else '0' }}"
    data-foreign="{{ '0' if w.is_spanish else '1' }}">
-    {% if w.photo_url %}
-    {# A real <img>, not a CSS background: a background carries no alt, so the
-       thumbnail was invisible to a screen reader and to image search. The badge
-       follows it in the DOM, which is what paints it on top. #}
-    <div class="relative h-24 flex items-center justify-end px-4">
-        <img src="{{ w.photo_url }}"
-             alt="Botella de {{ w.name }}{% if w.province %} · {{ w.province }}{% endif %}"
-             {% if not eager %}loading="lazy" {% endif %}{% if first %}fetchpriority="high" {% endif %}decoding="async"
-             class="absolute inset-0 h-full w-full object-cover">
-        <div class="relative text-right bg-white/85 backdrop-blur-sm rounded-xl px-2.5 py-1.5 shadow-sm">
-            <div class="text-xl font-extrabold text-{{ tone }}-700 leading-none">{{ tds | mineral if tds is not none else '—' }}</div>
-            <div class="text-[9px] uppercase tracking-wider text-{{ tone }}-600/80 font-semibold">mg/L res. seco</div>
+    <div class="water__top">
+        <div class="water__photo">
+            {% if w.photo_url %}
+            {# A real <img>, not a CSS background: a background carries no alt. #}
+            <img src="{{ w.photo_url }}"
+                 alt="Botella de {{ w.name }}{% if w.province %}, {{ w.province }}{% endif %}"
+                 width="72" height="96"
+                 {% if not eager %}loading="lazy" {% endif %}{% if first %}fetchpriority="high" {% endif %}decoding="async">
+            {% else %}
+            {{ icon('bubbles' if w.sparkling else 'bottle') }}
+            {% endif %}
+        </div>
+        <div class="water__id">
+            <div class="water__head">
+                <{{ hx }} class="water__name">{{ w.name }}</{{ hx }}>
+                <span class="water__marks">
+                    {% if w.mentions %}<span title="Destacada por {{ w.mentions[0].source }}">{{ icon('medal', 'icon--s') }}<span class="sr-only">Destacada por {{ w.mentions[0].source }}</span></span>{% endif %}
+                    {% if w.id in favorite_ids %}<span class="is-fav" title="Favorita">{{ icon('heart', 'icon--s') }}<span class="sr-only">Favorita</span></span>{% endif %}
+                </span>
+            </div>
+            <p class="water__place">{% if w.is_spanish %}{{ w.province }}{% if w.community and w.community != w.province %}, {{ w.community }}{% endif %}{% else %}{{ w.province ~ ', ' if w.province }}{{ w.country_name }}{% endif %}</p>
+            <p class="readout">
+                <span class="readout__value">{{ tds | mineral if tds is not none else '—' }}</span>
+                <span class="readout__unit">mg/L de residuo seco</span>
+            </p>
         </div>
     </div>
-    {% else %}
-    <div class="h-24 bg-gradient-to-br from-{{ tone }}-50 to-{{ tone }}-100 flex items-center justify-between px-5">
-        <span class="text-4xl drop-shadow-sm">{{ '🫧' if w.sparkling else '💧' }}</span>
-        <div class="text-right">
-            <div class="text-2xl font-extrabold text-{{ tone }}-700 leading-none">{{ tds | mineral if tds is not none else '—' }}</div>
-            <div class="text-[10px] uppercase tracking-wider text-{{ tone }}-600/70 font-semibold">mg/L res. seco</div>
+    <div class="water__scale">
+        {{ scale(tds, w.mineralization) }}
+        <div class="water__tags">
+            <span class="chip" data-tone="{{ w.mineralization | tone }}">Mineralización {{ w.mineralization }}</span>
+            {% if w.sparkling %}<span class="chip">{{ icon('bubbles', 'icon--s') }} Con gas</span>{% endif %}
+            {% if w.retailer %}<span class="chip" title="Marca blanca de {{ w.retailer }}">{{ icon('cart', 'icon--s') }} {{ w.retailer }}</span>{% endif %}
         </div>
-    </div>
-    {% endif %}
-    <div class="p-4">
-        <div class="flex items-start justify-between gap-2">
-            <{{ hx }} class="font-bold text-slate-900 group-hover:text-sky-700 transition leading-tight">{{ w.name }}</{{ hx }}>
-            <span class="shrink-0">
-                {% if w.mentions %}<span title="Destacada por {{ w.mentions[0].source }}">🏅</span>{% endif %}
-                {% if w.id in favorite_ids %}<span title="favorita">❤️</span>{% endif %}
-            </span>
-        </div>
-        <p class="text-sm text-slate-500 mt-0.5">📍 {{ w.province }}{% if w.community and w.community != w.province %} · {{ w.community }}{% endif %}</p>
-        <span class="inline-block mt-2 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-{{ tone }}-100 text-{{ tone }}-700">
-            mineralización {{ w.mineralization }}
-        </span>
-        {% if w.sparkling %}
-        <span class="inline-block mt-2 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-700 ring-1 ring-sky-200">
-            🫧 con gas
-        </span>
-        {% endif %}
-        {% if w.retailer %}
-        <span class="inline-block mt-2 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 ring-1 ring-slate-200"
-              title="Marca blanca de {{ w.retailer }}">
-            🛒 {{ w.retailer }}
-        </span>
-        {% endif %}
     </div>
 </a>

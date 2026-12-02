@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}No encontrada · Be Water{% endblock %}
+
+{% block content %}
+<div class="empty card narrow mx-auto mt-6">
+    {{ icon('drop') }}
+    <h1 class="empty__title">Esta página no existe</h1>
+    <p class="empty__text">Puede que el agua cambiara de nombre o que la dirección esté mal escrita.
+        Búscala en el <a class="link" href="{{ url_for('index') }}">catálogo</a>.</p>
+</div>
+{% endblock %}

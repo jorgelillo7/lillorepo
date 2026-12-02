@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
 {% block title %}Be Water — encuentra tu agua{% endblock %}
 
@@ -7,62 +8,78 @@
 {% endblock %}
 
 {% block content %}
-<header class="text-center mb-8 sm:mb-10">
-    <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900">
-        Encuentra <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-500 to-cyan-400">tu agua</span>
-    </h1>
-    <p class="mt-3 text-slate-500 max-w-xl mx-auto text-sm sm:text-base">
-        Composición y procedencia de las aguas minerales de España.
-        Marca tus favoritas y te diremos cuál pedir estés donde estés.
-    </p>
-    <p class="mt-3 text-xs font-semibold text-slate-500 tracking-wide">
-        💧 <span class="text-sky-600">{{ waters | length }}</span> aguas ·
-        📍 <span class="text-sky-600">{{ waters | map(attribute='province') | select | unique | list | length }}</span> provincias ·
-        ✅ <span class="text-sky-600">{{ waters | selectattr('verified') | list | length }}</span> verificadas
-    </p>
-    <div class="mt-6 max-w-md mx-auto">
-        <label for="search" class="sr-only">Buscar agua</label>
-        <input id="search" type="search" placeholder="Busca por nombre, marca o provincia…"
-               class="w-full px-5 py-3 rounded-2xl border border-slate-300 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-400 text-sm">
+{% set provinces = waters | map(attribute='province') | select | unique | list | length %}
+<header class="page-head">
+    <div>
+        <h1 class="page-title">Encuentra tu agua</h1>
+        <p class="page-lede">
+            Composición y procedencia de las aguas minerales de España.
+            Marca tus favoritas y te diremos cuál pedir estés donde estés.
+        </p>
     </div>
-    <div class="mt-4 flex flex-wrap justify-center gap-2 text-xs" id="chips">
-        <button type="button" aria-pressed="true" data-filter="" class="chip px-3 py-1.5 rounded-full font-semibold bg-slate-900 text-white">Todas</button>
-        <button type="button" aria-pressed="false" data-filter="muy débil" class="chip px-3 py-1.5 rounded-full font-semibold bg-white ring-1 ring-slate-200 text-slate-600 hover:ring-sky-300">Muy débil</button>
-        <button type="button" aria-pressed="false" data-filter="débil" class="chip px-3 py-1.5 rounded-full font-semibold bg-white ring-1 ring-slate-200 text-slate-600 hover:ring-sky-300">Débil</button>
-        <button type="button" aria-pressed="false" data-filter="fuerte" class="chip px-3 py-1.5 rounded-full font-semibold bg-white ring-1 ring-slate-200 text-slate-600 hover:ring-sky-300">Fuerte</button>
-        <button type="button" aria-pressed="false" data-filter="muy fuerte" class="chip px-3 py-1.5 rounded-full font-semibold bg-white ring-1 ring-slate-200 text-slate-600 hover:ring-sky-300">Muy fuerte</button>
-        <button id="gas-toggle" type="button" aria-pressed="false" class="px-3 py-1.5 rounded-full font-semibold bg-white ring-1 ring-slate-200 text-slate-600 hover:ring-sky-300">🫧 Con gas</button>
-        {% if waters | rejectattr('is_spanish') | list %}
-        <button id="foreign-toggle" type="button" aria-pressed="false" class="px-3 py-1.5 rounded-full font-semibold bg-white ring-1 ring-slate-200 text-slate-600 hover:ring-sky-300">🌍 De fuera</button>
-        {% endif %}
-    </div>
+    <dl class="card stats" data-stats="3">
+        <div class="stat"><dt class="stat__label">Aguas</dt><dd class="stat__value" data-stat="aguas">{{ waters | length }}</dd></div>
+        <div class="stat"><dt class="stat__label">Provincias</dt><dd class="stat__value" data-stat="provincias">{{ provinces }}</dd></div>
+        <div class="stat"><dt class="stat__label">Verificadas</dt><dd class="stat__value" data-stat="verificadas">{{ waters | selectattr('verified') | list | length }}</dd></div>
+    </dl>
 </header>
 
+<search class="block mb-5 space-y-3" aria-label="Filtrar el catálogo">
+    <div class="search max-w-md">
+        {{ icon('search') }}
+        <label for="search" class="sr-only">Buscar agua</label>
+        <input id="search" type="search" placeholder="Nombre, marca o provincia" autocomplete="off" enterkeyhint="search"
+               class="field field--search">
+    </div>
+    <div class="filters" role="group" aria-label="Mineralización">
+        <button type="button" aria-pressed="true" data-filter="" class="chip-filter filter">Todas</button>
+        {% for label in ['muy débil', 'débil', 'fuerte', 'muy fuerte'] %}
+        <button type="button" aria-pressed="false" data-filter="{{ label }}" data-tone="{{ label | tone }}" class="chip-filter filter"><span class="filter__swatch" aria-hidden="true"></span>{{ label | capitalize }}</button>
+        {% endfor %}
+    </div>
+    <div class="filters" role="group" aria-label="Otras">
+        <button id="gas-toggle" type="button" aria-pressed="false" class="filter">{{ icon('bubbles', 'icon--s') }} Con gas</button>
+        {% if waters | rejectattr('is_spanish') | list %}
+        <button id="foreign-toggle" type="button" aria-pressed="false" class="filter">{{ icon('globe', 'icon--s') }} De fuera</button>
+        {% endif %}
+    </div>
+</search>
+
 <section aria-label="Catálogo de aguas">
-    <div id="grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <p class="sr-only" id="shown" role="status"></p>
+    <div id="grid" class="waters">
         {% set card_heading = 'h2' %}
         {% for w in waters %}
             {% set eager = loop.index0 < 3 %}{% set first = loop.first %}
             {% include "_water_card.html" %}
         {% endfor %}
     </div>
-    <p id="empty" class="hidden text-center text-slate-500 py-16">No hay aguas que encajen con la búsqueda 🌵</p>
+    <div id="empty" class="empty" hidden>
+        {{ icon('search') }}
+        <p class="empty__title">Ninguna agua encaja</p>
+        <p class="empty__text">Prueba con otro nombre o quita algún filtro. Si la botella que buscas no está,
+            <a class="link" href="{{ url_for('add_water') }}">añádela</a>.</p>
+    </div>
     {% if not waters %}
-        <p class="text-center text-slate-500 py-16">El catálogo está vacío — ejecuta el seed o añade la primera agua.</p>
+    <div class="empty card">
+        {{ icon('drop') }}
+        <p class="empty__title">El catálogo está vacío</p>
+        <p class="empty__text">Ejecuta el seed o <a class="link" href="{{ url_for('add_water') }}">añade la primera agua</a>.</p>
+    </div>
     {% endif %}
 </section>
 
 <script nonce="{{ csp_nonce() }}">
     const search = document.getElementById('search');
-    const chips = document.querySelectorAll('.chip');
+    const chips = document.querySelectorAll('.chip-filter');
     const gasToggle = document.getElementById('gas-toggle');
+    const foreignToggle = document.getElementById('foreign-toggle');
     let activeFilter = '';
     let gasOnly = false;
-    const foreignToggle = document.getElementById('foreign-toggle');
     let foreignOnly = false;
 
     // Accent-insensitive: "lanjaron" must find "Lanjarón".
-    const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const fold = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 
     // Matched at the start of a word, not anywhere inside one. Folding
     // "Cataluña" gives "cataluna", so a plain substring search for "luna"
@@ -89,33 +106,19 @@
             const matchG = !gasOnly || card.dataset.gas === '1';
             const matchO = !foreignOnly || card.dataset.foreign === '1';
             const show = matched[i] && matchF && matchG && matchO;
-            card.classList.toggle('hidden', !show);
+            card.hidden = !show;
             if (show) visible++;
         });
-        document.getElementById('empty').classList.toggle('hidden', visible > 0);
+        document.getElementById('empty').hidden = visible > 0;
+        document.getElementById('shown').textContent = visible === 1 ? '1 agua' : visible + ' aguas';
     }
 
     search.addEventListener('input', apply);
-    // A toggle chip: pressed, it narrows the catalogue to the cards it names.
-    function toggleChip(button, on) {
-        button.classList.toggle('bg-sky-700', on);
-        button.setAttribute('aria-pressed', String(on));
-        button.classList.toggle('text-white', on);
-        button.classList.toggle('bg-white', !on);
-        button.classList.toggle('text-slate-600', !on);
-        apply();
-    }
-    gasToggle.addEventListener('click', () => toggleChip(gasToggle, gasOnly = !gasOnly));
-    foreignToggle?.addEventListener('click', () => toggleChip(foreignToggle, foreignOnly = !foreignOnly));
+    gasToggle.addEventListener('click', () => { gasOnly = !gasOnly; gasToggle.setAttribute('aria-pressed', String(gasOnly)); apply(); });
+    foreignToggle?.addEventListener('click', () => { foreignOnly = !foreignOnly; foreignToggle.setAttribute('aria-pressed', String(foreignOnly)); apply(); });
     chips.forEach(chip => chip.addEventListener('click', () => {
         activeFilter = chip.dataset.filter;
-        chips.forEach(c => {
-            c.classList.remove('bg-slate-900', 'text-white');
-            c.classList.add('bg-white', 'ring-1', 'ring-slate-200', 'text-slate-600');
-            c.setAttribute('aria-pressed', String(c === chip));
-        });
-        chip.classList.add('bg-slate-900', 'text-white');
-        chip.classList.remove('bg-white', 'ring-1', 'ring-slate-200', 'text-slate-600');
+        chips.forEach(c => c.setAttribute('aria-pressed', String(c === chip)));
         apply();
     }));
 </script>
