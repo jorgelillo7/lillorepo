@@ -11,7 +11,9 @@ Data flow:
 """
 
 import re
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 
 import requests
@@ -415,14 +417,22 @@ def _render_competiciones(season: str, tab: str) -> str:
     )
 
 
-# The organiser reloads to check the score he just typed, so this cache is
-# minutes rather than the half-hour the calendar feed gets.
+# The organiser reloads to check the score he just typed, so a read is fresh
+# for minutes rather than the half-hour the calendar feed gets. Past that the
+# page still answers at once with the last read and refreshes it behind the
+# response: a Sheets read takes about three seconds, and most visits arrive
+# after the window.
 _competiciones_cache: dict[str, tuple[float, dict]] = {}
+_refreshing: set[str] = set()
+_refresh_failed: set[str] = set()
+_refresh_lock = threading.Lock()
 
 
 def invalidate_competiciones_cache() -> None:
     """Drop every cached read. Called by the admin panel."""
-    _competiciones_cache.clear()
+    with _refresh_lock:
+        _competiciones_cache.clear()
+        _refresh_failed.clear()
 
 
 def _empty(error: str | None = None) -> dict:
@@ -436,15 +446,19 @@ def _empty(error: str | None = None) -> dict:
 
 
 def _load_competiciones(season: str) -> dict:
-    """Every competition of a season, from one cached read of its workbooks.
+    """Every competition of a season, from a cached read of its workbooks.
 
     A season with no workbook configured is not an error — it simply has
     nothing to show.
 
-    When a read fails, the **last successful one is served past its TTL** with
-    a banner saying the figures may be behind. Falling back to a freshly built
-    calendar instead would invent an H2H tab for a season that never played
-    the competition, and would show the current roster's fixtures on a past
+    Within `COMPETICIONES_CACHE_TTL_SECONDS` the cached read is served as is.
+    Past it, the cached read is still served at once and a background thread
+    reads the workbooks again; only a season never read waits for Sheets.
+
+    When a read fails, the **last successful one is served** with a banner
+    saying the figures may be behind. Falling back to a freshly built calendar
+    instead would invent an H2H tab for a season that never played the
+    competition, and would show the current roster's fixtures on a past
     season. Stale-but-real beats fresh-but-wrong; with nothing cached the page
     says so rather than guessing.
     """
@@ -453,32 +467,63 @@ def _load_competiciones(season: str) -> dict:
         return _empty()
 
     cached = _competiciones_cache.get(season)
-    if cached and time.monotonic() - cached[0] < config.COMPETICIONES_CACHE_TTL_SECONDS:
-        return cached[1]
-
-    def _degraded() -> dict:
-        if cached:
+    if cached:
+        if time.monotonic() - cached[0] >= config.COMPETICIONES_CACHE_TTL_SECONDS:
+            _refresh_in_background(season, sheet_ids)
+        if season in _refresh_failed:
             return cached[1] | {
                 "error": (
                     "No se han podido actualizar los datos; "
                     "lo que ves puede estar desfasado."
                 )
             }
+        return cached[1]
+
+    try:
+        data = _read_competiciones(sheet_ids)
+    except Exception:
+        logger.exception("Error reading competitions.", extra={"season": season})
         return _empty("No se pueden leer los datos ahora mismo.")
+    _competiciones_cache[season] = (time.monotonic(), data)
+    return data
 
-    if not services.sheets_service:
-        return _degraded()
 
-    workbooks = []
-    for sheet_id in sheet_ids:
+def _refresh_in_background(season: str, sheet_ids: list[str]) -> None:
+    """Start one refresh of `season` unless one is already running."""
+    with _refresh_lock:
+        if season in _refreshing:
+            return
+        _refreshing.add(season)
+
+    def run() -> None:
         try:
-            workbooks.append(get_workbook(services.sheets_service, sheet_id))
+            data = _read_competiciones(sheet_ids)
         except Exception:
-            logger.exception(
-                "Error reading competitions workbook.",
-                extra={"season": season, "sheet_id": sheet_id},
-            )
-            return _degraded()
+            logger.exception("Error refreshing competitions.", extra={"season": season})
+            with _refresh_lock:
+                _refresh_failed.add(season)
+        else:
+            with _refresh_lock:
+                _competiciones_cache[season] = (time.monotonic(), data)
+                _refresh_failed.discard(season)
+        finally:
+            with _refresh_lock:
+                _refreshing.discard(season)
+
+    threading.Thread(target=run, name=f"competiciones-{season}", daemon=True).start()
+
+
+def _read_workbook(sheet_id: str):
+    client = services.sheets_client()
+    if client is None:
+        raise RuntimeError("Sheets client not initialised")
+    return get_workbook(client, sheet_id)
+
+
+def _read_competiciones(sheet_ids: list[str]) -> dict:
+    """Read every workbook in parallel and build the page data; raises on failure."""
+    with ThreadPoolExecutor(max_workers=len(sheet_ids)) as pool:
+        workbooks = list(pool.map(_read_workbook, sheet_ids))
 
     h2h_rows, competitions, skipped = competiciones_logic.read_workbooks(workbooks)
 
@@ -491,7 +536,7 @@ def _load_competiciones(season: str) -> dict:
         standings = h2h_logic.standings(rounds)
         issues += parse_issues + build_issues
 
-    data = {
+    return {
         "rounds": rounds,
         "standings": standings,
         # None until the last duel is in, and None again if the top is a tie
@@ -502,5 +547,3 @@ def _load_competiciones(season: str) -> dict:
         "issues": issues,
         "error": None,
     }
-    _competiciones_cache[season] = (time.monotonic(), data)
-    return data

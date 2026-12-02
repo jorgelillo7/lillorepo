@@ -1565,11 +1565,98 @@ def test_a_failed_refresh_serves_the_last_good_read(client):
         mock_book.return_value = workbook
         first = client.get("/26-27/competiciones").get_data(as_text=True)
         mock_book.side_effect = Exception("invalid_grant")
+        client.get("/26-27/competiciones")  # starts the refresh that fails
+        _wait_for_competiciones_refresh()
         second = client.get("/26-27/competiciones").get_data(as_text=True)
+        _wait_for_competiciones_refresh()
 
     assert "Kairat" in first
     assert "Kairat" in second, "los datos buenos sobreviven al fallo"
     assert "puede estar desfasado" in second
+    season_routes.invalidate_competiciones_cache()
+
+
+def _wait_for_competiciones_refresh():
+    """Join the background refresh threads the competitions cache starts."""
+    import threading
+
+    for t in threading.enumerate():
+        if t.name.startswith("competiciones-"):
+            t.join(timeout=5)
+
+
+def test_a_stale_read_is_served_at_once_and_refreshed_behind(client):
+    """A Sheets read takes seconds and most visits come after the TTL: the
+    visitor gets the last read immediately, and the next one the new data."""
+    import threading
+
+    from packages.biwenger_tools.web.routes import season as season_routes
+
+    season_routes.invalidate_competiciones_cache()
+    old = _workbook(
+        _table_tab("Copa Castolo", "Copa Castolo", ["Equipo", "J1"], ["Kairat", "60"])
+    )
+    new = _workbook(
+        _table_tab("Copa Castolo", "Copa Castolo", ["Equipo", "J1"], ["Astana", "70"])
+    )
+    release = threading.Event()
+
+    def slow_new(*_args, **_kwargs):
+        release.wait(timeout=5)
+        return new
+
+    with (
+        patch.multiple(
+            "packages.biwenger_tools.web.routes.season.config",
+            COMPETICIONES_SHEETS={"26-27": ["book-id"]},
+            COMPETICIONES_CACHE_TTL_SECONDS=0,
+        ),
+        patch("packages.biwenger_tools.web.routes.season.get_workbook") as mock_book,
+    ):
+        mock_book.return_value = old
+        client.get("/26-27/competiciones")
+        mock_book.side_effect = slow_new
+        during = client.get("/26-27/competiciones").get_data(as_text=True)
+        release.set()
+        _wait_for_competiciones_refresh()
+        mock_book.side_effect = None
+        mock_book.return_value = new
+        after = client.get("/26-27/competiciones").get_data(as_text=True)
+        _wait_for_competiciones_refresh()
+
+    assert "Kairat" in during, "the stale read answers while Sheets is slow"
+    assert "Astana" in after
+    assert "desfasado" not in after
+    season_routes.invalidate_competiciones_cache()
+
+
+def test_the_workbooks_of_a_season_are_read_in_parallel(client):
+    """Two workbooks cost the slower one, not the sum."""
+    import time as _time
+
+    from packages.biwenger_tools.web.routes import season as season_routes
+
+    season_routes.invalidate_competiciones_cache()
+
+    def slow(*_args, **_kwargs):
+        _time.sleep(0.4)
+        return _workbook(_h2h_tab())
+
+    with (
+        patch.multiple(
+            "packages.biwenger_tools.web.routes.season.config",
+            COMPETICIONES_SHEETS={"26-27": ["book-a", "book-b"]},
+        ),
+        patch(
+            "packages.biwenger_tools.web.routes.season.get_workbook", side_effect=slow
+        ) as mock_book,
+    ):
+        started = _time.monotonic()
+        client.get("/26-27/competiciones")
+        elapsed = _time.monotonic() - started
+
+    assert mock_book.call_count == 2
+    assert elapsed < 0.75, f"read one after the other ({elapsed:.2f}s)"
     season_routes.invalidate_competiciones_cache()
 
 
