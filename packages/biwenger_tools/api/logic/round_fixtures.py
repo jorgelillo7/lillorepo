@@ -23,17 +23,22 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from core.constants import MADRID_TZ
+from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic.custom_prediction import (
     ProjectionScale,
     equivalent_jp,
 )
 from packages.biwenger_tools.api.logic.player_matching import find_player_match
 from packages.biwenger_tools.api.logic.projection_ledger import target_round
+from packages.biwenger_tools.api.player_formatting import shown_score
 
 # A game this long after the round's first kick-off is played in another week.
 _SAME_WEEK = timedelta(days=6)
 # Jornada Perfecta is on a round when it has this share of its players there.
 _JP_ROUND_SHARE = 0.5
+
+# Jornada Perfecta's rate is a projection in hundredths of a point.
+_JP_PER_POINT = 100
 
 ORACULO = "oraculo"
 OTHER_FIXTURE = "other_fixture"
@@ -149,10 +154,20 @@ def annotate(
       Perfecta's scale, as `custom_prediction` (`round_source` `"oraculo"`).
     - It is for another game and nobody has the round's game: the row keeps
       its number as the best guide left (`round_source` `"other_fixture"`).
+      When that game is played in another week the number is a stand-in for
+      a game months away: it is capped by his season points per game and
+      weighted by `LINEUP_STAND_IN_WEIGHT`.
+
+    In a round with such far games, a player with a real number is worth at
+    least what he would be as a stand-in. So between a real number and a
+    stand-in the season's output decides, and a hard game this week does not
+    bench a player for one whose game nobody has projected.
     """
     if not isinstance(rounds, OpenRounds):
         return
     fixtures = by_team(rounds.target)
+    first = min((f.kickoff for f in fixtures.values() if f.kickoff), default=None)
+    split = any(_far(f, first) for f in fixtures.values())
     for row in rows:
         fixture = fixtures.get(row.get("team_id"))
         row["round_fixture"] = fixture
@@ -167,10 +182,37 @@ def annotate(
             row["oraculo_matched"] = True
             row["oraculo_points"] = points
             row["oraculo_chance"] = entry.get("chance")
-            row["custom_prediction"] = round(equivalent_jp(scale, points))
+            floor = _stand_in_value(row) if split else None
+            row["custom_prediction"] = max(
+                round(equivalent_jp(scale, points)), floor or 0
+            )
             row["round_source"] = ORACULO
         else:
             row["round_source"] = OTHER_FIXTURE
+            stand_in = _stand_in_value(row) if _far(fixture, first) else None
+            if stand_in is not None:
+                row["custom_prediction"] = stand_in
+
+
+def _far(fixture: Fixture, first: float | None) -> bool:
+    """Whether the game is played in another week than the round's first."""
+    return bool(
+        fixture.kickoff
+        and first
+        and fixture.kickoff - first > _SAME_WEEK.total_seconds()
+    )
+
+
+def _stand_in_value(row: dict) -> int | None:
+    """His number for another game, capped by his season points per game and
+    weighted; `None` when he has no number."""
+    number = shown_score(row)
+    if number is None:
+        return None
+    per_game = row.get("points_per_game")
+    if per_game is not None:
+        number = min(number, per_game * _JP_PER_POINT)
+    return round(number * config.LINEUP_STAND_IN_WEIGHT)
 
 
 def _oraculo_entry(row: dict, index: dict | None) -> dict | None:
@@ -197,9 +239,7 @@ def note(starters: list, rounds: OpenRounds | None) -> str:
     later = [
         row
         for row in starters
-        if (fixture := row.get("round_fixture")) is not None
-        and fixture.kickoff
-        and fixture.kickoff - first > _SAME_WEEK.total_seconds()
+        if (fixture := row.get("round_fixture")) is not None and _far(fixture, first)
     ]
     idle = [row for row in starters if row.get("no_round_game")]
     if not (later or idle):

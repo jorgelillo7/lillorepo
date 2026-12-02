@@ -153,7 +153,58 @@ def test_a_number_for_another_game_is_kept_and_marked_when_nobody_has_the_rounds
     round_fixtures.annotate([row], OpenRounds(ADVANCED, WEEKEND), {}, None)
 
     assert row["round_source"] == round_fixtures.OTHER_FIXTURE
-    assert lineup.projected_sf(row) == 420
+    assert lineup.projected_sf(row) == round(420 * 0.85)
+
+
+def _tonight(rate, per_game, oraculo_points):
+    row = {**_row(1, team=1, rival=3, rate=rate, name="Esta Noche")}
+    row["points_per_game"] = per_game
+    index = build_oraculo_index(
+        [{"playerName": "Esta Noche", "slug": "n", "predictedPoints": oraculo_points}]
+    )
+    return row, index
+
+
+_SCALE = ProjectionScale(oraculo=(2.0, 5.0, 8.0), jp=(100.0, 320.0, 700.0))
+
+
+def test_a_stand_in_for_a_game_months_away_does_not_beat_tonights_number_on_points():
+    """Club 3 plays its game of the round in February and has only a number
+    for the weekend: it is capped by his season output and weighted down. The
+    player with a hard game tonight is worth at least his own stand-in value,
+    so the season's output decides between them."""
+    tonight, index = _tonight(rate=800, per_game=7.6, oraculo_points=5.0)
+    stand_in = {**_row(3, team=3, rival=1, rate=345), "points_per_game": 4.0}
+    hot_streak = {**_row(4, team=4, rival=2, rate=600), "points_per_game": 3.0}
+
+    rows = [tonight, stand_in, hot_streak]
+    round_fixtures.annotate(rows, OpenRounds(ADVANCED, WEEKEND), index, _SCALE)
+
+    assert lineup.projected_sf(stand_in) == round(345 * 0.85)
+    assert lineup.projected_sf(hot_streak) == round(300 * 0.85)
+    # 320 for tonight's game, 646 as a stand-in: the higher stands.
+    assert lineup.projected_sf(tonight) == round(760 * 0.85)
+
+
+def test_a_good_number_for_tonight_is_kept_above_the_stand_in_floor():
+    tonight, index = _tonight(rate=400, per_game=4.0, oraculo_points=8.0)
+
+    round_fixtures.annotate([tonight], OpenRounds(ADVANCED, WEEKEND), index, _SCALE)
+
+    assert lineup.projected_sf(tonight) == 700
+
+
+def test_a_round_in_play_keeps_every_number_as_it_is():
+    """An ordinary weekend: the next round's games are all in one week, so a
+    number Jornada Perfecta still holds for the round in play is marked and
+    not touched."""
+    row = {**_row(1, team=1, rival=4, rate=345), "points_per_game": 2.0}
+
+    round_fixtures.annotate([row], OpenRounds(WEEKEND, None), {}, None)
+
+    assert row["round_source"] == round_fixtures.OTHER_FIXTURE
+    assert "custom_prediction" not in row
+    assert lineup.projected_sf(row) == 345
 
 
 def test_a_number_for_the_rounds_own_game_is_left_alone():

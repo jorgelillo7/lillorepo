@@ -120,6 +120,12 @@ TRADER_MIN_SALE_SHARE = 0.95
 DAILY_LINEUP_ENABLED = os.getenv("DAILY_LINEUP_ENABLED", "true").lower() != "false"
 
 
+# In a round split over months, a player whose game is played in another week
+# has no number for it: he is valued on his number for another game, capped by
+# his season points per game, times this. Below 1 because the game is far off
+# and he may be injured, dropped or gone by then. Set by hand, not measured.
+LINEUP_STAND_IN_WEIGHT = float(os.getenv("LINEUP_STAND_IN_WEIGHT", "0.85"))
+
 # A player Jornada Perfecta leaves out of its projected XI still starts when
 # his projection clears this, because JP is guessing the lineup and a guess
 # about a 659 is worth less than the 659. Below it he keeps the old treatment:

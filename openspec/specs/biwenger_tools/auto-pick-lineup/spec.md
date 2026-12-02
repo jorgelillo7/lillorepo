@@ -92,7 +92,15 @@ SHALL value each squad row for his club's game in that round:
   converted to Jornada Perfecta's scale, and Jornada Perfecta's guess at the
   eleven, which is for the other game, is not applied;
 - when it is another game and nobody has the round's game, he keeps his number
-  as the best guide left.
+  as the best guide left. When that game is played in another week than the
+  round's first, the number is a stand-in for a game months away: it SHALL be
+  capped by his season points per game (in Jornada Perfecta's hundredths) and
+  multiplied by `LINEUP_STAND_IN_WEIGHT` (0.85, set by hand). In such a round
+  a player with a real number SHALL be worth at least his own stand-in value,
+  so between a real number and a stand-in the season's output decides and a
+  stand-in never wins on raw points alone. A round whose games are all in one
+  week has no stand-ins and no number moves. How the sources combine is
+  described in `packages/biwenger_tools/README.md`, "How a player is valued".
 
 When some of the round's games are played in another week, or a starter has
 no game in it, the lineup message SHALL say so in one line: how many of the
@@ -113,6 +121,11 @@ trader, clauses) keeps valuing a player on his next game.
 - **WHEN** Jornada Perfecta's number is for another game **THEN** Oráculo's
   number for the round's game replaces it, or it is kept and marked when there
   is none; a number for the round's own game is left alone
+- **WHEN** a stand-in for a game months away meets a real number for this
+  week's game **THEN** the stand-in is capped by season output and weighted
+  down, and the real number is never below that player's own stand-in value;
+  **WHEN** every game of the round is in one week **THEN** no number
+  changes
 - **WHEN** the round is split **THEN** the message says how many of the eleven
   play later and how many are valued on another game; an ordinary round, or
   one targeted while the previous is in play, adds nothing; a starter with no
@@ -129,6 +142,9 @@ trader, clauses) keeps valuing a player on his next game.
   `test_jps_number_for_another_game_gives_way_to_oraculos_for_the_rounds_game`,
   `test_a_number_for_another_game_is_kept_and_marked_when_nobody_has_the_rounds`,
   `test_a_number_for_the_rounds_own_game_is_left_alone`,
+  `test_a_stand_in_for_a_game_months_away_does_not_beat_tonights_number_on_points`,
+  `test_a_good_number_for_tonight_is_kept_above_the_stand_in_floor`,
+  `test_a_round_in_play_keeps_every_number_as_it_is`,
   `test_rows_are_untouched_without_the_calendar`,
   `test_the_message_warns_of_a_split_round_and_is_silent_on_an_ordinary_one`,
   `test_a_round_in_play_does_not_read_as_a_split_one`,

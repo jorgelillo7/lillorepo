@@ -169,7 +169,8 @@ Perfecta's fixtures belong to, so the blend compares the same game, and
 another matchday. Points come from the all-player route for that matchday, for
 the same player and fixture. When the calendar or the matchday's page cannot
 be read, the index is over each player's next fixture from the round-less
-page, as before.
+page, as before. What each source is for is summarised in
+`packages/biwenger_tools/README.md`, "How a player is valued".
 
 #### Scenario: Oráculo by matchday
 - **WHEN** a matchday's page is asked for **THEN** the request names the season
