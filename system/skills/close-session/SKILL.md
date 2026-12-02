@@ -22,6 +22,7 @@ a merge needs the owner's word unless they gave it for this session.
 | `~/Projects/household` | `PENDING.md` | |
 | `~/Projects/lillo-android-apps` | `PENDING.md`, `docs/plans/` | |
 | `~/Projects/jorgelillo7.github.io` | `PENDING.md` | |
+| `~/Projects/ai-notes` | `inbox.md`, `log/`, `memory/` | Private; commits go straight to `main` (step 6) |
 
 Never enter `~/Projects/retrofit` (work). `~/Projects/project-silent-hill` is
 another person's repository: pull only, change nothing.
@@ -85,11 +86,20 @@ since. If any exist, offer an entry through the `release-notes` skill, drafted
 for whoever uses the site or app, and write it only after the owner approves the
 text. Internal changes (CI, docs, refactors) do not earn an entry on their own.
 
-## 6. Memory
+## 6. Notes and memory
 
-Update the auto-memory only with what the repos cannot hold: the owner's current
-order of work, which repos are paused and why, permissions given for this kind
-of work. Prune memory lines the session made wrong.
+`~/Projects/ai-notes` holds what no repo can: the shared auto memory
+(`memory/`, loaded by lillorepo, lillo-android-apps and jorgelillo7.github.io),
+the ideas inbox and the session log. Commit and push it straight to `main`.
+
+- **Log**: append up to five lines to `log/YYYY-MM.md` — what the session
+  decided and where it now lives (a PR, a spec, a `PENDING.md` line).
+- **Inbox**: sort `inbox.md` with the owner. Each line goes to a repo's
+  `PENDING.md`, becomes a memory note, or is deleted.
+- **Memory**: only what the repos cannot hold — the owner's order of work,
+  which repos are paused and why, permissions given for this kind of work,
+  anything due on a date. Prune notes the session made wrong, and delete a
+  dated note once it is done.
 
 ## 7. Report
 
@@ -99,7 +109,6 @@ and its PR when there is one, then what is left in each repo, in a table.
 ## Growing
 
 New checks join as numbered steps above step 7, each with what it inspects and
-what it changes. The intended next one: if the repos come to hold a graph of
-their knowledge (decisions, dependencies between packages, who-waits-on-what),
-a step that brings that graph in line with the merged PRs, as step 3 does for
-the follow-up docs. Until a graph exists, the follow-up docs are the record.
+what it changes. A knowledge graph was considered and not adopted: at this
+size, Markdown and `grep` in `ai-notes` find everything, with nothing to keep
+in sync.
