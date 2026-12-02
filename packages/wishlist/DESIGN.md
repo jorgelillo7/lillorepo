@@ -56,7 +56,11 @@ No all-caps labels anywhere, the admin table's headers included.
 - **The grid** is two columns on a phone and an auto-fill of 14rem above 40rem. With one
   recipient the card leaves the recipient's name out.
 - **/admin** uses the same tokens without the banner: a plain header, a toolbar and a
-  table in a scrolling card.
+  table. Each row's state is the list's own sticker; one action leads («Marcar
+  comprado» on a reserved gift) and «Borrar» is drawn in `--danger`. Where the table
+  does not fit its container (under 44rem, a container query) every row folds into a
+  card: photo and name, the sticker, who and when, the lead action full width and the
+  rest in a wrapping row, so no action sits off screen.
 
 ## Behaviour that the design relies on
 

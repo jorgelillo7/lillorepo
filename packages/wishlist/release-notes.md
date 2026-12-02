@@ -2,6 +2,12 @@
 
 What changed for whoever opens the list, newest first. 🎁
 
+### **v1.5 - The Admin Fits a Phone (2 December 2026)**
+
+* **📱 `/admin` on a phone shows one card per gift**, with every button on screen: no more sliding the table sideways to mark a gift bought.
+* **🏷️ The same stickers as the list**: «Reservado» and «Comprado» in the admin too.
+* **✅ One action leads**: on a reserved gift «Marcar comprado» comes first and full width; «Borrar» is drawn in red.
+
 ### **v1.4 - Free at a Glance (2 December 2026)**
 
 * **🏷️ The state is on the photo**: a reserved gift wears a yellow «Reservado» sticker, a bought one a green «Comprado»; the free ones are the clean photos.

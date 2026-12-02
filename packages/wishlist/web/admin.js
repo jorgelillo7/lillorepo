@@ -252,22 +252,34 @@ function recipientName(id) {
   return recipient.active === false ? `${recipient.label} (desactivado)` : recipient.label;
 }
 
+// Fixed glyphs from this file, never visitor text: the list's own stickers.
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
+const CLOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+
+function status(gift, claim) {
+  if (gift.hidden) return el("span", { class: "state" }, "Oculto");
+  if (!claim) return el("span", { class: "state" }, "Libre");
+  const bought = Boolean(claim.boughtAt);
+  const node = el("span", { class: `sticker inline ${bought ? "bought" : "reserved"}` }, bought ? "Comprado" : "Reservado");
+  node.insertAdjacentHTML("afterbegin", bought ? CHECK : CLOCK);
+  return node;
+}
+
 function render(state) {
   const claims = new Map(state.map((claim) => [claim.id, claim]));
   rows.replaceChildren(
     ...list.gifts.map((gift) => {
       const claim = claims.get(gift.id);
-      const status = gift.hidden ? "Oculto" : !claim ? "Libre" : claim.boughtAt ? "Comprado" : "Reservado";
-      const actions = [];
-      if (claim && !claim.boughtAt) {
-        actions.push(
-          button("Marcar comprado", "secondary", () =>
-            change("/admin/api/bought", { id: gift.id }, `¿Marcar «${gift.title}» como comprado?`),
-          ),
-        );
-      }
+      // One action leads: what the owner most likely came to do with this gift.
+      const lead =
+        claim && !claim.boughtAt
+          ? button("Marcar comprado", "secondary lead", () =>
+              change("/admin/api/bought", { id: gift.id }, `¿Marcar «${gift.title}» como comprado?`),
+            )
+          : null;
+      const others = [];
       if (claim) {
-        actions.push(
+        others.push(
           button("Liberar", "ghost", () =>
             change("/admin/api/release", { id: gift.id }, `¿Dejar «${gift.title}» libre otra vez? Se borra la reserva.`),
           ),
@@ -277,25 +289,34 @@ function render(state) {
         change("/admin/api/gift/feature", { id: gift.id, featured: !gift.featured }),
       );
       star.setAttribute("aria-pressed", String(Boolean(gift.featured)));
-      actions.push(star);
-      actions.push(button("Editar", "ghost", () => openForm(gift)));
-      actions.push(
+      others.push(star);
+      others.push(button("Editar", "ghost", () => openForm(gift)));
+      others.push(
         button(gift.hidden ? "Mostrar" : "Ocultar", "ghost", () =>
           change("/admin/api/gift/hide", { id: gift.id, hidden: !gift.hidden }),
         ),
       );
-      actions.push(button("Borrar", "ghost", () => remove(gift, claim)));
+      others.push(button("Borrar", "ghost danger", () => remove(gift, claim)));
+      const kind = gift.category && (list.categories.find((c) => c.id === gift.category)?.label ?? gift.category);
+      const meta = [gift.for && recipientName(gift.for), kind].filter(Boolean).join(" · ");
       return el(
         "tr",
-        {},
-        el("td", {}, el("img", { class: "thumb", src: gift.photo, alt: "" }), gift.featured ? `★ ${gift.title}` : gift.title,
-          gift.for && el("span", { class: "when" }, ` · ${recipientName(gift.for)}`),
-          gift.category && el("span", { class: "when" }, ` · ${list.categories.find((c) => c.id === gift.category)?.label ?? gift.category}`)),
-        el("td", {}, status),
-        el("td", {}, claim ? (claim.name ?? "Sin nombre") : ""),
-        el("td", {}, when(claim?.reservedAt)),
-        el("td", {}, when(claim?.boughtAt)),
-        el("td", {}, el("div", { class: "row" }, actions)),
+        { class: gift.hidden ? "is-hidden" : "" },
+        el(
+          "th",
+          { scope: "row" },
+          el(
+            "div",
+            { class: "gift-cell" },
+            el("img", { class: "thumb", src: gift.photo, alt: "" }),
+            el("span", { class: "gift-name" }, gift.featured ? `★ ${gift.title}` : gift.title, meta && el("span", { class: "when" }, meta)),
+          ),
+        ),
+        el("td", { class: "state-cell" }, status(gift, claim)),
+        el("td", { class: "col-who" }, claim ? (claim.name ?? "Sin nombre") : ""),
+        el("td", { class: "col-reserved" }, when(claim?.reservedAt)),
+        el("td", { class: "col-bought" }, when(claim?.boughtAt)),
+        el("td", { class: "actions-cell" }, el("div", { class: "row" }, lead, ...others)),
       );
     }),
   );
