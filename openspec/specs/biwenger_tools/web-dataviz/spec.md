@@ -293,6 +293,22 @@ different duel.
 - *Verifies:* `test_unknown_fixture_in_sheet_is_reported_not_rendered`,
   `test_duplicate_row_is_reported`, `test_scores_follow_the_pairing_not_the_column_order`
 
+### Requirement: Competiciones answers from its last read
+
+A season's workbooks SHALL be read in parallel. Within the TTL the cached read
+SHALL be served as is; past it, the page SHALL still answer at once with the
+cached read and refresh it in the background, so a visitor never waits for
+Sheets once a season has been read. Only a season never read waits.
+
+#### Scenario: a visit after the TTL
+- **WHEN** the cached read is older than the TTL **THEN** the page answers with
+  it at once, a background read replaces it, and the next visit shows the new
+  data
+- **WHEN** a season has two workbooks **THEN** they are read at the same time
+- *Verifies:* `test_a_stale_read_is_served_at_once_and_refreshed_behind`,
+  `test_the_workbooks_of_a_season_are_read_in_parallel`,
+  `test_competiciones_read_is_cached_between_requests`
+
 ### Requirement: a failed read serves the last good one
 
 When a season's workbooks cannot be read, the page SHALL serve the last
