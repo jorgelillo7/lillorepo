@@ -87,9 +87,6 @@ Rules:
   The dark values keep every pair above 4.5:1.
 - **State is never colour alone**: a winner is also bold, a cancelled move is
   struck through and labelled, the current page has a pill or an underline.
-- No template uses a `gray-*` utility any more. The ramp still maps to the
-  same green-tinted neutrals (`LIGHT_NEUTRAL` and `darkNeutral` in the
-  config), so one written by mistake does not look foreign; write a token.
 
 ### Dark mode
 
@@ -99,15 +96,15 @@ two states, as Modern Web Guidance's `dark-mode-toggle` recommends: the
 system's scheme and its opposite. Pinning writes `light` or `dark` to
 `localStorage` and to `<meta name="color-scheme">` (read back before first
 paint by a script right after that meta); choosing the system's own scheme
-unpins. Without JS the site follows the system. Two layers carry the colours:
+unpins. Without JS the site follows the system.
 
-- **Tokens**, above, for everything written since the redesign.
-- **Tailwind palette classes** read CSS variables
-  (`tools/bazel/tailwind_dark_palette.js`): each shade swaps to the shade that
-  plays its role on a dark page, and `white` becomes the card surface. Write
-  plain classes; no `dark:` variants. Because `white` is remapped,
-  `text-white` on a coloured fill goes dark in dark mode: use `--on-brand`,
-  `--on-bar` or `--on-gold` for text on a fill.
+The tokens above carry every colour; the config hands them to
+`tools/bazel/tailwind_dark_palette.js`, which writes one set per scheme. No
+Tailwind palette family is themed here: a `gray-*`, `red-*` or `blue-*`
+utility keeps its light value in dark mode, so write a token and no `dark:`
+variant. `white` is the one remapped colour (it becomes the card surface), so
+`text-white` on a coloured fill goes dark in dark mode: use `--on-brand`,
+`--on-bar` or `--on-gold` for text on a fill. A bare `border` takes `--line`.
 
 A `@media (prefers-color-scheme: dark)` block ignores the button; use a token,
 or `darkRules` in the config. Photos are dimmed slightly (`brightness(.92)`).
@@ -226,7 +223,10 @@ hairline.
   shows (Modern Web Guidance, `tabs`). The strip is a named `role="tablist"`
   of `role="tab"` buttons, each with `data-panel`, the id of its
   `role="tabpanel"` (class `.tab-panel`, `aria-labelledby` its tab). The
-  server writes `aria-selected` and `hidden`; the style reads `aria-selected`.
+  server writes `aria-selected` and `hidden="until-found"` on the panels not
+  shown, so find-in-page reaches their text and `beforematch` selects their
+  tab; the style reads `aria-selected`. A panel carries no border, padding or
+  margin of its own, which would show as a strip while it is hidden.
   `setupTabs(list, onSelect)` in `base.html` does the rest: a roving tabindex,
   Left, Right, Home and End, selection following focus. No `aria-controls`,
   and no `tabindex` in the template. With scripts off
@@ -236,7 +236,10 @@ hairline.
 - `.segmented`: two or three buttons with `aria-pressed` that change how one
   table is read.
 - `.chip` (`--brand`, `--gold`, `--warn`, `--danger`): a state or a count.
-- `.fold`: a `<details>` whose summary carries a `.chevron` icon.
+- `.fold`: a `<details>` whose summary carries a `.chevron` icon right before
+  its label (after a rank or a numeral, when the row starts with one), as
+  Modern Web Guidance's `accordion` prefers: a marker at the far edge of a
+  wide row is hard to tie to its label.
 
 ### States
 
@@ -247,11 +250,11 @@ hairline.
 
 ### Calendar category colours (`/calendario` only)
 
-Scoped exception to the palette: the calendar page categorises events by
-keyword match on their title (`liga`, `copa`, `h2h`, `mercado`, `draft`, else
-`otros`) and colour-codes them as light `bg-{color}-100 text-{color}-800`
-chips so events are scannable at a glance. These colours are **only** used for
-event chips and the category filter pills on this one page.
+The calendar page categorises events by keyword match on their title
+(`liga`, `copa`, `h2h`, `mercado`, `draft`, else `otros`) and colours them
+with a `.cat--*` class: a soft fill and its ink from a token pair, so events
+are scannable at a glance. These classes are **only** used for event chips
+and the category filter pills on this one page.
 
 ### Rulebook (`/reglamento` only)
 
@@ -374,7 +377,8 @@ opens what find-in-page reveals. The `.chevron` turns from `[open]` or
   when a pattern appears twice.
 - **Don't:** Add a colour without a token here first.
 - **Don't:** Use emoji as icons, or all-caps labels.
-- **Don't:** Use `text-gray-400` or lighter for text; `--ink-3` is the floor.
+- **Don't:** Use a Tailwind palette colour (`text-gray-500`, `bg-red-50`…): it
+  does not follow dark mode. `--ink-3` is the lightest text may be.
 - **Don't:** Put `text-white` on a coloured fill (see Dark mode).
 - **Don't:** Remove the focus outline; `:focus-visible` draws one ring for
   every control.

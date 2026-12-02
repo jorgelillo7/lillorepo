@@ -62,8 +62,9 @@ Where a page shows one of several sections (Crónicas and Datos on Prensa, one
 competition on Competiciones), the switcher SHALL be a tab interface: a named
 `role="tablist"` of `role="tab"` buttons with `aria-selected`, and one
 `role="tabpanel"` per tab, named by its tab with `aria-labelledby`. The
-selected tab and the `hidden` attribute of every other panel SHALL be in the
-HTML the server sends. The tablist SHALL be one stop in the Tab order, the
+selected tab and `hidden="until-found"` on every other panel SHALL be in the
+HTML the server sends, so the browser's find-in-page still reaches a panel
+that is not shown; a match there SHALL select its tab. The tablist SHALL be one stop in the Tab order, the
 selected tab: the script gives the others `tabindex="-1"`, the Left and Right
 arrows, Home and End move focus between tabs, and the focused tab is selected.
 Tabs carry no `aria-controls` (Modern Web Guidance, `tabs`: no screen reader
@@ -72,9 +73,11 @@ heading, and no tab strip.
 
 #### Scenario: tabs
 - **WHEN** Prensa renders **THEN** Crónicas is the selected tab, its panel is
-  shown and the Datos panel carries `hidden`
+  shown and the Datos panel carries `hidden="until-found"`
 - **WHEN** Competiciones renders **THEN** the first competition is the
-  selected tab and every other panel carries `hidden`
+  selected tab and every other panel carries `hidden="until-found"`
+- **WHEN** find-in-page matches text in a panel that is not shown **THEN** the
+  script selects that panel's tab
 - **WHEN** either page renders **THEN** no tab carries a `tabindex` from the
   server, so each one stays reachable where the script does not run
 - **WHEN** a tab has focus and an arrow key, Home or End is pressed **THEN**

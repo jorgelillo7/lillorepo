@@ -8,12 +8,12 @@
 {% macro round_card(id, jornada, played, started, open, note="") %}
 <details class="fold card" id="{{ id }}" {% if open %}open{% endif %}>
     <summary class="row">
+        {{ icon("chevron-down", "chevron") }}
         <span class="row__title whitespace-nowrap">Jornada {{ jornada }}</span>
         {% if played %}<span class="chip chip--brand">Jugada</span>
         {% elif started %}<span class="chip chip--warn">En juego</span>{% endif %}
         <span class="flex-1 min-w-0"></span>
         {% if note %}<span class="row__meta truncate min-w-0">{{ note }}</span>{% endif %}
-        {{ icon("chevron-down", "chevron") }}
     </summary>
     <div class="px-4 pb-2 rows">{{ caller() }}</div>
 </details>
@@ -51,7 +51,7 @@
 
     {# Liga H2H — server-rendered, it is what people open this page for #}
     {% if h2h_rounds %}
-    <div id="h2h-container" role="tabpanel" aria-labelledby="btn-h2h" class="tab-panel" {% if active_tab != 'h2h' %}hidden{% endif %}>
+    <div id="h2h-container" role="tabpanel" aria-labelledby="btn-h2h" class="tab-panel" {% if active_tab != 'h2h' %}hidden="until-found"{% endif %}>
         <h2 class="section-title without-script mb-3">Liga H2H</h2>
         <div class="space-y-6">
         <section class="card card--pad" aria-labelledby="h2h-clasificacion">
@@ -126,7 +126,7 @@
     {% endif %}
 
     {% for c in competitions %}
-    <div id="{{ c.key }}-container" role="tabpanel" aria-labelledby="btn-{{ c.key }}" class="tab-panel space-y-5" {% if c.key != active_tab %}hidden{% endif %}>
+    <div id="{{ c.key }}-container" role="tabpanel" aria-labelledby="btn-{{ c.key }}" class="tab-panel space-y-5" {% if c.key != active_tab %}hidden="until-found"{% endif %}>
         <div>
             <h2 class="section-title">{{ c.nombre }}</h2>
             {% if c.descripcion %}

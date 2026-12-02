@@ -1902,7 +1902,7 @@ def _tablist(body: str) -> tuple[list[tuple[str, str, str]], dict[str, bool]]:
         labelled: bool(hidden)
         for _id, labelled, hidden in re.findall(
             r'<div id="([^"]+)" role="tabpanel" aria-labelledby="([^"]+)" '
-            r'class="[^"]*"( hidden)?',
+            r'class="[^"]*"( hidden="until-found")?',
             body,
         )
     }
@@ -1971,5 +1971,6 @@ def test_the_tab_script_moves_between_tabs_with_the_keyboard():
     for key in ("ArrowRight", "ArrowLeft", "Home", "End"):
         assert key in helper
     assert "t.tabIndex = on ? 0 : -1" in helper
-    assert "panel.hidden = !on" in helper
+    assert "panel.hidden = on ? false : 'until-found'" in helper
+    assert "addEventListener('beforematch'" in helper
     assert "aria-selected" in helper

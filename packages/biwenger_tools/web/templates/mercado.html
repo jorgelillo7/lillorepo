@@ -65,6 +65,7 @@
         <details class="fold" data-hechos="{{ row.total_hechos }}" data-recibidos="{{ row.total_recibidos }}">
             <summary class="row">
                 <span class="rank {% if loop.first %}rank--1{% endif %}">{{ loop.index }}</span>
+                {{ icon("chevron-down", "chevron") }}
                 <span class="row__main">
                     <span class="row__title block">{{ row.equipo }}</span>
                     {% if row.punto_de_mira and row.punto_de_mira != "—" %}<span class="row__meta block" data-fig-note="hechos">Va sobre todo a por {{ row.punto_de_mira }}</span>{% endif %}
@@ -72,7 +73,6 @@
                 </span>
                 <span class="justicia-fig" data-fig="hechos"><span class="justicia-fig__n">{{ row.total_hechos }}</span><span class="row__meta">hechos</span></span>
                 <span class="justicia-fig" data-fig="recibidos"><span class="justicia-fig__n">{{ row.total_recibidos }}</span><span class="row__meta">recibidos</span></span>
-                {{ icon("chevron-down", "chevron") }}
             </summary>
             <div class="px-4 pb-4 grid gap-4 sm:grid-cols-2 text-sm">
                 {% for label, detalle in (("Clausulazos hechos a", row.hechos), ("Clausulazos recibidos de", row.recibidos)) %}
@@ -109,6 +109,7 @@
         <details class="cascada fold card">
             <summary class="p-4">
                 <span class="flex items-start gap-3">
+                    {{ icon("chevron-down", "chevron mt-1") }}
                     <span class="row__main">
                         <span class="row__title block">{{ dias[n.day.weekday()] }} {{ n.day.strftime("%d/%m/%Y") }}</span>
                         <span class="row__meta block num">{{ n.first }}–{{ n.last }}, {{ n.involved }}/{{ n.active }} implicados, {{ n.responses }} {{ "respuesta" if n.responses == 1 else "respuestas" }}</span>
@@ -117,7 +118,6 @@
                         <span class="block"><strong>{{ n.count }}</strong> clausulazos</span>
                         <span class="row__meta block font-normal">{{ euros(n.total) }}</span>
                     </span>
-                    {{ icon("chevron-down", "chevron mt-1") }}
                 </span>
                 <span class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-3 text-sm">
                     <span><span class="row__meta block">Empezó</span>
