@@ -6,6 +6,7 @@ module computes the projection, it does not decide who reads it.
 """
 
 from bisect import bisect_left, bisect_right
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from core.sdk.jp import get_predict_rate
@@ -49,6 +50,26 @@ class ProjectionScale:
     jp: tuple[float, ...]
 
 
+def scale_from_pairs(
+    pairs: Iterable[tuple[float | None, float | None]],
+) -> ProjectionScale | None:
+    """The percentile scale over `(oraculo points, JP SF)` pairs, or `None`.
+
+    A pair counts only with a positive Oráculo reading and a JP projection: a
+    zero reading is "not expected to play" and a missing JP is "not
+    projected", and neither is a point of the range the two providers share.
+    """
+    kept = [
+        (points, jp_sf) for points, jp_sf in pairs if points and points > 0 and jp_sf
+    ]
+    if not kept:
+        return None
+    return ProjectionScale(
+        oraculo=tuple(sorted(points for points, _ in kept)),
+        jp=tuple(sorted(jp_sf for _, jp_sf in kept)),
+    )
+
+
 def build_scale(rows: list) -> ProjectionScale | None:
     """The percentile scale over matched, positively-scored rows, or `None`.
 
@@ -60,22 +81,10 @@ def build_scale(rows: list) -> ProjectionScale | None:
     either one rescaling its numbers (the reason the conversion self-
     calibrates in the first place).
     """
-    pairs = []
-    for row in rows:
-        if not row.get("oraculo_matched"):
-            continue
-        points = row.get("oraculo_points")
-        if not points or points <= 0:
-            continue
-        jp_sf = _jp_sf(row)
-        if not jp_sf:
-            continue
-        pairs.append((points, jp_sf))
-    if not pairs:
-        return None
-    return ProjectionScale(
-        oraculo=tuple(sorted(points for points, _ in pairs)),
-        jp=tuple(sorted(jp_sf for _, jp_sf in pairs)),
+    return scale_from_pairs(
+        (row.get("oraculo_points"), _jp_sf(row))
+        for row in rows
+        if row.get("oraculo_matched")
     )
 
 
@@ -134,9 +143,17 @@ def qualifying_lists(row: dict) -> list[str]:
 
 
 def custom_prediction(
-    row: dict, jp_sf: int, scale: ProjectionScale | None, *, blend_on: bool
+    row: dict,
+    jp_sf: int,
+    scale: ProjectionScale | None,
+    *,
+    blend_on: bool,
+    weight: float | None = None,
 ) -> int:
     """The one number: JP as the base, Oráculo as a bounded nudge on top.
+
+    `weight` is Oráculo's share; left out it is `config.ORACULO_W`. Only a
+    backtest passes one.
 
     Falls straight back to `jp_sf` when there is nothing to blend with: the
     blend switched off for the whole read, this row carrying no Oráculo
@@ -152,7 +169,8 @@ def custom_prediction(
         return jp_sf
 
     equiv = equivalent_jp(scale, oraculo_points)
-    blended = jp_sf * (1 - config.ORACULO_W) + equiv * config.ORACULO_W
+    share = config.ORACULO_W if weight is None else weight
+    blended = jp_sf * (1 - share) + equiv * share
 
     # A plain weighted average drags outliers toward the population median
     # (a backup keeper at JP 12 blended to 37 purely for existing in the

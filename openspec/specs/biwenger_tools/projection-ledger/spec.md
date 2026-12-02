@@ -12,12 +12,15 @@ How to read its output, and the ways it is easy to misread:
 
 - **Source:** `packages/biwenger_tools/api/logic/projection_ledger.py` (pure),
   `projection_ledger_capture.py`, `projection_ledger_store.py`,
-  `real_points.py`, `opponent_effect.py`, `squad_gap.py` (pure);
+  `real_points.py`, `opponent_effect.py`, `squad_gap.py`,
+  `oraculo_backtest.py`, `eleven.py` (pure);
   `packages/biwenger_tools/scripts/projections/report.py`,
-  `opponent_effect.py`, `repair_matchday.py`, `squad_gap.py`
+  `opponent_effect.py`, `repair_matchday.py`, `squad_gap.py`,
+  `oraculo_backtest.py`
 - **Verified by:** `packages/biwenger_tools/api/tests/test_projection_ledger.py`,
   `test_projection_ledger_capture.py`, `test_projection_ledger_store.py`,
-  `test_real_points.py`, `test_opponent_effect.py`, `test_squad_gap.py`;
+  `test_real_points.py`, `test_opponent_effect.py`, `test_squad_gap.py`,
+  `test_oraculo_backtest.py`, `test_eleven.py`, `test_custom_prediction.py`;
   `core/tests/test_oraculo.py`
 
 ---
@@ -420,3 +423,86 @@ reads.
   `test_a_captain_who_did_not_play_doubles_nothing`,
   `test_top_two_is_the_share_of_the_round_from_its_two_best_players`,
   `test_summary_adds_each_managers_rounds_and_ranks_by_points_per_round`
+
+### Requirement: The Oráculo backtest grades forecasts against real SofaScore points
+
+`oraculo_backtest` SHALL grade, round by round, JP alone, each Oráculo source
+(the per-round Biwenger page and the all-player route) converted to JP's scale
+with `custom_prediction`'s percentile map, and the production blend at given
+weights. The weight SHALL be passed to `custom_prediction` and never written
+to `config`; left out, the blend SHALL read `config.ORACULO_W`. It SHALL
+report rank correlation per line and overall, the mean absolute error in
+points on JP's scale (only for a forecast on that scale), the share of the real
+best eleven the forecast's best eleven holds (`eleven.best_eleven`, over the
+formations Biwenger offers), and whether the forecast's captain among players
+below `lineup.CAPTAIN_MAX_PRICE` scored in the best tenth of that pool. Each
+metric SHALL be a mean over rounds with a 95 % bootstrap interval resampling
+rounds.
+
+The result of a game SHALL be SofaScore (`score=2`): the competition
+catalogue's `fitness` aligned through `opponent_effect.games_back`, or
+`reports[].points["2"]` of a player history, and never the round route's
+`points`. A player without a known result SHALL be left out of the round, not
+scored as zero. Only matchdays whose every game is finished SHALL be graded,
+and a matchday with no known result for any player who has played SHALL NOT
+(a player who never played is known to score 0, and a round of only those would
+grade nothing); with a partial one, the never-played SHALL be kept at the same
+share as the played, by a fixed hash of their id. A round without a JP capture SHALL be graded on rank only; a
+source covering less of the field than `ORACULO_MIN_COVERAGE` SHALL be skipped
+in that round. Requests to Biwenger SHALL stop at the cap given, and the
+request past it SHALL NOT be made.
+
+#### Scenario: grading
+- **WHEN** a forecast equals the truth **THEN** every rank metric is 1, the
+  error 0 and the real best eleven is found whole
+- **WHEN** the forecast's favourite costs the captain cap **THEN** he is not
+  the captain pick
+- **WHEN** a forecast is not on JP's scale **THEN** it has no error in points
+- **WHEN** a round has a single value **THEN** it has a mean and no interval
+- **WHEN** a player has no known result **THEN** he is absent from the round
+- **WHEN** only players who never played have a result **THEN** the round is
+  not graded; **WHEN** only some of the played do **THEN** the never-played
+  are thinned to the same share
+- **WHEN** a source covers under the floor **THEN** its variants are skipped
+  and the source named
+- **WHEN** the blend's weight is zero **THEN** it equals JP alone
+- **WHEN** the cap is reached **THEN** the next request raises
+- *Verifies:* `test_a_forecast_equal_to_the_truth_is_perfect_on_every_metric`,
+  `test_a_reversed_forecast_finds_none_of_the_real_top_eleven`,
+  `test_the_captain_is_picked_among_players_cheaper_than_the_cap`,
+  `test_a_forecast_not_on_jp_scale_has_no_error_in_points`,
+  `test_one_round_has_a_mean_and_no_interval`,
+  `test_a_player_without_a_known_result_is_left_out_not_scored_zero`,
+  `test_a_round_where_only_players_who_never_played_have_a_result_is_not_graded`,
+  `test_a_partial_round_keeps_players_who_never_played_in_the_same_share`,
+  `test_a_source_below_the_coverage_floor_is_skipped_and_named`,
+  `test_the_blend_at_zero_weight_is_jp_alone`,
+  `test_the_oraculo_alone_is_converted_to_jps_scale_through_the_whole_leagues_map`,
+  `test_without_jp_the_oraculo_is_graded_on_rank_only`,
+  `test_the_cap_allows_exactly_its_limit_and_refuses_the_next_request`,
+  `test_the_weight_defaults_to_the_configured_one`,
+  `test_an_explicit_weight_replaces_the_configured_one`
+
+#### Scenario: the truth
+- **WHEN** fitness is read back **THEN** entry 0 is the club's latest finished
+  game, and a game listed under two round ids counts once
+- **WHEN** a status stands in place of a score **THEN** the game scored 0
+- **WHEN** the list does not reach a game **THEN** it is unknown, unless the
+  player has never played
+- **WHEN** a history holds several games of a matchday **THEN** its
+  `points["2"]` add up, and no other score is read
+- *Verifies:* `test_fitness_is_read_back_from_the_clubs_latest_game`,
+  `test_a_game_listed_under_two_rounds_counts_once`,
+  `test_a_game_the_list_does_not_reach_is_unknown_not_zero`,
+  `test_a_status_in_place_of_a_score_is_a_game_he_did_not_play`,
+  `test_a_player_who_never_played_is_known_to_have_scored_nothing`,
+  `test_history_points_add_the_games_of_the_matchday_and_ignore_the_rest`
+
+#### Scenario: the best eleven
+- **WHEN** a pool is graded by any score **THEN** the legal formation with the
+  highest total is fielded, one keeper first, and equal scores keep the
+  earlier player
+- **WHEN** no formation can be filled **THEN** there is no eleven
+- *Verifies:* `test_the_formation_with_the_highest_total_wins`,
+  `test_a_pool_too_thin_to_fill_any_formation_has_no_eleven`,
+  `test_equal_scores_keep_the_earlier_player_and_the_earlier_formation`

@@ -399,6 +399,13 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
     differed are evidence, and the script deliberately refuses a verdict until
     there are enough of them.
 
+    Re-check the Oráculo blend and its weight over the whole league, on real
+    SofaScore points, with
+    `packages/biwenger_tools/scripts/projections/oraculo_backtest.py`
+    (usage in its docstring: `--from-round`, `--weights`, `--cache-dir`,
+    `--max-requests`, default 50 Biwenger requests). Past Oráculo rounds are
+    cached on disk, so a repeat run reads nothing.
+
     Re-measure the auto-bid shares (`TIER_T*_OVERBID` in `auto_bid.py`)
     against the season's settled auctions, roughly once a month:
 
@@ -872,6 +879,13 @@ the scraper and reset scripts write with `--apply`, the draft scripts and
   the verdict to the group, one message per manager. See "After the draft".
 - **`league_compare.py`** — post the `/comparar` squad ranking to your own
   chat — never the draft group, which would hand every rival the projections.
+  Followed by the season view (`--no-season` to skip it): each squad's best
+  eleven by season points per game, its weakest line, starters' clause over
+  value and how many rivals could pay it, and the best unowned players. Same
+  squad reads as the ranking; rival cash comes from the board archive.
+- **`projections/oraculo_backtest.py`** — grade JP, Oráculo and the blend
+  against real SofaScore points. Capped at 50 Biwenger requests by default;
+  see the docstring and the grading note above.
 - **`draft/reset.py`** — wipe `draft/{season}/picks` + `state` between a
   rehearsal and the real draft, and again at the rollover. Keeps
   `draft/{season}/managers` unless `--managers` is passed: those bindings are

@@ -17,6 +17,9 @@ class _FakeFirestore:
         else:
             self.docs[(collection_path, doc_id)] = dict(data)
 
+    def get_document(self, collection_path, doc_id):
+        return self.docs.get((collection_path, doc_id))
+
     def query(self, collection_path, order_by=None, direction="ASCENDING", limit=None):
         rows = [d for (path, _), d in self.docs.items() if path == collection_path]
         rows.sort(key=lambda d: d[order_by], reverse=direction == "DESCENDING")
@@ -69,3 +72,19 @@ def test_days_stored_under_a_shorter_retention_are_given_the_current_one(monkeyp
     assert old["prices"] == {"7": 1}
     assert store.extend_expiry() == 0
     assert fake.writes == 1
+
+
+def test_prices_on_returns_one_day_with_integer_ids(monkeypatch):
+    fake = _FakeFirestore()
+    monkeypatch.setattr(store, "fs", fake)
+    store.write(date(2026, 10, 12), {7: 2_000_000, 8: 900_000})
+
+    assert store.prices_on(date(2026, 10, 12)) == {7: 2_000_000, 8: 900_000}
+
+
+def test_prices_on_a_day_never_stored_is_none_not_empty(monkeypatch):
+    """No snapshot is not a market of free players: the caller must be able
+    to tell the two apart."""
+    monkeypatch.setattr(store, "fs", _FakeFirestore())
+
+    assert store.prices_on(date(2026, 10, 12)) is None

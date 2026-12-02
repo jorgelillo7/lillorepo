@@ -51,7 +51,7 @@ Rounds 1–11 of 2026/27, seven managers.
 
 | Question | What would change | Data, and when there is enough | Read with |
 |---|---|---|---|
-| Does the Oráculo blend beat Jornada Perfecta alone? | `ORACULO_W` stays, or goes to 0 | 10 rounds where the two elevens differ; 2 so far | `report.py`; [projection-ledger.md](projection-ledger.md) |
+| Does the Oráculo blend beat Jornada Perfecta alone? | `ORACULO_W` stays, or goes to 0 | 10 rounds where the two elevens differ; 2 so far | `report.py`; [projection-ledger.md](projection-ledger.md); the whole-league re-check of the blend and its weight around Jornada 21 is `scripts/projections/oraculo_backtest.py` |
 | What is the squad made of — ceiling, team strength, or the rest of the eleven? | What auto-bid and the trader buy | Where the wealth fell behind is answered (above). Next: 8 rounds of `league_projection` | `squad_gap.py`; [squad-composition](../../../openspec/changes/squad-composition/proposal.md) |
 | Should the captain, or a close defender call, follow the chance his team wins or keeps a clean sheet? | A tie-break in `lineup._pick_captain` and the eleven | 6–8 rounds of `team_outlook`, from round 13. Expect a small answer: bonuses are worth ~2 points a round | the ledger; [projection-ledger.md](projection-ledger.md) |
 | Should a defender facing Barcelona or Real Madrid be benched whatever JP projects? | A lineup rule | Whether JP already discounts the fixture: `league_jp`, from round 13 | `opponent_effect.py`; [the opponent effect](projection-ledger.md#the-opponent-effect) |

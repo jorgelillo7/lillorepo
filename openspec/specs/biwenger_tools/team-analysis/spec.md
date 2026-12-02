@@ -8,7 +8,8 @@ all managers plus the market — resilient to per-image delivery failures.
   `packages/biwenger_tools/api/logic/player_matching.py`
 - **Verified by:** `packages/biwenger_tools/api/tests/test_actions.py`,
   `test_routes.py`, `test_image_formatter.py`, `test_fixture_run.py`,
-  `test_digests.py`, `test_rows.py`, `test_player_matching.py`
+  `test_digests.py`, `test_rows.py`, `test_player_matching.py`,
+  `test_league_compare_season.py`
 
 > Coverage note: `actions.py` line coverage is ~32%; the multi-image resilience
 > path is unit-tested, the rest goes through route tests. A candidate for the
@@ -399,6 +400,48 @@ is comparing two different scales, not one.
   would reorder them against their raw JP totals
 - **THEN** the reported ranking follows the blended totals, not the raw ones
 - *Verifies:* `test_collect_ranks_every_squad_on_the_same_oraculo_scale`
+
+The season view (`scripts/league_compare.py`, after the two rankings) SHALL be
+built from the same squad reads, never a second round of them, and SHALL go
+only to the owner's chat. For each squad it SHALL give the legal eleven
+(`eleven.best_eleven`, over every formation Biwenger offers) with the highest
+sum of SofaScore season points per game from the catalogue (`score=2`; a player
+without games counts 0), the line of that eleven with the lowest mean points per
+game, and for each starter his clause over his market value and how many
+*other* managers could pay it from cash — cash plus 75 % of what they put into
+their own clauses, as `/saldos` counts. Cash SHALL come from the board archive
+without a Biwenger read; when it cannot be rebuilt the payer counts SHALL be
+absent and the message SHALL say so, never zero. It SHALL also list the best
+players nobody owns by points per game among those with at least six games.
+The text SHALL be split into messages that each fit Telegram's limit, a
+manager's block never divided.
+
+#### Scenario: the season view
+- **WHEN** squads are compared **THEN** each is ranked by the points per game
+  of its best eleven, and a squad that cannot field one is left out
+- **WHEN** a starter's clause is priced **THEN** the ratio is clause over
+  market value, and a player with no clause or no price has none
+- **WHEN** rivals are counted **THEN** the owner is never one of them
+- **WHEN** cash is unknown **THEN** payer counts are absent, not zero
+- **WHEN** the free list is built **THEN** owned players, players with fewer
+  than six games and non-field positions are left out
+- **WHEN** the season view is built **THEN** each manager's squad is read once
+- *Verifies:*
+  `test_the_eleven_is_the_legal_formation_with_the_most_points_per_game`,
+  `test_a_player_without_a_points_per_game_figure_counts_as_zero`,
+  `test_a_squad_that_cannot_field_an_eleven_has_none`,
+  `test_the_weakest_line_is_the_one_with_the_lowest_average_not_the_lowest_sum`,
+  `test_a_rival_pays_from_cash_plus_what_lowering_his_clauses_returns`,
+  `test_a_player_without_a_clause_or_a_price_has_no_ratio_and_no_payers`,
+  `test_without_cash_nobody_is_counted_as_able_to_pay`,
+  `test_managers_are_ranked_by_the_points_per_game_of_their_best_eleven`,
+  `test_a_manager_is_never_counted_among_those_who_could_pay_his_own_clause`,
+  `test_the_unowned_are_ranked_by_points_per_game_among_those_with_enough_games`,
+  `test_only_players_in_a_line_are_offered`,
+  `test_the_season_messages_fit_a_telegram_message_each`,
+  `test_without_cash_the_text_says_so_instead_of_counting_payers`,
+  `test_one_read_per_manager_gives_both_the_summary_and_the_squads`,
+  `test_an_archive_that_cannot_be_read_gives_no_cash_rather_than_a_guess`
 
 ---
 
