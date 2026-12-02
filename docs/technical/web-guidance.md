@@ -144,7 +144,7 @@ Ordered by impact per unit of work. S = small, M = medium, L = large.
   sideways on a phone with their scrollbar kept and an end fade
   (`ui-atoms/scrollability-affordance-hints.md`); `rem` sizes and a `clamp()`
   title within 2.5× (`visual-design/typography.md`); sentence-case table
-  headers in `/admin`. The admin table folds into a card per row under 44rem
+  headers in `/admin`. The admin table folds into a card per row under 48rem
   (`ui-atoms/responsive-table.md`: a container query, the header row hidden, labels
   injected, the gift as the row header, the wrapper a named focusable region), after
   a phone review found its actions off screen.

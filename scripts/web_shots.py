@@ -3,10 +3,12 @@
 
     python3 scripts/web_shots.py BASE_URL OUT_DIR name=/path [name=/path ...]
         [--widths 390,1440] [--schemes light,dark] [--full] [--check]
-        [--before /fixture/entrar/nadia]
+        [--before /fixture/entrar/nadia] [--auth user:password]
 
 Writes `<name>_<width>_<scheme>.png` to OUT_DIR. `--before PATH` is loaded once
 first in the same browser context (a fixture's sign-in route, for instance).
+`--auth USER:PASSWORD` answers HTTP Basic auth (Wishlist's `/admin` under
+`npm run dev`, with the credentials in its `.dev.vars`).
 `--check` loads every page at 320, 360, 390, 768 and 1440 px in both schemes
 instead, and exits 1 on a sideways scroll, a console error or an uncaught page
 error. Requests that leave BASE_URL are blocked, so nothing here reaches a real
@@ -27,8 +29,9 @@ from playwright.sync_api import sync_playwright
 CHECK_WIDTHS = [320, 360, 390, 768, 1440]
 
 
-def _page(browser, base, scheme, width, before):
+def _page(browser, base, scheme, width, before, auth=None):
     context = browser.new_context(
+        http_credentials=dict(zip(("username", "password"), auth.split(":", 1))) if auth else None,
         viewport={"width": width, "height": 900},
         color_scheme=scheme,
         device_scale_factor=2 if width < 800 else 1,
@@ -59,6 +62,7 @@ def main() -> int:
     parser.add_argument("--full", action="store_true", help="whole page, not one screen")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--before")
+    parser.add_argument("--auth", help="USER:PASSWORD for HTTP Basic auth")
     args = parser.parse_args()
     base = args.base.rstrip("/")
     pages = [p.split("=", 1) for p in args.pages]
@@ -70,7 +74,7 @@ def main() -> int:
         browser = pw.chromium.launch()
         for scheme in schemes:
             for width in widths:
-                context, page = _page(browser, base, scheme, width, args.before)
+                context, page = _page(browser, base, scheme, width, args.before, args.auth)
                 errors: list[str] = []
                 page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
                 page.on("pageerror", lambda exc: errors.append(str(exc)))

@@ -2,6 +2,11 @@
 
 Every drop of progress, documented. 💧
 
+### **v1.15 - No Blind Waits (2 December 2026)**
+
+* **⏳ A loading ring** on a tab that takes a while, so a tap never looks ignored.
+* **🌙 The Google sign-in button turns dark** when the site is in dark mode.
+
 ### **v1.14 - Read Like the Label (2 December 2026)**
 
 * **🎨 A new look, all of it**: the site now reads like the analysis panel on a bottle: a deep-blue bar, tall narrow figures, and the same frame as the league web.
