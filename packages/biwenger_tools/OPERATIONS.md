@@ -437,7 +437,7 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
       --update-env-vars DAILY_LINEUP_ENABLED=false
     ```
 
-    Last, the digest stores the day's prices (`price_snapshots`, kept 60 days)
+    Last, the digest stores the day's prices (`price_snapshots`, kept 400 days)
     and runs the **market trader** (spec `market-trader`): sell bench players
     whose price keeps falling or who are out for two rounds or more, bid on
     market players whose price keeps rising.
@@ -484,8 +484,8 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
 
     Squad values and the full offers inbox are not in the digest — both are
     on demand (`/comparar`, `/ofertas`). The digest only sends an offer
-    scored ACEPTAR, plus a warning when a player's clause protection is about
-    to end.
+    scored ACEPTAR, plus the "Cláusulas" summary: the starters whose clause
+    can be paid soon, who could pay, and which to raise or lower by hand.
 
     07:15 is a floor, not the last word: Biwenger freezes the whole eleven at
     the round's first kick-off, and `biwenger-kickoff-lineup-trigger` sets it

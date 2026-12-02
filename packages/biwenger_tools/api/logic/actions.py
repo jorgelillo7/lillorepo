@@ -23,6 +23,7 @@ from core.utils import get_logger
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import (
     board_archive_store,
+    clause_summary,
     draft,
     fixture_run,
     kickoff_lineup,
@@ -371,9 +372,6 @@ def run_league_compare() -> dict:
     )
     logger.info("League comparison sent.", extra={"managers": len(summary)})
     return {"sent": 1, "managers": len(summary)}
-
-
-_PROTECTION_WINDOW_S = 24 * 3600
 
 
 def _archived_board() -> list[dict] | None:
@@ -759,36 +757,54 @@ def edit_public_members(user_id: int, action: str, name: str | None = None) -> d
     return list_public_members()
 
 
-def run_protection_watch(ctx) -> dict:
-    """Warn when one of the owner's players stops being clause-protected within
-    a day and some rival could pay the clause. Chained into the daily digest.
+def run_clause_summary(ctx, now: float | None = None) -> dict:
+    """The morning's "Cláusulas" summary for the owner's starters whose clause
+    can be paid soon, with what to raise or lower by hand. Chained into the
+    daily digest. Raises no clause.
 
-    A quiet morning costs one squad read: the board and the rival squads are
-    only read once a lock is actually ending.
+    A morning with no such starter and nothing to lower costs one squad read;
+    the board and the rival squads are read only when a rival's reach matters.
     """
     telegram = require_telegram()
     if telegram is None:
         return {"sent": 0, "reason": "telegram_credentials_missing"}
     token, chat_id = telegram
+    now = time.time() if now is None else now
 
     biwenger = ctx.biwenger
     mine = _my_clause_rows(
         ctx, biwenger.get_manager_squad(config.USER_SQUAD_URL, biwenger.user_id)
     )
-    ending = league_cash.protection_ending(mine, time.time(), _PROTECTION_WINDOW_S)
-    if not ending:
-        return {"ending": 0, "sent": 0}
+    starters = trader.best_eleven_ids(mine) or {r["bw_id"] for r in mine}
+    soon = [r for r in clause_summary.payable_soon(mine, now) if r["bw_id"] in starters]
+    context = _round_context(biwenger)
+    is_frozen = clause_summary.frozen(
+        now, context.clause_deadline, context.next_kickoff
+    )
+    if not soon and not (is_frozen and clause_summary.raised(mine)):
+        return {"payable": 0, "sent": 0}
 
-    money, _, _, _, _ = _league_money(biwenger, ctx.biwenger_players)
-    starters = trader.best_eleven_ids(mine) or None
-    text = league_cash.protection_alert(ending, _rivals(money), starters)
+    rivals, my_cash = [], None
+    if soon and not is_frozen:
+        money, _, _, _, _ = _league_money(biwenger, ctx.biwenger_players)
+        rivals = _rivals(money)
+        my_cash = next((row["cash"] for row in money if row["is_me"]), None)
+    text = clause_summary.summary(
+        mine,
+        rivals,
+        starters,
+        now,
+        my_cash=my_cash,
+        freeze_at=context.clause_deadline,
+        kickoff=context.next_kickoff,
+    )
     if text:
         send_telegram_message_or_raise(bot_token=token, chat_id=chat_id, text=text)
     logger.info(
-        "Protection watch ran.",
-        extra={"ending": len(ending), "sent": bool(text)},
+        "Clause summary ran.",
+        extra={"payable": len(soon), "frozen": is_frozen, "sent": bool(text)},
     )
-    return {"ending": len(ending), "sent": int(bool(text))}
+    return {"payable": len(soon), "sent": int(bool(text))}
 
 
 # Enough open rounds to give every team its next `GAMES_AHEAD` games: a

@@ -394,17 +394,6 @@ def _mine(name, score, clause, locked_until=None, price=0, bw_id=1):
     }
 
 
-def test_protection_ending_keeps_only_locks_ending_inside_the_window():
-    rows = [
-        _mine("already open", 500, 1, NOW - 60),
-        _mine("ends tonight", 500, 1, NOW + DAY // 2),
-        _mine("ends next week", 500, 1, NOW + 7 * DAY),
-        _mine("never locked", 500, 1, None),
-    ]
-    ending = league_cash.protection_ending(rows, now=NOW, within=DAY)
-    assert [r["name"] for r in ending] == ["ends tonight"]
-
-
 def test_exposed_takes_the_best_projections_first():
     rows = [
         _mine("c", 300, 1),
@@ -414,51 +403,6 @@ def test_exposed_takes_the_best_projections_first():
         _mine("d", 100, 1),
     ]
     assert [r["name"] for r in league_cash.exposed(rows, 3)] == ["a", "b", "c"]
-
-
-def test_protection_alert_names_who_can_pay_with_their_cash_and_marks_the_pact():
-    row = _mine("Parrott", 400, 3_000_000, NOW + DAY // 2)
-    text = league_cash.protection_alert([row], RIVALS)
-    assert "Parrott" in text and "3.000.000" in text
-    assert "Luceneta" in text
-    assert "Kairat (pacto)" in text
-    assert text.index("Luceneta") < text.index("Kairat")
-
-
-def test_protection_alert_leaves_out_who_could_only_pay_by_going_negative():
-    """Every rival can always go negative; naming them all said nothing."""
-    row = _mine("Parrott", 400, 10_878_292, NOW + DAY // 2)
-    text = league_cash.protection_alert([row], RIVALS)
-    assert "Luceneta" in text
-    assert "Kairat" not in text and "Reich" not in text
-    assert "negativo" not in text
-
-
-def test_protection_alert_is_silent_when_no_rival_has_the_cash():
-    row = _mine("Caro", 400, 40_000_000, NOW + DAY // 2)
-    assert league_cash.protection_alert([row], RIVALS) is None
-
-
-def test_protection_alert_names_only_the_starters():
-    """Losing a bench player to a clause pays the clause — usually far more
-    than he is worth. Only the eleven is worth a warning."""
-    rows = [
-        _mine("Titular", 400, 3_000_000, NOW + DAY // 2, bw_id=1),
-        _mine("Suplente", 100, 3_000_000, NOW + DAY // 2, bw_id=2),
-    ]
-    text = league_cash.protection_alert(rows, RIVALS, starters={1})
-    assert "Titular" in text and "Suplente" not in text
-    assert league_cash.protection_alert(rows[1:], RIVALS, starters={1}) is None
-
-
-def test_protection_alert_is_one_line_per_player_under_one_heading():
-    rows = [
-        _mine("A", 400, 3_000_000, NOW + DAY // 2, bw_id=1),
-        _mine("B", 400, 3_000_000, NOW + DAY // 2, bw_id=2),
-    ]
-    text = league_cash.protection_alert(rows, RIVALS)
-    assert text.count("Clausulable") + text.count("clausulables") == 1
-    assert len([ln for ln in text.splitlines() if ln.startswith("•")]) == 2
 
 
 def test_exposure_rows_count_who_reaches_each_top_player():

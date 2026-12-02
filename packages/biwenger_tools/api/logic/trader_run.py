@@ -68,6 +68,10 @@ def run(
     price_history_store.write(
         today, price_history.prices_of(ctx.biwenger_players), squad_ids
     )
+    try:
+        price_history_store.extend_expiry()
+    except Exception:
+        logger.exception("Price history expiry not extended.")
 
     mode = config.TRADER_MODE
     if mode == "off":

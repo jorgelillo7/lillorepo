@@ -981,6 +981,12 @@ paths:
         is their weighted mean, rounded — higher is harder. The competition
         catalogue (`/competitions/la-liga/data`) does **not** carry it on
         either host.
+
+        A finished game lists its `reports[]` (who played, with events).
+        **`reports[].points` is not the game's fantasy score**, with or
+        without `score=2`: it differed from the catalogue's `fitness` and the
+        player-detail `reports[].points["2"]` for 278 of 309 players of one
+        round. Read who played here and the score from one of those two.
       parameters:
         - name: roundID
           in: path

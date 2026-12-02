@@ -197,13 +197,13 @@ def _notify_step_failed(token: str, chat_id: str, title: str) -> None:
         logger.exception("Could not notify a failed digest step.")
 
 
-def _safe_run_protection_watch(ctx) -> dict:
-    """Warn about clause protection ending on one of my players. Never raises:
-    a board or squad read failing must not cost the offers step after it."""
+def _safe_run_clause_summary(ctx) -> dict:
+    """The "Cláusulas" summary for my starters. Never raises: a board or squad
+    read failing must not cost the offers step after it."""
     try:
-        return actions.run_protection_watch(ctx)
+        return actions.run_clause_summary(ctx)
     except Exception as exc:
-        logger.exception("Protection watch failed inside daily digest.")
+        logger.exception("Clause summary failed inside daily digest.")
         return {"error": str(exc)}
 
 
@@ -384,7 +384,7 @@ def _run_daily_inner() -> dict:
         auto_bid_result = {"paused_until": config.AUTO_BID_PAUSED_UNTIL}
     else:
         auto_bid_result = _safe_run_auto_bid(ctx)
-    protection_result = _safe_run_protection_watch(ctx)
+    clauses_result = _safe_run_clause_summary(ctx)
     trader_result = _safe_run_trader(ctx, built, rounds, token, chat_id)
     # A sale raises cash after auto-bid has spent the morning's; a second pass
     # bids with it. The first pass's bids are in its log and are not repeated.
@@ -415,7 +415,7 @@ def _run_daily_inner() -> dict:
         "market": market_count,
         "lineup": lineup_result,
         "auto_bid": auto_bid_result,
-        "protection": protection_result,
+        "clauses": clauses_result,
         "offers": offers_result,
         "trader": trader_result,
         "record": record_result,

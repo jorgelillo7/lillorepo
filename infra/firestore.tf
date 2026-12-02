@@ -78,7 +78,7 @@ locals {
       project = local.be_water, collection = "water_revisions", field = "previous", ttl = false
     }
     # The trader's daily price snapshots: a map of ~550 prices nobody queries,
-    # deleted sixty days after their date.
+    # deleted by `expires_at`, which the api stamps 400 days after their date.
     "price_snapshots.prices" = {
       project = local.biwenger, collection = "price_snapshots", field = "prices", ttl = false
     }
@@ -86,7 +86,7 @@ locals {
       project = local.biwenger, collection = "price_snapshots", field = "expires_at", ttl = true
     }
     # Every manager's cash each morning, a small map nobody queries, deleted
-    # sixty days after its date like the price snapshots.
+    # sixty days after its date.
     "league_snapshots.cash" = {
       project = local.biwenger, collection = "league_snapshots", field = "cash", ttl = false
     }

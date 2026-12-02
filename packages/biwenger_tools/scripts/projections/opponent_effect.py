@@ -2,23 +2,29 @@
 does Jornada Perfecta's projection already account for it?
 
     PYTHONPATH=. <venv>/bin/python \
-        packages/biwenger_tools/scripts/projections/opponent_effect.py
+        packages/biwenger_tools/scripts/projections/opponent_effect.py \
+        --history ~/.cache/biwenger/opponent_effect.json
 
 `<venv>` is one built from `requirements_lock.txt` on Python 3.14, never the
 system `python3` (see `CLAUDE.md`).
 
-Read-only: it writes nothing, so there is no `--apply`.
+Writes nothing to Biwenger or Firestore; `--history` is a local file.
 
 **How to read the output: `docs/technical/backend/projection-ledger.md`,
 "The opponent effect".** Each appearance is compared with the same player's
 own mean in his other games, so a weak defender is never mistaken for a bad
 fixture.
 
-Points are SofaScore (`score=2`), the base Jornada Perfecta projects, read
-from Biwenger's public round endpoint: one request per finished round, on the
-`cf` host, not the account's player-detail budget. The league's own scoring
-adds play, win and clean-sheet bonuses on top, which only widen a gap against
-a side that wins and scores.
+Points are the competition catalogue's `fitness` in SofaScore (`score=2`):
+each player's last five results, newest first. The round route says who
+played each game and is **not** read for points: its `reports[].points` is
+not the game's score. So one run sees each club's last five games, and costs
+one catalogue read and at most `--rounds` round reads on the public `cf`
+host, none from the account's player-detail budget. `--history` keeps every
+appearance seen and merges the next run into it; run it at least every five
+rounds and the file holds the season from then on. Older rounds would need
+one player-detail read per player (some 550, rate-limited hard) and are not
+fetched.
 
 The second half needs `league_jp` in the projection ledger, captured every
 morning from round 13 on: ADC (`gcloud auth application-default login`) for
@@ -26,18 +32,24 @@ Firestore.
 """
 
 import argparse
+import json
 import time
+from dataclasses import asdict
+from pathlib import Path
 
 import requests
 
-from core.sdk.biwenger import BIWENGER_CF_BASE
+from core.sdk.biwenger import ALL_PLAYERS_DATA_URL, BIWENGER_CF_BASE, BiwengerClient
 from packages.biwenger_tools.api.logic import opponent_effect as oe
 from packages.biwenger_tools.api.logic import projection_ledger_store
 from packages.biwenger_tools.api.logic.lineup import DEF, FWD, GK, MID
 
 ROUND_URL = BIWENGER_CF_BASE + "/rounds/la-liga"
 HEADERS = {"User-Agent": "Mozilla/5.0"}
-SOFASCORE = 2
+# Each club's last five games sit in the last five or six matchdays; a
+# postponed game can put one further back.
+MAX_ROUNDS = 8
+FITNESS_DEPTH = 5
 
 GROUPS = (
     ("DEF+POR", {GK, DEF}),
@@ -50,24 +62,31 @@ GROUPS = (
 
 def _get_round(round_id: int | None) -> dict:
     url = ROUND_URL if round_id is None else f"{ROUND_URL}/{round_id}"
-    response = requests.get(
-        url,
-        params={"lang": "es", "score": SOFASCORE},
-        headers=HEADERS,
-        timeout=30,
-    )
+    response = requests.get(url, params={"lang": "es"}, headers=HEADERS, timeout=30)
     response.raise_for_status()
     return response.json().get("data") or {}
 
 
-def _finished_rounds(delay: float) -> list[dict]:
+def _recent_rounds(limit: int, delay: float) -> list[dict]:
     season = (_get_round(None).get("season") or {}).get("rounds") or []
-    ids = [r["id"] for r in season if r.get("status") == "finished"]
     rounds = []
-    for round_id in ids:
-        rounds.append(_get_round(round_id))
+    for round_id in oe.matchdays_to_read(season, limit):
         time.sleep(delay)
+        rounds.append(_get_round(round_id))
     return rounds
+
+
+def _load(path: Path | None) -> list:
+    if path is None or not path.exists():
+        return []
+    return [oe.Appearance(**row) for row in json.loads(path.read_text())]
+
+
+def _save(path: Path | None, apps: list) -> None:
+    if path is None:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps([asdict(a) for a in apps], ensure_ascii=False))
 
 
 def _line(label: str, summary: dict | None) -> str:
@@ -136,13 +155,38 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--delay", type=float, default=1.0)
     parser.add_argument(
+        "--rounds", type=int, default=MAX_ROUNDS, help="round reads at most"
+    )
+    parser.add_argument(
+        "--history", type=Path, help="local file of the appearances seen so far"
+    )
+    parser.add_argument(
         "--no-ledger", action="store_true", help="skip the Firestore half"
     )
     args = parser.parse_args()
 
-    apps = oe.appearances(_finished_rounds(args.delay))
+    rounds = _recent_rounds(min(args.rounds, MAX_ROUNDS), args.delay)
+    players, _ = BiwengerClient.get_competition_maps(ALL_PLAYERS_DATA_URL)
+    fitness = {pid: p.get("fitness") or [] for pid, p in players.items()}
+    check = oe.alignment(rounds, fitness, FITNESS_DEPTH)
+    print(
+        f"Resultados del catálogo frente a quién jugó: {check['matched']} con "
+        f"puntos, {check['unscored']} sin ellos"
+    )
+    if check["unscored"] > check["matched"] // 20:
+        print(
+            "  ⚠️ Más de un 5 % sin puntos: falta algún partido reciente en las "
+            "jornadas leídas y los resultados pueden estar desplazados."
+        )
+    fresh = oe.appearances(rounds, fitness)
+    apps = oe.merge(_load(args.history), fresh)
+    _save(args.history, apps)
+
     opponents = sorted({a.opponent for a in apps})
-    print(f"{len(apps)} actuaciones, {len({a.game_id for a in apps})} partidos\n")
+    print(
+        f"{len(apps)} actuaciones ({len(fresh)} de esta lectura), "
+        f"{len({a.game_id for a in apps})} partidos\n"
+    )
     _print_effect(apps, opponents)
     _print_matches(apps)
     if not args.no_ledger:

@@ -27,23 +27,34 @@ squad off the market at once.
 
 ---
 
-### Requirement: Every day's prices are kept for sixty days
+### Requirement: Every day's prices are kept for more than a season
 
 The step SHALL store every priced player's cf-base price once a day in
 `price_snapshots/{YYYY-MM-DD}`, from the players map the digest already reads,
 together with the ids in the squad that day (`squad`), with an `expires_at`
-sixty days out for the collection's TTL policy — whatever
+`TTL_DAYS` (400) out for the collection's TTL policy — whatever
 `TRADER_MODE` is, `off` included, so switching the trader on finds history
 waiting. A second write the same day replaces the first.
 
+Retention was sixty days until December 2026, which would have started
+deleting the season's first prices at Christmas. After the day's write the
+step SHALL re-stamp every stored day whose expiry is earlier than its date
+plus `TTL_DAYS` (`extend_expiry`), touching nothing else in it; once none is
+left that costs one read of the oldest day. A document is about 13 KB, so 400
+days are some 5 MB against Firestore's 1 GiB free tier.
+
 #### Scenario: one document a day
 - **WHEN** the day is written twice **THEN** one document holds the later
-  prices and an expiry sixty days after the date
+  prices and an expiry `TTL_DAYS` after the date
 - **WHEN** the last days are read **THEN** they come oldest first, keyed by
   integer player id
 - **WHEN** the mode is `off` **THEN** the day is still stored and nothing else
   happens
+- **WHEN** a day carries an expiry from a shorter retention **THEN** it is
+  re-stamped once with the current one and its prices are untouched
 - *Verifies:* `test_a_day_is_stored_once_under_its_date_with_an_expiry`,
+  `test_history_is_kept_for_more_than_a_season`,
+  `test_days_stored_under_a_shorter_retention_are_given_the_current_one`,
   `test_recent_returns_the_last_days_oldest_first_with_integer_ids`,
   `test_off_still_keeps_the_price_history_but_plans_nothing`,
   `test_prices_keep_every_priced_player_by_id`

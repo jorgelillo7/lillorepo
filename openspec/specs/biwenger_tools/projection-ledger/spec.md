@@ -338,7 +338,17 @@ costs no extra read: the payload is the one the outcome already reads.
 the player's points minus **his own mean in his other games**, those games
 excluding every watched opponent (`WATCHED`: Barcelona, Real Madrid), and
 SHALL leave out a player with fewer than `MIN_OTHER_GAMES` other games. Games
-SHALL be counted once however many round ids list them. It SHALL also
+SHALL be counted once however many round ids list them.
+
+The points SHALL come from the competition catalogue's `fitness` (each
+player's last results, newest first, one per game of his club), matched to a
+game by how many games back it is for the club (`games_back`). The round
+route's reports say who played and SHALL NOT be read for points: its
+`reports[].points` is not the game's score. A game the list does not reach,
+or an entry that is not a score, yields no appearance, and `alignment` counts
+the reports left without one. A run reads one round id per recent matchday,
+at most `MAX_ROUNDS` (`matchdays_to_read`), and `merge` adds its appearances
+to those of earlier runs, one per player and game. It SHALL also
 aggregate per team and game, since one heavy defeat sinks a whole back line,
 and, on rounds whose snapshot holds `league_jp`, set Jornada Perfecta's
 projection delta beside the real one over the same baseline rounds.
@@ -348,6 +358,13 @@ No threshold or verdict: it is read, not acted on, until a rule is proposed in
 
 #### Scenario: the measurement
 - **WHEN** a game appears under three round ids **THEN** it counts once
+- **WHEN** the round route's points and the catalogue's differ **THEN** the
+  catalogue's are the score; a game beyond the catalogue's reach, or one with
+  a status in place of a score, is left out and counted by the check
+- **WHEN** a run is merged into an earlier one **THEN** each player and game
+  appears once, with the later reading
+- **WHEN** the season lists a matchday under several ids **THEN** a run reads
+  one of them, the latest matchdays first, up to its limit
 - **WHEN** a defender scored −7 against Barcelona and 5 on average elsewhere
   **THEN** the delta is −12, whatever he scored against Madrid
 - **WHEN** a player has too few other games, or another position **THEN** he
@@ -367,7 +384,11 @@ No threshold or verdict: it is read, not acted on, until a rule is proposed in
   `test_an_empty_sample_has_no_summary`,
   `test_by_match_groups_one_teams_defence_in_one_game`,
   `test_jp_and_real_deltas_are_measured_on_the_same_rounds`,
-  `test_a_round_without_a_league_jp_capture_is_not_used`
+  `test_a_round_without_a_league_jp_capture_is_not_used`,
+  `test_the_score_is_the_catalogues_never_the_round_routes`,
+  `test_a_game_the_catalogue_does_not_reach_or_did_not_score_is_left_out`,
+  `test_runs_are_merged_one_appearance_per_player_and_game`,
+  `test_a_run_reads_each_recent_matchday_once_and_no_more_than_its_limit`
 
 ### Requirement: The squad gap splits a round into base and bonuses
 
