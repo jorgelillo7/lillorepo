@@ -231,5 +231,6 @@ Open after it:
 - Google's sign-in button takes `filled_black` when the page is dark, pinned or
   the system's, and `outline` otherwise; the theme is set before Google's script
   renders it. Switching scheme on the page re-themes it on the next load.
-- Whether the sun/moon button should move to the profile, as `dark-mode-toggle.md`
-  suggests, is the owner's call.
+- The sun/moon button stays in the bar against `dark-mode-toggle.md`'s
+  advice, by the owner's choice: Biwenger keeps it there too, so both sites
+  work the same way.
