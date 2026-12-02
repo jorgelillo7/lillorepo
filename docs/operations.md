@@ -431,7 +431,7 @@ skill's approach). Playwright stays outside the lock: install it once with
 | Script | Answers | Exits 1 when |
 |---|---|---|
 | `scripts/web_console_sweep.py [--site …]` | What the browser complains about on every public page, light and dark | a console error or an uncaught error |
-| `scripts/web_fit_check.py URL [--dark]` | Whether a header fits phones from 320 to 430 px with 16 px to spare | anything reaches the edge or the page scrolls sideways |
+| `scripts/web_fit_check.py URL [--dark]` | Whether a header fits phones from 320 to 430 px with 16 px to spare, and a bottom tab bar stays inside the screen | a header control reaches the edge, a tab-bar item leaves the screen or the page scrolls sideways |
 | `scripts/web_visual_diff.py BEFORE AFTER PATH…` | Whether a CSS change moved any pixel, before vs after, per width | any page differs (lazy photos differ too: read the box) |
 
 ## ⚠️ Important Notes
