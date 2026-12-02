@@ -10,11 +10,13 @@ Data flow:
   One cached read per season covers every tab.
 """
 
+import re
 import time
 from dataclasses import asdict
 
 import requests
 from flask import (
+    abort,
     Blueprint,
     g,
     jsonify,
@@ -43,6 +45,19 @@ from packages.biwenger_tools.web.sanitize import safe_html, to_text
 
 logger = get_logger(__name__)
 bp = Blueprint("season", __name__)
+
+_SEASON_RE = re.compile(r"^\d{2}-\d{2}$")
+
+
+@bp.url_value_preprocessor
+def only_real_seasons(endpoint: str | None, values: dict | None) -> None:
+    """A first path segment that is not a season is a page that does not exist.
+
+    `/<season>/` matches any word, so a mistyped address used to read Firestore
+    for a season nobody played and draw an empty tablón under it.
+    """
+    if values and "season" in values and not _SEASON_RE.match(values["season"]):
+        abort(404)
 
 
 def _sanitize_contenido(messages: list) -> list:

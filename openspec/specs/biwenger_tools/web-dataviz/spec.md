@@ -18,13 +18,19 @@ season-agnostic calendar, and a CSRF- and rate-limit-protected admin surface.
 
 The root SHALL redirect to the current season, and a `before_request` hook
 SHALL resolve the active season from the URL, ignoring malformed season
-segments rather than erroring.
+segments rather than erroring. A first path segment that is not shaped like a
+season (`NN-NN`) SHALL be a 404 with the site's own page, and SHALL read no
+data: `/<season>/` matches any word, and a mistyped address drew an empty
+tablón.
 
 #### Scenario: redirect and resolution
 - **WHEN** `/` is requested **THEN** it redirects to the current season
 - **WHEN** the URL season segment is invalid **THEN** it is ignored, not fatal
+- **WHEN** the first path segment is not a season **THEN** the site's 404 page
+  renders and the repository is not read
 - *Verifies:* `test_home_redirects_to_current_season`,
-  `test_before_request_manages_season`, `test_before_request_ignores_invalid_url`
+  `test_before_request_manages_season`, `test_before_request_ignores_invalid_url`,
+  `test_an_address_that_is_not_a_season_is_a_404_page`
 
 ### Requirement: Content views degrade, never 500 blindly
 

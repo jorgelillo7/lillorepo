@@ -125,6 +125,21 @@ def test_before_request_ignores_invalid_url(client):
         assert sess["current_season"] == "24-25"
 
 
+def test_an_address_that_is_not_a_season_is_a_404_page(client):
+    """`/<season>/` matches any word: a mistyped address must not read a
+    season nobody played and draw an empty tablón under it."""
+    with patch(
+        "packages.biwenger_tools.web.routes.season.repository.count_messages_by_category",
+        side_effect=AssertionError("a made-up season reached the repository"),
+    ):
+        response = client.get("/no-such-page/")
+    assert response.status_code == 404
+    body = response.get_data(as_text=True)
+    assert "Esta página no existe" in body
+    assert body.count("<h1") == 1
+    assert 'href="/26-27/"' in body
+
+
 # --- Content route tests ---
 
 

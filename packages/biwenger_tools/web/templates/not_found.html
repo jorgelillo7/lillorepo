@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}Página no encontrada{% endblock %}
+{% block page_heading %}{% endblock %}
+
+{% block content %}
+<div class="card empty mt-6">
+    {{ icon("target") }}
+    <h1 class="empty__title">Esta página no existe</h1>
+    <p class="empty__text">La dirección no lleva a ninguna parte de la web: puede estar mal escrita, o ser de una temporada que no se jugó.</p>
+    <a href="{{ url_for('season.comunicados', season=temporada_actual) }}" class="btn btn--primary mt-3">Ir al tablón</a>
+</div>
+{% endblock %}

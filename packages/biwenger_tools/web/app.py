@@ -3,7 +3,7 @@
 import os
 import re
 
-from flask import Flask, g, request, session
+from flask import Flask, g, render_template, request, session
 
 from core.web.compress import compress_responses
 from core.web.csrf import get_csrf_token
@@ -85,6 +85,12 @@ def inject_globals() -> dict:
         "deploy_time": config.DEPLOY_TIME,
         "csrf_token": get_csrf_token,
     }
+
+
+@app.errorhandler(404)
+def not_found(_error: Exception) -> tuple[str, int]:
+    """The site's own page for an address that leads nowhere."""
+    return render_template("not_found.html", active_page=""), 404
 
 
 @app.before_request
