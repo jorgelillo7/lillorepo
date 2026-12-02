@@ -288,7 +288,7 @@ def test_a_mid_table_player_converts_close_to_his_own_jp_level():
 
 
 def test_should_blend_is_true_at_or_above_the_threshold():
-    rows = [_row(matched=True), _row(matched=True), _row(matched=False)]
+    rows = [_row(oraculo_points=4.0), _row(oraculo_points=0.0), _row(matched=False)]
     assert cp.should_blend(rows, coverage_min=0.60) is True
 
 
@@ -296,7 +296,14 @@ def test_should_blend_is_false_below_the_threshold():
     """Coverage 1/3 must not scrape by on a 0.60 floor — a partial blend
     is worse than none: whoever Oráculo happened to look at first would
     jump the queue for no reason anyone could see."""
-    rows = [_row(matched=True), _row(matched=False), _row(matched=False)]
+    rows = [_row(oraculo_points=4.0), _row(matched=False), _row(matched=False)]
+    assert cp.should_blend(rows, coverage_min=0.60) is False
+
+
+def test_should_blend_does_not_count_a_name_match_without_points():
+    """Oráculo carries points only for its listed players. Two of three rows
+    matched by name with one number between them is one in three, not two."""
+    rows = [_row(oraculo_points=4.0), _row(matched=True), _row(matched=False)]
     assert cp.should_blend(rows, coverage_min=0.60) is False
 
 

@@ -22,7 +22,10 @@ from packages.biwenger_tools.api.logic.real_points import (
     personalizado,
     reports_for_rounds,
 )
-from packages.biwenger_tools.api.logic.rows import build_squad_rows
+from packages.biwenger_tools.api.logic.rows import (
+    build_oraculo_index,
+    build_squad_rows,
+)
 
 logger = get_logger(__name__)
 
@@ -41,6 +44,12 @@ def _oraculo_scales() -> dict:
         oraculo.fetch_predictions(), oraculo.matchday_dates(picks)
     )
     return projection_ledger.oraculo_scales(page, picks.get("picks") or {})
+
+
+def _league_oraculo(biwenger_players: dict) -> dict:
+    """Oráculo's page for every player, from the hour's cached read."""
+    index = build_oraculo_index(oraculo.fetch_predictions())
+    return projection_ledger.league_oraculo(biwenger_players, index)
 
 
 def capture(ctx) -> dict:
@@ -119,6 +128,13 @@ def capture(ctx) -> dict:
             snapshot["oraculo_scales"] = _oraculo_scales()
         except Exception:
             logger.exception("Oráculo scales not captured; ours is stored without it.")
+        # Oráculo's page for every player, so a blend over the whole
+        # competition and a lineup gate on its chance can be graded on numbers
+        # captured before kick-off. The page's past rounds are not kept.
+        try:
+            snapshot["league_oraculo"] = _league_oraculo(ctx.biwenger_players)
+        except Exception:
+            logger.exception("League Oráculo not captured; ours is stored without it.")
         projection_ledger_store.write(snapshot)
         return {
             "written": True,

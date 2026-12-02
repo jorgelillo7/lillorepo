@@ -197,6 +197,10 @@ reads Oráculo once per request and SHALL degrade to Jornada Perfecta alone on
 any failure — the index comes back empty, `oraculo_ok` false, and every reader
 already treats an empty index as "no opinion on anybody".
 
+The read SHALL log how many of Oráculo's players carry points, as a warning
+when their share is under `ORACULO_MIN_COVERAGE`, so a blend that is off for
+lack of points is said and not discovered.
+
 The same read also derives `oraculo_scale`, the JP/Oráculo percentile map,
 once from the whole `biwenger_players` population
 (`custom_prediction.global_scale`) — never per table. It shares the index's
@@ -248,7 +252,8 @@ never shipped.
 - *Verifies:* `test_an_oraculo_error_leaves_the_index_empty_and_does_not_raise`,
   `test_an_oraculo_error_from_predictions_is_caught_too`,
   `test_a_shape_change_at_the_provider_is_caught_too`,
-  `test_a_failing_global_scale_degrades_to_jp_alone_without_raising`
+  `test_a_failing_global_scale_degrades_to_jp_alone_without_raising`,
+  `test_low_points_coverage_is_logged_as_a_warning`
 
 #### Scenario: top-level failure alerts
 - **WHEN** the inner run raises (e.g. Biwenger 5xx during build_context)

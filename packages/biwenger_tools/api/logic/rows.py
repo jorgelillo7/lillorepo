@@ -96,15 +96,17 @@ def build_oraculo_index(
 
 
 def oraculo_coverage(rows: list) -> float:
-    """Share of rows Oráculo has an opinion on, 0.0 for an empty list.
+    """Share of rows Oráculo has points for, 0.0 for an empty list.
 
     What `ORACULO_MIN_COVERAGE` is compared against: below it the blend is
     switched off for the whole read, because a partial blend promotes whoever
-    Oráculo happened to look at first.
+    Oráculo happened to look at first. A row matched by name with no points
+    does not count: only points can move a projection, and counting names
+    kept the blend on while it reached one player in twelve.
     """
     if not rows:
         return 0.0
-    return sum(1 for row in rows if row.get("oraculo_matched")) / len(rows)
+    return sum(1 for row in rows if row.get("oraculo_points") is not None) / len(rows)
 
 
 def build_row(

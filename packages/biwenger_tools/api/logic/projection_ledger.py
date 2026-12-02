@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 from core.sdk.jp import get_predict_rate
 from packages.biwenger_tools.api.logic import round_context
 from packages.biwenger_tools.api.logic.lineup import solve_lineup
+from packages.biwenger_tools.api.logic.player_matching import find_player_match
 from packages.biwenger_tools.api.player_formatting import SCORE_SF
 
 
@@ -368,6 +369,29 @@ def oraculo_scales(page_rows: list, picks: dict) -> dict:
             "page": row.get("predictedPoints"),
             "api": pick.get("predictedPoints"),
             "chance": row.get("chance"),
+        }
+    return out
+
+
+def league_oraculo(biwenger_players: dict, oraculo_index: dict) -> dict[str, dict]:
+    """`{bw_id: {"page", "chance", "date"}}` for every Biwenger player on
+    Oráculo's predictions page: its points in the page's own scale, the chance
+    of starting and the day of the fixture they refer to.
+
+    `oraculo_index` is built from the page's rows as read, before any scale
+    fix, so the whole competition can be graded and not only the listed
+    players. A player the page does not carry is left out.
+    """
+    out = {}
+    for bw_id, player in (biwenger_players or {}).items():
+        match = find_player_match(player.get("name") or "", oraculo_index)
+        entry = (match or {}).get("_oraculo")
+        if not entry:
+            continue
+        out[str(bw_id)] = {
+            "page": entry.get("predictedPoints"),
+            "chance": entry.get("chance"),
+            "date": (entry.get("fixtureDate") or "")[:10] or None,
         }
     return out
 

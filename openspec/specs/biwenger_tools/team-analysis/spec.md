@@ -181,11 +181,12 @@ own value and determines only the header mark, with the same `should_blend`
 call over the same rows the builder used, so the mark can never drift from
 the numbers.
 
-Coverage alone is not enough to declare the blend ran: `should_blend` counts
-*matches*, not whether a scale existed to blend with. A row can be matched
-with no points yet — Oráculo has picked the player but not scored his
-fixture — which counts toward coverage without ever earning a
-`custom_prediction` key. The header mark SHALL require both: at least one
+Coverage counts rows with Oráculo points. A row matched by name with no
+points — every player off Oráculo's lists, since its all-player page is in
+another scoring system — does not count: only points can move a projection,
+and counting names kept the blend on while it reached one player in twelve.
+Coverage alone is still not enough to declare the blend ran: `should_blend`
+does not know whether a scale existed to blend with. The header mark SHALL require both: at least one
 row carrying the key, and coverage over the floor.
 
 #### Scenario: the same player, two tables, one number
@@ -239,7 +240,7 @@ The blend SHALL be all-or-nothing across a table. Below `ORACULO_MIN_COVERAGE`
 every row SHALL fall back to its raw JP rate, and the image SHALL declare it —
 the `Proyección` header is marked and the title takes a suffix.
 
-Half a blend is worse than none. Midweek the second opinion covers a handful of
+Coverage is the share of the table's rows with Oráculo points. Half a blend is worse than none. Midweek the second opinion covers a handful of
 players, and blending only those pushes three names above the rest for no reason
 beyond Oráculo having looked at their fixture first — invisible to a reader who
 has only the photo.
@@ -257,6 +258,8 @@ has only the photo.
   `test_title_takes_a_suffix_only_when_the_blend_did_not_run`,
   `test_blended_rows_never_crashes_on_a_matched_row_with_no_jp_player`,
   `test_coverage_counts_rows_with_an_opinion`,
+  `test_coverage_ignores_a_row_matched_by_name_without_points`,
+  `test_should_blend_does_not_count_a_name_match_without_points`,
   `test_coverage_of_nothing_is_zero_not_a_crash`,
   `test_low_coverage_still_skips_the_blend_even_with_a_scale`
 

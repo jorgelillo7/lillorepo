@@ -66,8 +66,10 @@ page row the `predictedPoints` of the same player and fixture on the API's
 SofaScore lists, and `None` to every other row, keeping the row — its identity
 and `chance` are scale-free. The blend then reads Oráculo for the ~40 listed
 players and Jornada Perfecta alone for the rest (`orchestration._read_oraculo`,
-the draft's ranking included). Coverage is unchanged: it counts matched rows,
-not rows with points.
+the draft's ranking included). Coverage counts rows with points, not rows
+matched by name (`rows.oraculo_coverage`): a full table, where the listed
+players are about one in twelve, stays under `ORACULO_MIN_COVERAGE` and reads
+Jornada Perfecta alone.
 
 #### Scenario: only SofaScore points reach the blend
 - **WHEN** a page row's player and fixture are on the SofaScore lists **THEN**
@@ -102,9 +104,14 @@ and `rows_for_dates` SHALL keep only the prediction rows whose fixture falls on
 one of them. `lists_for` SHALL name, in sorted order, the recommendation lists
 a player appears in.
 
-The predictions page carries two matchdays at once: the one in play and the
-next one. Mixing them would score a squad against games that have already been
-played. The fixture dates from the API are what tells the two apart.
+The predictions page carries one row per player, for his next fixture, so it
+can span two matchdays at once. The fixture dates from the API are what tells
+them apart where one matchday is wanted (the ledger's `oraculo_scales`).
+
+The context (`orchestration._read_oraculo`) SHALL NOT filter by date: it keeps
+every row, and a row takes points only when the lists carry the same player
+for the same fixture. Filtering to the current matchday's dates dropped every
+player of a club whose next game was an advanced or postponed fixture.
 
 #### Scenario: filter to one matchday, resolve a player's lists
 - **WHEN** the picks name fixtures on two dates **THEN** `matchday_dates`
@@ -112,7 +119,10 @@ played. The fixture dates from the API are what tells the two apart.
   other day
 - **WHEN** a player appears in several lists **THEN** `lists_for` returns them
   sorted, and returns `[]` for a player in none
+- **WHEN** the context is built and a player's next fixture is off the
+  matchday's dates **THEN** his row stays, with `chance` and no points
 - *Verifies:* `test_matchday_dates_come_from_the_api_fixtures`,
+  `test_a_successful_read_keeps_every_players_next_fixture`,
   `test_rows_are_filtered_to_one_matchday`,
   `test_lists_a_player_belongs_to_are_resolvable`
 

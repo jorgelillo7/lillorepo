@@ -59,7 +59,7 @@ PREDICTIONS = [
         "fixtureDate": "2026-09-18T18:00:00+00:00",
     },
     {
-        # A different matchday's row — must not leak into the index.
+        # A club whose next fixture is on another day (advanced or postponed).
         "playerId": 3,
         "playerName": "Otra Jornada",
         "slug": "otra-3",
@@ -70,7 +70,7 @@ PREDICTIONS = [
 ]
 
 
-def test_a_successful_read_builds_an_index_scoped_to_the_upcoming_matchday():
+def test_a_successful_read_keeps_every_players_next_fixture():
     with ExitStack() as stack:
         _base_patches(stack)
         stack.enter_context(patch(_patch("fetch_picks"), return_value=PICKS_RESULT))
@@ -84,8 +84,10 @@ def test_a_successful_read_builds_an_index_scoped_to_the_upcoming_matchday():
     assert match is not None
     assert match["_oraculo"]["predictedPoints"] == 7.4
     assert ctx.oraculo_index["lists_by_slug"]["punta-2"] == ["delanteros"]
-    # The other matchday's player must not appear at all.
-    assert find_player_match("Otra Jornada", ctx.oraculo_index) is None
+    # A fixture off the matchday's dates keeps the player and his chance; he
+    # is on no list for that fixture, so he takes no points.
+    other = find_player_match("Otra Jornada", ctx.oraculo_index)["_oraculo"]
+    assert (other["predictedPoints"], other["chance"]) == (None, 50)
 
 
 def test_the_blend_reads_sofascore_points_never_the_pages_diario_as():
@@ -179,3 +181,21 @@ def test_a_shape_change_at_the_provider_is_caught_too():
 
     assert ctx.oraculo_index == {}
     assert ctx.oraculo_ok is False
+
+
+def test_low_points_coverage_is_logged_as_a_warning():
+    """One listed player among many rows: the blend cannot run on a full
+    table, and the log says so instead of leaving it to be discovered."""
+    page = PREDICTIONS + [
+        {"playerId": 10 + n, "playerName": f"Resto {n}", "slug": f"resto-{n}"}
+        for n in range(8)
+    ]
+    with ExitStack() as stack:
+        _base_patches(stack)
+        stack.enter_context(patch(_patch("fetch_picks"), return_value=PICKS_RESULT))
+        stack.enter_context(patch(_patch("fetch_predictions"), return_value=page))
+        warning = stack.enter_context(patch.object(orchestration.logger, "warning"))
+        orchestration.build_context()
+
+    assert warning.call_args.kwargs["extra"]["with_points"] == 1
+    assert warning.call_args.kwargs["extra"]["players"] == len(page)

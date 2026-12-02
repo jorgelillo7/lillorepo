@@ -112,6 +112,17 @@ def test_coverage_counts_rows_with_an_opinion():
     assert rows_mod.oraculo_coverage(built) == 0.5
 
 
+def test_coverage_ignores_a_row_matched_by_name_without_points():
+    index = _index([_oraculo("A", "a-1", 4.0), _oraculo("B", "b-2", None)])
+    jp = build_jp_index([])
+    built = [
+        rows_mod.build_row(_bw(1, "A"), jp, index),
+        rows_mod.build_row(_bw(2, "B"), jp, index),
+    ]
+    assert [row["oraculo_matched"] for row in built] == [True, True]
+    assert rows_mod.oraculo_coverage(built) == 0.5
+
+
 def test_coverage_of_nothing_is_zero_not_a_crash():
     assert rows_mod.oraculo_coverage([]) == 0.0
 

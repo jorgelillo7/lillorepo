@@ -19,8 +19,6 @@ from core.sdk.oraculo import (
     fetch_picks,
     fetch_predictions,
     in_sofascore,
-    matchday_dates,
-    rows_for_dates,
 )
 from core.sdk.telegram import (
     TelegramDeliveryError,
@@ -70,7 +68,8 @@ class OrchestratorContext:
 def _read_oraculo(
     biwenger_players: dict, jp_index: dict
 ) -> Tuple[dict, ProjectionScale | None, bool]:
-    """The Oráculo index and global scale for the upcoming matchday, or empty ones.
+    """The Oráculo index over each player's next fixture and the global scale,
+    or empty ones.
 
     Never raises: an unreachable or wrong second opinion must degrade the
     whole context to JP alone rather than break `build_context` — the SLO
@@ -87,10 +86,13 @@ def _read_oraculo(
     """
     try:
         picks_result = fetch_picks()
-        dates = matchday_dates(picks_result)
         picks = picks_result.get("picks") or {}
-        # The page is Diario AS; only the SofaScore lists lend it points.
-        predictions = in_sofascore(rows_for_dates(fetch_predictions(), dates), picks)
+        # The page is Diario AS; only the SofaScore lists lend it points, and
+        # only for the same fixture. Every row is kept: the page carries each
+        # player's next fixture, and filtering to the matchday's dates dropped
+        # whole clubs whenever theirs was an advanced or postponed game.
+        predictions = in_sofascore(fetch_predictions(), picks)
+        _log_points_coverage(predictions)
         lists = {
             name: [entry.get("slug") for entry in entries or []]
             for name, entries in picks.items()
@@ -106,6 +108,25 @@ def _read_oraculo(
     except Exception:
         logger.warning("Oráculo read failed — falling back to JP alone.", exc_info=True)
         return {}, None, False
+
+
+def _log_points_coverage(predictions: list) -> None:
+    """Say how many of Oráculo's players carry points, loudly when they are
+    too few for the blend to run on a full table."""
+    with_points = sum(
+        1 for row in predictions if row.get("predictedPoints") is not None
+    )
+    share = with_points / len(predictions) if predictions else 0.0
+    log = logger.warning if share < config.ORACULO_MIN_COVERAGE else logger.info
+    log(
+        "Oráculo points coverage.",
+        extra={
+            "players": len(predictions),
+            "with_points": with_points,
+            "share": round(share, 3),
+            "floor": config.ORACULO_MIN_COVERAGE,
+        },
+    )
 
 
 def build_context() -> OrchestratorContext:

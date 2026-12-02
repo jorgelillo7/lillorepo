@@ -202,6 +202,13 @@ reads the page. Graded against real points over a few rounds, they say which
 one tracks Biwenger's scale. No request is added: both reads are the hour's
 cached ones.
 
+**Oráculo for everyone.** Each projection also stores `league_oraculo`: the
+predictions page's points (Diario AS scale), `chance` and fixture day for every
+Biwenger player it carries. Oráculo regenerates a past round's numbers and
+zeroes `chance` after the match, so this capture is the only clean record for
+grading a blend over the whole competition, or a lineup gate on `chance`. No
+request is added.
+
 The site's other pages were looked at and left out: the power ranking has no
 starter information (it ranked Espanyol's benched keeper first), and the
 saves and rating leaderboards are season averages the projections already

@@ -65,11 +65,19 @@ def _capture_ctx():
     return ctx
 
 
-def _capture(ctx, league, rows=lambda *a, **k: [], outlook=lambda: [], scales=None):
+def _capture(
+    ctx,
+    league,
+    rows=lambda *a, **k: [],
+    outlook=lambda: [],
+    scales=None,
+    everyone=None,
+):
     written = []
     with (
         patch.object(cap.oraculo, "fetch_team_outlook", outlook),
         patch.object(cap, "_oraculo_scales", scales or (lambda: {})),
+        patch.object(cap, "_league_oraculo", everyone or (lambda players: {})),
         patch.object(cap.projection_ledger, "target_round", lambda data, now: 4910),
         patch.object(cap, "build_squad_rows", rows),
         patch.object(
@@ -184,6 +192,26 @@ def test_a_failed_oraculo_scales_read_still_writes_our_own_projection():
 
     assert result["written"] is True
     assert "oraculo_scales" not in written[0]
+
+
+def test_the_snapshot_carries_oraculo_for_every_player():
+    everyone = {"7": {"page": 4.2, "chance": 70, "date": "2026-09-18"}}
+
+    _, written = _capture(
+        _capture_ctx(), lambda ctx: {}, everyone=lambda players: everyone
+    )
+
+    assert written[0]["league_oraculo"] == everyone
+
+
+def test_a_failed_league_oraculo_read_still_writes_our_own_projection():
+    def broken(players):
+        raise RuntimeError("page changed")
+
+    result, written = _capture(_capture_ctx(), lambda ctx: {}, everyone=broken)
+
+    assert result["written"] is True
+    assert "league_oraculo" not in written[0]
 
 
 def _collect(document, outcome, missing):

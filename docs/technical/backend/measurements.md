@@ -41,6 +41,7 @@ Rounds 1–11 of 2026/27, seven managers.
 | Jornada Perfecta's projection for every player | `proyecciones.league_jp` | the same | round 13 |
 | Each team's win, draw, loss and clean-sheet chances | `proyecciones.team_outlook` | the same | round 13 |
 | Oráculo's points as its page and its API give them | `proyecciones.oraculo_scales` | the same | round 13 |
+| Oráculo's page points and chance of starting for every player | `proyecciones.league_oraculo` | the same | round 15 |
 | Every player's price | `price_snapshots` (60 days) | the trader | 26/10 |
 | Every auto-bid placed | `auto_bid_log/{day}/bids` | auto-bid | 25/08 |
 | Every money movement in the league | `board_archive/{season}/entries` | the weekly scraper | the start of the season |
@@ -59,6 +60,7 @@ Rounds 1–11 of 2026/27, seven managers.
 | Is `LINEUP_SUB_STARTS_ABOVE` = 300 the right bar to start a projected substitute? | The threshold | Promotions against real points; one in twelve months, so seasons | the ledger |
 | Should the draft penalise players who rarely start? | `--starts-penalty` on by default | Next pre-season | the draft skill |
 | Does the blend, now SofaScore-only, beat Jornada Perfecta alone? | `ORACULO_W` kept or 0 | Until 9/11 it read Oráculo in Diario AS (the predictions page's only scale). Since then it reads SofaScore points for the ~40 players on Oráculo's lists and JP alone for the rest. Graded with the blend question above, from round 13 | `report.py`; [the routes](../../external/analitica-fantasy-api.yaml) |
+| Should every player be blended with Oráculo, and should its chance of starting gate the lineup? | A blend over the whole competition (30 % of the gap, as today) and a chance gate | 2/12, rounds 13–14, Oráculo rebuilt from its API after the fact: JP alone ranks real points at 0.62, the blend over every player at 0.64, Oráculo alone at 0.63; on random squads the full blend was +2.6 and +1.0 points a round. Two rounds, not a clean capture. The blend as it ran (listed players only) was indistinguishable from JP, so coverage now counts points and a full table reads JP alone. Grade again after 6–8 rounds of `league_oraculo`; its chance is only kept there | `proyecciones.league_oraculo`, `league_jp`, the catalogue's `fitness` |
 | Should Oráculo's points convert to Jornada Perfecta's scale by percentile within each position? | `custom_prediction.build_scale` per position instead of one scale over every listed player | Asked once the blend question above closes. Today the ~42 listed players share one percentile map, and the two providers rank positions differently: Oráculo pays forwards more (Mbappé 11.7), Jornada Perfecta rates top defenders higher (Grimaldo 823 against Aubameyang's 643), so a top defender is pulled down (Grimaldo 823 → 776 for round 14, at the 64th percentile of Oráculo's list) and a forward pushed up. Replay both scales on the rounds stored since 13 (`oraculo_scales`, `league_jp`) against real points | `report.py`; `proyecciones` |
 
 Two sightings wait on events rather than rounds: Jornada Perfecta and Biwenger

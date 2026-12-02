@@ -582,6 +582,43 @@ def test_a_matchday_is_finished_only_when_every_part_is():
 
 
 # ---------------------------------------------------------------------------
+# league_oraculo
+# ---------------------------------------------------------------------------
+
+
+def _page_index(*entries):
+    from packages.biwenger_tools.api.logic.rows import build_oraculo_index
+
+    return build_oraculo_index(list(entries))
+
+
+def test_league_oraculo_keeps_the_page_points_chance_and_fixture_day():
+    index = _page_index(
+        {
+            "playerName": "Punta",
+            "slug": "punta-2",
+            "predictedPoints": 4.2,
+            "chance": 70,
+            "fixtureDate": "2026-09-18T18:00:00+00:00",
+        }
+    )
+    players = {7: {"id": 7, "name": "Punta"}}
+
+    assert pl.league_oraculo(players, index) == {
+        "7": {"page": 4.2, "chance": 70, "date": "2026-09-18"}
+    }
+
+
+def test_league_oraculo_leaves_out_a_player_the_page_does_not_carry():
+    index = _page_index({"playerName": "Punta", "slug": "punta-2", "chance": 70})
+    players = {7: {"id": 7, "name": "Punta"}, 9: {"id": 9, "name": "Nadie"}}
+
+    assert pl.league_oraculo(players, index) == {
+        "7": {"page": None, "chance": 70, "date": None}
+    }
+
+
+# ---------------------------------------------------------------------------
 # oraculo_scales
 # ---------------------------------------------------------------------------
 
