@@ -77,7 +77,7 @@ def main() -> int:
             title=f"📅 <b>La temporada hasta hoy</b> · {today}",
             note=(
                 "Puntos por partido de SofaScore según el catálogo; sin partidos "
-                "cuenta 0. «Pagan»: rivales con caja (más el 75 % de lo metido en "
+                "cuenta 0. «La pagan»: rivales con caja (más el 75 % de lo metido en "
                 "sus cláusulas) para pagar la cláusula; la caja sale del archivo "
                 "del tablón y puede ir por detrás."
             ),

@@ -421,3 +421,47 @@ def test_an_archive_that_cannot_be_read_gives_no_cash_rather_than_a_guess():
 def test_an_archive_that_never_reaches_a_season_start_gives_no_cash():
     with patch(f"{TARGET}.board_archive_store.load", return_value=[_market(1, 1, 2)]):
         assert league_compare.archived_cash("26-27", [1]) is None
+
+
+def test_the_keeper_is_never_the_weakest_line():
+    """One keeper is not a line: a poor one leaves an outfield line named."""
+    players = [
+        _row(1, GK, 2.0),
+        _row(2, DEF, 5.0),
+        _row(3, MID, 4.5),
+        _row(4, FWD, 6.0),
+    ]
+
+    position, mean = league_compare.weakest_line(players)
+
+    assert position == MID
+    assert mean == pytest.approx(4.5)
+
+
+def test_the_chat_reads_statuses_and_payers_in_spanish():
+    free = [
+        {
+            "position": MID,
+            "name": "A",
+            "price": 2_000_000,
+            "ppg": 6.0,
+            "games": 8,
+            "status": "doubt",
+        },
+        {
+            "position": FWD,
+            "name": "B",
+            "price": 3_000_000,
+            "ppg": 5.5,
+            "games": 9,
+            "status": "sanctioned",
+        },
+    ]
+
+    text = league_compare._free_block(free)
+
+    assert "· duda" in text and "· sancionado" in text
+    assert "doubt" not in text and "sanctioned" not in text
+    assert league_compare._payers_text(0) == "nadie la paga"
+    assert league_compare._payers_text(1) == "1 la paga"
+    assert league_compare._payers_text(3) == "3 la pagan"
