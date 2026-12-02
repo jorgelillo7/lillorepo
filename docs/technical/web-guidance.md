@@ -183,7 +183,7 @@ What each guide decided:
 | `ui-components/navbar.md` | One `<nav>` and one list at every size; the phone's "Más" and the season list are native popovers that work without script; `aria-current="page"` drives the current-page style; a row of all links where the Popover API is missing. |
 | `ui-atoms/icons.md` | An inline SVG sprite referenced with `<use>` instead of emoji: one request-free set, coloured by `currentColor`, hidden from assistive technology, the control carrying the name. |
 | `ui-atoms/responsive-table.md` | Real tables with header cells and row headers on a phone; a scrolling wrapper is focusable and named; a wide cup table still folds into a card per row. |
-| `ui-components/tabs.md` | The initial state is in the HTML (`hidden` panels, the pressed button), and the style reads the ARIA state. The buttons are a named group of toggle buttons, not a `tablist`: see below. |
+| `ui-components/tabs.md` | Prensa and Competiciones switch sections with a named `tablist` of `tab` buttons and `tabpanel`s named by their tabs. The initial state is in the HTML (`aria-selected`, `hidden` panels) and the style reads `aria-selected`. `focusgroup` is not Baseline, so one script in `base.html` keeps a roving tabindex: Left, Right, Home and End, selection following focus. No `aria-controls`, as the guide says. Panels use plain `hidden`, not `until-found`. With scripts off every panel shows under its heading (`@media (scripting: none)`). |
 | `visual-design/typography.md`, `improve-text-layout-and-legibility.md` | `rem` sizes, no fixed heights around text, a `clamp()` page title within 2.5×, lines capped near 70 characters, `text-wrap: balance` on headings and `pretty` on message text. |
 | `visual-design/color.md` | Token pairs checked for 4.5:1 (3:1 for control edges); state never by colour alone; a `forced-colors` block for marks drawn with backgrounds. |
 | `visual-design/browser-ui-theming.md` | `accent-color`, `color-scheme`, `::selection`, native `<select>` and `<input type="search">` styled as fields. |
@@ -192,9 +192,6 @@ What each guide decided:
 
 Open after it:
 
-- The section buttons of Prensa and Competiciones are toggle buttons, not the
-  `tablist` the tabs guide describes: `focusgroup` is not Baseline, and a
-  hand-written roving tabindex was left out.
 - The popovers fade and rise on open and fade out on close, with `@starting-style`
   and `overlay` (`animate-element-entry-exit.md`); where `display` cannot
   transition (Firefox) they still close at once.
