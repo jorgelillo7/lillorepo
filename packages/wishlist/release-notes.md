@@ -2,6 +2,13 @@
 
 What changed for whoever opens the list, newest first. 🎁
 
+### **v1.4 - Free at a Glance (2 December 2026)**
+
+* **🏷️ The state is on the photo**: a reserved gift wears a yellow «Reservado» sticker, a bought one a green «Comprado»; the free ones are the clean photos.
+* **🎀 Favourites wear a ribbon**: «★ Favorito» in gold across the corner, and a gold edge round the card.
+* **📱 More gifts on the first screen**: a shorter banner, filters in single rows that slide sideways, and two gifts per row on a phone.
+* **🔤 A rounder title face** for the banner and the stickers, in the spirit of a toy shop.
+
 ### **v1.3 - One List for Every Occasion (26 November 2026)**
 
 * **🎉 Ocasión**: from `/admin` you change the title, the subtitle and the look (Christmas red with snow, birthday confetti, or a calm teal), and you rename or switch off each child. A child switched off takes their gifts off the list.
