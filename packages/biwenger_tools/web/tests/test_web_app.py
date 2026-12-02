@@ -1140,21 +1140,18 @@ def test_nav_names_the_rulebook_by_its_name(mock_get, client):
 def test_nav_separates_what_the_season_selector_governs(mock_get, client):
     """Five entries are season-scoped and three are not, and the flat list
     hid it: pick 24-25, click Palmarés, and the season is silently ignored.
-    Both layouts have to say so — the labels carry it on mobile, a hairline
-    on the desktop bar, which cannot stack."""
+    Both layouts have to say so — the labels carry it in the phone's "Más"
+    sheet, a hairline on the desktop bar, which cannot stack."""
     response = client.get("/24-25/salseo")
     body = response.data.decode()
 
-    assert "Temporada 24-25" in body  # mobile group header
-    assert "La liga" in body  # mobile group header
-    # Ordering is checked inside the desktop bar alone: the mobile panel is
-    # emitted first, so a whole-document index finds its copies instead.
-    desktop = body[body.index("hidden xl:flex") :]
-    assert 'class="self-center h-4 w-px' in desktop
+    # The sheet labels each group; the wide bar draws the second label as a hairline.
+    assert "Temporada 24-25" in body
     assert (
-        desktop.index("Participación")
-        < desktop.index("h-4 w-px")
-        < desktop.index("Palmarés")
+        body.index("Temporada 24-25")
+        < body.index("Participación")
+        < body.index('nav-group--league">La liga')
+        < body.index("Palmarés")
     )
 
 
@@ -1771,5 +1768,5 @@ def test_every_page_carries_the_theme_toggle_and_applies_a_pinned_scheme_early(c
     meta = body.index('<meta name="color-scheme" content="light dark">')
     early = body.index("localStorage.getItem('color-scheme')")
     assert meta < early < body.index("</head>")
-    assert body.count("data-theme-toggle class=") == 2  # mobile bar and desktop nav
+    assert body.count("data-theme-toggle class=") == 1
     assert "Cambiar a modo oscuro" in body and "Cambiar a modo claro" in body

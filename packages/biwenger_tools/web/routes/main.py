@@ -162,8 +162,8 @@ def manifest() -> Response:
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
-        "background_color": "#f7fafc",
-        "theme_color": "#38a169",
+        "background_color": "#14532f",
+        "theme_color": "#14532f",
         "icons": [
             _icon("icon-192.png", "192x192"),
             _icon("icon-512.png", "512x512"),
