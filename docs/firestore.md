@@ -253,7 +253,7 @@ plain `.stream()` (that's what `get_palmares()` does).
 
 | Collection group | Scope      | Fields                              | Purpose |
 |------------------|------------|-------------------------------------|---------|
-| `messages`       | COLLECTION | `categoria` ASC, `fecha` DESC       | Filter comunicados / salseo newest first, and the comunicados page's "older" cursor (`get_messages_page`) |
+| `messages`       | COLLECTION | `categoria` ASC, `fecha` DESC       | Filter comunicados / prensa newest first, and the comunicados page's "older" cursor (`get_messages_page`) |
 | `messages`       | COLLECTION | `categoria` ASC, `fecha` ASC        | The comunicados page's "newer" cursor, read upwards from it and reversed |
 
 ### Exempted (declared)
@@ -358,7 +358,7 @@ With the current model + indexes, a normal visit costs:
 |------|-------|
 | `/<season>/` (comunicados) | 1 count + 7 page (+1 cursor after page 1) = **~8–9**, on any page |
 | `/<season>/` with active search box | +~530 (first time per session, via `comunicados/search-data`) |
-| `/<season>/salseo` | ~600 (datos + cronicas + clausulazos + tabla_justicia) |
+| `/<season>/prensa` | ~600 (datos + cronicas + clausulazos + tabla_justicia) |
 | `/<season>/participacion` | ~7 |
 | `/<season>/mercado` | ~111 |
 | `/palmares` | ~3 |

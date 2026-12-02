@@ -43,7 +43,7 @@ def mock_services():
 def no_network():
     """No test may reach the network.
 
-    `/salseo` fetches the front-page manifest from the public bucket, and
+    `/prensa` fetches the front-page manifest from the public bucket, and
     `_fetch_portadas` swallows every failure — so a real call would make the
     suite quietly depend on the internet and pass anyway, slower and
     flakier. Tests that care about the manifest patch this themselves.
@@ -123,6 +123,30 @@ def test_before_request_ignores_invalid_url(client):
     client.get("/favicon.ico")
     with client.session_transaction() as sess:
         assert sess["current_season"] == "24-25"
+
+
+def test_an_address_that_is_not_a_season_is_a_404_page(client):
+    """`/<season>/` matches any word: a mistyped address must not read a
+    season nobody played and draw an empty tablón under it."""
+    with patch(
+        "packages.biwenger_tools.web.routes.season.repository.count_messages_by_category",
+        side_effect=AssertionError("a made-up season reached the repository"),
+    ):
+        response = client.get("/no-such-page/")
+    assert response.status_code == 404
+    body = response.get_data(as_text=True)
+    assert "Esta página no existe" in body
+    assert body.count("<h1") == 1
+    assert 'href="/26-27/"' in body
+
+
+def test_the_old_salseo_address_redirects_to_prensa_for_good(client):
+    """The section was called Salseo: shared links and installed apps still
+    open that address, and `?tab=datos` has to arrive with them."""
+    response = client.get("/24-25/salseo?tab=datos")
+    assert response.status_code == 301
+    assert response.headers["Location"].endswith("/24-25/prensa?tab=datos")
+    assert client.get("/24-25/salseo").headers["Location"].endswith("/24-25/prensa")
 
 
 # --- Content route tests ---
@@ -236,8 +260,8 @@ def test_comunicados_general_exception(mock_count, client):
 
 
 @patch("packages.biwenger_tools.web.routes.season.repository.get_messages_by_category")
-def test_salseo_success(mock_get, client):
-    """Salseo renders datos + crónicas, and reads nothing else.
+def test_prensa_success(mock_get, client):
+    """Prensa renders datos + crónicas, and reads nothing else.
 
     It used to fetch clausulazos and the tabla de justicia as well and hand
     them to a template that renders neither — they live on `/mercado`. Two
@@ -261,13 +285,13 @@ def test_salseo_success(mock_get, client):
             "packages.biwenger_tools.web.routes.season.repository.get_tabla_justicia"
         ) as mock_tabla,
     ):
-        response = client.get("/24-25/salseo")
+        response = client.get("/24-25/prensa")
     assert response.status_code == 200
     assert b"D1" in response.data
     assert b"CR1" in response.data
     mock_clausulazos.assert_not_called()
     mock_tabla.assert_not_called()
-    # Comunicados must NOT leak into salseo
+    # Comunicados must NOT leak into prensa
     assert b"cuerpo de C1" not in response.data
 
 
@@ -756,6 +780,8 @@ def test_mercado_success(mock_tabla, mock_clausulazos, client):
     body = response.data.decode("utf-8")
     assert "Mbappé" in body
     assert "Real Madrid" in body
+    # The justice table is in the HTML itself: it reads with JavaScript off.
+    assert 'data-hechos="3" data-recibidos="1"' in body
 
 
 @patch("packages.biwenger_tools.web.routes.season.repository.get_clausulazos")
@@ -1128,7 +1154,7 @@ def test_nav_names_the_rulebook_by_its_name(mock_get, client):
     """The entry pointed at `/reglamento` while reading "Fair Play" — the
     least descriptive half of that page's own title. Someone looking for the
     rules does not click Fair Play."""
-    response = client.get("/24-25/salseo")
+    response = client.get("/24-25/prensa")
     assert b"Reglamento" in response.data
     assert b"Fair Play" not in response.data
 
@@ -1140,21 +1166,18 @@ def test_nav_names_the_rulebook_by_its_name(mock_get, client):
 def test_nav_separates_what_the_season_selector_governs(mock_get, client):
     """Five entries are season-scoped and three are not, and the flat list
     hid it: pick 24-25, click Palmarés, and the season is silently ignored.
-    Both layouts have to say so — the labels carry it on mobile, a hairline
-    on the desktop bar, which cannot stack."""
-    response = client.get("/24-25/salseo")
+    Both layouts have to say so — the labels carry it in the phone's "Más"
+    sheet, a hairline on the desktop bar, which cannot stack."""
+    response = client.get("/24-25/prensa")
     body = response.data.decode()
 
-    assert "Temporada 24-25" in body  # mobile group header
-    assert "La liga" in body  # mobile group header
-    # Ordering is checked inside the desktop bar alone: the mobile panel is
-    # emitted first, so a whole-document index finds its copies instead.
-    desktop = body[body.index("hidden xl:flex") :]
-    assert 'class="self-center h-4 w-px' in desktop
+    # The sheet labels each group; the wide bar draws the second label as a hairline.
+    assert "Temporada 24-25" in body
     assert (
-        desktop.index("Participación")
-        < desktop.index("h-4 w-px")
-        < desktop.index("Palmarés")
+        body.index("Temporada 24-25")
+        < body.index("Participación")
+        < body.index('nav-group--league">La liga')
+        < body.index("Palmarés")
     )
 
 
@@ -1163,7 +1186,7 @@ def test_nav_separates_what_the_season_selector_governs(mock_get, client):
     return_value=[],
 )
 @patch("packages.biwenger_tools.web.routes.season.requests.get")
-def test_salseo_shows_the_league_front_pages(mock_http, mock_get, client):
+def test_prensa_shows_the_league_front_pages(mock_http, mock_get, client):
     """Covers are named by the date printed on the masthead — the edition
     numbers the generator prints are not consistent, the dates are. Newest
     first, and the image URL is derived from the date so the manifest never
@@ -1178,7 +1201,7 @@ def test_salseo_shows_the_league_front_pages(mock_http, mock_get, client):
             {"fecha": "2026-08-14", "titulo": "Mañana empieza la guerra"},
         ],
     )
-    response = client.get("/24-25/salseo")
+    response = client.get("/24-25/prensa")
     body = response.data.decode()
 
     assert "Mañana empieza la guerra" in body
@@ -1196,14 +1219,14 @@ def test_salseo_shows_the_league_front_pages(mock_http, mock_get, client):
     "packages.biwenger_tools.web.routes.season.requests.get",
     side_effect=Exception("bucket unreachable"),
 )
-def test_salseo_survives_a_season_with_no_front_pages(mock_http, mock_get, client):
+def test_prensa_survives_a_season_with_no_front_pages(mock_http, mock_get, client):
     """A season nobody published for is the normal case, and reads exactly
     like a manifest that is briefly unreachable. Neither may break the page:
     the section just does not render."""
     from packages.biwenger_tools.web.routes import season as season_routes
 
     season_routes._portadas_cache.clear()
-    response = client.get("/24-25/salseo")
+    response = client.get("/24-25/prensa")
     assert response.status_code == 200
     assert "Portadas" not in response.data.decode()
     season_routes._portadas_cache.clear()
@@ -1689,23 +1712,52 @@ def test_pages_link_the_manifest_and_register_the_worker(client):
 # --- Client-side rendering ---
 
 
-@pytest.mark.parametrize(
-    "template, fields",
-    [
-        ("salseo.html", ["m.titulo", "m.autor", "m.fecha"]),
-        ("mercado.html", ["row.equipo", "objetivo", "n", "c"]),
-        ("index.html", ["msg.titulo", "msg.autor", "msg.fecha", "msg.contenido"]),
-    ],
+def _template_source(name: str) -> str:
+    source, _, _ = app.jinja_loader.get_source(app.jinja_env, name)
+    return source
+
+
+@patch("packages.biwenger_tools.web.routes.season.repository.get_messages_page")
+@patch(
+    "packages.biwenger_tools.web.routes.season.repository.count_messages_by_category",
+    return_value=1,
 )
-def test_league_values_reach_innerHTML_only_escaped(template, fields):
-    """Titles, authors and team names are written by league members, so every
-    template literal that interpolates one wraps it in the shared escapeHtml."""
-    source, _, _ = app.jinja_loader.get_source(app.jinja_env, template)
-    for field in fields:
-        assert "${" + field + "}" not in source, f"{template}: ${{{field}}} unescaped"
-        assert "${escapeHtml(" + field + ")}" in source, (
-            f"{template}: {field} never escaped"
+def test_a_message_without_an_author_still_renders(mock_count, mock_page, client):
+    """The card draws the author's initial; a stored null must not break it."""
+    message = _msg("h1", "Sin firma", "comunicado")
+    message.autor = None
+    mock_page.return_value = [message]
+    response = client.get("/24-25/")
+    assert response.status_code == 200
+    assert "Sin firma" in response.get_data(as_text=True)
+
+
+def test_league_values_reach_innerHTML_only_escaped():
+    """Titles, authors and dates are written by league members. The one card
+    built in the browser, `messageCard` in base.html, escapes each of them; the
+    pages that call it pass a body that is escaped text (comunicados) or HTML
+    already cleaned on the server (prensa), and interpolate nothing themselves."""
+    base = _template_source("base.html")
+    card = base[
+        base.index("window.messageCard = function") : base.index(
+            "window.icon = function"
         )
+    ]
+    for value in ("m.titulo", "m.autor", "fmtFecha(m.fecha)"):
+        assert f"escapeHtml({value})" in card, f"messageCard: {value} never escaped"
+    assert "messageCard(msg, escapeHtml(msg.contenido)" in _template_source(
+        "index.html"
+    )
+    for template in ("index.html", "prensa.html"):
+        source = _template_source(template)
+        for field in ("titulo", "autor", "fecha", "contenido"):
+            assert f".{field}}}" not in source, f"{template}: {field} interpolated"
+
+
+def test_mercado_builds_no_markup_in_the_browser():
+    """The Tabla de Justicia is rendered on the server and only re-sorted in
+    the browser, so no team name ever passes through innerHTML."""
+    assert "innerHTML" not in _template_source("mercado.html")
 
 
 def test_escape_html_is_defined_once_for_every_page():
@@ -1764,6 +1816,20 @@ def test_pages_are_gzipped_for_a_client_that_accepts_it(client):
     assert same(gzip.decompress(response.data)) == same(plain.data)
 
 
+def test_the_navigation_reaches_every_section_without_script(client):
+    """One <nav> holds the eight links at every size. The phone's "Más" sheet
+    and the season list open as native popovers, so no page depends on
+    JavaScript to be reached, and the current page says so to a screen reader."""
+    body = client.get("/palmares").get_data(as_text=True)
+    nav = body[body.index('<nav class="site-nav"') : body.index("</nav>")]
+    assert nav.count('class="nav-item"') == 8
+    assert 'popovertarget="nav-more"' in nav and 'id="nav-more"' in nav
+    assert nav.count('aria-current="page"') == 1
+    assert re.search(r'aria-current="page">.*?Palmarés', nav, re.S)
+    assert 'popovertarget="season-menu"' in body and 'id="season-menu"' in body
+    assert "hamburger" not in body
+
+
 def test_every_page_carries_the_theme_toggle_and_applies_a_pinned_scheme_early(client):
     """The toggle pins a scheme through <meta name="color-scheme">; the script
     that reads it back must sit right after that meta, before any paint."""
@@ -1771,5 +1837,5 @@ def test_every_page_carries_the_theme_toggle_and_applies_a_pinned_scheme_early(c
     meta = body.index('<meta name="color-scheme" content="light dark">')
     early = body.index("localStorage.getItem('color-scheme')")
     assert meta < early < body.index("</head>")
-    assert body.count("data-theme-toggle class=") == 2  # mobile bar and desktop nav
+    assert body.count("data-theme-toggle class=") == 1
     assert "Cambiar a modo oscuro" in body and "Cambiar a modo claro" in body

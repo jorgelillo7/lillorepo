@@ -2,6 +2,15 @@
 
 The incredible, and sometimes chaotic, evolution of our little big project.
 
+### **v13.0 - The League's Own App (2 December 2026)**
+
+* **🏟️ A new look for the web**: the league's green and its trophy gold, the icon in the bar, a clear title on every page with the season beside it, and one set of drawn icons instead of emoji.
+* **📱 A tab bar on the phone**: Tablón, Prensa, Mercado and Competiciones are one tap away at the bottom of the screen, the rest under "Más"; the season is always visible at the top. It works with JavaScript off.
+* **📰 Salseo is now Prensa**: covers, chronicles and Mr. Lucen's facts live at `/prensa`; old links to `/salseo` still arrive.
+* **📊 Tables that read like tables**: the H2H standings are one table on a phone, every column a swipe away and the points always in view, clausulazos are a ledger with aligned prices instead of a wall of cards, and the Tabla de Justicia shows clausulazos made and received side by side.
+* **🗓️ A calendar that fits a phone**: an agenda of the days with something on, instead of a grid of clipped labels.
+* **🧭 Honest dead ends**: a mistyped address gets a proper "this page does not exist", and an empty season says what will appear there.
+
 ### **v12.3 - Keepers Are Your Call (26 November 2026)**
 
 * **🧤 The trader never sells a goalkeeper**: when a rule would sell one — the second keeper out of the eleven, a falling price, a low projection or a long absence — the morning report says "Te aconsejo vender (portero: lo vendes tú)" with his price and the reason, and no offer for him is accepted. He still counts in the squad; you sell him from the offers buttons or the app when you agree.

@@ -162,8 +162,8 @@ def manifest() -> Response:
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
-        "background_color": "#f7fafc",
-        "theme_color": "#38a169",
+        "background_color": "#14532f",
+        "theme_color": "#14532f",
         "icons": [
             _icon("icon-192.png", "192x192"),
             _icon("icon-512.png", "512x512"),
@@ -336,7 +336,7 @@ def reglamento() -> str:
     Reads nothing. It used to fetch the ligas especiales sheet and hand the
     result to a template that never mentions `leagues` — a Sheets round trip
     per visit, straight to the bin, plus two error branches that could not
-    surface anything. Same defect the salseo route already shed.
+    surface anything. Same defect the prensa route already shed.
     """
     return render_template(
         "reglamento.html",

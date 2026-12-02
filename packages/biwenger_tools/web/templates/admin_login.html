@@ -1,21 +1,20 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
-{% block title %}Acceso Admin{% endblock %}
+{% block title %}Acceso al VAR{% endblock %}
+{% block page_heading %}{% endblock %}
 
 {% block content %}
-<div class="card p-8 rounded-xl shadow-lg max-w-md mx-auto">
-    <h2 class="font-header text-3xl font-bold text-gray-900 mb-6 text-center">Acceso al VAR</h2>
-    <form method="post">
+<div class="card card--pad max-w-sm mx-auto mt-6">
+    <h1 class="section-title flex items-center gap-2">{{ icon("lock") }}Acceso al VAR</h1>
+    <p class="section-note mt-1 mb-5">El panel de la organización. Solo para quien lleva la liga.</p>
+    <form method="post" class="space-y-4">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="mb-4">
-            <label for="password" class="block text-sm font-medium text-gray-700">Contraseña</label>
-            <input type="password" name="password" id="password" required
-                   class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-green-500 focus:border-green-500">
+        <div>
+            <label for="password" class="block text-sm font-semibold text-ink-2 mb-1">Contraseña</label>
+            <input type="password" name="password" id="password" required autocomplete="current-password" class="field">
         </div>
-        <button type="submit"
-                class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-700 hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">
-            Entrar
-        </button>
+        <button type="submit" class="btn btn--primary w-full">Entrar</button>
     </form>
 </div>
 {% endblock %}

@@ -18,17 +18,47 @@ season-agnostic calendar, and a CSRF- and rate-limit-protected admin surface.
 
 The root SHALL redirect to the current season, and a `before_request` hook
 SHALL resolve the active season from the URL, ignoring malformed season
-segments rather than erroring.
+segments rather than erroring. A first path segment that is not shaped like a
+season (`NN-NN`) SHALL be a 404 with the site's own page, and SHALL read no
+data: `/<season>/` matches any word, and a mistyped address must not show an
+empty tablón for a season nobody played.
 
 #### Scenario: redirect and resolution
 - **WHEN** `/` is requested **THEN** it redirects to the current season
 - **WHEN** the URL season segment is invalid **THEN** it is ignored, not fatal
+- **WHEN** the first path segment is not a season **THEN** the site's 404 page
+  renders and the repository is not read
 - *Verifies:* `test_home_redirects_to_current_season`,
-  `test_before_request_manages_season`, `test_before_request_ignores_invalid_url`
+  `test_before_request_manages_season`, `test_before_request_ignores_invalid_url`,
+  `test_an_address_that_is_not_a_season_is_a_404_page`
+
+### Requirement: Every section is reachable without script
+
+Every page SHALL carry one navigation with the eight sections, the current one
+marked with `aria-current="page"`. On a phone it is a tab bar whose last four
+links, and the list of seasons, open as native popovers, so no section depends
+on JavaScript to be reached: a menu that opens from a script leaves a phone
+with scripts off on the page it landed on. The links SHALL tell
+the season's pages from the league-wide ones. The section once called Salseo is
+Prensa, at `/{season}/prensa`; `/{season}/salseo` SHALL redirect to it
+permanently, query string included, because links to it are out and installed
+apps may open on it.
+
+#### Scenario: navigation
+- **WHEN** any page renders **THEN** its one `<nav>` holds the eight links, one
+  of them current, and the "Más" and season lists are popovers of their buttons
+- **WHEN** the links are listed **THEN** Participación sits under the season's
+  label and Palmarés, Reglamento and Calendario under "La liga"
+- **WHEN** `/{season}/salseo?tab=datos` is requested **THEN** it is a 301 to
+  `/{season}/prensa?tab=datos`
+- *Verifies:* `test_the_navigation_reaches_every_section_without_script`,
+  `test_nav_separates_what_the_season_selector_governs`,
+  `test_nav_names_the_rulebook_by_its_name`,
+  `test_the_old_salseo_address_redirects_to_prensa_for_good`
 
 ### Requirement: Content views degrade, never 500 blindly
 
-Content pages (comunicados, salseo, participación, mercado) SHALL render from
+Content pages (comunicados, prensa, participación, mercado) SHALL render from
 Firestore/repository data, computing derived counts, and SHALL handle upstream
 failures gracefully (a data-source exception renders an error state, not a raw
 stack trace). The mercado page SHALL render a valid empty state when there is
@@ -391,17 +421,25 @@ visible on the next load.
 
 ### Requirement: League text reaches the page as text
 
-Titles, authors, dates and team names are written by league members. Every template
-that builds markup in the browser SHALL pass each of them through the one `escapeHtml`
-defined in `base.html` before it reaches `innerHTML`. A message's body is the exception:
-it SHALL arrive already cleaned on the server by `safe_html` (bleach, a fixed tag list),
-and is inserted as that cleaned HTML.
+Titles, authors, dates and team names are written by league members. Markup built in
+the browser SHALL pass each of them through the one `escapeHtml` defined in `base.html`
+before it reaches `innerHTML`. The only such markup is the message card of the search
+results, built by `messageCard` in `base.html`; a page SHALL NOT interpolate a league
+value into a template of its own. A message's body is the exception: it SHALL arrive
+already cleaned on the server by `safe_html` (bleach, a fixed tag list), and is inserted
+as that cleaned HTML. The Tabla de Justicia SHALL be rendered on the server, where
+Jinja escapes it, and only re-sorted in the browser, so `/mercado` reads the same with
+JavaScript off.
 
 #### Scenario: client-side templates
-- **WHEN** the search results of `/comunicados` and `/salseo` or the Tabla de Justicia on `/mercado` are built in the browser
-- **THEN** every league value in them is interpolated as `escapeHtml(value)`, never bare
+- **WHEN** the search results of `/comunicados` and `/prensa` are built in the browser
+- **THEN** every league value in them goes through `escapeHtml`, never bare
+- **WHEN** `/mercado` is served **THEN** the justice table's rows are in the HTML, and
+  the page builds no markup in the browser
 - *Verifies:* `test_web_app.py: test_league_values_reach_innerHTML_only_escaped`,
-  `test_web_app.py: test_escape_html_is_defined_once_for_every_page`
+  `test_web_app.py: test_escape_html_is_defined_once_for_every_page`,
+  `test_web_app.py: test_mercado_builds_no_markup_in_the_browser`,
+  `test_web_app.py: test_mercado_success`
 
 ### Requirement: The site is not listed by search engines
 
