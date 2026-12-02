@@ -160,3 +160,30 @@ Ordered by impact per unit of work. S = small, M = medium, L = large.
     sizes and `text-align: left`, the sound icon has no background, a drag
     does not clear on `lostpointercapture`, no arrow keys to look around,
     and `script-src` waits for a test of the renderer on Cloudflare.
+
+## Biwenger web redesign, 2026-12
+
+The Biwenger web was redesigned as a whole (`packages/biwenger_tools/web/DESIGN.md`).
+What each guide decided:
+
+| Guide | What it shaped |
+|---|---|
+| `ui-components/navbar.md` | One `<nav>` and one list at every size; the phone's "Más" and the season list are native popovers that work without script; `aria-current="page"` drives the current-page style; a row of all links where the Popover API is missing. |
+| `ui-atoms/icons.md` | An inline SVG sprite referenced with `<use>` instead of emoji: one request-free set, coloured by `currentColor`, hidden from assistive technology, the control carrying the name. |
+| `ui-atoms/responsive-table.md` | Real tables with header cells and row headers on a phone; a scrolling wrapper is focusable and named; a wide cup table still folds into a card per row. |
+| `ui-components/tabs.md` | The initial state is in the HTML (`hidden` panels, the pressed button), and the style reads the ARIA state. The buttons are a named group of toggle buttons, not a `tablist`: see below. |
+| `visual-design/typography.md`, `improve-text-layout-and-legibility.md` | `rem` sizes, no fixed heights around text, a `clamp()` page title within 2.5×, lines capped near 70 characters, `text-wrap: balance` on headings and `pretty` on message text. |
+| `visual-design/color.md` | Token pairs checked for 4.5:1 (3:1 for control edges); state never by colour alone; a `forced-colors` block for marks drawn with backgrounds. |
+| `visual-design/browser-ui-theming.md` | `accent-color`, `color-scheme`, `::selection`, native `<select>` and `<input type="search">` styled as fields. |
+| `ui-behaviors/cross-document-transitions.md` | A 160 ms cross-fade between pages, only without `prefers-reduced-motion`. |
+| `visual-design/visually-stable-font-fallbacks.md` | Read and not applied: `font-size-adjust: from-font` was measured on this repo's sites before and moved nothing (see interactive_fiction above). |
+
+Open after it:
+
+- The section buttons of Prensa and Competiciones are toggle buttons, not the
+  `tablist` the tabs guide describes: `focusgroup` is not Baseline, and a
+  hand-written roving tabindex was left out.
+- The popovers open and close without a transition (`animate-element-entry-exit.md`).
+- The rulebook page keeps its own layout; it only took the new tokens and faces.
+- The calendar's category chips in dark mode are heavier than the rest of the page.
+

@@ -213,7 +213,8 @@
   .rank--out { background: var(--danger-soft); color: var(--danger-ink); }
 
   /* ---- Data ---- */
-  .table-wrap { overflow-x: auto; }
+  /* Positioned, so a visually hidden label inside it cannot widen the page. */
+  .table-wrap { overflow-x: auto; position: relative; }
   .table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
   .table th, .table td { padding: 0.625rem 0.75rem; text-align: start; vertical-align: middle; }
   .table thead th { font-size: 0.8125rem; font-weight: 600; color: var(--ink-3);
@@ -248,7 +249,7 @@
   .rows > * + * { border-top: 1px solid var(--line); }
   .row { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; }
   .row__main { flex: 1; min-width: 0; }
-  .row__title { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+  .row__title { font-weight: 600; color: var(--ink); overflow-wrap: break-word; }
   .row__meta { font-size: 0.8125rem; color: var(--ink-3); }
   .row__value { text-align: end; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums;
     white-space: nowrap; }
@@ -260,6 +261,14 @@
   [data-key="recibidos"] [data-fig="recibidos"] .justicia-fig__n { color: var(--ink); }
   [data-key="hechos"] [data-fig-note="recibidos"], [data-key="recibidos"] [data-fig-note="hechos"] { display: none; }
   .row[hidden] { display: none; }
+  /* The narrowest phones keep only the figure the list is sorted by. */
+  @media (max-width: 22.49rem) {
+    [data-key="hechos"] [data-fig="recibidos"], [data-key="recibidos"] [data-fig="hechos"] { display: none; }
+    .brand { font-size: 0.9375rem; letter-spacing: 0.03em; gap: 0.375rem; }
+    .brand__mark { width: 1.625rem; height: 1.625rem; }
+    .nav-item { font-size: 0.625rem; }
+    .nav-item .icon { padding-inline: 0.625rem; }
+  }
 
   .score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
     gap: 0.625rem; padding: 0.5rem 0; font-size: 0.9375rem; }
@@ -276,6 +285,7 @@
   .meter > * { height: 100%; border-radius: inherit; background: var(--brand-fill); }
 
   /* A disclosure row: <details class="fold"> or a button with aria-expanded. */
+  .fold { min-width: 0; }
   .fold > summary { list-style: none; cursor: pointer; }
   .fold > summary::-webkit-details-marker { display: none; }
   .chevron { transition: rotate 0.15s; color: var(--ink-3); }

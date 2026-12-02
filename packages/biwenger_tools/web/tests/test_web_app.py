@@ -1801,6 +1801,20 @@ def test_pages_are_gzipped_for_a_client_that_accepts_it(client):
     assert same(gzip.decompress(response.data)) == same(plain.data)
 
 
+def test_the_navigation_reaches_every_section_without_script(client):
+    """One <nav> holds the eight links at every size. The phone's "Más" sheet
+    and the season list open as native popovers, so no page depends on
+    JavaScript to be reached, and the current page says so to a screen reader."""
+    body = client.get("/palmares").get_data(as_text=True)
+    nav = body[body.index('<nav class="site-nav"') : body.index("</nav>")]
+    assert nav.count('class="nav-item"') == 8
+    assert 'popovertarget="nav-more"' in nav and 'id="nav-more"' in nav
+    assert nav.count('aria-current="page"') == 1
+    assert re.search(r'aria-current="page">.*?Palmarés', nav, re.S)
+    assert 'popovertarget="season-menu"' in body and 'id="season-menu"' in body
+    assert "hamburger" not in body
+
+
 def test_every_page_carries_the_theme_toggle_and_applies_a_pinned_scheme_early(client):
     """The toggle pins a scheme through <meta name="color-scheme">; the script
     that reads it back must sit right after that meta, before any paint."""

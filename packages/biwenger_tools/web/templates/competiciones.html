@@ -11,8 +11,8 @@
         <span class="row__title whitespace-nowrap">Jornada {{ jornada }}</span>
         {% if played %}<span class="chip chip--brand">Jugada</span>
         {% elif started %}<span class="chip chip--warn">En juego</span>{% endif %}
-        <span class="flex-1"></span>
-        {% if note %}<span class="row__meta whitespace-nowrap">{{ note }}</span>{% endif %}
+        <span class="flex-1 min-w-0"></span>
+        {% if note %}<span class="row__meta truncate min-w-0">{{ note }}</span>{% endif %}
         {{ icon("chevron-down", "chevron") }}
     </summary>
     <div class="px-4 pb-2 rows">{{ caller() }}</div>
@@ -66,7 +66,7 @@
                         <tr>
                             <th scope="col"><span class="sr-only">Posición</span></th>
                             <th scope="col">Presidente</th>
-                            <th scope="col" class="is-num"><abbr title="Partidos jugados">PJ</abbr></th>
+                            <th scope="col" class="is-num max-[22.49rem]:hidden"><abbr title="Partidos jugados">PJ</abbr></th>
                             <th scope="col" class="is-num"><abbr title="Ganados">G</abbr></th>
                             <th scope="col" class="is-num"><abbr title="Empatados">E</abbr></th>
                             <th scope="col" class="is-num"><abbr title="Perdidos">P</abbr></th>
@@ -83,7 +83,7 @@
                             <th scope="row">
                                 {{ s.equipo }}{% if s.tie_unresolved %} <span class="text-warn" title="Empate técnico: quedan criterios que no salen de esta hoja">≈</span>{% endif %}
                             </th>
-                            <td class="is-num">{{ s.pj }}</td>
+                            <td class="is-num max-[22.49rem]:hidden">{{ s.pj }}</td>
                             <td class="is-num">{{ s.pg }}</td>
                             <td class="is-num">{{ s.pe }}</td>
                             <td class="is-num">{{ s.pp }}</td>

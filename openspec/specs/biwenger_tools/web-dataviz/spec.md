@@ -32,6 +32,30 @@ tablón.
   `test_before_request_manages_season`, `test_before_request_ignores_invalid_url`,
   `test_an_address_that_is_not_a_season_is_a_404_page`
 
+### Requirement: Every section is reachable without script
+
+Every page SHALL carry one navigation with the eight sections, the current one
+marked with `aria-current="page"`. On a phone it is a tab bar whose last four
+links, and the list of seasons, open as native popovers, so no section depends
+on JavaScript to be reached; the earlier menu opened from a script, and with
+scripts off a phone could not leave the page it landed on. The links SHALL tell
+the season's pages from the league-wide ones. The section once called Salseo is
+Prensa, at `/{season}/prensa`; `/{season}/salseo` SHALL redirect to it
+permanently, query string included, because links to it are out and installed
+apps may open on it.
+
+#### Scenario: navigation
+- **WHEN** any page renders **THEN** its one `<nav>` holds the eight links, one
+  of them current, and the "Más" and season lists are popovers of their buttons
+- **WHEN** the links are listed **THEN** Participación sits under the season's
+  label and Palmarés, Reglamento and Calendario under "La liga"
+- **WHEN** `/{season}/salseo?tab=datos` is requested **THEN** it is a 301 to
+  `/{season}/prensa?tab=datos`
+- *Verifies:* `test_the_navigation_reaches_every_section_without_script`,
+  `test_nav_separates_what_the_season_selector_governs`,
+  `test_nav_names_the_rulebook_by_its_name`,
+  `test_the_old_salseo_address_redirects_to_prensa_for_good`
+
 ### Requirement: Content views degrade, never 500 blindly
 
 Content pages (comunicados, prensa, participación, mercado) SHALL render from

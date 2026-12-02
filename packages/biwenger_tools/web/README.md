@@ -5,16 +5,16 @@ plus a small admin panel to trigger the scraper on demand.
 
 Production URL: <https://biwenger-summary-pjpqofuevq-no.a.run.app/>
 
-## La web
+## The site
 
-| Comunicados | Palmarés |
+| Comunicados | Mercado |
 |---|---|
-| [![Comunicados](docs/01-home.png)](docs/01-home.png) | [![Palmarés](docs/02-palmares.png)](docs/02-palmares.png) |
-| **Reglamento** | **Mercado** |
-| [![Reglamento](docs/03-reglamento.png)](docs/03-reglamento.png) | [![Mercado](docs/04-mercado.png)](docs/04-mercado.png) |
+| [![Comunicados](docs/01-home.png)](docs/01-home.png) | [![Mercado](docs/04-mercado.png)](docs/04-mercado.png) |
+| **Competiciones** | **Palmarés** |
+| [![Competiciones](docs/03-competiciones.png)](docs/03-competiciones.png) | [![Palmarés](docs/02-palmares.png)](docs/02-palmares.png) |
 
-<sub>Capturas de la web corriendo en local contra los datos reales de
-Firestore. Se regeneran a mano — ver `docs/` en este módulo.</sub>
+<sub>The site running locally on invented data: no manager, team or figure
+here belongs to the league. Retake them the same way after a visible change.</sub>
 
 ## Entry point
 
@@ -44,7 +44,10 @@ package's Python (some classes live there), and Bazel writes
 from pieces at runtime is never seen by the scanner, so write class names out
 in full. The design
 tokens (colours, typography, components) are documented in
-[`DESIGN.md`](DESIGN.md) — read it before touching templates.
+[`DESIGN.md`](DESIGN.md) — read it before touching templates. The tokens live
+in `tailwind.config.js`, the components in `tailwind.input.css`, the icons in
+`templates/_icons.html` and the pieces several pages share in
+`templates/_macros.html`.
 
 **Installable app (PWA).** Phones can add the site to the home screen and open
 it full screen: `base.html` links `/manifest.webmanifest` and registers
@@ -52,7 +55,7 @@ it full screen: `base.html` links `/manifest.webmanifest` and registers
 no network — it caches nothing else, so a deploy shows on the next load. On
 Android, Chrome offers "Instalar"; on iPhone, Safari → Share → "Añadir a
 pantalla de inicio". The icons (`static/icon-*.png`, `apple-touch-icon.png`) are
-a glossy golden trophy holding a football, on the site's green, in the same
+a glossy golden trophy holding a football, on the green the app bar takes, in the same
 style as the other apps listed on
 [jorgelillo7.github.io](https://jorgelillo7.github.io/); the maskable one keeps
 it inside the safe zone. They are generated, not drawn by hand:
