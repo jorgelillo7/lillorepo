@@ -372,7 +372,12 @@ def _best_eleven(squad_rows: list) -> dict | None:
     available = _trim_pool_by_position(available)
     # From the whole squad, not the trimmed pool: a cheap captain can rank
     # below the per-line trim and still be worth his double.
-    captains = sorted((r for r in squad_rows if _can_captain(r)), key=_sf, reverse=True)
+    pool = captain_pool(squad_rows)
+    captains = sorted(
+        (r for r in squad_rows if r["bw_id"] in pool),
+        key=_captain_score,
+        reverse=True,
+    )
 
     best: dict | None = None
     # Lexicographic (has captain, sum_sf + captain, fallback projection,
@@ -387,7 +392,7 @@ def _best_eleven(squad_rows: list) -> dict | None:
     for label, n_def, n_mid, n_fwd in FORMATIONS:
         slots = {GK: 1, DEF: n_def, MID: n_mid, FWD: n_fwd}
         try:
-            options = _captained_assignments(available, slots, captains)
+            options = _captained_assignments(available, slots, captains, pool)
         except _SearchTooWide:
             # One formation of fourteen. The others are searched normally, and
             # the eleven that comes back is the best of those — worse than the
@@ -406,7 +411,7 @@ def _best_eleven(squad_rows: list) -> dict | None:
 
         for assignment in options:
             total_sf = sum(_sf(r) for r, _ in assignment)
-            captain_sf = _captain_value(assignment)
+            captain_sf = _captain_value(assignment, pool)
             score = (
                 captain_sf is not None,
                 total_sf + (captain_sf or 0),
@@ -419,7 +424,7 @@ def _best_eleven(squad_rows: list) -> dict | None:
 
             starter_ids = {r["bw_id"] for r, _ in assignment}
             reserves = _pick_reserves(squad_rows, starter_ids)
-            captain = _pick_captain([r for r, _ in assignment])
+            captain = _pick_captain([r for r, _ in assignment], pool)
 
             best_score = score
             best = {
@@ -447,12 +452,53 @@ def _can_captain(row: dict) -> bool:
     return captain_eligible(row) and plays(row)
 
 
-def _captain_value(assignment: list) -> int | None:
-    """The best captain's projection in an assignment, or `None` without one."""
-    return max((_sf(r) for r, _ in assignment if _can_captain(r)), default=None)
+def _captain_score(row: dict) -> int:
+    """What his armband is worth: his projection, scaled by Oráculo's chance
+    of starting where there is one. The double of a player who does not
+    start is nothing."""
+    chance = row.get("oraculo_chance")
+    if chance is None:
+        return _sf(row)
+    return round(_sf(row) * max(0, min(100, chance)) / 100)
 
 
-def _captained_assignments(players: list, slots: dict, captains: list) -> list:
+def captain_pool(squad_rows: list) -> set:
+    """Ids of the squad's captain candidates: eligible, expected to play, and
+    not below the squad's median points per game among players with enough
+    games. When the output floor leaves nobody, it is dropped rather than
+    leave the lineup without a captain."""
+    from packages.biwenger_tools.api.logic.output_check import MIN_GAMES
+
+    able = [r for r in squad_rows if _can_captain(r)]
+    measured = sorted(
+        r["points_per_game"]
+        for r in squad_rows
+        if (r.get("games") or 0) >= MIN_GAMES and r.get("points_per_game") is not None
+    )
+    if not measured:
+        return {r["bw_id"] for r in able}
+    median = measured[len(measured) // 2]
+    above = {
+        r["bw_id"]
+        for r in able
+        if (r.get("games") or 0) < MIN_GAMES
+        or r.get("points_per_game") is None
+        or r["points_per_game"] >= median
+    }
+    return above or {r["bw_id"] for r in able}
+
+
+def _captain_value(assignment: list, pool: set) -> int | None:
+    """The best captain's worth in an assignment, or `None` without one."""
+    return max(
+        (_captain_score(r) for r, _ in assignment if r["bw_id"] in pool),
+        default=None,
+    )
+
+
+def _captained_assignments(
+    players: list, slots: dict, captains: list, pool: set
+) -> list:
     """The candidate assignments for one formation: the plain best, plus the
     best one built around each captain who could beat it.
 
@@ -465,18 +511,18 @@ def _captained_assignments(players: list, slots: dict, captains: list) -> list:
     options = [plain] if plain is not None else []
     plain_sum = sum(_sf(r) for r, _ in plain) if plain is not None else None
     in_plain = {r["bw_id"] for r, _ in plain or []}
-    plain_captain = _captain_value(plain) if plain is not None else None
+    plain_captain = _captain_value(plain, pool) if plain is not None else None
     best_value = None if plain_captain is None else (plain_sum or 0) + plain_captain
 
     for captain in captains:
         if captain["bw_id"] in in_plain:
             continue
-        if plain_captain is not None and _sf(captain) <= plain_captain:
+        if plain_captain is not None and _captain_score(captain) <= plain_captain:
             break
         if (
             best_value is not None
             and plain_sum is not None
-            and plain_sum + _sf(captain) <= best_value
+            and plain_sum + _captain_score(captain) <= best_value
         ):
             break
         rest = [r for r in players if r["bw_id"] != captain["bw_id"]]
@@ -489,7 +535,7 @@ def _captained_assignments(players: list, slots: dict, captains: list) -> list:
                 continue
             assignment = [*sub, (captain, pos)]
             options.append(assignment)
-            value = sum(_sf(r) for r, _ in assignment) + _sf(captain)
+            value = sum(_sf(r) for r, _ in assignment) + _captain_score(captain)
             if best_value is None or value > best_value:
                 best_value = value
     return options
@@ -912,8 +958,9 @@ def _pick_reserves(squad: list, starter_ids: set) -> list:
 _NO_SUBSTITUTE = (float("-inf"), float("-inf"), -1)
 
 
-def _pick_captain(starters: list) -> dict | None:
-    """Pick the highest-SF starter strictly below the 3M MV cap, or `None`.
+def _pick_captain(starters: list, pool: set | None = None) -> dict | None:
+    """Pick the starter whose armband is worth most strictly below the 3M MV
+    cap, or `None`.
 
     Biwenger rejects any captain whose cf-base price is ≥ 3M. The `price`
     on the row is the cf-base value (from cf.biwenger.com via
@@ -926,13 +973,18 @@ def _pick_captain(starters: list) -> dict | None:
     A player JP left out of its projected XI is excluded even when
     `LINEUP_SUB_STARTS_ABOVE` promoted him into the eleven. Starting him is a
     bet with the bench as insurance; captaining him doubles the bet and has
-    none. Returning `None` is the better outcome when the only candidates are
-    players the provider says are starting on the bench.
+    none.
+
+    `pool` (`captain_pool`) narrows the choice to the squad's candidates when
+    any of them starts; the worth is `_captain_score`.
     """
     eligible = [r for r in starters if captain_eligible(r)]
+    if pool:
+        preferred = [r for r in eligible if r["bw_id"] in pool]
+        eligible = preferred or eligible
     if not eligible:
         return None
-    return max(eligible, key=_sf)
+    return max(eligible, key=_captain_score)
 
 
 def captain_eligible(row: dict) -> bool:

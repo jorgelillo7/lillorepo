@@ -1754,3 +1754,30 @@ def test_a_quiet_run_that_bids_still_reports(run_env):
     auto_bid.run_auto_bid(quiet_if_idle=True)
 
     mock_send.assert_called_once()
+
+
+def test_a_captain_target_must_not_score_less_than_the_squad_s_captain():
+    """Points per game, where both have played enough, veto an upgrade the
+    projection alone would grant."""
+    squad = [{**_row(383, 1_620_000), "points_per_game": 6.0, "games": 10}]
+    weaker = {
+        "sf": 412,
+        "price": 2_690_000,
+        "uncalled": False,
+        "row": {"points_per_game": 3.0, "games": 10},
+    }
+    stronger = {
+        "sf": 412,
+        "price": 2_690_000,
+        "uncalled": False,
+        "row": {"points_per_game": 7.0, "games": 10},
+    }
+    unproven = {
+        "sf": 412,
+        "price": 2_690_000,
+        "uncalled": False,
+        "row": {"points_per_game": 3.0, "games": 2},
+    }
+    assert auto_bid.captain_upgrade(weaker, squad) is False
+    assert auto_bid.captain_upgrade(stronger, squad) is True
+    assert auto_bid.captain_upgrade(unproven, squad) is True

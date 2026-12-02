@@ -1556,3 +1556,33 @@ def test_the_captain_aware_search_matches_a_brute_force_oracle(seed):
     ]
     got = (bool(captains), sum(_sf(r) for r in starters) + max(captains, default=0))
     assert got == _oracle_value(squad)
+
+
+# --- the captain is weighed by his chance of starting and his real output ---
+
+
+def test_the_captain_is_weighed_by_his_chance_of_starting():
+    likely = {**_player(1, 350, MID), "oraculo_chance": 95}
+    doubtful = {**_player(2, 400, MID), "oraculo_chance": 40}
+    captain = _pick_captain([likely, doubtful])
+    assert captain["bw_id"] == 1
+
+
+def test_a_captain_below_the_squad_s_median_output_is_passed_over():
+    squad = _dear_eleven() + [
+        {**_player(40, 120, FWD, price=2_000_000), "points_per_game": 1.0, "games": 8},
+        {**_player(41, 95, FWD, price=2_000_000), "points_per_game": 7.0, "games": 8},
+    ]
+    for r in squad[:11]:
+        r.update(points_per_game=4.0, games=8)
+    result = pick_lineup(squad)
+    assert result["captain"]["bw_id"] == 41
+
+
+def test_the_output_floor_never_leaves_the_lineup_without_a_captain():
+    squad = _dear_eleven() + [
+        {**_player(40, 120, FWD, price=2_000_000), "points_per_game": 1.0, "games": 8},
+    ]
+    for r in squad[:11]:
+        r.update(points_per_game=4.0, games=8)
+    assert pick_lineup(squad)["captain"]["bw_id"] == 40

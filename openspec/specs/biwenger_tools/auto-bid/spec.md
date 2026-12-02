@@ -121,6 +121,11 @@ the decision that loses most points against hindsight (~8 a round).
   `test_the_best_captain_is_the_highest_eligible_projection_in_the_squad`,
   `test_only_a_better_captain_under_the_cap_gets_the_upgrade`,
   `test_a_better_captain_on_the_market_is_bid_the_tier_above`
+- **WHEN** both he and the squad's best eligible captain have played at least
+  `output_check.MIN_GAMES` games and his points per game are the lower
+  **THEN** the projection alone does not earn him the upgrade; unmeasured, the
+  projection decides
+- *Verifies:* `test_a_captain_target_must_not_score_less_than_the_squad_s_captain`
 
 ### Requirement: A closed round's unpaid prize counts as cash
 

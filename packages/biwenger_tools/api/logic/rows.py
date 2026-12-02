@@ -142,6 +142,28 @@ def build_row(
         # notice when the two disagree.
         "bw_status": biwenger_player.get("status"),
         "bw_status_info": biwenger_player.get("statusInfo"),
+        # What he has actually done, from the same catalogue. A check on the
+        # projection, never a replacement: the catalogue's scoring system is
+        # not established to be the league's.
+        **_real_output(biwenger_player),
+    }
+
+
+def _real_output(biwenger_player: dict) -> dict:
+    """Season points, games played, points per game, the last results and
+    today's price move, as the competition catalogue reports them."""
+    games = int(biwenger_player.get("playedHome") or 0) + int(
+        biwenger_player.get("playedAway") or 0
+    )
+    points = biwenger_player.get("points")
+    return {
+        "points": points,
+        "games": games,
+        "points_per_game": (
+            round(points / games, 2) if games and points is not None else None
+        ),
+        "fitness": biwenger_player.get("fitness") or [],
+        "price_increment": biwenger_player.get("priceIncrement"),
     }
 
 

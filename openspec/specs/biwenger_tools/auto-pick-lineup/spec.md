@@ -321,6 +321,12 @@ costs more than his captaincy brings back. A player who cannot play is never
 forced into the eleven to captain it. Captain candidates come from the whole
 squad, not from the per-line pool the search trims.
 
+A captain's worth is `_captain_score`: his projection scaled by Oráculo's chance
+of starting where Oráculo has one, because the double of a player who does not
+start is nothing. Captain candidates (`captain_pool`) leave out anyone whose
+points per game, over at least `output_check.MIN_GAMES` games, fall below the
+squad's median; when that floor leaves nobody it is dropped, never the captain.
+
 `total_sf` stays the plain sum of the eleven's projections, the unit the offers
 bands, the preview delta and the ledger read; the captain's projection is
 reported apart as `captain_sf`.
@@ -339,6 +345,13 @@ reported apart as `captain_sf`.
   `test_a_cheap_captain_outside_the_trimmed_pool_is_still_found`,
   `test_the_captain_aware_search_matches_a_brute_force_oracle`,
   `test_total_sf_stays_the_plain_sum_and_the_captain_is_reported_apart`
+- **WHEN** two captains differ in their chance of starting **THEN** the surer
+  one can win on a lower projection
+- **WHEN** a candidate scores below the squad's median output **THEN** another
+  is preferred; **WHEN** he is the only one **THEN** he still captains
+- *Verifies:* `test_the_captain_is_weighed_by_his_chance_of_starting`,
+  `test_a_captain_below_the_squad_s_median_output_is_passed_over`,
+  `test_the_output_floor_never_leaves_the_lineup_without_a_captain`
 
 ### Requirement: Message rendering
 

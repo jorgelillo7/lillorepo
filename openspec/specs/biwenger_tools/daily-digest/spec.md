@@ -279,6 +279,35 @@ deadline a round, a single self-gating tick is enough.
 
 ---
 
+### Requirement: A projection far from real output is flagged
+
+Every row carries what the competition catalogue already loaded says the player
+has done (`points`, `games` from `playedHome` + `playedAway`, `points_per_game`,
+`fitness`, `price_increment`), at no extra read. After the market section the
+digest SHALL rank the squad and the market by projection and by points per game
+(players with at least `output_check.MIN_GAMES` games) and send one note naming
+the squad's players whose two ranks differ by half the population or more. It
+is a check and changes no decision; ranks are compared rather than values
+because the catalogue's scoring is not established to be the league's. A
+failure never costs the digest.
+
+#### Scenario: the check
+- **WHEN** projection and output agree **THEN** nobody is flagged; **WHEN** a
+  high projection meets low output, or the reverse, **THEN** he is flagged
+- **WHEN** he has played too few games **THEN** he is not evidence
+- **WHEN** the digest runs **THEN** the note is sent when anything is flagged
+  and a failure leaves the digest whole
+- *Verifies:* `test_a_row_carries_the_catalogue_s_real_output`,
+  `test_a_player_with_no_games_has_no_points_per_game`,
+  `test_agreement_flags_nobody`,
+  `test_a_high_projection_with_low_output_is_flagged`,
+  `test_a_low_projection_with_high_output_is_flagged`,
+  `test_too_few_games_is_not_evidence`,
+  `test_only_the_asked_players_are_reported`,
+  `test_the_message_names_each_flag_and_says_it_is_a_check`,
+  `test_the_digest_sends_the_output_check_for_the_squad`,
+  `test_a_failing_output_check_never_costs_the_digest`
+
 ### Requirement: The morning keeps what it read
 
 After every step that moves money, the digest SHALL keep what it read

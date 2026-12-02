@@ -825,3 +825,47 @@ def test_the_digest_s_decisions_are_stored_with_its_run(runs):
 
         digests.run_daily()
     assert finish.call_args.kwargs["summary"] == {"sent": 2, "x": {1}}
+
+
+def test_the_digest_sends_the_output_check_for_the_squad():
+    stack, _, _, _ = _digest_env()
+    sent = []
+    stack.enter_context(
+        patch(
+            _patches("output_check.flags"),
+            return_value=[
+                {
+                    "bw_id": 1,
+                    "name": "X",
+                    "sf": 600,
+                    "points_per_game": 1.0,
+                    "direction": "over",
+                }
+            ],
+        )
+    )
+    stack.enter_context(
+        patch(_patches("send_telegram_message"), side_effect=lambda **k: sent.append(k))
+    )
+    try:
+        from packages.biwenger_tools.api.logic import digests
+
+        result = digests.run_daily()
+    finally:
+        stack.close()
+    assert any("Proyección vs puntos reales" in m["text"] for m in sent)
+    assert result["output_check"] == {"flagged": [1]}
+
+
+def test_a_failing_output_check_never_costs_the_digest():
+    stack, _, _, _ = _digest_env()
+    stack.enter_context(
+        patch(_patches("output_check.flags"), side_effect=RuntimeError("boom"))
+    )
+    try:
+        from packages.biwenger_tools.api.logic import digests
+
+        result = digests.run_daily()
+    finally:
+        stack.close()
+    assert "error" in result["output_check"]

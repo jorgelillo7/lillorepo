@@ -279,7 +279,29 @@ def captain_upgrade(candidate: dict, squad_rows: list | None) -> bool:
     price = candidate.get("price") or 0
     if not 0 < price < lineup.CAPTAIN_MAX_PRICE or candidate.get("uncalled"):
         return False
-    return candidate["sf"] > best_captain_sf(squad_rows)
+    if candidate["sf"] <= best_captain_sf(squad_rows):
+        return False
+    return not _scores_less_than_our_captain(candidate.get("row") or {}, squad_rows)
+
+
+def _scores_less_than_our_captain(row: dict, squad_rows: list) -> bool:
+    """Whether his points per game fall short of the squad's best eligible
+    captain's, both having played enough games for the figure to mean
+    something. Unmeasured, the projection decides alone."""
+    from packages.biwenger_tools.api.logic.output_check import MIN_GAMES
+
+    def measured(r: dict) -> float | None:
+        if (r.get("games") or 0) < MIN_GAMES:
+            return None
+        return r.get("points_per_game")
+
+    mine = measured(row)
+    ours = [
+        v
+        for r in squad_rows
+        if lineup.captain_eligible(r) and (v := measured(r)) is not None
+    ]
+    return mine is not None and bool(ours) and mine < max(ours)
 
 
 def bid_sf(candidate: dict, would_be_bench: bool) -> tuple[int, Optional[str]]:

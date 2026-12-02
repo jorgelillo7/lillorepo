@@ -278,3 +278,28 @@ def test_a_row_carries_the_players_team():
         {**_bw(1, "Pedri"), "teamID": 3}, build_jp_index([]), _index([])
     )
     assert row["team_id"] == 3
+
+
+# --- real output from the catalogue already loaded ---------------------------
+
+
+def test_a_row_carries_the_catalogue_s_real_output():
+    bw = {
+        **_bw(1, "A"),
+        "points": 40,
+        "playedHome": 3,
+        "playedAway": 2,
+        "fitness": [6, 4, None, 8, 2],
+        "priceIncrement": 30_000,
+    }
+    row = rows_mod.build_row(bw, build_jp_index([]))
+    assert row["points"] == 40
+    assert row["games"] == 5
+    assert row["points_per_game"] == 8.0
+    assert row["fitness"] == [6, 4, None, 8, 2]
+    assert row["price_increment"] == 30_000
+
+
+def test_a_player_with_no_games_has_no_points_per_game():
+    row = rows_mod.build_row(_bw(1, "A"), build_jp_index([]))
+    assert row["games"] == 0 and row["points_per_game"] is None

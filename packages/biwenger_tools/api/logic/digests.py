@@ -35,6 +35,7 @@ from packages.biwenger_tools.api.logic import (
     digest_runs,
     fixture_run,
     offers,
+    output_check,
     provider_watch,
     trader_run,
 )
@@ -251,6 +252,23 @@ def _safe_record(ctx) -> dict:
         return {"error": str(exc)}
 
 
+def _safe_output_check(token: str, chat_id: str, built: dict) -> dict:
+    """Flag the squad's projections far from their real output, ranked across
+    the squad and the market already built. Never raises; a check only."""
+    try:
+        squad = built.get("squad") or []
+        found = output_check.flags(
+            squad + (built.get("market") or []), {r["bw_id"] for r in squad}
+        )
+        text = output_check.message(found)
+        if text:
+            send_telegram_message(bot_token=token, chat_id=chat_id, text=text)
+        return {"flagged": [f["bw_id"] for f in found]}
+    except Exception as exc:
+        logger.exception("Output check failed inside daily digest.")
+        return {"error": str(exc)}
+
+
 def _notify_digest_failure(exc: Exception) -> None:
     """Best-effort error notification when `run_daily` blows up.
 
@@ -358,6 +376,7 @@ def _run_daily_inner() -> dict:
         token, chat_id, _market_rows, "Mercado", extra_cols=[fixture_column]
     )
 
+    check_result = _safe_output_check(token, chat_id, built)
     lineup_result = _safe_run_auto_pick(ctx)
 
     if _auto_bid_pause_active():
@@ -400,5 +419,6 @@ def _run_daily_inner() -> dict:
         "offers": offers_result,
         "trader": trader_result,
         "record": record_result,
+        "output_check": check_result,
         **({"auto_bid_after_sales": second_bid} if second_bid is not None else {}),
     }
