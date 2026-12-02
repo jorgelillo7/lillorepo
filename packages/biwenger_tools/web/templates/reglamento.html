@@ -1,162 +1,123 @@
 {% extends "base.html" %}
+{% from "_macros.html" import empty, search %}
+{% from "_icons.html" import icon %}
 
 {% block title %}Reglamento / Fair Play{% endblock %}
+{% block kicker %}<p class="page-kicker">Lloros League · {{ season }}</p>{% endblock %}
+{% block heading %}Reglamento{% endblock %}
 
-{# The page draws its own <h1> (REGLAMENTO). #}
-{% block page_heading %}{% endblock %}
 {% block content %}
-<style nonce="{{ csp_nonce() }}">
-    .chapter { --ch: #38a169; --ch-soft: #f0fff4; }
-    .ch-purple { --ch: #805ad5; --ch-soft: #faf5ff; }
-    .ch-green  { --ch: #38a169; --ch-soft: #f0fff4; }
-    .ch-blue   { --ch: #3182ce; --ch-soft: #ebf8ff; }
-    .ch-amber  { --ch: #d69e2e; --ch-soft: #fffaf0; }
-    .ch-red    { --ch: #e53e3e; --ch-soft: #fff5f5; }
-    .ch-slate  { --ch: #718096; }
-    .chapter-head { border-left: 4px solid var(--ch); }
-    .chapter-roman { font-family: 'Oswald', sans-serif; }
-    .art-badge { font-family: 'Oswald', sans-serif; letter-spacing: 0.04em; }
-    /* --lift and --sink are 0% in light, so these are the chapter colour and its
-       soft tint; in dark the text is lifted and the tint sunk into the card. */
-    .chapter-roman, .art-badge {
-        color: color-mix(in srgb, var(--ch), white var(--lift));
-        background: color-mix(in srgb, color-mix(in srgb, var(--ch) 22%, var(--card-bg)) var(--sink), var(--ch-soft));
-    }
-    .art + .art { border-top: 1px solid var(--rule); }
-    .nav-tile:hover { border-color: var(--ch); }
-    .nav-tile:hover .nav-tile-roman { color: color-mix(in srgb, var(--ch), white var(--lift)); }
-    .stat-num { font-family: 'Oswald', sans-serif; line-height: 1; }
-    .rule-yes::before { content: '✓'; color: var(--yes); font-weight: 700; margin-right: .5rem; }
-    .rule-no::before  { content: '✕'; color: var(--no); font-weight: 700; margin-right: .5rem; }
-</style>
-
 <div class="space-y-6">
 
-    <!-- Portada -->
-    <section class="card rounded-xl overflow-hidden">
-        <div class="px-6 py-8 md:py-10 text-center border-b border-gray-100">
-            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">Lloros League · {{ season }}</p>
-            <h1 class="font-header text-4xl md:text-5xl font-bold text-gray-900 tracking-wider mt-2">REGLAMENTO</h1>
-            <p class="text-sm text-gray-500 mt-3 max-w-xl mx-auto">
-                Normas oficiales de la competición, ordenadas por capítulos y artículos.
-                Lo que no está aquí, no existe.
-            </p>
-        </div>
-        <div class="grid grid-cols-3 divide-x divide-gray-100 bg-gray-50">
-            <div class="px-4 py-4 text-center">
-                <p class="stat-num text-3xl font-bold text-gray-900">5</p>
-                <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Capítulos</p>
-            </div>
-            <div class="px-4 py-4 text-center">
-                <p class="stat-num text-3xl font-bold text-gray-900">40</p>
-                <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Artículos</p>
-            </div>
-            <div class="px-4 py-4 text-center">
-                <p class="stat-num text-3xl font-bold text-gray-900">7</p>
-                <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Presidentes</p>
-            </div>
-        </div>
-    </section>
-
-    <!-- Buscador -->
-    <div class="relative">
-        <svg class="w-5 h-5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
-        </svg>
-        <label for="rule-search" class="sr-only">Buscar en el reglamento</label>
-        <input id="rule-search" type="search" autocomplete="off"
-               placeholder="Buscar en el reglamento (capitán, cláusula, draft…)"
-               class="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 bg-white text-sm
-                      focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500">
-    </div>
-    <p id="search-empty" class="hidden text-center text-sm text-gray-500 py-6">
-        Ningún artículo coincide con la búsqueda.
+    <p class="page-lede">
+        Normas oficiales de la competición, ordenadas por capítulos y artículos.
+        Lo que no está aquí, no existe.
     </p>
 
-    <!-- Índice visual -->
-    <nav id="chapter-index" class="grid grid-cols-2 md:grid-cols-3 gap-3">
-        <a href="#cap-1" class="nav-tile card rounded-xl p-4 transition hover:shadow-md ch-purple">
-            <span class="nav-tile-roman font-header text-2xl font-bold text-gray-300 transition">I</span>
-            <p class="font-header text-base font-bold text-gray-800 mt-1">El Draft</p>
-            <p class="text-xs text-gray-500 mt-0.5">9 artículos</p>
+    <div class="card stats stats--row">
+        <div class="stat">
+            <p class="stat__value">5</p>
+            <p class="stat__label">Capítulos</p>
+        </div>
+        <div class="stat">
+            <p class="stat__value">40</p>
+            <p class="stat__label">Artículos</p>
+        </div>
+        <div class="stat">
+            <p class="stat__value">7</p>
+            <p class="stat__label">Presidentes</p>
+        </div>
+    </div>
+
+    <div class="feed needs-script">
+        {{ search("rule-search", "Buscar en el reglamento", "Buscar en el reglamento (capitán, cláusula, draft…)") }}
+    </div>
+    <div id="search-empty" class="hidden">
+        {{ empty("search", "Ningún artículo coincide con la búsqueda.") }}
+    </div>
+
+    <nav id="chapter-index" aria-label="Capítulos" class="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <a href="#cap-1" class="index-tile card chapter--draft">
+            <span class="index-tile__mark">I</span>
+            <span class="index-tile__title">El Draft</span>
+            <span class="row__meta block">9 artículos</span>
         </a>
-        <a href="#cap-2" class="nav-tile card rounded-xl p-4 transition hover:shadow-md ch-green">
-            <span class="nav-tile-roman font-header text-2xl font-bold text-gray-300 transition">II</span>
-            <p class="font-header text-base font-bold text-gray-800 mt-1">Lloros League</p>
-            <p class="text-xs text-gray-500 mt-0.5">5 artículos</p>
+        <a href="#cap-2" class="index-tile card chapter--liga">
+            <span class="index-tile__mark">II</span>
+            <span class="index-tile__title">Lloros League</span>
+            <span class="row__meta block">5 artículos</span>
         </a>
-        <a href="#cap-3" class="nav-tile card rounded-xl p-4 transition hover:shadow-md ch-blue">
-            <span class="nav-tile-roman font-header text-2xl font-bold text-gray-300 transition">III</span>
-            <p class="font-header text-base font-bold text-gray-800 mt-1">Liga H2H</p>
-            <p class="text-xs text-gray-500 mt-0.5">6 artículos</p>
+        <a href="#cap-3" class="index-tile card chapter--h2h">
+            <span class="index-tile__mark">III</span>
+            <span class="index-tile__title">Liga H2H</span>
+            <span class="row__meta block">6 artículos</span>
         </a>
-        <a href="#cap-4" class="nav-tile card rounded-xl p-4 transition hover:shadow-md ch-amber">
-            <span class="nav-tile-roman font-header text-2xl font-bold text-gray-300 transition">IV</span>
-            <p class="font-header text-base font-bold text-gray-800 mt-1">Copa Santa Claus</p>
-            <p class="text-xs text-gray-500 mt-0.5">8 artículos</p>
+        <a href="#cap-4" class="index-tile card chapter--copa">
+            <span class="index-tile__mark">IV</span>
+            <span class="index-tile__title">Copa Santa Claus</span>
+            <span class="row__meta block">8 artículos</span>
         </a>
-        <a href="#cap-8" class="nav-tile card rounded-xl p-4 transition hover:shadow-md ch-red">
-            <span class="nav-tile-roman font-header text-2xl font-bold text-gray-300 transition">V</span>
-            <p class="font-header text-base font-bold text-gray-800 mt-1">Copa Castolo</p>
-            <p class="text-xs text-gray-500 mt-0.5">12 artículos</p>
+        <a href="#cap-8" class="index-tile card chapter--castolo">
+            <span class="index-tile__mark">V</span>
+            <span class="index-tile__title">Copa Castolo</span>
+            <span class="row__meta block">12 artículos</span>
         </a>
-        <a href="#web-help" class="nav-tile card rounded-xl p-4 transition hover:shadow-md ch-slate">
-            <span class="nav-tile-roman font-header text-2xl font-bold text-gray-300 transition">§</span>
-            <p class="font-header text-base font-bold text-gray-800 mt-1">Cómo funciona la web</p>
-            <p class="text-xs text-gray-500 mt-0.5">Prefijos de mensajes</p>
+        <a href="#web-help" class="index-tile card">
+            <span class="index-tile__mark">§</span>
+            <span class="index-tile__title">Cómo funciona la web</span>
+            <span class="row__meta block">Prefijos de mensajes</span>
         </a>
-        <a href="#veredicto" class="nav-tile card rounded-xl p-4 transition hover:shadow-md ch-slate">
-            <span class="nav-tile-roman font-header text-2xl font-bold text-gray-300 transition">▶</span>
-            <p class="font-header text-base font-bold text-gray-800 mt-1">El Veredicto</p>
-            <p class="text-xs text-gray-500 mt-0.5">Vídeo oficial</p>
+        <a href="#veredicto" class="index-tile card">
+            <span class="index-tile__mark">{{ icon("play") }}</span>
+            <span class="index-tile__title">El Veredicto</span>
+            <span class="row__meta block">Vídeo oficial</span>
         </a>
     </nav>
 
     <div class="space-y-3">
 
         <!-- ═══════════ CAPÍTULO I — EL DRAFT ═══════════ -->
-        <section id="cap-1" class="chapter card rounded-xl overflow-hidden scroll-mt-20 ch-purple">
-            <button class="accordion-btn chapter-head w-full text-left pl-5 pr-4 py-4 flex items-center gap-4 hover:bg-gray-50 transition"
-                    data-target="body-cap-1">
-                <span class="chapter-roman flex-shrink-0 w-11 h-11 rounded-lg flex items-center justify-center text-xl font-bold">I</span>
-                <span class="flex-1 min-w-0">
-                    <span class="block font-header text-xl font-bold text-gray-800">El Draft</span>
-                    <span class="block text-xs text-gray-500 mt-0.5">Artículos 1.1 – 1.9 · Reparto inicial de jugadores</span>
-                </span>
-                <svg class="accordion-icon w-5 h-5 text-gray-500 transition-transform rotate-180 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                </svg>
-            </button>
+        <section id="cap-1" class="chapter chapter--draft card overflow-hidden">
+            <h2>
+                <button type="button" class="chapter__toggle" aria-expanded="true" data-target="body-cap-1">
+                    <span class="chapter__mark">I</span>
+                    <span class="flex-1 min-w-0">
+                        <span class="chapter__title">El Draft</span>
+                        <span class="chapter__note">Artículos 1.1 – 1.9 · Reparto inicial de jugadores</span>
+                    </span>
+                    {{ icon("chevron-down", "chevron") }}
+                </button>
+            </h2>
 
-            <div id="body-cap-1" class="accordion-content border-t border-gray-100">
+            <div id="body-cap-1" class="chapter__body">
 
                 <!-- Cifras clave del Draft -->
-                <div class="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-gray-100 bg-gray-50">
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">50 M€</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Presupuesto</p>
+                <div class="stats chapter__figures">
+                    <div class="stat">
+                        <p class="stat__value">50 M€</p>
+                        <p class="stat__label">Presupuesto</p>
                     </div>
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">15</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Jugadores</p>
+                    <div class="stat">
+                        <p class="stat__value">15</p>
+                        <p class="stat__label">Jugadores</p>
                     </div>
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">15</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Rondas</p>
+                    <div class="stat">
+                        <p class="stat__value">15</p>
+                        <p class="stat__label">Rondas</p>
                     </div>
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">31 JUL</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Arranque</p>
+                    <div class="stat">
+                        <p class="stat__value">31 JUL</p>
+                        <p class="stat__label">Arranque</p>
                     </div>
                 </div>
 
                 <!-- 1.1 Objeto -->
-                <article class="art px-5 py-5" data-article id="art-1-1">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 1.1</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Objeto</h3>
+                <article class="art" data-article id="art-1-1">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 1.1</span>
+                        <h3 class="art__title">Objeto</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         El Draft constituye el acto inaugural de cada temporada y reparte los jugadores
                         disponibles entre todos los presidentes de la forma más equilibrada posible.
                         Todos empiezan con el mismo presupuesto y las mismas oportunidades para
@@ -165,55 +126,55 @@
                 </article>
 
                 <!-- 1.2 Presupuesto -->
-                <article class="art px-5 py-5" data-article id="art-1-2">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 1.2</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Presupuesto</h3>
+                <article class="art" data-article id="art-1-2">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 1.2</span>
+                        <h3 class="art__title">Presupuesto</h3>
                     </div>
-                    <div class="rounded-lg bg-gray-50 border border-gray-100 px-4 py-3 flex items-center justify-between gap-4">
-                        <span class="text-sm text-gray-600">Presupuesto inicial por presidente</span>
-                        <span class="stat-num text-2xl font-bold text-gray-900 whitespace-nowrap">50.000.000 €</span>
+                    <div class="tile tile--sunk flex items-center justify-between gap-4">
+                        <span class="rule-text">Presupuesto inicial por presidente</span>
+                        <span class="figure figure--l whitespace-nowrap">50.000.000 €</span>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed mt-3">
+                    <p class="rule-text mt-3">
                         La gestión del presupuesto durante el Draft es responsabilidad exclusiva de cada presidente.
                     </p>
                 </article>
 
                 <!-- 1.3 Composición de la plantilla -->
-                <article class="art px-5 py-5" data-article id="art-1-3">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 1.3</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Composición de la plantilla</h3>
+                <article class="art" data-article id="art-1-3">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 1.3</span>
+                        <h3 class="art__title">Composición de la plantilla</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
-                        Al finalizar el Draft cada presidente deberá tener <strong class="text-gray-900">15 jugadores</strong>:
+                    <p class="rule-text">
+                        Al finalizar el Draft cada presidente deberá tener <strong class="text-ink">15 jugadores</strong>:
                         un once válido en todo momento y, al menos, un suplente por línea.
                     </p>
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3">
-                        <div class="rounded-lg border border-gray-200 px-3 py-3 text-center">
-                            <p class="stat-num text-xl font-bold text-gray-900">1</p>
-                            <p class="text-xs font-semibold text-gray-600 mt-0.5">Portero</p>
-                            <p class="text-[11px] text-gray-500">suplente</p>
+                        <div class="tile tile--center">
+                            <p class="figure">1</p>
+                            <p class="text-sm font-semibold text-ink-2 mt-0.5">Portero</p>
+                            <p class="row__meta">suplente</p>
                         </div>
-                        <div class="rounded-lg border border-gray-200 px-3 py-3 text-center">
-                            <p class="stat-num text-xl font-bold text-gray-900">1</p>
-                            <p class="text-xs font-semibold text-gray-600 mt-0.5">Defensa</p>
-                            <p class="text-[11px] text-gray-500">suplente</p>
+                        <div class="tile tile--center">
+                            <p class="figure">1</p>
+                            <p class="text-sm font-semibold text-ink-2 mt-0.5">Defensa</p>
+                            <p class="row__meta">suplente</p>
                         </div>
-                        <div class="rounded-lg border border-gray-200 px-3 py-3 text-center">
-                            <p class="stat-num text-xl font-bold text-gray-900">1</p>
-                            <p class="text-xs font-semibold text-gray-600 mt-0.5">Centrocampista</p>
-                            <p class="text-[11px] text-gray-500">suplente</p>
+                        <div class="tile tile--center">
+                            <p class="figure">1</p>
+                            <p class="text-sm font-semibold text-ink-2 mt-0.5">Centrocampista</p>
+                            <p class="row__meta">suplente</p>
                         </div>
-                        <div class="rounded-lg border border-gray-200 px-3 py-3 text-center">
-                            <p class="stat-num text-xl font-bold text-gray-900">1</p>
-                            <p class="text-xs font-semibold text-gray-600 mt-0.5">Delantero</p>
-                            <p class="text-[11px] text-gray-500">suplente</p>
+                        <div class="tile tile--center">
+                            <p class="figure">1</p>
+                            <p class="text-sm font-semibold text-ink-2 mt-0.5">Delantero</p>
+                            <p class="row__meta">suplente</p>
                         </div>
                     </div>
-                    <div class="mt-3 rounded-lg border-l-4 border-red-500 bg-red-50 px-4 py-3">
-                        <p class="text-xs font-bold uppercase tracking-wide text-red-700">Sanción</p>
-                        <p class="text-sm text-red-800 mt-1">
+                    <div class="callout callout--danger">
+                        <p class="callout__label">Sanción</p>
+                        <p class="mt-1">
                             No se permite terminar el Draft con una plantilla que incumpla estos requisitos.
                             Quien lo haga deberá vender jugadores al <strong>70 % de su valor</strong> y comprar
                             en el mercado hasta poder alinear un once válido.
@@ -222,40 +183,40 @@
                 </article>
 
                 <!-- 1.4 Sistema de elección -->
-                <article class="art px-5 py-5" data-article id="art-1-4">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 1.4</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Sistema de elección</h3>
+                <article class="art" data-article id="art-1-4">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 1.4</span>
+                        <h3 class="art__title">Sistema de elección</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Snake Draft (draft serpiente). El orden de la primera ronda es el inverso a la
                         clasificación de la temporada anterior; en la segunda ronda se invierte por completo,
                         y así sucesivamente hasta completar las quince rondas.
                     </p>
 
-                    <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mt-4 mb-2">Orden {{ season_label }} · Ronda 1</p>
+                    <p class="stat__label mt-4 mb-2">Orden {{ season_label }} · Ronda 1</p>
                     <ol class="space-y-1.5">
                         {% for p in draft_order %}
-                        <li class="flex items-center gap-3 rounded-lg border border-gray-200 px-3 py-2">
-                            <span class="stat-num flex-shrink-0 w-7 h-7 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center text-sm font-bold">{{ loop.index }}</span>
-                            <span class="text-sm font-medium text-gray-800">{{ p }}</span>
+                        <li class="tile tile--step items-center">
+                            <span class="step">{{ loop.index }}</span>
+                            <span class="font-semibold text-ink">{{ p }}</span>
                         </li>
                         {% endfor %}
                     </ol>
 
-                    <div class="mt-3 rounded-lg bg-gray-50 border border-gray-100 px-4 py-3">
-                        <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-2">Cómo serpentea</p>
-                        <div class="space-y-1 font-mono text-xs text-gray-600">
-                            <p><span class="font-bold text-gray-800">R1</span> &nbsp;1 → 2 → 3 → 4 → 5 → 6 → 7</p>
-                            <p><span class="font-bold text-gray-800">R2</span> &nbsp;7 → 6 → 5 → 4 → 3 → 2 → 1</p>
-                            <p><span class="font-bold text-gray-800">R3</span> &nbsp;1 → 2 → 3 → 4 → 5 → 6 → 7</p>
-                            <p class="text-gray-500">… hasta la ronda 15</p>
+                    <div class="mt-3 tile tile--sunk">
+                        <p class="stat__label mb-2">Cómo serpentea</p>
+                        <div class="space-y-1 font-mono text-sm text-ink-2">
+                            <p><span class="font-bold text-ink">R1</span> &nbsp;1 → 2 → 3 → 4 → 5 → 6 → 7</p>
+                            <p><span class="font-bold text-ink">R2</span> &nbsp;7 → 6 → 5 → 4 → 3 → 2 → 1</p>
+                            <p><span class="font-bold text-ink">R3</span> &nbsp;1 → 2 → 3 → 4 → 5 → 6 → 7</p>
+                            <p class="text-ink-3">… hasta la ronda 15</p>
                         </div>
                     </div>
 
                     <!-- Costumbre de la liga, no está en el reglamento oficial. Se mantiene a propósito: no la borres al cotejar con el .docx. -->
-                    <div class="mt-3 rounded-lg border-l-4 border-purple-400 bg-purple-50 px-4 py-3">
-                        <p class="text-sm text-purple-900">
+                    <div class="callout callout--chapter">
+                        <p>
                             <strong>Ayudas externas permitidas.</strong> Está permitido usar IA y llamar en
                             secreto a tu compañero de trabajo futbolero.
                         </p>
@@ -263,93 +224,93 @@
                 </article>
 
                 <!-- 1.5 Calendario -->
-                <article class="art px-5 py-5" data-article id="art-1-5">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 1.5</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Calendario</h3>
+                <article class="art" data-article id="art-1-5">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 1.5</span>
+                        <h3 class="art__title">Calendario</h3>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div class="rounded-lg border border-gray-200 px-4 py-3">
-                            <p class="stat-num text-xl font-bold text-gray-900">30 julio</p>
-                            <p class="text-sm text-gray-600 mt-1">Publicación oficial de la lista de jugadores elegibles.</p>
+                        <div class="tile">
+                            <p class="figure">30 julio</p>
+                            <p class="rule-text mt-1">Publicación oficial de la lista de jugadores elegibles.</p>
                         </div>
-                        <div class="rounded-lg border-2 border-purple-300 bg-purple-50 px-4 py-3">
-                            <p class="stat-num text-xl font-bold text-purple-800">31 julio</p>
-                            <p class="text-sm text-purple-900 mt-1">Comienzo oficial del Draft.</p>
+                        <div class="tile tile--key">
+                            <p class="figure">31 julio</p>
+                            <p class="mt-1">Comienzo oficial del Draft.</p>
                         </div>
                     </div>
                 </article>
 
                 <!-- 1.6 Lista de jugadores -->
-                <article class="art px-5 py-5" data-article id="art-1-6">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 1.6</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Lista de jugadores</h3>
+                <article class="art" data-article id="art-1-6">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 1.6</span>
+                        <h3 class="art__title">Lista de jugadores</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         La lista de elegibles es la publicada por la organización el 30 de julio.
                         Durante el desarrollo del Draft:
                     </p>
-                    <ul class="mt-2 space-y-1.5 text-sm text-gray-600">
-                        <li class="rule-no">No pueden seleccionarse jugadores incorporados a Biwenger con posterioridad.</li>
-                        <li class="rule-yes">Si un jugador abandona LaLiga durante el Draft, el presidente lo conserva hasta que el Draft termine.</li>
-                        <li class="rule-yes">Al finalizar, ese jugador se vende automáticamente al precio al que fue adquirido, sea cual sea su valor de mercado.</li>
+                    <ul class="mt-2 space-y-1.5 rule-text">
+                        <li class="rule rule--no">{{ icon("close") }}<span><span class="sr-only">No: </span>No pueden seleccionarse jugadores incorporados a Biwenger con posterioridad.</span></li>
+                        <li class="rule rule--yes">{{ icon("check") }}<span><span class="sr-only">Sí: </span>Si un jugador abandona LaLiga durante el Draft, el presidente lo conserva hasta que el Draft termine.</span></li>
+                        <li class="rule rule--yes">{{ icon("check") }}<span><span class="sr-only">Sí: </span>Al finalizar, ese jugador se vende automáticamente al precio al que fue adquirido, sea cual sea su valor de mercado.</span></li>
                     </ul>
-                    <div class="mt-3 rounded-lg bg-gray-50 border border-gray-100 px-4 py-3">
-                        <p class="text-sm text-gray-700">
-                            <strong class="text-gray-900">Precios congelados.</strong> Las variaciones de valor de mercado
+                    <div class="mt-3 tile tile--sunk">
+                        <p class="rule-text">
+                            <strong class="text-ink">Precios congelados.</strong> Las variaciones de valor de mercado
                             no afectan al Draft: la referencia es siempre el precio oficial publicado el 30 de julio.
                         </p>
                     </div>
                 </article>
 
                 <!-- 1.7 Mercado de fichajes -->
-                <article class="art px-5 py-5" data-article id="art-1-7">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 1.7</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Mercado de fichajes</h3>
+                <article class="art" data-article id="art-1-7">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 1.7</span>
+                        <h3 class="art__title">Mercado de fichajes</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
-                        El mercado permanece <strong class="text-gray-900">cerrado</strong> durante todo el desarrollo del Draft.
+                    <p class="rule-text">
+                        El mercado permanece <strong class="text-ink">cerrado</strong> durante todo el desarrollo del Draft.
                     </p>
-                    <div class="mt-3 rounded-lg border-l-4 border-red-500 bg-red-50 px-4 py-3">
-                        <p class="text-xs font-bold uppercase tracking-wide text-red-700 mb-2">No está permitido</p>
-                        <ul class="space-y-1.5 text-sm text-red-800">
-                            <li class="rule-no">Comprar jugadores al mercado.</li>
-                            <li class="rule-no">Realizar fichajes fuera del proceso del Draft.</li>
-                            <li class="rule-no">Aprovechar incorporaciones de última hora a Biwenger.</li>
+                    <div class="callout callout--danger">
+                        <p class="callout__label mb-2">No está permitido</p>
+                        <ul class="space-y-1.5">
+                            <li class="rule rule--no">{{ icon("close") }}<span><span class="sr-only">No: </span>Comprar jugadores al mercado.</span></li>
+                            <li class="rule rule--no">{{ icon("close") }}<span><span class="sr-only">No: </span>Realizar fichajes fuera del proceso del Draft.</span></li>
+                            <li class="rule rule--no">{{ icon("close") }}<span><span class="sr-only">No: </span>Aprovechar incorporaciones de última hora a Biwenger.</span></li>
                         </ul>
-                        <p class="text-sm text-red-800 mt-2">
+                        <p class="mt-2">
                             Cualquier fichaje realizado durante el Draft — o el mismo día en que finalice — será anulado
                             por la organización.
                         </p>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed mt-3">
-                        El mercado abre oficialmente <strong class="text-gray-900">al día siguiente</strong> de finalizar
+                    <p class="rule-text mt-3">
+                        El mercado abre oficialmente <strong class="text-ink">al día siguiente</strong> de finalizar
                         el Draft; a partir de ahí, a pujar con total libertad.
                     </p>
                 </article>
 
                 <!-- 1.8 Comunicación de las elecciones -->
-                <article class="art px-5 py-5" data-article id="art-1-8">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 1.8</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Comunicación de las elecciones</h3>
+                <article class="art" data-article id="art-1-8">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 1.8</span>
+                        <h3 class="art__title">Comunicación de las elecciones</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
-                        Todas las elecciones se anuncian <strong class="text-gray-900">exclusivamente en el grupo
+                    <p class="rule-text">
+                        Todas las elecciones se anuncian <strong class="text-ink">exclusivamente en el grupo
                         específico del Draft</strong>. Así se mantiene limpio el grupo principal de la competición
                         (Grupo de los Lloros) y se facilita el seguimiento del proceso.
                     </p>
                 </article>
 
                 <!-- 1.9 Finalización -->
-                <article class="art px-5 py-5" data-article id="art-1-9">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 1.9</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Finalización del Draft</h3>
+                <article class="art" data-article id="art-1-9">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 1.9</span>
+                        <h3 class="art__title">Finalización del Draft</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Completadas las quince rondas, el Draft se considera oficialmente finalizado.
                         La organización revisa las plantillas y, a partir de ese momento, cada presidente
                         gestiona la suya como considere oportuno, respetando siempre el resto del Reglamento.
@@ -359,114 +320,113 @@
         </section>
 
         <!-- ═══════════ CAPÍTULO II — LLOROS LEAGUE ═══════════ -->
-        <section id="cap-2" class="chapter card rounded-xl overflow-hidden scroll-mt-20 ch-green">
-            <button class="accordion-btn chapter-head w-full text-left pl-5 pr-4 py-4 flex items-center gap-4 hover:bg-gray-50 transition"
-                    data-target="body-cap-2">
-                <span class="chapter-roman flex-shrink-0 w-11 h-11 rounded-lg flex items-center justify-center text-xl font-bold">II</span>
-                <span class="flex-1 min-w-0">
-                    <span class="block font-header text-xl font-bold text-gray-800">Lloros League</span>
-                    <span class="block text-xs text-gray-500 mt-0.5">Artículos 2.1 – 2.5 · Competición, puntuación, mercado y alineaciones</span>
-                </span>
-                <svg class="accordion-icon w-5 h-5 text-gray-500 transition-transform flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                </svg>
-            </button>
+        <section id="cap-2" class="chapter chapter--liga card overflow-hidden">
+            <h2>
+                <button type="button" class="chapter__toggle" aria-expanded="false" data-target="body-cap-2">
+                    <span class="chapter__mark">II</span>
+                    <span class="flex-1 min-w-0">
+                        <span class="chapter__title">Lloros League</span>
+                        <span class="chapter__note">Artículos 2.1 – 2.5 · Competición, puntuación, mercado y alineaciones</span>
+                    </span>
+                    {{ icon("chevron-down", "chevron") }}
+                </button>
+            </h2>
 
-            <div id="body-cap-2" class="accordion-content border-t border-gray-100 hidden">
+            <div id="body-cap-2" class="chapter__body" hidden="until-found">
 
                 <!-- 2.1 Lloros League -->
-                <article class="art px-5 py-5" data-article id="art-2-1">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 2.1</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Lloros League</h3>
+                <article class="art" data-article id="art-2-1">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 2.1</span>
+                        <h3 class="art__title">Lloros League</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         La Lloros League es la competición principal de la temporada: siete presidentes, 38
                         jornadas oficiales de LaLiga y una clasificación que suma los puntos Biwenger
                         obtenidos por cada equipo.
                     </p>
 
-                    <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mt-4 mb-2">Criterio de desempate</p>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="stat__label mt-4 mb-2">Criterio de desempate</p>
+                    <p class="rule-text">
                         En caso de empate a puntos, gana la mejor diferencia de puntos en los enfrentamientos
                         directos de la Liga H2H entre los presidentes afectados.
                     </p>
 
-                    <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mt-4 mb-2">Clasificación final</p>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="stat__label mt-4 mb-2">Clasificación final</p>
+                    <p class="rule-text">
                         Al término de la jornada 38 no hay ascensos ni descensos: todos conservan su plaza
                         para la temporada siguiente, salvo decisión contraria de la organización. Se
                         reconocen oficialmente:
                     </p>
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3">
-                        <div class="rounded-lg border border-gray-200 px-3 py-3 text-center">
-                            <p class="text-sm font-bold text-gray-900">Campeón</p>
+                        <div class="tile tile--center">
+                            <p class="row__title">Campeón</p>
                         </div>
-                        <div class="rounded-lg border border-gray-200 px-3 py-3 text-center">
-                            <p class="text-sm font-bold text-gray-900">Subcampeón</p>
+                        <div class="tile tile--center">
+                            <p class="row__title">Subcampeón</p>
                         </div>
-                        <div class="rounded-lg border border-gray-200 px-3 py-3 text-center">
-                            <p class="text-sm font-bold text-gray-900">Tercer clasificado</p>
+                        <div class="tile tile--center">
+                            <p class="row__title">Tercer clasificado</p>
                         </div>
-                        <div class="rounded-lg border border-gray-200 px-3 py-3 text-center">
-                            <p class="text-sm font-bold text-gray-900">Farolillo Rojo</p>
-                            <p class="text-[11px] text-gray-500">último clasificado</p>
+                        <div class="tile tile--center">
+                            <p class="row__title">Farolillo Rojo</p>
+                            <p class="row__meta">último clasificado</p>
                         </div>
                     </div>
 
-                    <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mt-4 mb-2">Comida de final de temporada</p>
+                    <p class="stat__label mt-4 mb-2">Comida de final de temporada</p>
                     <div class="space-y-2">
-                        <div class="rounded-lg bg-gray-50 border border-gray-100 px-4 py-3">
-                            <span class="text-sm text-gray-700">El clasificado en 5.ª posición invita a comer al clasificado en 3.ª posición.</span>
+                        <div class="tile tile--sunk">
+                            <span class="rule-text">El clasificado en 5.ª posición invita a comer al clasificado en 3.ª posición.</span>
                         </div>
-                        <div class="rounded-lg bg-gray-50 border border-gray-100 px-4 py-3">
-                            <span class="text-sm text-gray-700">El clasificado en 6.ª posición invita a comer al clasificado en 2.ª posición.</span>
+                        <div class="tile tile--sunk">
+                            <span class="rule-text">El clasificado en 6.ª posición invita a comer al clasificado en 2.ª posición.</span>
                         </div>
-                        <div class="rounded-lg bg-gray-50 border border-gray-100 px-4 py-3">
-                            <span class="text-sm text-gray-700">El clasificado en 7.ª posición invita a comer al Campeón (1.ª posición).</span>
+                        <div class="tile tile--sunk">
+                            <span class="rule-text">El clasificado en 7.ª posición invita a comer al Campeón (1.ª posición).</span>
                         </div>
-                        <div class="rounded-lg bg-gray-50 border border-gray-100 px-4 py-3">
-                            <span class="text-sm text-gray-700">El clasificado en 4.ª posición abona íntegramente su propia comida.</span>
+                        <div class="tile tile--sunk">
+                            <span class="rule-text">El clasificado en 4.ª posición abona íntegramente su propia comida.</span>
                         </div>
                     </div>
-                    <div class="mt-3 rounded-lg border-l-4 border-green-500 bg-green-50 px-4 py-3">
-                        <p class="text-sm text-green-900">
+                    <div class="callout callout--chapter">
+                        <p>
                             En la Lloros League nadie desciende, pero alguien siempre paga.
                         </p>
                     </div>
                     <!-- Costumbre de la liga, no está en el reglamento oficial. Se mantiene a propósito: no la borres al cotejar con el .docx. -->
-                    <p class="text-sm text-gray-500 mt-3">
+                    <p class="section-note mt-3">
                         Extra opcional: se puede proponer la compra de camisetas sorpresa en
-                        <a href="https://camisetasfutbolsorpresa.com/" target="_blank" rel="noopener noreferrer" class="text-green-700 font-medium hover:underline">camisetasfutbolsorpresa.com</a>.
+                        <a href="https://camisetasfutbolsorpresa.com/" target="_blank" rel="noopener noreferrer" class="link">camisetasfutbolsorpresa.com</a>.
                     </p>
                 </article>
 
                 <!-- 2.2 Sistema de puntuación -->
-                <article class="art px-5 py-5" data-article id="art-2-2">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 2.2</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Sistema de puntuación</h3>
+                <article class="art" data-article id="art-2-2">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 2.2</span>
+                        <h3 class="art__title">Sistema de puntuación</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         La puntuación de cada futbolista sale de convertir su nota SofaScore en puntos
                         Biwenger (Anexo I) y sumarle las bonificaciones y penalizaciones también recogidas
                         en el Anexo I. Toca cualquiera de las dos tablas para ampliarla.
                     </p>
                     <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <button type="button" class="zoomable-image block w-full rounded-lg border border-gray-200 p-2 text-center cursor-pointer hover:ring-2 hover:ring-green-500 transition"
+                        <button type="button" class="zoomable-image tile tile--center block w-full"
                              data-src="{{ url_for('static', filename='nota_sofascore.jpg') }}">
                             <img src="{{ url_for('static', filename='nota_sofascore.jpg') }}" alt="Nota Sofascore" class="w-full max-h-56 object-contain">
-                            <span class="block text-xs font-semibold uppercase tracking-wide text-gray-500 mt-2">Anexo I · Conversión de la nota SofaScore</span>
+                            <span class="block stat__label mt-2">Anexo I · Conversión de la nota SofaScore</span>
                         </button>
-                        <button type="button" class="zoomable-image block w-full rounded-lg border border-gray-200 p-2 text-center cursor-pointer hover:ring-2 hover:ring-green-500 transition"
+                        <button type="button" class="zoomable-image tile tile--center block w-full"
                              data-src="{{ url_for('static', filename='puntuacion_personalizada.jpg') }}">
                             <img src="{{ url_for('static', filename='puntuacion_personalizada.jpg') }}" alt="Puntuación personalizada" class="w-full max-h-56 object-contain">
-                            <span class="block text-xs font-semibold uppercase tracking-wide text-gray-500 mt-2">Anexo I · Bonificaciones y penalizaciones</span>
+                            <span class="block stat__label mt-2">Anexo I · Bonificaciones y penalizaciones</span>
                         </button>
                     </div>
-                    <div class="mt-3 rounded-lg bg-gray-50 border border-gray-100 px-4 py-3">
-                        <p class="text-sm text-gray-700">
-                            <strong class="text-gray-900">Puntuación oficial</strong> = conversión de la nota
+                    <div class="mt-3 tile tile--sunk">
+                        <p class="rule-text">
+                            <strong class="text-ink">Puntuación oficial</strong> = conversión de la nota
                             SofaScore + bonificaciones − penalizaciones. Si Biwenger o SofaScore rectifican
                             una valoración una vez cerrada la jornada, la corrección se aplica automáticamente
                             a todas las competiciones de la Lloros League.
@@ -475,59 +435,59 @@
                 </article>
 
                 <!-- 2.3 Mercado de fichajes -->
-                <article class="art px-5 py-5" data-article id="art-2-3">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 2.3</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Mercado de fichajes</h3>
+                <article class="art" data-article id="art-2-3">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 2.3</span>
+                        <h3 class="art__title">Mercado de fichajes</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         El mercado es el único mecanismo para incorporar o transmitir futbolistas durante la
                         temporada. Toda operación se realiza a través de Biwenger.
                     </p>
 
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3">
-                        <div class="rounded-lg border border-gray-200 px-3 py-3 text-center">
-                            <p class="stat-num text-xl font-bold text-gray-900">07:00</p>
-                            <p class="text-xs font-semibold text-gray-600 mt-0.5">Actualización diaria</p>
+                        <div class="tile tile--center">
+                            <p class="figure">07:00</p>
+                            <p class="text-sm font-semibold text-ink-2 mt-0.5">Actualización diaria</p>
                         </div>
-                        <div class="rounded-lg border border-gray-200 px-3 py-3 text-center">
-                            <p class="stat-num text-xl font-bold text-gray-900">25</p>
-                            <p class="text-xs font-semibold text-gray-600 mt-0.5">Máx. jugadores/plantilla</p>
+                        <div class="tile tile--center">
+                            <p class="figure">25</p>
+                            <p class="text-sm font-semibold text-ink-2 mt-0.5">Máx. jugadores/plantilla</p>
                         </div>
-                        <div class="rounded-lg border border-gray-200 px-3 py-3 text-center">
-                            <p class="stat-num text-xl font-bold text-gray-900">Sin límite</p>
-                            <p class="text-xs font-semibold text-gray-600 mt-0.5">Ofertas simultáneas</p>
+                        <div class="tile tile--center">
+                            <p class="figure">Sin límite</p>
+                            <p class="text-sm font-semibold text-ink-2 mt-0.5">Ofertas simultáneas</p>
                         </div>
-                        <div class="rounded-lg border border-gray-200 px-3 py-3 text-center">
-                            <p class="stat-num text-xl font-bold text-gray-900">Todo el año</p>
-                            <p class="text-xs font-semibold text-gray-600 mt-0.5">Mercado abierto</p>
+                        <div class="tile tile--center">
+                            <p class="figure">Todo el año</p>
+                            <p class="text-sm font-semibold text-ink-2 mt-0.5">Mercado abierto</p>
                         </div>
                     </div>
 
-                    <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mt-4 mb-2">Negociaciones entre presidentes</p>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="stat__label mt-4 mb-2">Negociaciones entre presidentes</p>
+                    <p class="rule-text">
                         Los presidentes pueden pactar traspasos libremente, pero ningún jugador puede
                         venderse a otro presidente por debajo de su valor de mercado vigente. Como
                         contraprestación solo vale dinero.
                     </p>
-                    <ul class="mt-2 space-y-1.5 text-sm text-gray-600">
-                        <li class="rule-no">Puntos de la clasificación.</li>
-                        <li class="rule-no">Favores deportivos.</li>
-                        <li class="rule-no">Compensaciones futuras ajenas al mercado.</li>
-                        <li class="rule-no">Cualquier otra contraprestación distinta de la económica.</li>
+                    <ul class="mt-2 space-y-1.5 rule-text">
+                        <li class="rule rule--no">{{ icon("close") }}<span><span class="sr-only">No: </span>Puntos de la clasificación.</span></li>
+                        <li class="rule rule--no">{{ icon("close") }}<span><span class="sr-only">No: </span>Favores deportivos.</span></li>
+                        <li class="rule rule--no">{{ icon("close") }}<span><span class="sr-only">No: </span>Compensaciones futuras ajenas al mercado.</span></li>
+                        <li class="rule rule--no">{{ icon("close") }}<span><span class="sr-only">No: </span>Cualquier otra contraprestación distinta de la económica.</span></li>
                     </ul>
 
-                    <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mt-4 mb-2">Cesiones, recompras y ventas</p>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="stat__label mt-4 mb-2">Cesiones, recompras y ventas</p>
+                    <p class="rule-text">
                         Se permiten cesiones entre presidentes y acuerdos de recompra; su cumplimiento es
                         responsabilidad de las partes y la organización no interviene salvo que se vulnere
                         el Reglamento. Las ventas al mercado están permitidas en cualquier momento, sin
                         restricciones adicionales a las de Biwenger.
                     </p>
 
-                    <div class="mt-3 rounded-lg bg-gray-50 border border-gray-100 px-4 py-3">
-                        <p class="text-sm text-gray-700">
-                            <strong class="text-gray-900">Validez de las operaciones.</strong> Toda operación
+                    <div class="mt-3 tile tile--sunk">
+                        <p class="rule-text">
+                            <strong class="text-ink">Validez de las operaciones.</strong> Toda operación
                             es oficial desde que Biwenger la confirma; no se anulan por error de valoración o
                             cambio de opinión. Solo la organización puede revertirla ante un error técnico
                             acreditado o una incidencia excepcional.
@@ -536,73 +496,73 @@
                 </article>
 
                 <!-- 2.4 Cláusulas de rescisión -->
-                <article class="art px-5 py-5" data-article id="art-2-4">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 2.4</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Cláusulas de rescisión</h3>
+                <article class="art" data-article id="art-2-4">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 2.4</span>
+                        <h3 class="art__title">Cláusulas de rescisión</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         La cláusula permite el traspaso inmediato de un jugador entre presidentes con solo
                         pagar su importe. La ejecución es automática: el presidente vendedor no puede
                         impedirla, retrasarla ni cancelarla, y recibe el importe íntegro.
                     </p>
 
-                    <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mt-4 mb-2">Importe de la cláusula</p>
-                    <div class="rounded-lg border border-gray-200 overflow-hidden mt-2 overflow-x-auto">
-                        <table class="w-full text-sm">
+                    <p class="stat__label mt-4 mb-2">Importe de la cláusula</p>
+                    <div class="table-wrap tile tile--flush mt-2">
+                        <table class="table">
                             <thead>
-                                <tr class="text-left text-gray-600 bg-gray-50 border-b border-gray-200">
-                                    <th scope="col" class="py-2 px-3 font-semibold">Valor de mercado/compra</th>
-                                    <th scope="col" class="py-2 px-3 font-semibold text-right">Cláusula</th>
+                                <tr>
+                                    <th scope="col" class="th-wrap">Valor de mercado/compra</th>
+                                    <th scope="col" class="is-num">Cláusula</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr class="border-b border-gray-100">
-                                    <td class="py-2 px-3 text-gray-700">Hasta 2.000.000 €</td>
-                                    <td class="py-2 px-3 text-right font-bold text-gray-900">200 %</td>
+                                <tr>
+                                    <th scope="row">Hasta 2.000.000 €</th>
+                                    <td class="is-num is-key">200 %</td>
                                 </tr>
-                                <tr class="border-b border-gray-100">
-                                    <td class="py-2 px-3 text-gray-700">De 2.000.001 € a 5.000.000 €</td>
-                                    <td class="py-2 px-3 text-right font-bold text-gray-900">175 %</td>
+                                <tr>
+                                    <th scope="row">De 2.000.001 € a 5.000.000 €</th>
+                                    <td class="is-num is-key">175 %</td>
                                 </tr>
-                                <tr class="border-b border-gray-100">
-                                    <td class="py-2 px-3 text-gray-700">De 5.000.001 € a 10.000.000 €</td>
-                                    <td class="py-2 px-3 text-right font-bold text-gray-900">150 %</td>
+                                <tr>
+                                    <th scope="row">De 5.000.001 € a 10.000.000 €</th>
+                                    <td class="is-num is-key">150 %</td>
                                 </tr>
-                                <tr class="border-b border-gray-100">
-                                    <td class="py-2 px-3 text-gray-700">De 10.000.001 € a 50.000.000 €</td>
-                                    <td class="py-2 px-3 text-right font-bold text-gray-900">125 %</td>
+                                <tr>
+                                    <th scope="row">De 10.000.001 € a 50.000.000 €</th>
+                                    <td class="is-num is-key">125 %</td>
                                 </tr>
-                                <tr class="last:border-b-0">
-                                    <td class="py-2 px-3 text-gray-700">Más de 50.000.000 €</td>
-                                    <td class="py-2 px-3 text-right font-bold text-gray-900">100 %</td>
+                                <tr>
+                                    <th scope="row">Más de 50.000.000 €</th>
+                                    <td class="is-num is-key">100 %</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed mt-3">
+                    <p class="rule-text mt-3">
                         Los presidentes pueden subir o bajar la cláusula de cualquiera de sus jugadores sin
                         límite de modificaciones. Subirla requiere saldo suficiente; al bajarla se recupera
                         el 75 % de lo invertido en la subida, perdiéndose el 25 % restante.
                     </p>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
-                        <div class="rounded-lg border border-gray-200 px-4 py-3">
-                            <p class="stat-num text-xl font-bold text-gray-900">14 días</p>
-                            <p class="text-sm text-gray-600 mt-1">Periodo de protección de todo jugador recién incorporado antes de poder ser clausulado.</p>
+                        <div class="tile">
+                            <p class="figure">14 días</p>
+                            <p class="rule-text mt-1">Periodo de protección de todo jugador recién incorporado antes de poder ser clausulado.</p>
                         </div>
-                        <div class="rounded-lg border border-gray-200 px-4 py-3">
-                            <p class="stat-num text-xl font-bold text-gray-900">Porteros</p>
-                            <p class="text-sm text-gray-600 mt-1">No se puede clausular si deja al equipo vendedor sin ningún portero disponible.</p>
+                        <div class="tile">
+                            <p class="figure">Porteros</p>
+                            <p class="rule-text mt-1">No se puede clausular si deja al equipo vendedor sin ningún portero disponible.</p>
                         </div>
                     </div>
 
-                    <p class="text-sm text-gray-600 leading-relaxed mt-3">
+                    <p class="rule-text mt-3">
                         Las cláusulas se pueden ejecutar a cualquier hora del día a partir del día siguiente
                         a la finalización del Draft.
                     </p>
-                    <div class="mt-3 rounded-lg border-l-4 border-red-500 bg-red-50 px-4 py-3">
-                        <p class="text-sm text-red-800">
+                    <div class="callout callout--danger">
+                        <p>
                             Las cláusulas son parte de la estrategia de la competición: todo presidente asume
                             el riesgo de perder jugadores por un clausulazo válido. La organización no admite
                             reclamaciones basadas únicamente en el perjuicio deportivo o económico que cause.
@@ -611,31 +571,31 @@
                 </article>
 
                 <!-- 2.5 Alineaciones y desarrollo de la jornada -->
-                <article class="art px-5 py-5" data-article id="art-2-5">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 2.5</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Alineaciones y desarrollo de la jornada</h3>
+                <article class="art" data-article id="art-2-5">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 2.5</span>
+                        <h3 class="art__title">Alineaciones y desarrollo de la jornada</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         La puntuación de cada presidente en una jornada la determina la alineación
                         presentada antes de su inicio. Solo puntúan los titulares, salvo las sustituciones
                         automáticas.
                     </p>
-                    <ul class="mt-2 space-y-1.5 text-sm text-gray-600">
-                        <li class="rule-yes">La alineación respeta las posiciones naturales y una formación oficial habilitada por Biwenger.</li>
-                        <li class="rule-yes">Una sustitución automática por posición si un titular no dispone de minutos, siempre que la alineación resultante siga siendo válida.</li>
-                        <li class="rule-no">Ninguna modificación de alineación, capitán o plantilla una vez bloqueada la jornada.</li>
+                    <ul class="mt-2 space-y-1.5 rule-text">
+                        <li class="rule rule--yes">{{ icon("check") }}<span><span class="sr-only">Sí: </span>La alineación respeta las posiciones naturales y una formación oficial habilitada por Biwenger.</span></li>
+                        <li class="rule rule--yes">{{ icon("check") }}<span><span class="sr-only">Sí: </span>Una sustitución automática por posición si un titular no dispone de minutos, siempre que la alineación resultante siga siendo válida.</span></li>
+                        <li class="rule rule--no">{{ icon("close") }}<span><span class="sr-only">No: </span>Ninguna modificación de alineación, capitán o plantilla una vez bloqueada la jornada.</span></li>
                     </ul>
 
-                    <div class="mt-3 rounded-lg bg-green-50 border border-green-200 px-4 py-3 flex items-center justify-between gap-4">
+                    <div class="mt-3 tile tile--key flex items-center justify-between gap-4">
                         <div>
-                            <p class="text-sm font-semibold text-green-900">Capitán: puntúa doble</p>
-                            <p class="text-xs text-green-800 mt-0.5">Valor máximo en el cierre de la jornada · no se puede cambiar tras el bloqueo</p>
+                            <p class="font-semibold">Capitán: puntúa doble</p>
+                            <p class="text-sm mt-0.5">Valor máximo en el cierre de la jornada · no se puede cambiar tras el bloqueo</p>
                         </div>
-                        <span class="stat-num text-2xl font-bold text-green-800 whitespace-nowrap">3 M€</span>
+                        <span class="figure figure--l whitespace-nowrap">3 M€</span>
                     </div>
 
-                    <p class="text-sm text-gray-600 leading-relaxed mt-3">
+                    <p class="rule-text mt-3">
                         Alineaciones, sustituciones y puntuaciones son las que determine Biwenger; la
                         organización no admite modificaciones manuales salvo incidencia técnica debidamente
                         acreditada.
@@ -645,82 +605,81 @@
         </section>
 
         <!-- ═══════════ CAPÍTULO III — LIGA H2H ═══════════ -->
-        <section id="cap-3" class="chapter card rounded-xl overflow-hidden scroll-mt-20 ch-blue">
-            <button class="accordion-btn chapter-head w-full text-left pl-5 pr-4 py-4 flex items-center gap-4 hover:bg-gray-50 transition"
-                    data-target="body-cap-3">
-                <span class="chapter-roman flex-shrink-0 w-11 h-11 rounded-lg flex items-center justify-center text-xl font-bold">III</span>
-                <span class="flex-1 min-w-0">
-                    <span class="block font-header text-xl font-bold text-gray-800">Liga H2H</span>
-                    <span class="block text-xs text-gray-500 mt-0.5">Artículos 3.1 – 3.6 · Duelos semanales paralelos a la liga regular</span>
-                </span>
-                <svg class="accordion-icon w-5 h-5 text-gray-500 transition-transform flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                </svg>
-            </button>
+        <section id="cap-3" class="chapter chapter--h2h card overflow-hidden">
+            <h2>
+                <button type="button" class="chapter__toggle" aria-expanded="false" data-target="body-cap-3">
+                    <span class="chapter__mark">III</span>
+                    <span class="flex-1 min-w-0">
+                        <span class="chapter__title">Liga H2H</span>
+                        <span class="chapter__note">Artículos 3.1 – 3.6 · Duelos semanales paralelos a la liga regular</span>
+                    </span>
+                    {{ icon("chevron-down", "chevron") }}
+                </button>
+            </h2>
 
-            <div id="body-cap-3" class="accordion-content border-t border-gray-100 hidden">
-                <div class="px-5 py-4 bg-gray-50 border-b border-gray-100">
-                    <p class="text-sm text-gray-600">
+            <div id="body-cap-3" class="chapter__body" hidden="until-found">
+                <div class="chapter__intro">
+                    <p class="rule-text">
                         Competición oficial paralela a la Liga Regular durante toda la temporada: cada
                         jornada enfrenta a los presidentes en duelos directos usando la puntuación obtenida
                         en la correspondiente jornada de la Liga Regular.
                     </p>
                 </div>
 
-                <div class="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-gray-100 bg-gray-50">
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">35</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Jornadas</p>
+                <div class="stats chapter__figures">
+                    <div class="stat">
+                        <p class="stat__value">35</p>
+                        <p class="stat__label">Jornadas</p>
                     </div>
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">3</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Duelos/jornada</p>
+                    <div class="stat">
+                        <p class="stat__value">3</p>
+                        <p class="stat__label">Duelos/jornada</p>
                     </div>
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">3 pts</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Victoria</p>
+                    <div class="stat">
+                        <p class="stat__value">3 pts</p>
+                        <p class="stat__label">Victoria</p>
                     </div>
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">1 pt</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Empate (≤5 dif.)</p>
+                    <div class="stat">
+                        <p class="stat__value">1 pt</p>
+                        <p class="stat__label">Empate (≤5 dif.)</p>
                     </div>
                 </div>
 
                 <!-- 3.1 Calendario -->
-                <article class="art px-5 py-5" data-article id="art-3-1">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 3.1</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Calendario</h3>
+                <article class="art" data-article id="art-3-1">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 3.1</span>
+                        <h3 class="art__title">Calendario</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         La Liga H2H se disputa durante las 35 primeras jornadas oficiales de LaLiga. El
                         calendario completo (Anexo II) lo confecciona la organización antes del inicio de la
                         temporada.
                     </p>
-                    <details class="mt-3 group">
-                        <summary class="cursor-pointer text-sm font-semibold text-blue-700 hover:underline">
+                    <details class="mt-3">
+                        <summary class="link cursor-pointer">
                             Ver calendario completo (Anexo II · 35 jornadas)
                         </summary>
-                        <div class="mt-3 rounded-lg border border-gray-200 overflow-hidden overflow-x-auto">
-                            <table class="w-full text-sm">
+                        <div class="table-wrap tile tile--flush mt-3" tabindex="0" role="region" aria-label="Calendario de la Liga H2H, Anexo II">
+                            <table class="table">
                                 <thead>
-                                    <tr class="text-left text-gray-600 bg-gray-50 border-b border-gray-200">
-                                        <th scope="col" class="py-2 px-3 font-semibold">J</th>
-                                        <th scope="col" class="py-2 px-3 font-semibold">Partido 1</th>
-                                        <th scope="col" class="py-2 px-3 font-semibold">Partido 2</th>
-                                        <th scope="col" class="py-2 px-3 font-semibold">Partido 3</th>
-                                        <th scope="col" class="py-2 px-3 font-semibold">Descansa</th>
+                                    <tr>
+                                        <th scope="col">J</th>
+                                        <th scope="col">Partido 1</th>
+                                        <th scope="col">Partido 2</th>
+                                        <th scope="col">Partido 3</th>
+                                        <th scope="col">Descansa</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {% for i in range(h2h_matchdays) %}
                                     {% set j = h2h_rounds[i % h2h_rounds|length] %}
-                                    <tr class="border-b last:border-b-0 border-gray-100">
-                                        <td class="py-1.5 px-3 font-semibold text-gray-800">{{ i + 1 }}</td>
-                                        <td class="py-1.5 px-3 text-gray-600">{{ j.p1[0] }} – {{ j.p1[1] }}</td>
-                                        <td class="py-1.5 px-3 text-gray-600">{{ j.p2[0] }} – {{ j.p2[1] }}</td>
-                                        <td class="py-1.5 px-3 text-gray-600">{{ j.p3[0] }} – {{ j.p3[1] }}</td>
-                                        <td class="py-1.5 px-3 text-gray-500">{{ j.descansa }}</td>
+                                    <tr>
+                                        <th scope="row">{{ i + 1 }}</th>
+                                        <td>{{ j.p1[0] }} – {{ j.p1[1] }}</td>
+                                        <td>{{ j.p2[0] }} – {{ j.p2[1] }}</td>
+                                        <td>{{ j.p3[0] }} – {{ j.p3[1] }}</td>
+                                        <td class="subtle">{{ j.descansa }}</td>
                                     </tr>
                                     {% endfor %}
                                 </tbody>
@@ -730,12 +689,12 @@
                 </article>
 
                 <!-- 3.2 Sistema de competición -->
-                <article class="art px-5 py-5" data-article id="art-3-2">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 3.2</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Sistema de competición</h3>
+                <article class="art" data-article id="art-3-2">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 3.2</span>
+                        <h3 class="art__title">Sistema de competición</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Cada jornada se celebran tres duelos directos y descansa un presidente. Cada duelo
                         se resuelve comparando la puntuación de ambos equipos en la jornada correspondiente
                         de la Liga Regular, sin prórroga ni desempate adicional.
@@ -743,112 +702,111 @@
                 </article>
 
                 <!-- 3.3 Sistema de puntuación -->
-                <article class="art px-5 py-5" data-article id="art-3-3">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 3.3</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Sistema de puntuación</h3>
+                <article class="art" data-article id="art-3-3">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 3.3</span>
+                        <h3 class="art__title">Sistema de puntuación</h3>
                     </div>
-                    <ul class="space-y-1.5 text-sm text-gray-600">
-                        <li class="rule-yes">Victoria: 3 puntos.</li>
-                        <li class="rule-yes">Empate (5 puntos o menos de diferencia): 1 punto para cada presidente.</li>
-                        <li class="rule-no">Derrota: 0 puntos.</li>
+                    <ul class="space-y-1.5 rule-text">
+                        <li class="rule rule--yes">{{ icon("check") }}<span><span class="sr-only">Sí: </span>Victoria: 3 puntos.</span></li>
+                        <li class="rule rule--yes">{{ icon("check") }}<span><span class="sr-only">Sí: </span>Empate (5 puntos o menos de diferencia): 1 punto para cada presidente.</span></li>
+                        <li class="rule rule--no">{{ icon("close") }}<span><span class="sr-only">No: </span>Derrota: 0 puntos.</span></li>
                     </ul>
-                    <p class="text-sm text-gray-600 leading-relaxed mt-2">
+                    <p class="rule-text mt-2">
                         La clasificación de la Liga H2H suma estos puntos a lo largo de toda la temporada.
                     </p>
                 </article>
 
                 <!-- 3.4 Criterios de desempate -->
-                <article class="art px-5 py-5" data-article id="art-3-4">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 3.4</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Criterios de desempate</h3>
+                <article class="art" data-article id="art-3-4">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 3.4</span>
+                        <h3 class="art__title">Criterios de desempate</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed mb-2">Por este orden:</p>
+                    <p class="rule-text mb-2">Por este orden:</p>
                     <ol class="space-y-1.5">
                         {% for c in ['Mayor diferencia de puntos Biwenger (anotados − recibidos).', 'Mayor número de victorias.', 'Mayor puntuación total en la Liga Regular.', 'Sorteo de la organización.'] %}
-                        <li class="flex items-start gap-3 rounded-lg border border-gray-200 px-3 py-2">
-                            <span class="stat-num flex-shrink-0 w-6 h-6 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold">{{ loop.index }}</span>
-                            <span class="text-sm text-gray-700">{{ c }}</span>
+                        <li class="tile tile--step">
+                            <span class="step">{{ loop.index }}</span>
+                            <span class="rule-text">{{ c }}</span>
                         </li>
                         {% endfor %}
                     </ol>
                 </article>
 
                 <!-- 3.5 Campeón -->
-                <article class="art px-5 py-5" data-article id="art-3-5">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 3.5</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Campeón</h3>
+                <article class="art" data-article id="art-3-5">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 3.5</span>
+                        <h3 class="art__title">Campeón</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Tras la última jornada, el primer clasificado es proclamado Campeón de la Liga H2H:
                         un título oficial que pasa a formar parte del palmarés histórico de la Lloros League.
                     </p>
                 </article>
 
                 <!-- 3.6 Relación con la Liga Regular -->
-                <article class="art px-5 py-5" data-article id="art-3-6">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 3.6</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Relación con la Liga Regular</h3>
+                <article class="art" data-article id="art-3-6">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 3.6</span>
+                        <h3 class="art__title">Relación con la Liga Regular</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         La clasificación de la Liga H2H es independiente de la Liga Regular, pero es el
                         criterio oficial de desempate cuando dos o más presidentes empatan a puntos en la
-                        Lloros League (<a href="#art-2-1" class="text-green-700 font-medium hover:underline">Artículo 2.1</a>).
+                        Lloros League (<a href="#art-2-1" class="link">Artículo 2.1</a>).
                     </p>
                 </article>
             </div>
         </section>
 
         <!-- ═══════════ CAPÍTULO IV — COPA SANTA CLAUS ═══════════ -->
-        <section id="cap-4" class="chapter card rounded-xl overflow-hidden scroll-mt-20 ch-amber">
-            <button class="accordion-btn chapter-head w-full text-left pl-5 pr-4 py-4 flex items-center gap-4 hover:bg-gray-50 transition"
-                    data-target="body-cap-4">
-                <span class="chapter-roman flex-shrink-0 w-11 h-11 rounded-lg flex items-center justify-center text-xl font-bold">IV</span>
-                <span class="flex-1 min-w-0">
-                    <span class="block font-header text-xl font-bold text-gray-800">Copa Santa Claus</span>
-                    <span class="block text-xs text-gray-500 mt-0.5">Artículos 4.1 – 4.8 · Torneo navideño de grupos y eliminatorias</span>
-                </span>
-                <svg class="accordion-icon w-5 h-5 text-gray-500 transition-transform flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                </svg>
-            </button>
+        <section id="cap-4" class="chapter chapter--copa card overflow-hidden">
+            <h2>
+                <button type="button" class="chapter__toggle" aria-expanded="false" data-target="body-cap-4">
+                    <span class="chapter__mark">IV</span>
+                    <span class="flex-1 min-w-0">
+                        <span class="chapter__title">Copa Santa Claus</span>
+                        <span class="chapter__note">Artículos 4.1 – 4.8 · Torneo navideño de grupos y eliminatorias</span>
+                    </span>
+                    {{ icon("chevron-down", "chevron") }}
+                </button>
+            </h2>
 
-            <div id="body-cap-4" class="accordion-content border-t border-gray-100 hidden">
+            <div id="body-cap-4" class="chapter__body" hidden="until-found">
 
-                <div class="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-gray-100 bg-gray-50">
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">7</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Participantes</p>
+                <div class="stats chapter__figures">
+                    <div class="stat">
+                        <p class="stat__value">7</p>
+                        <p class="stat__label">Participantes</p>
                     </div>
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">2</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Grupos</p>
+                    <div class="stat">
+                        <p class="stat__value">2</p>
+                        <p class="stat__label">Grupos</p>
                     </div>
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">25 dic</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Final antes de</p>
+                    <div class="stat">
+                        <p class="stat__value">25 dic</p>
+                        <p class="stat__label">Final antes de</p>
                     </div>
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">Premium</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Premio al campeón</p>
+                    <div class="stat">
+                        <p class="stat__value">Premium</p>
+                        <p class="stat__label">Premio al campeón</p>
                     </div>
                 </div>
 
                 <!-- 4.1 Naturaleza de la competición -->
-                <article class="art px-5 py-5" data-article id="art-4-1">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 4.1</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Naturaleza de la competición</h3>
+                <article class="art" data-article id="art-4-1">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 4.1</span>
+                        <h3 class="art__title">Naturaleza de la competición</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Competición oficial disputada anualmente en el periodo previo a Navidad. El
                         vencedor levanta el Bastón de Santa, máximo galardón de la copa.
                     </p>
-                    <div class="mt-3 rounded-lg border-l-4 border-amber-500 bg-amber-50 px-4 py-3">
-                        <p class="text-sm text-amber-900">
+                    <div class="callout callout--chapter">
+                        <p>
                             El campeón queda además exento de pagar el servicio Premium de la siguiente
                             temporada; su importe lo asume el resto de presidentes.
                         </p>
@@ -856,12 +814,12 @@
                 </article>
 
                 <!-- 4.2 Calendario -->
-                <article class="art px-5 py-5" data-article id="art-4-2">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 4.2</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Calendario</h3>
+                <article class="art" data-article id="art-4-2">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 4.2</span>
+                        <h3 class="art__title">Calendario</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         La Final se juega en la última jornada oficial de LaLiga que termine antes del 25
                         de diciembre. Las semifinales y la fase de grupos se programan hacia atrás desde esa
                         fecha. La organización publica el calendario de cada edición antes de empezar la
@@ -870,63 +828,63 @@
                 </article>
 
                 <!-- 4.3 Participantes y formación de grupos -->
-                <article class="art px-5 py-5" data-article id="art-4-3">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 4.3</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Participantes y formación de grupos</h3>
+                <article class="art" data-article id="art-4-3">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 4.3</span>
+                        <h3 class="art__title">Participantes y formación de grupos</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Participan todos los presidentes de la Lloros League, agrupados según la
                         clasificación existente al término de la jornada anterior al inicio de la Copa:
                     </p>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
-                        <div class="rounded-lg border border-gray-200 px-4 py-3">
-                            <p class="text-sm font-bold text-gray-900 mb-1">Grupo A</p>
-                            <p class="text-sm text-gray-600">1.º, 4.º y 6.º clasificado</p>
+                        <div class="tile">
+                            <p class="row__title mb-1">Grupo A</p>
+                            <p class="rule-text">1.º, 4.º y 6.º clasificado</p>
                         </div>
-                        <div class="rounded-lg border border-gray-200 px-4 py-3">
-                            <p class="text-sm font-bold text-gray-900 mb-1">Grupo B</p>
-                            <p class="text-sm text-gray-600">2.º, 3.º, 5.º y 7.º clasificado</p>
+                        <div class="tile">
+                            <p class="row__title mb-1">Grupo B</p>
+                            <p class="rule-text">2.º, 3.º, 5.º y 7.º clasificado</p>
                         </div>
                     </div>
-                    <p class="text-sm text-gray-500 mt-3">
+                    <p class="section-note mt-3">
                         Si en el futuro cambia el número de participantes, la organización adaptará el
                         formato.
                     </p>
                 </article>
 
                 <!-- 4.4 Fase de grupos -->
-                <article class="art px-5 py-5" data-article id="art-4-4">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 4.4</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Fase de grupos</h3>
+                <article class="art" data-article id="art-4-4">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 4.4</span>
+                        <h3 class="art__title">Fase de grupos</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Ida y vuelta contra todos los rivales del grupo. Gana cada partido quien saque más
                         puntos Biwenger esa jornada; la clasificación del grupo se elabora por diferencia de
                         puntos a favor y en contra.
                     </p>
-                    <p class="text-sm text-gray-600 leading-relaxed mb-2 mt-3">Desempate, por este orden:</p>
+                    <p class="rule-text mb-2 mt-3">Desempate, por este orden:</p>
                     <ol class="space-y-1.5">
                         {% for c in ['Resultado particular entre los equipos empatados.', 'Mayor número de puntos a favor.', 'Mejor posición en la clasificación de la Lloros League usada para formar los grupos.'] %}
-                        <li class="flex items-start gap-3 rounded-lg border border-gray-200 px-3 py-2">
-                            <span class="stat-num flex-shrink-0 w-6 h-6 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold">{{ loop.index }}</span>
-                            <span class="text-sm text-gray-700">{{ c }}</span>
+                        <li class="tile tile--step">
+                            <span class="step">{{ loop.index }}</span>
+                            <span class="rule-text">{{ c }}</span>
                         </li>
                         {% endfor %}
                     </ol>
-                    <p class="text-sm text-gray-600 leading-relaxed mt-3">
+                    <p class="rule-text mt-3">
                         Los dos primeros de cada grupo avanzan a semifinales.
                     </p>
                 </article>
 
                 <!-- 4.5 Semifinales -->
-                <article class="art px-5 py-5" data-article id="art-4-5">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 4.5</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Semifinales</h3>
+                <article class="art" data-article id="art-4-5">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 4.5</span>
+                        <h3 class="art__title">Semifinales</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Eliminatorias de ida y vuelta: 1.º del Grupo A contra 2.º del Grupo B, y 1.º del
                         Grupo B contra 2.º del Grupo A. Avanza quien tenga mejor diferencia de puntos
                         Biwenger en el cómputo global de ambas jornadas; en caso de empate, avanza el mejor
@@ -935,12 +893,12 @@
                 </article>
 
                 <!-- 4.6 Final -->
-                <article class="art px-5 py-5" data-article id="art-4-6">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 4.6</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Final</h3>
+                <article class="art" data-article id="art-4-6">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 4.6</span>
+                        <h3 class="art__title">Final</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Partido único. Campeón: quien saque más puntos Biwenger esa jornada; en caso de
                         empate, el título es para el mejor clasificado en la Lloros League usada para formar
                         los grupos.
@@ -948,12 +906,12 @@
                 </article>
 
                 <!-- 4.7 Puntuaciones oficiales -->
-                <article class="art px-5 py-5" data-article id="art-4-7">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 4.7</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Puntuaciones oficiales</h3>
+                <article class="art" data-article id="art-4-7">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 4.7</span>
+                        <h3 class="art__title">Puntuaciones oficiales</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Son válidas las puntuaciones publicadas por Biwenger, incluida cualquier corrección
                         anterior al cierre definitivo de la jornada. Si una jornada de LaLiga queda aplazada
                         total o parcialmente, los encuentros afectados quedan pendientes hasta que Biwenger
@@ -962,12 +920,12 @@
                 </article>
 
                 <!-- 4.8 Incidencias -->
-                <article class="art px-5 py-5" data-article id="art-4-8">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 4.8</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Incidencias</h3>
+                <article class="art" data-article id="art-4-8">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 4.8</span>
+                        <h3 class="art__title">Incidencias</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Si un presidente abandona la competición una vez iniciada, todos sus encuentros
                         pendientes se resuelven como derrota por incomparecencia y la victoria pasa a su
                         rival. Cualquier otra situación no prevista la resuelve la organización según la
@@ -978,47 +936,46 @@
         </section>
 
         <!-- ═══════════ CAPÍTULO VIII — COPA CASTOLO ═══════════ -->
-        <section id="cap-8" class="chapter card rounded-xl overflow-hidden scroll-mt-20 ch-red">
-            <button class="accordion-btn chapter-head w-full text-left pl-5 pr-4 py-4 flex items-center gap-4 hover:bg-gray-50 transition"
-                    data-target="body-cap-8">
-                <span class="chapter-roman flex-shrink-0 w-11 h-11 rounded-lg flex items-center justify-center text-lg font-bold">V</span>
-                <span class="flex-1 min-w-0">
-                    <span class="block font-header text-xl font-bold text-gray-800">Copa Castolo</span>
-                    <span class="block text-xs text-gray-500 mt-0.5">Artículos 5.1 – 5.11 · Eliminatoria directa de marzo y abril</span>
-                </span>
-                <svg class="accordion-icon w-5 h-5 text-gray-500 transition-transform flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                </svg>
-            </button>
+        <section id="cap-8" class="chapter chapter--castolo card overflow-hidden">
+            <h2>
+                <button type="button" class="chapter__toggle" aria-expanded="false" data-target="body-cap-8">
+                    <span class="chapter__mark">V</span>
+                    <span class="flex-1 min-w-0">
+                        <span class="chapter__title">Copa Castolo</span>
+                        <span class="chapter__note">Artículos 5.1 – 5.11 · Eliminatoria directa de marzo y abril</span>
+                    </span>
+                    {{ icon("chevron-down", "chevron") }}
+                </button>
+            </h2>
 
-            <div id="body-cap-8" class="accordion-content border-t border-gray-100 hidden">
+            <div id="body-cap-8" class="chapter__body" hidden="until-found">
 
-                <div class="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-gray-100 bg-gray-50">
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">7</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Participantes</p>
+                <div class="stats chapter__figures">
+                    <div class="stat">
+                        <p class="stat__value">7</p>
+                        <p class="stat__label">Participantes</p>
                     </div>
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">Mar–Abr</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Calendario</p>
+                    <div class="stat">
+                        <p class="stat__value">Mar–Abr</p>
+                        <p class="stat__label">Calendario</p>
                     </div>
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">Doble partido</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Salvo la final</p>
+                    <div class="stat">
+                        <p class="stat__value">Doble partido</p>
+                        <p class="stat__label">Salvo la final</p>
                     </div>
-                    <div class="px-3 py-4 text-center">
-                        <p class="stat-num text-2xl font-bold text-gray-900">2 M€</p>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1">Premio al campeón</p>
+                    <div class="stat">
+                        <p class="stat__value">2 M€</p>
+                        <p class="stat__label">Premio al campeón</p>
                     </div>
                 </div>
 
                 <!-- 5.1 -->
-                <article class="art px-5 py-5" data-article id="art-5-1">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 5.1</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Naturaleza de la competición</h3>
+                <article class="art" data-article id="art-5-1">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 5.1</span>
+                        <h3 class="art__title">Naturaleza de la competición</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Competición oficial disputada anualmente en marzo y abril. Formato de eliminación
                         directa, sin fase de grupos y con las eliminatorias a partido doble. El
                         campeón inscribe su nombre en el palmarés oficial y recibe 2.000.000 € para el draft
@@ -1027,12 +984,12 @@
                 </article>
 
                 <!-- 5.2 -->
-                <article class="art px-5 py-5" data-article id="art-5-2">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 5.2</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Calendario</h3>
+                <article class="art" data-article id="art-5-2">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 5.2</span>
+                        <h3 class="art__title">Calendario</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Se celebra durante marzo y abril. La organización determina las jornadas concretas
                         de cada ronda y comunica el calendario oficial antes del inicio de la competición.
                         Todas las eliminatorias se disputan a partido doble excepto la final.
@@ -1040,12 +997,12 @@
                 </article>
 
                 <!-- 5.3 -->
-                <article class="art px-5 py-5" data-article id="art-5-3">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 5.3</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Participantes</h3>
+                <article class="art" data-article id="art-5-3">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 5.3</span>
+                        <h3 class="art__title">Participantes</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Siete participantes. El campeón vigente de la Copa Santa Claus ocupa
                         automáticamente la plaza reservada al campeón. Las seis plazas restantes salen de la
                         clasificación de la Lloros League al término de la jornada anterior al inicio de la
@@ -1055,86 +1012,86 @@
                 </article>
 
                 <!-- 5.4 -->
-                <article class="art px-5 py-5" data-article id="art-5-4">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 5.4</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Orden de clasificación</h3>
+                <article class="art" data-article id="art-5-4">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 5.4</span>
+                        <h3 class="art__title">Orden de clasificación</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed mb-2">
+                    <p class="rule-text mb-2">
                         El cuadro se confecciona sobre la clasificación resultante tras retirar al campeón
                         de la Copa Santa Claus. Ejemplo: si ese campeón fuese 3.º en la Lloros League:
                     </p>
                     <ol class="space-y-1.5">
                         {% for c in ['El primer clasificado mantiene la primera posición.', 'El segundo clasificado mantiene la segunda posición.', 'El cuarto clasificado pasa a ocupar la tercera posición.', 'El quinto clasificado pasa a ocupar la cuarta posición.', 'El sexto clasificado pasa a ocupar la quinta posición.', 'El séptimo clasificado pasa a ocupar la sexta posición.'] %}
-                        <li class="flex items-start gap-3 rounded-lg border border-gray-200 px-3 py-2">
-                            <span class="stat-num flex-shrink-0 w-6 h-6 rounded-full bg-red-100 text-red-700 flex items-center justify-center text-xs font-bold">{{ loop.index }}</span>
-                            <span class="text-sm text-gray-700">{{ c }}</span>
+                        <li class="tile tile--step">
+                            <span class="step">{{ loop.index }}</span>
+                            <span class="rule-text">{{ c }}</span>
                         </li>
                         {% endfor %}
                     </ol>
-                    <p class="text-sm text-gray-500 mt-3">
+                    <p class="section-note mt-3">
                         El campeón de la Copa Santa Claus participa exclusivamente por su plaza reservada.
                     </p>
                 </article>
 
                 <!-- 5.4 (cont.) — el cuadro forma parte del mismo artículo -->
-                <article class="art px-5 py-5" data-article id="art-5-4-cuadro">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded opacity-60">ART. 5.4</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Cuadro de competición</h3>
+                <article class="art" data-article id="art-5-4-cuadro">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 5.4</span>
+                        <h3 class="art__title">Cuadro de competición</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed mb-3">
+                    <p class="rule-text mb-3">
                         Plazas: campeón de la Copa Santa Claus + 1.º a 6.º clasificado (tras excluir a ese
                         campeón y reordenar al resto).
                     </p>
                     <div class="space-y-2">
-                        <div class="rounded-lg border border-gray-200 px-4 py-3">
-                            <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-1">Ronda 1</p>
-                            <p class="text-sm text-gray-700">Campeón Copa Santa Claus: pasa directo · 2.º vs 3.º · 1.º vs 4.º · 5.º vs 6.º</p>
+                        <div class="tile">
+                            <p class="stat__label mb-1">Ronda 1</p>
+                            <p class="rule-text">Campeón Copa Santa Claus: pasa directo · 2.º vs 3.º · 1.º vs 4.º · 5.º vs 6.º</p>
                         </div>
-                        <div class="rounded-lg border border-gray-200 px-4 py-3">
-                            <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-1">Ronda 2</p>
-                            <p class="text-sm text-gray-700">Campeón Copa Santa Claus vs vencedor (2.º–3.º) · vencedor (1.º–4.º) vs vencedor (5.º–6.º)</p>
+                        <div class="tile">
+                            <p class="stat__label mb-1">Ronda 2</p>
+                            <p class="rule-text">Campeón Copa Santa Claus vs vencedor (2.º–3.º) · vencedor (1.º–4.º) vs vencedor (5.º–6.º)</p>
                         </div>
-                        <div class="rounded-lg border-2 border-red-300 bg-red-50 px-4 py-3">
-                            <p class="text-xs font-bold uppercase tracking-wide text-red-700 mb-1">Final</p>
-                            <p class="text-sm text-red-900">Vencedores de ambas eliminatorias de la Ronda 2</p>
+                        <div class="tile tile--key">
+                            <p class="callout__label mb-1">Final</p>
+                            <p>Vencedores de ambas eliminatorias de la Ronda 2</p>
                         </div>
                     </div>
                 </article>
 
                 <!-- 5.5 -->
-                <article class="art px-5 py-5" data-article id="art-5-5">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 5.5</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Desarrollo de las eliminatorias</h3>
+                <article class="art" data-article id="art-5-5">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 5.5</span>
+                        <h3 class="art__title">Desarrollo de las eliminatorias</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Todas a doble partido, excepto la final. Avanza el presidente que saque más puntos Biwenger esa
                         jornada; el vencedor de la Final es proclamado campeón de la Copa Castolo.
                     </p>
                 </article>
 
                 <!-- 5.6 -->
-                <article class="art px-5 py-5" data-article id="art-5-6">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 5.6</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Desempates</h3>
+                <article class="art" data-article id="art-5-6">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 5.6</span>
+                        <h3 class="art__title">Desempates</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         En caso de empate en la puntuación Biwenger de una eliminatoria, accede a la
                         siguiente ronda el presidente que ocupe una
-                        <strong class="text-gray-900">mejor posición en la clasificación H2H</strong>.
+                        <strong class="text-ink">mejor posición en la clasificación H2H</strong>.
                     </p>
                 </article>
 
                 <!-- 5.7 -->
-                <article class="art px-5 py-5" data-article id="art-5-7">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 5.7</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Puntuaciones oficiales</h3>
+                <article class="art" data-article id="art-5-7">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 5.7</span>
+                        <h3 class="art__title">Puntuaciones oficiales</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Son válidas las puntuaciones oficiales de Biwenger, incluida cualquier corrección
                         anterior al cierre definitivo de la jornada. Los resultados no son definitivos hasta
                         que Biwenger cierra oficialmente la jornada.
@@ -1142,12 +1099,12 @@
                 </article>
 
                 <!-- 5.8 -->
-                <article class="art px-5 py-5" data-article id="art-5-8">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 5.8</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Jornadas aplazadas</h3>
+                <article class="art" data-article id="art-5-8">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 5.8</span>
+                        <h3 class="art__title">Jornadas aplazadas</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Si una jornada de LaLiga queda aplazada total o parcialmente, la eliminatoria
                         afectada queda pendiente hasta que se disputen los partidos aplazados y Biwenger
                         publique la puntuación final.
@@ -1155,12 +1112,12 @@
                 </article>
 
                 <!-- 5.9 -->
-                <article class="art px-5 py-5" data-article id="art-5-9">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 5.9</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Abandono de un participante</h3>
+                <article class="art" data-article id="art-5-9">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 5.9</span>
+                        <h3 class="art__title">Abandono de un participante</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Si un presidente abandona la Lloros League con la Copa Castolo ya iniciada, pierde
                         por incomparecencia cualquier eliminatoria pendiente y su rival avanza
                         automáticamente. Si el abandono es anterior al inicio de la competición, la
@@ -1169,24 +1126,24 @@
                 </article>
 
                 <!-- 5.10 -->
-                <article class="art px-5 py-5" data-article id="art-5-10">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 5.10</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Premio</h3>
+                <article class="art" data-article id="art-5-10">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 5.10</span>
+                        <h3 class="art__title">Premio</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         El campeón obtiene el título oficial, su nombre queda inscrito en el palmarés
                         histórico y recibe 2.000.000 € para el draft de la temporada siguiente.
                     </p>
                 </article>
 
                 <!-- 5.11 -->
-                <article class="art px-5 py-5" data-article id="art-5-11">
-                    <div class="flex items-baseline gap-3 mb-2">
-                        <span class="art-badge text-xs font-bold px-2 py-1 rounded">ART. 5.11</span>
-                        <h3 class="font-header text-lg font-bold text-gray-900">Adaptación del formato</h3>
+                <article class="art" data-article id="art-5-11">
+                    <div class="art__head">
+                        <span class="art__badge">Art. 5.11</span>
+                        <h3 class="art__title">Adaptación del formato</h3>
                     </div>
-                    <p class="text-sm text-gray-600 leading-relaxed">
+                    <p class="rule-text">
                         Este formato corresponde a una Lloros League de siete presidentes. Si en
                         futuras temporadas cambia el número de participantes, la organización adaptará
                         el cuadro de competición.
@@ -1197,80 +1154,87 @@
     </div>
 
     <!-- Cómo funciona esta web -->
-    <section id="web-help" class="card rounded-xl p-5 scroll-mt-20">
-        <h2 class="font-header text-lg font-bold text-gray-800 mb-1">Cómo funciona esta web</h2>
-        <p class="text-sm text-gray-500 mb-4">
+    <section id="web-help" class="card card--pad" aria-labelledby="web-help-title">
+        <h2 id="web-help-title" class="section-title mb-1">Cómo funciona esta web</h2>
+        <p class="section-note mb-4">
             Esto no es parte del reglamento oficial: es la convención de prefijos que usa el grupo para
             que los mensajes acaben en el sitio correcto de la web.
         </p>
         <div class="space-y-3">
-            <div class="rounded-lg border border-gray-200 px-4 py-3">
-                <p class="text-sm font-semibold text-gray-800 mb-1">Crónicas</p>
-                <p class="text-sm text-gray-600">
-                    Empieza el título por <code class="font-mono text-xs bg-gray-100 text-gray-800 px-1.5 py-0.5 rounded">CRÓNICA - </code>
-                    → aparece en <a href="{{ url_for('season.prensa', season=season) }}?tab=cronicas" class="text-green-700 font-medium hover:underline">Prensa · Crónicas</a>.
+            <div class="tile">
+                <p class="row__title mb-1">Crónicas</p>
+                <p class="rule-text">
+                    Empieza el título por <code class="code">CRÓNICA - </code>
+                    → aparece en <a href="{{ url_for('season.prensa', season=season) }}?tab=cronicas" class="link">Prensa · Crónicas</a>.
                 </p>
             </div>
-            <div class="rounded-lg border border-gray-200 px-4 py-3">
-                <p class="text-sm font-semibold text-gray-800 mb-1">Datos curiosos</p>
-                <p class="text-sm text-gray-600">
-                    Empieza el título por <code class="font-mono text-xs bg-gray-100 text-gray-800 px-1.5 py-0.5 rounded">DATO - </code>
-                    o <code class="font-mono text-xs bg-gray-100 text-gray-800 px-1.5 py-0.5 rounded">DATOS - </code>
-                    → aparece en <a href="{{ url_for('season.prensa', season=season) }}?tab=datos" class="text-green-700 font-medium hover:underline">Prensa · Mr. Lucen</a>.
+            <div class="tile">
+                <p class="row__title mb-1">Datos curiosos</p>
+                <p class="rule-text">
+                    Empieza el título por <code class="code">DATO - </code>
+                    o <code class="code">DATOS - </code>
+                    → aparece en <a href="{{ url_for('season.prensa', season=season) }}?tab=datos" class="link">Prensa · Mr. Lucen</a>.
                 </p>
             </div>
-            <div class="rounded-lg border border-gray-200 px-4 py-3">
-                <p class="text-sm font-semibold text-gray-800 mb-1">Cesiones</p>
-                <p class="text-sm text-gray-600">
-                    Empieza el título por <code class="font-mono text-xs bg-gray-100 text-gray-800 px-1.5 py-0.5 rounded">CESIÓN - </code>
-                    → el movimiento queda registrado en <a href="{{ url_for('season.mercado', season=season) }}" class="text-green-700 font-medium hover:underline">Mercado</a>.
+            <div class="tile">
+                <p class="row__title mb-1">Cesiones</p>
+                <p class="rule-text">
+                    Empieza el título por <code class="code">CESIÓN - </code>
+                    → el movimiento queda registrado en <a href="{{ url_for('season.mercado', season=season) }}" class="link">Mercado</a>.
                 </p>
             </div>
-            <div class="rounded-lg border border-gray-200 px-4 py-3">
-                <p class="text-sm font-semibold text-gray-800 mb-1">Comunicados oficiales</p>
-                <p class="text-sm text-gray-600">
+            <div class="tile">
+                <p class="row__title mb-1">Comunicados oficiales</p>
+                <p class="rule-text">
                     Cualquier otro mensaje se considera comunicado oficial y aparece en
-                    <a href="{{ url_for('season.comunicados', season=season) }}" class="text-green-700 font-medium hover:underline">la página principal</a>.
+                    <a href="{{ url_for('season.comunicados', season=season) }}" class="link">la página principal</a>.
                 </p>
             </div>
         </div>
     </section>
 
     <!-- El Veredicto -->
-    <section id="veredicto" class="card rounded-xl p-5 scroll-mt-20">
-        <h2 class="font-header text-lg font-bold text-gray-800 mb-3 text-center">Fair Play · El Veredicto</h2>
+    <section id="veredicto" class="card card--pad">
+        <h2 class="section-title mb-3">Fair Play · El Veredicto</h2>
         {# A façade: YouTube's ~880 KiB and its cookies load only when someone presses play. #}
-        <div id="veredicto-video" class="aspect-video rounded-lg overflow-hidden shadow-md max-w-2xl mx-auto bg-gray-900">
+        <div id="veredicto-video" class="video">
             <button type="button" id="veredicto-play" data-video="zM_Rc6V-OCU"
-                    class="w-full h-full flex flex-col items-center justify-center gap-3 text-white hover:bg-gray-800 transition">
-                <span class="h-16 w-16 rounded-full bg-red-600 flex items-center justify-center text-3xl" aria-hidden="true">▶</span>
+                    class="video__play">
+                <span class="video__mark">{{ icon("play") }}</span>
                 <span class="font-semibold">Ver «El Veredicto»</span>
-                <span class="text-xs text-gray-300">Se abre el vídeo de YouTube</span>
+                <span class="text-sm">Se abre el vídeo de YouTube</span>
             </button>
         </div>
     </section>
 </div>
 
 <!-- Modal imagen -->
-<dialog id="image-modal" closedby="any" aria-label="Imagen ampliada"
-        class="bg-transparent p-0 max-w-4xl overflow-visible backdrop:bg-black/75">
-    <img id="modal-image" src="" alt="" class="w-auto h-auto max-w-full max-h-[90vh] rounded-lg">
-    <button id="close-modal" type="button" aria-label="Cerrar" class="absolute -top-4 -right-4 h-10 w-10 bg-white rounded-full text-gray-800 flex items-center justify-center text-2xl font-bold">&times;</button>
+<dialog id="image-modal" closedby="any" aria-label="Imagen ampliada" class="lightbox">
+    <img id="modal-image" src="" alt="" class="lightbox__image">
+    <form method="dialog">
+        <button id="close-modal" class="btn lightbox__close" autofocus>{{ icon("close") }}<span class="sr-only">Cerrar</span></button>
+    </form>
 </dialog>
 
 <script nonce="{{ csp_nonce() }}">
+    // A chapter is a heading with a button and the content after it (Modern
+    // Web Guidance, accordion). Closed content is hidden="until-found", so the
+    // browser's find-in-page still reaches it and opens the chapter.
     function setChapterOpen(chapter, open) {
-        const content = chapter.querySelector('.accordion-content');
-        if (!content) return;
-        content.classList.toggle('hidden', !open);
-        chapter.querySelector('.accordion-icon')?.classList.toggle('rotate-180', open);
+        const body = chapter.querySelector('.chapter__body');
+        if (!body) return;
+        body.hidden = open ? false : 'until-found';
+        chapter.querySelector('.chapter__toggle').setAttribute('aria-expanded', String(open));
     }
 
-    document.querySelectorAll('.accordion-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const content = document.getElementById(btn.dataset.target);
-            setChapterOpen(btn.closest('.chapter'), content.classList.contains('hidden'));
+    document.querySelectorAll('.chapter__toggle').forEach(button => {
+        button.addEventListener('click', () => {
+            setChapterOpen(button.closest('.chapter'), button.getAttribute('aria-expanded') !== 'true');
         });
+    });
+    document.addEventListener('beforematch', event => {
+        const chapter = event.target.closest?.('.chapter');
+        if (chapter) setChapterOpen(chapter, true);
     });
 
     // Deep links: #cap-N opens the chapter, #art-N-M opens it and scrolls to the article.
@@ -1281,7 +1245,7 @@
         const chapter = target?.closest('.chapter');
         if (!chapter) return;
         setChapterOpen(chapter, true);
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        target.scrollIntoView({ block: 'start' });
     }
     window.addEventListener('hashchange', openByHash);
     document.addEventListener('DOMContentLoaded', openByHash);
@@ -1290,6 +1254,13 @@
     const searchInput = document.getElementById('rule-search');
     const emptyMsg = document.getElementById('search-empty');
     const chapterIndex = document.getElementById('chapter-index');
+    const clearButton = document.getElementById('clear-btn');
+
+    function clearSearch() {
+        searchInput.value = '';
+        searchInput.dispatchEvent(new Event('input'));
+        searchInput.focus();
+    }
 
     function normalize(text) {
         return text.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
@@ -1297,6 +1268,7 @@
 
     searchInput.addEventListener('input', () => {
         const query = normalize(searchInput.value.trim());
+        clearButton.classList.toggle('hidden', !query);
         const chapters = document.querySelectorAll('.chapter');
 
         if (!query) {
@@ -1342,7 +1314,6 @@
     // Image modal
     const modal = document.getElementById('image-modal');
     const modalImage = document.getElementById('modal-image');
-    document.getElementById('close-modal').addEventListener('click', () => modal.close());
     modal.addEventListener('close', () => { modalImage.src = ''; });
     document.querySelectorAll('.zoomable-image').forEach(button => {
         button.addEventListener('click', () => {

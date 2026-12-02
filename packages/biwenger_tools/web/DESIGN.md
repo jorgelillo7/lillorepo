@@ -87,8 +87,9 @@ Rules:
   The dark values keep every pair above 4.5:1.
 - **State is never colour alone**: a winner is also bold, a cancelled move is
   struck through and labelled, the current page has a pill or an underline.
-- The `gray-*` utilities still used by the rulebook map to the same
-  green-tinted neutrals (`LIGHT_NEUTRAL` and `darkNeutral` in the config).
+- No template uses a `gray-*` utility any more. The ramp still maps to the
+  same green-tinted neutrals (`LIGHT_NEUTRAL` and `darkNeutral` in the
+  config), so one written by mistake does not look foreign; write a token.
 
 ### Dark mode
 
@@ -148,7 +149,8 @@ beside them), declared in `base.html`:
 - A page starts with `.page-head`: an optional kicker (the season), the
   `<h1 class="page-title">`, and page actions on the right. `base.html` draws
   it from `{% block title %}`; a page overrides `heading` for a different
-  wording or `page_heading` to draw its own (the rulebook).
+  wording (the rulebook's is "Reglamento") or `page_heading` to draw its
+  own. A `.page-lede` paragraph may follow as the first thing in the content.
 - Sections are `.section` with a `.section-head` (title, then controls).
 - Spacing steps: 0.25, 0.5, 0.75, 1, 1.5, 2rem. Sections are 2rem apart, a
   title 0.75rem above its content.
@@ -251,19 +253,41 @@ keyword match on their title (`liga`, `copa`, `h2h`, `mercado`, `draft`, else
 chips so events are scannable at a glance. These colours are **only** used for
 event chips and the category filter pills on this one page.
 
-### Chapter accents (`/reglamento` only)
+### Rulebook (`/reglamento` only)
 
-The rulebook is split into five chapters, each with an accent colour exposed as
-the `--ch` / `--ch-soft` CSS variables on the chapter root. The accent tints the
-roman numeral badge, the article badges and the left border of the chapter
-header — nothing else. Values reuse the calendar colours: I El Draft purple,
-II Lloros League green, III Liga H2H blue, IV Copa Santa Claus amber, V Copa
-Castolo red.
+The rulebook uses the page furniture of every other page (`.page-head`,
+`.page-lede`, `.stats`, the `search` macro, `.card`, `.table`, `.link`) and a
+few components of its own, under "Rulebook" in `tailwind.input.css`:
 
-Body copy inside an article stays in the neutral scale; the accent identifies
-the chapter, it does not highlight content. Red/green callout boxes inside an
-article are reserved for sanctions and prohibitions (`rule-no`) versus
-permissions (`rule-yes`).
+- `.chapter` is a card with an `<h2>` that holds a `.chapter__toggle` button
+  (`aria-expanded`; `.chapter__mark` for the roman numeral, `.chapter__title`,
+  `.chapter__note`, a `.chevron`) and, right after it, the `.chapter__body`.
+  This is Modern Web Guidance's custom accordion, used because each chapter
+  needs its own heading. A closed body is `hidden="until-found"`, so the
+  browser's find-in-page reaches it and opens the chapter; it carries no
+  border or padding of its own. Chapter I is open from the server; with
+  scripts off all five are.
+- `.art` is an article: `.art__head` with the `.art__badge` ("Art. 1.1") and
+  the `.art__title`, then `.rule-text` paragraphs capped at 70 characters.
+- `.tile` is a hairline box for a figure or a short fact (`--center`,
+  `--sunk`, `--step` with a `.step` number, `--key` for the one that matters,
+  `--flush` round a table); `.figure` is its big number. Tiles sit inside a
+  chapter's card as figures do inside `.stats`: they are not cards.
+- `.rule--yes` and `.rule--no` list what is and is not allowed: a check or a
+  cross icon in green or red, with "Sí" or "No" for a screen reader.
+- `.callout` is a note with an edge: `--danger` for sanctions and
+  prohibitions, `--chapter` for a note in the chapter's accent.
+- `.index-tile` is a link of the chapter index; `.code` a literal prefix;
+  `.video` the play façade; `.lightbox` the dialog that enlarges an annex.
+
+**Chapter accents.** A `.chapter--*` class sets `--ch-ink` and `--ch-soft`
+from a token pair, the same pairs as the calendar's categories: I El Draft
+purple (`--purple-*`), II Lloros League green (`--brand-*`), III Liga H2H blue
+(`--blue-*`), IV Copa Santa Claus gold (`--gold-ink`, `--gold-soft`), V Copa
+Castolo red (`--danger-*`). The accent tints the numeral, the article badges,
+the step numbers, a `--chapter` callout, a `--key` tile and the edge of the
+chapter heading. Running text stays in the neutral inks: the accent says
+which chapter this is, it does not highlight content.
 
 ## Motion
 
@@ -335,7 +359,12 @@ const DATA = {{ rows | tojson }};
 
 ### Accordion
 
-Button with `data-target="section-id"` + collapsible div. First item open by default; the rest start with class `hidden`. The chevron uses `classList.toggle('rotate-180', isOpen)`.
+A set of sections that open and close is `<details class="fold">` when a row
+needs no heading of its own (the rounds on Competiciones), and the rulebook's
+`.chapter` when it does: a button with `aria-expanded` inside the heading, the
+content after it with `hidden="until-found"`, and a `beforematch` listener that
+opens what find-in-page reveals. The `.chevron` turns from `[open]` or
+`aria-expanded`, not from a class set in script.
 
 ## Do's and Don'ts
 
