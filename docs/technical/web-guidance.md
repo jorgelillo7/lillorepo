@@ -224,5 +224,6 @@ Open after it:
 - The phone tab bar makes `scripts/web_fit_check.py` report the bottom edge; use
   `scripts/web_shots.py --check` against `scripts/be_water_web_fixture.py` instead.
 - Google's sign-in button is an iframe that keeps its own light look in dark mode.
-- Whether the sun/moon button should move to the profile, as `dark-mode-toggle.md`
-  suggests, is the owner's call.
+- The sun/moon button stays in the bar against `dark-mode-toggle.md`'s
+  advice, by the owner's choice: Biwenger keeps it there too, so both sites
+  work the same way.
