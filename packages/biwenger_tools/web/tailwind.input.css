@@ -78,6 +78,28 @@
   .nav-group { padding: 0.5rem 0.75rem 0.125rem; font-size: 0.8125rem; font-weight: 600; color: var(--ink-3); }
   .nav-group + li + .nav-group { margin-top: 0.25rem; border-top: 1px solid var(--line); padding-top: 0.75rem; }
 
+  /* The two popovers fade and rise on open and fade out on close
+     (animate-element-entry-exit.md). `overlay` keeps them in the top layer
+     while they leave; where `display` cannot transition (Firefox) they close
+     at once, as before. */
+  .nav-more, .season-menu {
+    opacity: 0;
+    translate: 0 0.25rem;
+    transition: opacity 150ms ease-out, translate 150ms ease-out, display 150ms, overlay 150ms;
+    transition-behavior: allow-discrete;
+  }
+  .nav-more:popover-open, .season-menu:popover-open { opacity: 1; translate: 0; }
+  @starting-style {
+    .nav-more:popover-open, .season-menu:popover-open { opacity: 0; translate: 0 0.25rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nav-more, .season-menu { translate: none; transition-duration: 100ms; }
+    .nav-more:popover-open, .season-menu:popover-open { translate: none; }
+    @starting-style {
+      .nav-more:popover-open, .season-menu:popover-open { translate: none; }
+    }
+  }
+
   /* Without the Popover API the list would sit open inside the bar: show
      every link in one scrolling row instead, and drop the button. */
   @supports not selector(:popover-open) {
@@ -85,7 +107,8 @@
     .site-nav__list > li { flex: 1 0 4.75rem; }
     .site-nav__more { display: contents; }
     .site-nav__more > button { display: none; }
-    .nav-more { display: contents; }
+    .nav-more { display: contents; opacity: 1; translate: none; }
+    .season-menu { opacity: 1; translate: none; }
     .nav-more > li { flex: 1 0 4.75rem; }
     .nav-more > .nav-group { display: none; }
     .nav-more .nav-item { flex-direction: column; gap: 0.125rem; padding: 0.375rem 0.125rem;
@@ -207,6 +230,16 @@
   .chip--warn { background: var(--warn-soft); border-color: transparent; color: var(--warn-ink); }
   .chip--danger { background: var(--danger-soft); border-color: transparent; color: var(--danger-ink); }
   a.chip:hover { border-color: var(--line-strong); }
+  /* Calendar categories: a soft fill and its ink from the tokens, so dark mode
+     gets deep tints and light text instead of the saturated swaps of the
+     generic palette. The edge is the ink at low strength. */
+  .cat { border-color: color-mix(in srgb, currentColor 30%, transparent); }
+  .cat--liga { background: var(--brand-soft); color: var(--brand-ink); }
+  .cat--copa { background: var(--gold-soft); color: var(--gold-ink); }
+  .cat--h2h { background: var(--blue-soft); color: var(--blue-ink); }
+  .cat--mercado { background: var(--danger-soft); color: var(--danger-ink); }
+  .cat--draft { background: var(--purple-soft); color: var(--purple-ink); }
+  .cat--otros { background: var(--surface-2); color: var(--ink-2); }
 
   .rank { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem;
     height: 1.75rem; padding-inline: 0.25rem; border-radius: var(--radius-s); background: var(--surface-2);

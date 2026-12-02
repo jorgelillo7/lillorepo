@@ -198,9 +198,14 @@ Open after it:
 - The section buttons of Prensa and Competiciones are toggle buttons, not the
   `tablist` the tabs guide describes: `focusgroup` is not Baseline, and a
   hand-written roving tabindex was left out.
-- The popovers open and close without a transition (`animate-element-entry-exit.md`).
+- The popovers fade and rise on open and fade out on close, with `@starting-style`
+  and `overlay` (`animate-element-entry-exit.md`); where `display` cannot
+  transition (Firefox) they still close at once.
 - The rulebook page keeps its own layout; it only took the new tokens and faces.
-- The calendar's category chips in dark mode are heavier than the rest of the page.
+  Its redesign is a `PENDING.md` line.
+- The calendar's categories read their own soft fill and ink tokens, so dark
+  mode gets deep tints with light text (8:1 or more) instead of the palette's
+  saturated swaps.
 
 ## be_water redesign, 2026-12
 
@@ -223,7 +228,9 @@ Open after it:
 
 - The phone tab bar makes `scripts/web_fit_check.py` report the bottom edge; use
   `scripts/web_shots.py --check` against `scripts/be_water_web_fixture.py` instead.
-- Google's sign-in button is an iframe that keeps its own light look in dark mode.
+- Google's sign-in button takes `filled_black` when the page is dark, pinned or
+  the system's, and `outline` otherwise; the theme is set before Google's script
+  renders it. Switching scheme on the page re-themes it on the next load.
 - The sun/moon button stays in the bar against `dark-mode-toggle.md`'s
   advice, by the owner's choice: Biwenger keeps it there too, so both sites
   work the same way.

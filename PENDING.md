@@ -30,6 +30,7 @@ in `STATUS.md` — neither belongs here.
 | 👤 | Clause raise and lower are not in the SDK: one browser capture with DevTools before a narrow clause defence can be built | You · the request shape, then `packages/biwenger_tools/sdk/biwenger.py` and the API spec |
 | 🔨 | Next hands-off steps: rivals' squads with clause, cost and lock in `league_snapshots` (one read per manager); trend-aware selling and declining refused offers; bid premium from the daily rise; buy on events; break and season-phase dials; squad target 17–18; the monthly review as a job | The stored bid outcomes and league snapshots for the first ones |
 | ⏳ | Should the starts penalty be the draft's default? | Next pre-season, with both fifteens side by side · `--starts-penalty` exists and is off; on the Aspas case it drops him from 1st to 3rd (143 → 75) |
+| 🔨 | Web: the rulebook page (`reglamento.html`, 1,355 lines) still has its own layout; bring it into the redesign's components like the other pages | When you want · [web-guidance](docs/technical/web-guidance.md#biwenger-web-redesign-2026-12) |
 
 ## my_photos
 
