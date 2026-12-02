@@ -15,6 +15,8 @@ const tokens = {
     "--gold": "#f6c033", "--on-gold": "#2b1d00", "--gold-ink": "#7a5200", "--gold-soft": "#fcf1cf",
     "--danger-ink": "#b42318", "--danger-soft": "#fdecea",
     "--warn-ink": "#8a4b00", "--warn-soft": "#fdf0d5",
+    "--blue-ink": "#1e4fa3", "--blue-soft": "#e3ecfb",
+    "--purple-ink": "#6b2a9e", "--purple-soft": "#f1e7fb",
     "--overlay-shadow": "0 12px 32px rgb(21 28 24 / 0.18)",
     // Names the rulebook page's own styles read.
     "--page-bg": "var(--bg)", "--page-text": "var(--ink)", "--card-bg": "var(--surface)",
@@ -33,6 +35,8 @@ const tokens = {
     "--gold": "#f6c033", "--on-gold": "#2b1d00", "--gold-ink": "#f8d067", "--gold-soft": "#3a2e0b",
     "--danger-ink": "#ff9d92", "--danger-soft": "#3a1613",
     "--warn-ink": "#f5c069", "--warn-soft": "#3a2a0a",
+    "--blue-ink": "#a3c4ff", "--blue-soft": "#16253f",
+    "--purple-ink": "#d7b6ff", "--purple-soft": "#2a1b3b",
     "--overlay-shadow": "0 12px 32px rgb(0 0 0 / 0.55)",
     "--accent": "#1f7a4a", "--accent-bright": "#4fcb86", "--focus": "#6fdc9c",
     "--yes": "#4fcb86", "--no": "#ff8073", "--lift": "35%", "--sink": "100%",

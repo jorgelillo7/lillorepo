@@ -81,15 +81,12 @@ _CATEGORY_KEYWORDS = [
     ("draft", "draft"),
 ]
 _CATEGORY_STYLES = {
-    "liga": {"label": "Liga", "chip": "bg-green-100 text-green-800 border-green-200"},
-    "copa": {"label": "Copa", "chip": "bg-amber-100 text-amber-800 border-amber-200"},
-    "h2h": {"label": "H2H", "chip": "bg-blue-100 text-blue-800 border-blue-200"},
-    "mercado": {"label": "Mercado", "chip": "bg-red-100 text-red-800 border-red-200"},
-    "draft": {
-        "label": "Draft",
-        "chip": "bg-purple-100 text-purple-800 border-purple-200",
-    },
-    "otros": {"label": "Otros", "chip": "bg-gray-100 text-gray-700 border-gray-200"},
+    "liga": {"label": "Liga", "chip": "cat cat--liga"},
+    "copa": {"label": "Copa", "chip": "cat cat--copa"},
+    "h2h": {"label": "H2H", "chip": "cat cat--h2h"},
+    "mercado": {"label": "Mercado", "chip": "cat cat--mercado"},
+    "draft": {"label": "Draft", "chip": "cat cat--draft"},
+    "otros": {"label": "Otros", "chip": "cat cat--otros"},
 }
 _CATEGORY_ORDER = ["liga", "copa", "h2h", "mercado", "draft", "otros"]
 
