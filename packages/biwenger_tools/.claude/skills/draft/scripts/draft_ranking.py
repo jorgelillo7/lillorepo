@@ -7,7 +7,7 @@ availability, JP's projected-eleven flag, the next three fixtures and a
 value-per-million column, and flagging players with no JP data.
 
 Prices are frozen (the CSV); JP scores are fetched live via
-`core.sdk.jp.fetch_all_players` — which self-invalidates on JP's own
+`packages.biwenger_tools.sdk.jp.fetch_all_players` — which self-invalidates on JP's own
 `updated_at`, so re-running days later picks up fresh scores with the same
 prices, no flags needed.
 
@@ -30,8 +30,6 @@ from collections import Counter
 
 import requests
 
-from core.sdk.biwenger import ROUND_URL
-from core.sdk.jp import fetch_all_players, get_predict_rate
 from packages.biwenger_tools.api.logic import fixture_run, orchestration
 from packages.biwenger_tools.api.logic import rows as rows_mod
 from packages.biwenger_tools.api.logic.player_matching import (
@@ -43,6 +41,8 @@ from packages.biwenger_tools.api.player_formatting import (
     availability,
     shown_score,
 )
+from packages.biwenger_tools.sdk.biwenger import ROUND_URL
+from packages.biwenger_tools.sdk.jp import fetch_all_players, get_predict_rate
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 

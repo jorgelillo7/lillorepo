@@ -13,7 +13,6 @@ from datetime import datetime
 import requests
 
 from core.constants import MADRID_TZ
-from core.sdk.biwenger import BiwengerClient, fetch_round
 from core.sdk.telegram import (
     send_telegram_message,
     send_telegram_message_or_raise,
@@ -59,6 +58,7 @@ from packages.biwenger_tools.api.logic.orchestration import (
     send_image_or_text_fallback,
 )
 from packages.biwenger_tools.api.logic.rows import build_market_rows, build_squad_rows
+from packages.biwenger_tools.sdk.biwenger import BiwengerClient, fetch_round
 
 logger = get_logger(__name__)
 

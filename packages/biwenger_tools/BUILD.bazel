@@ -12,13 +12,66 @@ py_library(
     visibility = ["//packages/biwenger_tools:__subpackages__"],
 )
 
+# The league's own clients and models. They left `core` because only this
+# package reads them; `core` keeps what two or more packages import. Wired
+# like `constants`: these libraries for the build graph, and the files in
+# `package_srcs` of every service that links them, for the image.
+py_library(
+    name = "domain",
+    srcs = [
+        "domain/__init__.py",
+        "domain/models.py",
+    ],
+    visibility = ["//packages/biwenger_tools:__subpackages__"],
+    deps = ["//core:base"],
+)
+
+py_library(
+    name = "biwenger_sdk",
+    srcs = [
+        "sdk/__init__.py",
+        "sdk/biwenger.py",
+    ],
+    visibility = ["//packages/biwenger_tools:__subpackages__"],
+    deps = [
+        "//core:http",
+        "@pypi//requests",
+    ],
+)
+
+py_library(
+    name = "jp_sdk",
+    srcs = [
+        "sdk/__init__.py",
+        "sdk/jp.py",
+    ],
+    visibility = ["//packages/biwenger_tools:__subpackages__"],
+    deps = [
+        "//core:base",
+        "@pypi//requests",
+    ],
+)
+
+py_library(
+    name = "oraculo_sdk",
+    srcs = [
+        "sdk/__init__.py",
+        "sdk/oraculo.py",
+    ],
+    visibility = ["//packages/biwenger_tools:__subpackages__"],
+    deps = [
+        "//core:base",
+        "@pypi//requests",
+    ],
+)
+
 # Which days were clausulazo cascades: the web lists them, the scraper's
 # summary names the week's. Wired like `constants`.
 py_library(
     name = "cascades",
     srcs = ["cascades.py"],
     visibility = ["//packages/biwenger_tools:__subpackages__"],
-    deps = ["//core:domain"],
+    deps = [":domain"],
 )
 
 # Which board entries the archive keeps: the scraper archives the season, the
@@ -27,13 +80,19 @@ py_library(
     name = "board_archive",
     srcs = ["board_archive.py"],
     visibility = ["//packages/biwenger_tools:__subpackages__"],
-    deps = ["//core:biwenger"],
+    deps = [":biwenger_sdk"],
 )
 
 exports_files([
     "board_archive.py",
     "cascades.py",
     "constants.py",
+    "domain/__init__.py",
+    "domain/models.py",
+    "sdk/__init__.py",
+    "sdk/biwenger.py",
+    "sdk/jp.py",
+    "sdk/oraculo.py",
 ])
 
 # Cross-module tests. Everything else in this repo is tested inside its own
@@ -48,5 +107,21 @@ py_test(
         "//packages/biwenger_tools/api:api_lib",
         "//packages/biwenger_tools/bot:bot_lib",
         requirement("pytest"),
+    ],
+)
+
+py_test(
+    name = "sdk_tests",
+    timeout = "short",
+    srcs = glob(["sdk/tests/**/*.py"]),
+    data = glob(["sdk/tests/data/*"]),
+    main = "sdk/tests/main.py",
+    deps = [
+        ":biwenger_sdk",
+        ":domain",
+        ":jp_sdk",
+        ":oraculo_sdk",
+        requirement("pytest"),
+        requirement("requests_mock"),
     ],
 )

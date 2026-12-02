@@ -4,7 +4,7 @@ import pytest
 import requests
 import requests_mock
 
-from core.sdk.biwenger import (
+from packages.biwenger_tools.sdk.biwenger import (
     ALL_PLAYERS_DATA_URL,
     SOFASCORE_SCORE_ID,
     BiwengerClient,
@@ -1215,7 +1215,7 @@ def test_fetch_round_needs_no_login():
     """A tick that only asks when the next match starts must not log in to
     Biwenger every quarter of an hour: the round read is unauthenticated, so
     it is callable without a client."""
-    from core.sdk.biwenger import fetch_round
+    from packages.biwenger_tools.sdk.biwenger import fetch_round
 
     url = "https://cf.biwenger.com/api/v2/rounds/la-liga"
     with requests_mock.Mocker() as m:
@@ -1377,7 +1377,7 @@ def _round_entry(score_id=11, date=1790003365, comments=3):
 def test_board_entry_key_ignores_names_icons_and_comment_counts():
     """Teams rename themselves, icons carry cache busters and a round's article
     counts comments; none of it is the movement, so none of it may change the key."""
-    from core.sdk.biwenger import board_entry_key
+    from packages.biwenger_tools.sdk.biwenger import board_entry_key
 
     assert board_entry_key(_transfer_entry()) == board_entry_key(
         _transfer_entry(team="Cebollitas Renamed", icon="i/u/1.png?v=82")
@@ -1388,7 +1388,7 @@ def test_board_entry_key_ignores_names_icons_and_comment_counts():
 
 
 def test_board_entry_key_separates_entries_in_the_same_second():
-    from core.sdk.biwenger import board_entry_key
+    from packages.biwenger_tools.sdk.biwenger import board_entry_key
 
     other = _transfer_entry()
     other["content"][0]["player"] = 99999
@@ -1401,7 +1401,7 @@ def test_board_entry_key_separates_entries_in_the_same_second():
 def test_a_republished_round_keeps_its_own_key():
     """A score correction republishes the whole round under a new scoreID; the
     archive keeps both, and the rebuild decides to count the round once."""
-    from core.sdk.biwenger import board_entry_key
+    from packages.biwenger_tools.sdk.biwenger import board_entry_key
 
     assert board_entry_key(_round_entry(score_id=11)) != board_entry_key(
         _round_entry(score_id=12, date=1790090000)
@@ -1526,7 +1526,7 @@ def test_raise_market_bid_puts_the_new_amount_on_the_same_offer(
 def test_an_entry_biwenger_folded_later_moves_into_is_superseded():
     """Moves made moments apart share one board entry whose date moves to the
     latest: the entry read mid-burst is the later one, not a lost movement."""
-    from core.sdk.biwenger import superseded_by
+    from packages.biwenger_tools.sdk.biwenger import superseded_by
 
     first = _transfer_entry()
     folded = _transfer_entry(date=first["date"] + 97, team="Cebollitas Renamed")
@@ -1537,7 +1537,7 @@ def test_an_entry_biwenger_folded_later_moves_into_is_superseded():
 
 
 def test_an_entry_is_not_superseded_by_a_different_or_distant_one():
-    from core.sdk.biwenger import superseded_by
+    from packages.biwenger_tools.sdk.biwenger import superseded_by
 
     entry = _transfer_entry()
     other_move = _transfer_entry(date=entry["date"] + 60)

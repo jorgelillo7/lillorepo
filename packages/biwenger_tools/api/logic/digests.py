@@ -24,7 +24,6 @@ from datetime import date, datetime
 from typing import cast
 
 from core.constants import MADRID_TZ
-from core.sdk.biwenger import BiwengerClient
 from core.sdk.telegram import send_telegram_message
 from core.utils import get_logger
 from packages.biwenger_tools.api import config
@@ -47,6 +46,7 @@ from packages.biwenger_tools.api.logic.orchestration import (
 )
 from packages.biwenger_tools.api.logic.read_once import ReadOnce
 from packages.biwenger_tools.api.logic.rows import build_market_rows, build_squad_rows
+from packages.biwenger_tools.sdk.biwenger import BiwengerClient
 
 logger = get_logger(__name__)
 

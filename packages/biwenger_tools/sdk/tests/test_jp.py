@@ -2,8 +2,8 @@ import pytest
 import requests
 import requests_mock
 
-from core.sdk import jp
-from core.sdk.jp import (
+from packages.biwenger_tools.sdk import jp
+from packages.biwenger_tools.sdk.jp import (
     JP_URL,
     check_api_health,
     fetch_all_players,

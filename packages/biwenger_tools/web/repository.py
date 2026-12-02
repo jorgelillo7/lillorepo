@@ -17,7 +17,8 @@ from typing import Optional
 
 from google.cloud import firestore as gfs
 
-from core.domain.models import (
+from core.sdk.firestore import get_client
+from packages.biwenger_tools.domain.models import (
     Anulacion,
     Clausulazo,
     JusticeEntry,
@@ -26,7 +27,6 @@ from core.domain.models import (
     Participation,
     mark_cancelled,
 )
-from core.sdk.firestore import get_client
 
 # --- comunicados (messages) ----------------------------------------------
 # Subcollection: comunicados/{season}/messages

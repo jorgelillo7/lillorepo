@@ -15,8 +15,8 @@ from html import escape
 from typing import Any
 
 from core.constants import MADRID_TZ
-from core.sdk.biwenger import board_entry_key, superseded_by
 from packages.biwenger_tools.api.player_formatting import shown_score
+from packages.biwenger_tools.sdk.biwenger import board_entry_key, superseded_by
 
 SEASON_START_TYPE = "seasonStarted"
 

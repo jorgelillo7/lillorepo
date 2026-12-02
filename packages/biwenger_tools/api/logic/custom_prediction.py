@@ -9,10 +9,10 @@ from bisect import bisect_left, bisect_right
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from core.sdk.jp import get_predict_rate
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic.rows import oraculo_coverage
 from packages.biwenger_tools.api.player_formatting import SCORE_SF
+from packages.biwenger_tools.sdk.jp import get_predict_rate
 
 # The eight Oráculo shortlists split in two: these six carry a real
 # quality signal and feed the projection. `chollos` ranks value rather than

@@ -22,8 +22,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from core.domain.models import Clausulazo  # noqa: E402
 from core.sdk.firestore import get_client  # noqa: E402
+from packages.biwenger_tools.domain.models import Clausulazo  # noqa: E402
 from packages.biwenger_tools.scraper_job.logic.processing import (  # noqa: E402
     build_tabla_justicia,
 )

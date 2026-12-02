@@ -56,7 +56,7 @@ There is an intermediate "season" document (`comunicados/{season}`,
 container for the subcollection. Firestore creates it implicitly.
 
 The Python models that serialize/deserialize these documents live in
-`core/domain/models.py` with `to_firestore()` / `from_firestore()` methods.
+`packages/biwenger_tools/domain/models.py` with `to_firestore()` / `from_firestore()` methods.
 
 ---
 
@@ -105,7 +105,7 @@ clause's buyer back to its seller, after it (e.g. a clause on a manager's only
 keeper, which the league does not allow). Fields `fecha`, `jugador`, `de`, `a`,
 `precio`, `motivo` (the admin's `reason`). Append-only like the clausulazos,
 and stored only when it matches one. The clausulazo itself is never touched:
-`core.domain.models.mark_cancelled` joins the two at read time, the justice
+`packages.biwenger_tools.domain.models.mark_cancelled` joins the two at read time, the justice
 table leaves cancelled ones out, and the web shows them struck through.
 
 ### `clausulazos/{season}/transfers/{content_hash}` — `Clausulazo`
@@ -163,7 +163,7 @@ back on. A few hundred docs per season, ~3 KB at most.
 | `date`  | int    | Unix seconds, as on the board |
 | `entry` | string | The whole entry, JSON — parse it, do not query into it |
 
-**Doc id:** `core/sdk/biwenger.py::board_entry_key` — sha1 of type, date and
+**Doc id:** `packages/biwenger_tools/sdk/biwenger.py::board_entry_key` — sha1 of type, date and
 the ids and amounts in `content`, never names or icons, so a team renaming
 itself does not re-key an entry.
 

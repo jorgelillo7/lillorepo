@@ -8,11 +8,11 @@ This is the money path. Nothing here is undone by a second attempt, and most of
 it is undocumented — the payload shapes were reverse-engineered from live
 traffic and confirmed against real transactions.
 
-- **Source:** `core/sdk/biwenger.py` (`place_market_bid`, `raise_market_bid`, `place_clausulazo`,
+- **Source:** `packages/biwenger_tools/sdk/biwenger.py` (`place_market_bid`, `raise_market_bid`, `place_clausulazo`,
   `decide_offer`, `set_lineup`, `list_squad_for_sale`, `withdraw_all_sales`,
   `_post_admin_operation`, `transfer_player`, `release_player`,
   `revert_transfer`, `apply_bonus`)
-- **Verified by:** `core/tests/test_biwenger_client.py`
+- **Verified by:** `packages/biwenger_tools/sdk/tests/test_biwenger_client.py`
 
 ---
 

@@ -1,7 +1,7 @@
 """Player formatting helpers (status, position, play status) shared across renderers."""
 
-from core.sdk.jp import get_predict_rate
 from packages.biwenger_tools.api import config
+from packages.biwenger_tools.sdk.jp import get_predict_rate
 
 POSITION_SHORT = {1: "POR", 2: "DEF", 3: "MED", 4: "DEL"}
 

@@ -131,7 +131,7 @@ without an archive, and it does not pretend to be protected.
 - *Verifies:* `test_entries_before_the_season_start_are_ignored`,
   `test_a_read_that_never_reaches_the_season_start_raises`,
   `test_get_all_board_messages_stops_at_the_page_holding_until_type`
-  (`core/tests/test_biwenger_client.py`),
+  (`packages/biwenger_tools/sdk/tests/test_biwenger_client.py`),
   `test_the_archive_fills_what_the_live_board_lost`,
   `test_archived_entries_the_board_lost_are_reported`,
   `test_the_union_still_needs_a_season_start`,
@@ -142,7 +142,7 @@ without an archive, and it does not pretend to be protected.
   `test_an_archived_entry_biwenger_later_folded_is_not_counted_twice`,
   `test_an_entry_biwenger_folded_later_moves_into_is_superseded`,
   `test_an_entry_is_not_superseded_by_a_different_or_distant_one`
-  (`core/tests/test_biwenger_client.py`),
+  (`packages/biwenger_tools/sdk/tests/test_biwenger_client.py`),
   `test_league_money_adds_what_only_the_archive_holds`,
   `test_an_unreadable_archive_leaves_the_live_board_and_says_so`
   (`api/tests/test_actions.py`)

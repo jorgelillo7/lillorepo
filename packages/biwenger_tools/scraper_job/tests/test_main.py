@@ -16,14 +16,14 @@ import pytest
 from freezegun import freeze_time
 
 from core.constants import MADRID_TZ
-from core.domain.models import Clausulazo
-from core.sdk.biwenger import board_entry_key
+from packages.biwenger_tools.domain.models import Clausulazo
 from packages.biwenger_tools.scraper_job.main import (
     _clausulazo_doc_id,
     _summary,
     _Tally,
     main,
 )
+from packages.biwenger_tools.sdk.biwenger import board_entry_key
 
 
 @pytest.fixture(autouse=True)

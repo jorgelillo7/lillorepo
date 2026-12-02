@@ -30,7 +30,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 import requests  # noqa: E402
 from dotenv import load_dotenv  # noqa: E402
 
-from core.sdk.biwenger import BIWENGER_CF_BASE, BiwengerClient  # noqa: E402
 from packages.biwenger_tools.api import config  # noqa: E402
 from packages.biwenger_tools.api.logic import auction_calibration as ac  # noqa: E402
 from packages.biwenger_tools.api.logic import auto_bid  # noqa: E402
@@ -39,6 +38,10 @@ from packages.biwenger_tools.api.logic.league_cash import (  # noqa: E402
 )
 from packages.biwenger_tools.api.logic.orchestration import (  # noqa: E402
     build_biwenger_session,
+)
+from packages.biwenger_tools.sdk.biwenger import (  # noqa: E402
+    BIWENGER_CF_BASE,
+    BiwengerClient,
 )
 
 PRICES_URL = BIWENGER_CF_BASE + "/players/la-liga/{slug}"

@@ -3,9 +3,9 @@
 Log in to Biwenger's private API and pin the session to one league, so every
 later call is made as a known user inside a known league.
 
-- **Source:** `core/sdk/biwenger.py` (`BiwengerClient.__init__`,
+- **Source:** `packages/biwenger_tools/sdk/biwenger.py` (`BiwengerClient.__init__`,
   `_authenticate`)
-- **Verified by:** `core/tests/test_biwenger_client.py`
+- **Verified by:** `packages/biwenger_tools/sdk/tests/test_biwenger_client.py`
 
 ---
 

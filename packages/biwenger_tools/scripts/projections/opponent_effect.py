@@ -39,10 +39,14 @@ from pathlib import Path
 
 import requests
 
-from core.sdk.biwenger import ALL_PLAYERS_DATA_URL, BIWENGER_CF_BASE, BiwengerClient
 from packages.biwenger_tools.api.logic import opponent_effect as oe
 from packages.biwenger_tools.api.logic import projection_ledger_store
 from packages.biwenger_tools.api.logic.lineup import DEF, FWD, GK, MID
+from packages.biwenger_tools.sdk.biwenger import (
+    ALL_PLAYERS_DATA_URL,
+    BIWENGER_CF_BASE,
+    BiwengerClient,
+)
 
 ROUND_URL = BIWENGER_CF_BASE + "/rounds/la-liga"
 HEADERS = {"User-Agent": "Mozilla/5.0"}

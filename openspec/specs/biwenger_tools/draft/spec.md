@@ -9,7 +9,7 @@ transfer in Biwenger.
   `api/logic/draft_service/` (persistence + orchestration, split by concern:
   `store` · `managers` · `state` · `market` · `picks`),
   `api/app.py` (`/draft/*`), `packages/biwenger_tools/bot/app.py` (group routing),
-  `core/sdk/biwenger.py` (admin operations)
+  `packages/biwenger_tools/sdk/biwenger.py` (admin operations)
 - **Verified by:** `api/tests/test_draft.py`, `api/tests/test_draft_service.py`,
   `bot/tests/test_bot.py`
 

@@ -244,7 +244,7 @@ en la carpeta de la skill del workspace (o en `DRAFT_OUT_ROOT`).
 ## Phase A — the merge (deterministic)
 
 Run the script from the repo root (it self-loads the api `.env` for the JP
-token and reuses `core.sdk.jp.fetch_all_players` + the production
+token and reuses `packages.biwenger_tools.sdk.jp.fetch_all_players` + the production
 `player_matching`):
 
 ```bash

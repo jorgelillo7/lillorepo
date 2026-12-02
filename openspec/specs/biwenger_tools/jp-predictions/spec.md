@@ -4,8 +4,8 @@ Reads the full LaLiga player list with next-matchday projections from Jornada
 Perfecta's private mobile API. It is the only source a decision reads for
 availability and projected points.
 
-- **Source:** `core/sdk/jp.py`
-- **Verified by:** `core/tests/test_jp.py`
+- **Source:** `packages/biwenger_tools/sdk/jp.py`
+- **Verified by:** `packages/biwenger_tools/sdk/tests/test_jp.py`
 
 ---
 

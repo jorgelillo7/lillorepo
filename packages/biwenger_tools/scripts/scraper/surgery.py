@@ -45,8 +45,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from core.domain.models import Participation, name_to_doc_id  # noqa: E402
 from core.sdk.firestore import get_client  # noqa: E402
+from packages.biwenger_tools.domain.models import (  # noqa: E402
+    Participation,
+    name_to_doc_id,
+)
 
 _CATEGORY_BUCKET = {
     "comunicado": "comunicados",

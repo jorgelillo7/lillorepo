@@ -26,7 +26,6 @@ from datetime import datetime
 from types import SimpleNamespace
 
 from core.constants import MADRID_TZ
-from core.sdk.biwenger import BiwengerClient
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import (
     projection_ledger,
@@ -34,6 +33,7 @@ from packages.biwenger_tools.api.logic import (
     projection_ledger_store,
 )
 from packages.biwenger_tools.api.logic.orchestration import build_biwenger_session
+from packages.biwenger_tools.sdk.biwenger import BiwengerClient
 
 
 def main() -> int:

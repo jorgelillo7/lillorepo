@@ -18,8 +18,8 @@ py_library(
 _RUN_DEPS = [
     ":draft_skill_lib",
     "//core:firestore",
-    "//core:jp",
-    "//core:oraculo",
+    "//packages/biwenger_tools:jp_sdk",
+    "//packages/biwenger_tools:oraculo_sdk",
     "//packages/biwenger_tools/api:api_lib",
     "@pypi//python_dotenv",
     "@pypi//requests",
@@ -52,7 +52,7 @@ py_test(
     deps = [
         ":draft_skill_lib",
         "//core:firestore",
-        "//core:jp",
+        "//packages/biwenger_tools:jp_sdk",
         # The composition rule lives in the api's pure engine. The skill
         # imports it rather than restating it: two copies of "what is a legal
         # squad" is exactly how the docs came to describe a rule the code

@@ -16,12 +16,7 @@ from typing import NamedTuple
 from bs4 import BeautifulSoup
 
 from core.constants import MADRID_TZ
-from core.domain.models import Anulacion, Clausulazo, LeagueMessage, mark_cancelled
 from core.sdk import firestore
-from core.sdk.biwenger import (
-    BOARD_FOLD_WINDOW_SECONDS,
-    BiwengerClient,
-)
 from core.sdk.telegram import send_telegram_message
 from core.utils import get_logger
 from packages.biwenger_tools.board_archive import (
@@ -31,6 +26,12 @@ from packages.biwenger_tools.board_archive import (
     season_floor,
 )
 from packages.biwenger_tools.cascades import Cascade, find_cascades
+from packages.biwenger_tools.domain.models import (
+    Anulacion,
+    Clausulazo,
+    LeagueMessage,
+    mark_cancelled,
+)
 from packages.biwenger_tools.scraper_job import config
 from packages.biwenger_tools.scraper_job.logic.processing import (
     build_tabla_justicia,
@@ -39,6 +40,10 @@ from packages.biwenger_tools.scraper_job.logic.processing import (
     parse_clausulazos,
     process_participation,
     sort_messages,
+)
+from packages.biwenger_tools.sdk.biwenger import (
+    BOARD_FOLD_WINDOW_SECONDS,
+    BiwengerClient,
 )
 
 logger = get_logger(__name__)

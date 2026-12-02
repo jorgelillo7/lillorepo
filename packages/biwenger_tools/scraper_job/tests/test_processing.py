@@ -1,4 +1,4 @@
-from core.domain.models import Clausulazo, LeagueMessage
+from packages.biwenger_tools.domain.models import Clausulazo, LeagueMessage
 from packages.biwenger_tools.scraper_job.logic.processing import (
     build_tabla_justicia,
     categorize_title,
