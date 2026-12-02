@@ -161,10 +161,9 @@ document.querySelectorAll('[data-left]').forEach(function (el) { el.style.insetI
 <p id="nav-status" class="sr-only" role="status"></p>
 <script nonce="{{ csp_nonce() }}">
 // A tab that takes a while to answer (a cold start, a Sheets read) shows a
-// spinner in place of its icon. It is added at the tap and faded in by CSS
-// after 150 ms, so a quick page never flashes it: the leaving page runs no
-// timers once the navigation starts. Cleared when the page comes back from
-// the back/forward cache.
+// spinner in place of its icon, from the tap: the page being left runs no
+// timers or delayed animations once its navigation starts. Cleared when the
+// page comes back from the back/forward cache.
 (function () {
     var status = document.getElementById('nav-status');
     document.addEventListener('click', function (ev) {

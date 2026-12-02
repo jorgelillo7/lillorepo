@@ -244,12 +244,12 @@ error.
 
 A tab of the navigation whose page takes a while to answer (a cold start of
 the service, a Sheets read) swaps its icon for an indeterminate ring the moment
-it is tapped, faded in after 150 ms so a quick page never flashes it. The ring
+it is tapped. The ring
 is a native `<progress>` with no value (Modern Web Guidance, `spinner`): a
 conic trail in `--brand-ink` on `--line`, slower and without the dash under
 reduced motion, drawn in system colours under forced colours. A hidden status
 line says "Cargando <tab>…" for screen readers. Returning through the
-back/forward cache clears it. No timer runs on the page being left: the
-reveal is CSS.
+back/forward cache clears it. It shows at once, with no delay: the page being
+left runs no timers or delayed animations once its navigation starts.
 On the wide bar, where tabs have no icon, a smaller ring in the bar's text
 colours sits before the label.
