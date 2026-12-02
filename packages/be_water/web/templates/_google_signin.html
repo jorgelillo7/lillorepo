@@ -1,6 +1,5 @@
 {# Google Identity Services: the script, its config and one button.
    `gsi_type` picks the button: "icon" in the nav, "standard" elsewhere. #}
-<script nonce="{{ csp_nonce() }}" src="https://accounts.google.com/gsi/client" async></script>
 <div id="g_id_onload"
      data-client_id="{{ google_client_id }}"
      data-login_uri="{{ url_for('google_login', _external=True) }}"
@@ -12,3 +11,16 @@
 <div class="g_id_signin" data-type="standard" data-shape="pill" data-size="large"
      data-text="continue_with" data-locale="es"></div>
 {% endif %}
+{# The button takes its theme when Google's script renders it, so the theme is
+   set first, from the scheme the page shows: pinned by the theme button, or
+   the system's. The script loads after this, so it cannot render before. #}
+<script nonce="{{ csp_nonce() }}">
+(function () {
+    var meta = document.querySelector('meta[name="color-scheme"]').content;
+    var dark = meta === 'dark' || (meta !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.querySelectorAll('.g_id_signin').forEach(function (b) {
+        b.dataset.theme = dark ? 'filled_black' : 'outline';
+    });
+})();
+</script>
+<script nonce="{{ csp_nonce() }}" src="https://accounts.google.com/gsi/client" async></script>
