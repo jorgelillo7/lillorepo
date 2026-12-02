@@ -7,6 +7,9 @@ reasoning behind a parked line lives, so the index stays readable and the
 reasoning stays recoverable. A parked item waits for a **trigger**, not for
 boredom — each section below names its own.
 
+A section leaves this file when its item ships or is decided: the PR that
+closed it is the record.
+
 ---
 
 ## Reusable deploy workflow
@@ -58,66 +61,11 @@ Artifact Registry towards the 0.5 GB account-wide free tier (0.242 GB today).
 package whose dependencies outgrow the shared base enough to matter.
 
 Related: every package now passes `core_deps` and links only the slices of
-`//core` it uses, which scopes the build graph (see "The shape of `core`"). It
-still cannot shrink an **image**: `Dockerfile.base` installs every dependency,
+`//core` it uses, which scopes the build graph, and what only Biwenger reads
+has left `core` for `packages/biwenger_tools/`. It still cannot shrink an
+**image**: `Dockerfile.base` installs every dependency,
 all six images share one base, and `core_srcs.tar` ships all of `core/`
 regardless. The size win needs both this item and per-service bases.
-
-## The shape of `core` — done
-
-`core` holds what two or more packages import. The Biwenger, Jornada Perfecta
-and Oráculo clients, the domain models and their tests moved to
-`packages/biwenger_tools/` (`sdk/`, `domain/`, `sdk/tests/`); the README's
-Core Library section lists what stayed and who uses it.
-
-Two things a future session should know:
-
-- **`http` and `gemini` stay on purpose.** Each has one consumer today
-  (biwenger_tools, be_water). They are generic clients the next package is
-  likely to need, and Gemini already serves lillo-android-apps through that
-  repo's own script. Move one out only if it grows knowledge of its consumer.
-- **The test-scope gain came first, from slicing.** Before every package
-  passed `core_deps`, a one-line edit to the Biwenger client ran 10 of the 13
-  suites; slicing took it to 5. The move adds the image side: a module that
-  left `core/` ships only in the images that list it in `package_srcs`, and
-  a missing entry passes every test and dies at import. Check an assembled
-  image tree, not only the suites.
-
-## Lloros Awards → Competiciones
-
-**Decided and shipped.** The league kept Sheets, chose option (a), and the key
-`78fe38d4…` on `biwenger-tools-sa` was re-enabled on 2026-08-27. Both pages had
-rendered empty for a season because that key was disabled — almost certainly
-during the Drive cleanup — so every read threw
-`google.auth.exceptions.RefreshError: invalid_grant` before touching a sheet.
-
-The page went further than the fix. It is now **Competiciones**, and the
-spreadsheet decides what it holds: configuration keeps one entry per season
-listing workbook ids, and each tab classifies itself (`Jornada | Partido` is
-the Liga H2H fixture block, `Nombre de la liga` in A1 is a table). Adding or
-retiring a competition is adding or deleting a tab. The old shape — one sheet
-id per competition per season, each needing a code edit, a GitHub secret and a
-deploy — is what left the pages dark for a year.
-
-**Option (b), a Sheets-only service account, was declined.** The web keeps
-authenticating with `biwenger-tools-sa`. The reasoning is in `STATUS.md` under
-"Accepted gaps": it would buy a narrower blast radius on a single-operator
-private league, and cost a new key, a Secret Manager version the billing
-account does not have spare (it sits at exactly 6 of 6 free), and a second
-credential to remember at every rollover.
-
-The workbooks are **Restricted**, shared with the Sheets service account and
-nobody else with a link. They were briefly link-public while the ids were being
-read during design; that was undone on 2026-08-28 and the reads were verified
-against the closed sheets, so option (c') — dropping the credential and reading
-a published CSV — is no longer available and would mean making league data
-public again to get it back.
-
-Option (c), moving the awards into Firestore, is now the *wrong* trade: the
-league edits these tables weekly in a spreadsheet and wants to keep doing so.
-What (c) was really solving — configuration that needs a deploy — is better
-solved by moving the workbook ids into Firestore and editing them from
-`/admin`, which leaves the data where its editors are.
 
 ## interactive_fiction — a 3D draft of chapter 1
 
@@ -211,27 +159,10 @@ Four outside projects were read against this package:
 [`jbujalance/biwenger-transfers`](https://github.com/jbujalance/biwenger-transfers),
 [`pablominue/pybiwenger`](https://github.com/pablominue/pybiwenger) and
 [alexmolas' fantasy knapsack](https://www.alexmolas.com/2024/07/15/fantasy-knapsack.html).
-Four ideas survived, each checked against the live API. Three shipped —
-`/saldos` and its clause warnings, and the fixture calendar — and the price
-trend was dropped.
-
-### Rival cash — shipped as `/saldos`
-
-Rebuilt from the league board and validated to the euro on two managers. The
-formula, the evidence and what is still unobserved (loans, exchanges, a score
-correction that changes a payout) now live in the
-[`league-cash` spec](../../openspec/specs/biwenger_tools/league-cash/spec.md).
-The same board read would serve the overbid item in `PENDING.md`, since
-`market` entries carry the losing bids too (`marketShowBids`, capped at
-`transfersShowBidders = 3`).
-
-### Defensive clause alert — shipped
-
-A standing "who is at risk" list would name all fourteen players every morning
-(three rivals could pay any of them from cash). What shipped instead: a digest
-summary of the starters who can be claused soon, with advice for the three
-best only, and the top three by projection in
-`/saldos` — see the [`league-cash` spec](../../openspec/specs/biwenger_tools/league-cash/spec.md).
+Four ideas survived, each checked against the live API. Three shipped
+(`/saldos` with its clause warnings, see the
+[`league-cash` spec](../../openspec/specs/biwenger_tools/league-cash/spec.md),
+and the fixture calendar); what is still open about the calendar is below.
 
 ### Fixture difficulty over the coming rounds
 
@@ -267,24 +198,6 @@ near-tie break in `/recomendar`. Auto-bid still does not read it.
 - **Price trend** (`fields=*,prices`, a daily history the cf host serves
   publicly): dropped by the owner. `/ofertas` already weighs the offer against
   today's value and what was paid, and a few days' drift adds little to that.
-
-## Secrets consolidation — done
-
-Shipped on the owner's call. The billing account went from **6/6** free
-Secret Manager versions to **3/6**: `biwenger-secrets`, `chucknorris-secrets`,
-`be-water-secrets` — one per package, named after it. The web reads Google
-Sheets as its Cloud Run identity, so the `biwenger-tools-sa` key and its
-secret are gone. How it works: [`docs/gcp.md`](../gcp.md); the accepted cost
-(public services can read credentials they do not use): `STATUS.md`.
-
-Two things the move taught, both in `docs/operations.md`:
-
-- `gcloud run … --update-secrets` never removes a mount, and `--remove-secrets`
-  leaves the secret's volume behind: both had to go explicitly, on the web and
-  on the scraper job (which still mounted the key it never read), before the
-  secret could be deleted.
-- A value piped through a filtered shell was truncated on the way into its new
-  secret (121 of 148 bytes), and the bot it fed was down for eight minutes.
 
 ## interactive_fiction — review 2026-11
 
