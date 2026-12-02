@@ -116,13 +116,15 @@ uses it (`PENDING.md`).
 - **WHEN** Oráculo's page carries a player **THEN** `league_oraculo` holds his
   points, chance and fixture day; a player it does not carry is absent
 - **WHEN** a round is captured again **THEN** `oraculo_reads` gains a line and
-  `first_read` stays the earliest capture
+  `first_read` stays the earliest capture, also when this capture's Oráculo
+  read failed
 - *Verifies:* `test_the_snapshot_carries_every_squads_projected_eleven`,
   `test_the_snapshot_carries_oraculo_for_every_player`,
   `test_a_failed_league_oraculo_read_still_writes_our_own_projection`,
   `test_league_oraculo_keeps_the_page_points_chance_and_fixture_day`,
   `test_league_oraculo_leaves_out_a_player_the_page_does_not_carry`,
   `test_each_capture_adds_its_read_and_keeps_the_rounds_first`,
+  `test_a_failed_oraculo_read_keeps_the_rounds_earlier_reads`,
   `test_hours_to_kickoff_reads_the_target_round_current_or_next`,
   `test_an_oraculo_read_says_when_and_how_much_was_filled_in`,
   `test_the_first_read_of_a_round_is_kept_whole_and_later_ones_as_a_line`,

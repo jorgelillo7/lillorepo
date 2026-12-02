@@ -155,17 +155,22 @@ def capture(ctx) -> dict:
             )
         try:
             snapshot["league_oraculo"] = _league_oraculo(ctx.biwenger_players)
+        except Exception:
+            logger.exception("League Oráculo not captured; ours is stored without it.")
+        # The write replaces the document, so the round's earlier reads are
+        # carried forward even when this one failed.
+        try:
             projection_ledger.carry_reads(
                 snapshot,
                 projection_ledger_store.read(config.CURRENT_SEASON, round_id),
                 projection_ledger.oraculo_read(
-                    snapshot["league_oraculo"],
+                    snapshot.get("league_oraculo"),
                     now,
                     projection_ledger.hours_to_kickoff(round_data, round_id, now),
                 ),
             )
         except Exception:
-            logger.exception("League Oráculo not captured; ours is stored without it.")
+            logger.exception("The round's earlier Oráculo reads were not carried.")
         projection_ledger_store.write(snapshot)
         return {
             "written": True,

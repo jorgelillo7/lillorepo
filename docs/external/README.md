@@ -15,21 +15,17 @@ in the wild.
 
 ## Terms of use: the owner's decision
 
-Decided by the owner on 2 December 2026, after the terms were raised in a
-review. Analítica Fantasy's terms forbid scraping without permission and its
-`robots.txt` disallows `/api/`; Jornada Perfecta's projections sit behind the
-app's token. Both keep being read, on three conditions:
+Recorded on 2 December 2026; the owner had settled it earlier and it was not
+written down. Analítica Fantasy's terms forbid scraping without permission and
+its `robots.txt` disallows `/api/`; Jornada Perfecta's projections come from
+its app's API. The owner's position is that reading both is acceptable for
+this project because:
 
-- **Personal and non-commercial.** One private league, no advertising, nothing
-  sold.
-- **Few requests.** Each Oráculo route at most once an hour, sequential, with a
-  user agent that names this project; Jornada Perfecta once per refresh.
-- **No republication.** Their numbers reach Telegram messages for the owner and
-  the league's own chat, and Firestore for grading. They are never published,
-  the project's website included.
-
-A change that breaks one of the three (a public page showing projections, a
-crawl, a new high-frequency job) needs a new decision first.
+- it is **personal and non-commercial**, with no advertising;
+- **requests stay few** (each Oráculo route at most once an hour, sequential,
+  with a user agent that names this project; Jornada Perfecta once per
+  refresh);
+- their data is **never republished**, the project's website included.
 
 ## How to view
 

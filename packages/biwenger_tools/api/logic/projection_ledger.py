@@ -419,7 +419,7 @@ def hours_to_kickoff(round_data: dict, round_id: int, now: datetime) -> float | 
     return round((kickoff - now).total_seconds() / 3600, 1)
 
 
-def oraculo_read(league: dict, now: datetime, hours: float | None) -> dict:
+def oraculo_read(league: dict | None, now: datetime, hours: float | None) -> dict:
     """When `league` (a `league_oraculo`) was read, how long before the
     round's first kick-off, and how much of it Oráculo had filled in. Oráculo
     adds players and refines chances as the kick-off approaches, so a number
@@ -442,16 +442,21 @@ def carry_reads(snapshot: dict, previous: dict | None, read: dict) -> None:
     last read before kick-off survives by default. `oraculo_reads` keeps one
     summary line per capture (the newest `MAX_READS_KEPT`), and `first_read`
     keeps the round's earliest capture whole, both providers, so a decision
-    taken days ahead can be graded against what was known then.
+    taken days ahead can be graded against what was known then. A capture
+    whose Oráculo read failed still adds its line and never becomes the first.
     """
     previous = previous or {}
     reads = [*(previous.get("oraculo_reads") or []), read]
     snapshot["oraculo_reads"] = reads[-MAX_READS_KEPT:]
-    snapshot["first_read"] = previous.get("first_read") or {
-        **read,
-        "league_oraculo": snapshot.get("league_oraculo") or {},
-        "league_jp": snapshot.get("league_jp") or {},
-    }
+    first = previous.get("first_read")
+    if not first and snapshot.get("league_oraculo"):
+        first = {
+            **read,
+            "league_oraculo": snapshot["league_oraculo"],
+            "league_jp": snapshot.get("league_jp") or {},
+        }
+    if first:
+        snapshot["first_read"] = first
 
 
 def _top_players(entries: list | None) -> list[dict]:

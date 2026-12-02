@@ -14,14 +14,13 @@ info:
     Source of truth in this repo: `core/sdk/oraculo.py`. Where a response
     disagrees with this file, the SDK wins — update the file.
 
-    **Terms of use: the owner's decision (2 December 2026).** The site's terms
-    forbid scraping without permission and its `robots.txt` disallows `/api/`.
-    The owner read both and decided to keep reading it, on these conditions:
-    this is a personal, non-commercial project with no advertising; requests
-    stay few (each route at most once an hour, sequential, identified by the
-    SDK's own user agent); and the data is never republished, on the project's
-    website included. A change that breaks any of the three needs a new
-    decision. Recorded in `docs/external/README.md`.
+    **Terms of use: the owner's decision (recorded 2 December 2026).** The
+    site's terms forbid scraping without permission and its `robots.txt`
+    disallows `/api/`. The owner accepts reading it for this project: personal
+    and non-commercial with no advertising, few requests (each route at most
+    once an hour, sequential, identified by the SDK's own user agent), and no
+    republication of its data, the project's website included. See
+    `docs/external/README.md`.
 
     **The trap that matters: the scoring system.** The same player has a
     different number under each system (Ángel Fortuño, round 13: SofaScore

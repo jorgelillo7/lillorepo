@@ -234,6 +234,26 @@ def test_a_failed_league_oraculo_read_still_writes_our_own_projection():
 
     assert result["written"] is True
     assert "league_oraculo" not in written[0]
+    assert "first_read" not in written[0]
+
+
+def test_a_failed_oraculo_read_keeps_the_rounds_earlier_reads():
+    """The write replaces the document: a failure at the last capture before
+    kick-off must not erase what the week's earlier captures stored."""
+
+    def broken(players):
+        raise RuntimeError("page changed")
+
+    first = {"at": "early", "league_oraculo": {"7": {"page": 1.0}}}
+    previous = {"oraculo_reads": [{"at": "early"}], "first_read": first}
+
+    _, written = _capture(
+        _capture_ctx(), lambda ctx: {}, everyone=broken, previous=previous
+    )
+
+    assert written[0]["first_read"] == first
+    assert [read["at"] for read in written[0]["oraculo_reads"]][0] == "early"
+    assert written[0]["oraculo_reads"][-1]["players"] == 0
 
 
 def test_the_snapshot_carries_the_fixtures_odds_and_top_players():
