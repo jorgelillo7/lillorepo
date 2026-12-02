@@ -561,7 +561,7 @@ over HTTP with an ID token. Stateless orchestrator — no business logic.
 
 ## 📰 League front pages (portadas)
 
-The league newspaper's covers shown on `/{season}/salseo`. They live in a public
+The league newspaper's covers shown on `/{season}/prensa`. They live in a public
 bucket, not in Firestore: `gs://biwenger/periodico/{season}/{YYYY-MM-DD}.jpg`
 plus a manifest `index.json` holding the headline of each date. The web reads
 the manifest at request time, so publishing needs no deploy.
@@ -580,7 +580,7 @@ on the long side, which loses the body copy of a newspaper page. It must be a
 JPEG (the web builds every URL as `.jpg`) and under 20 MB (the Bot API cannot
 download more). Sending the same date again replaces that cover.
 
-It shows up on `/{season}/salseo` within a minute — image and manifest are both
+It shows up on `/{season}/prensa` within a minute — image and manifest are both
 written with `max-age=60`, on top of the web's own 600 s per-instance cache.
 
 **Manual fallback** — if the bot or the bucket write is broken:

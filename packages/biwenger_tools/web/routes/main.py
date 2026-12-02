@@ -336,7 +336,7 @@ def reglamento() -> str:
     Reads nothing. It used to fetch the ligas especiales sheet and hand the
     result to a template that never mentions `leagues` — a Sheets round trip
     per visit, straight to the bin, plus two error branches that could not
-    surface anything. Same defect the salseo route already shed.
+    surface anything. Same defect the prensa route already shed.
     """
     return render_template(
         "reglamento.html",

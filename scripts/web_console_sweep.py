@@ -20,7 +20,7 @@ from playwright.sync_api import sync_playwright
 SITES = {
     "biwenger": (
         "https://biwenger-summary-pjpqofuevq-no.a.run.app",
-        ["/26-27/", "/26-27/salseo", "/26-27/mercado", "/26-27/participacion",
+        ["/26-27/", "/26-27/prensa", "/26-27/mercado", "/26-27/participacion",
          "/26-27/competiciones", "/palmares", "/reglamento", "/calendario"],
     ),
     "be_water": (

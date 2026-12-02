@@ -34,7 +34,7 @@ tablón.
 
 ### Requirement: Content views degrade, never 500 blindly
 
-Content pages (comunicados, salseo, participación, mercado) SHALL render from
+Content pages (comunicados, prensa, participación, mercado) SHALL render from
 Firestore/repository data, computing derived counts, and SHALL handle upstream
 failures gracefully (a data-source exception renders an error state, not a raw
 stack trace). The mercado page SHALL render a valid empty state when there is
@@ -408,7 +408,7 @@ Jinja escapes it, and only re-sorted in the browser, so `/mercado` reads the sam
 JavaScript off.
 
 #### Scenario: client-side templates
-- **WHEN** the search results of `/comunicados` and `/salseo` are built in the browser
+- **WHEN** the search results of `/comunicados` and `/prensa` are built in the browser
 - **THEN** every league value in them goes through `escapeHtml`, never bare
 - **WHEN** `/mercado` is served **THEN** the justice table's rows are in the HTML, and
   the page builds no markup in the browser

@@ -68,7 +68,7 @@ _HELP_TEXT = (
     "/help — Muestra este mensaje\n\n"
     "📰 <b>Portadas</b>: mándame la portada del periódico con un pie de "
     "foto (<code>Titular</code>, o <code>2026-08-14 Titular</code>) y la "
-    "publico en /salseo. Mándala <b>como archivo</b> para que no se "
+    "publico en /prensa. Mándala <b>como archivo</b> para que no se "
     "recomprima.\n\n"
     "<i>Desktop:</i> si no ves el menú visual, pulsa el icono de "
     "teclado junto al input para desplegarlo."

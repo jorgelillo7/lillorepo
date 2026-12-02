@@ -8,11 +8,11 @@
 {% macro round_card(id, jornada, played, started, open, note="") %}
 <details class="fold card" id="{{ id }}" {% if open %}open{% endif %}>
     <summary class="row">
-        <span class="row__title">Jornada {{ jornada }}</span>
+        <span class="row__title whitespace-nowrap">Jornada {{ jornada }}</span>
         {% if played %}<span class="chip chip--brand">Jugada</span>
         {% elif started %}<span class="chip chip--warn">En juego</span>{% endif %}
         <span class="flex-1"></span>
-        {% if note %}<span class="row__meta">{{ note }}</span>{% endif %}
+        {% if note %}<span class="row__meta whitespace-nowrap">{{ note }}</span>{% endif %}
         {{ icon("chevron-down", "chevron") }}
     </summary>
     <div class="px-4 pb-2 rows">{{ caller() }}</div>
@@ -39,10 +39,10 @@
     {# Tabs are the workbook's own tabs: a competition exists on the site
        because it exists in the sheet. Scrollable so labels never wrap. #}
     {% if tabs %}
-    <div class="tabs">
+    <div class="tabs" role="group" aria-label="Competición">
         {% for t in tabs %}
-        <button id="btn-{{ t.key }}" type="button" data-on-click="loadSection" data-args='["{{ t.key }}"]'
-                class="tab-btn {% if t.key == active_tab %}active-tab{% endif %}">{{ t.label }}</button>
+        <button id="btn-{{ t.key }}" type="button" aria-pressed="{{ 'true' if t.key == active_tab else 'false' }}"
+                data-on-click="loadSection" data-args='["{{ t.key }}"]' class="tab-btn">{{ t.label }}</button>
         {% endfor %}
     </div>
     {% elif not error %}
@@ -227,7 +227,7 @@ const SECTIONS = {{ tabs | map(attribute='key') | list | tojson }};
 // is a class toggle — no fetch, no spinner, works offline once loaded.
 function loadSection(section) {
     SECTIONS.forEach(s => {
-        document.getElementById('btn-' + s)?.classList.toggle('active-tab', s === section);
+        document.getElementById('btn-' + s)?.setAttribute('aria-pressed', String(s === section));
         document.getElementById(s + '-container')?.classList.toggle('hidden', s !== section);
     });
 }

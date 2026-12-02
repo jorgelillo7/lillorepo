@@ -343,7 +343,7 @@ running all month and leaves the free tier — not worth it for a league.
 
 ## 13. Optional: the web
 
-The public dashboard (comunicados, salseo, market, competitions). It reads its
+The public dashboard (comunicados, prensa, market, competitions). It reads its
 session key and admin password from `biwenger-web` (step 6), and the
 competitions tabs from Google Sheets shared, as Viewer, with
 `run-biwenger-web@$PROJECT_ID.iam.gserviceaccount.com` (step 7) —

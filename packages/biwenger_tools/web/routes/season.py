@@ -1,4 +1,4 @@
-"""Season-scoped routes: comunicados, salseo, participacion, mercado and
+"""Season-scoped routes: comunicados, prensa, participacion, mercado and
 competiciones.
 
 Data flow:
@@ -16,8 +16,8 @@ from dataclasses import asdict
 
 import requests
 from flask import (
-    abort,
     Blueprint,
+    abort,
     g,
     jsonify,
     redirect,
@@ -233,8 +233,8 @@ def _fetch_portadas(season: str) -> list:
     return portadas
 
 
-@bp.route("/<season>/salseo")
-def salseo(season: str) -> str:
+@bp.route("/<season>/prensa")
+def prensa(season: str) -> str:
     """Display datos curiosos + crónicas.
 
     One Firestore query per content type — no full-collection scan.
@@ -257,16 +257,25 @@ def salseo(season: str) -> str:
     except Exception:
         error = f"Ocurrió un error al cargar los datos de la temporada {season}."
         logger.exception(
-            "Error loading salseo from Firestore.", extra={"season": season}
+            "Error loading prensa from Firestore.", extra={"season": season}
         )
     return render_template(
-        "salseo.html",
+        "prensa.html",
         datos=datos_curiosos,
         cronicas=cronicas,
         portadas=_fetch_portadas(season),
         error=error,
-        active_page="salseo",
+        active_page="prensa",
     )
+
+
+@bp.route("/<season>/salseo")
+def salseo(season: str) -> ResponseReturnValue:
+    """The section's old name, kept because links to it are already out and
+    installed apps may open on it. The query (`?tab=datos`) travels along."""
+    target = url_for("season.prensa", season=season)
+    query = request.query_string.decode()
+    return redirect(f"{target}?{query}" if query else target, code=301)
 
 
 @bp.route("/<season>/participacion")

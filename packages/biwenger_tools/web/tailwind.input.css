@@ -105,7 +105,7 @@
 
   .page { padding-block: 1.25rem 2.5rem; }
 
-  @media (min-width: 72rem) {
+  @media (min-width: 76rem) {
     .app-bar__row { gap: 1rem; }
     .brand { margin-inline-end: 1.25rem; }
     .site-nav { position: static; flex: 1; background: none; border: 0; padding: 0; }
@@ -144,6 +144,9 @@
   .subtle { color: var(--ink-3); }
   .link { color: var(--brand-ink); font-weight: 600; text-decoration: underline;
     text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+
+  /* A column of messages: narrower than the shell, so a line stays readable. */
+  .feed { max-width: 46rem; }
 
   .card { background-color: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); }
   .card--pad { padding: 1rem; }
@@ -186,7 +189,7 @@
     margin-bottom: -1px; color: var(--ink-3); font-size: 0.9375rem; font-weight: 600; white-space: nowrap; }
   .tab-btn .num { margin-inline-start: 0.25rem; font-weight: 400; color: var(--ink-3); }
   .tab-btn:hover { color: var(--ink); }
-  .tab-btn.active-tab, .tab-btn[aria-current="true"] { color: var(--brand-ink); border-bottom-color: var(--brand-fill); }
+  .tab-btn[aria-pressed="true"] { color: var(--brand-ink); border-bottom-color: var(--brand-fill); }
   .segmented { display: inline-flex; padding: 0.1875rem; border-radius: var(--radius-m); background: var(--surface-2);
     border: 1px solid var(--line); }
   .segmented > button { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.375rem 0.75rem;
@@ -303,7 +306,7 @@
 
   .site-footer { padding: 1.5rem 1rem; border-top: 1px solid var(--line); text-align: center;
     font-size: 0.8125rem; color: var(--ink-3); }
-  @media (max-width: 71.99rem) { .site-footer { margin-bottom: calc(var(--nav-bar-size) + env(safe-area-inset-bottom)); } }
+  @media (max-width: 75.99rem) { .site-footer { margin-bottom: calc(var(--nav-bar-size) + env(safe-area-inset-bottom)); } }
 
   .prose { color: var(--ink-2); }
   .prose h1, .prose h2, .prose h3, .prose strong { color: var(--ink); }
@@ -311,7 +314,7 @@
   .prose a { color: var(--brand-ink); }
 
   @media (forced-colors: active) {
-    .nav-item[aria-current="page"], .tab-btn.active-tab, .segmented > button[aria-pressed="true"] {
+    .nav-item[aria-current="page"], .tab-btn[aria-pressed="true"], .segmented > button[aria-pressed="true"] {
       outline: 2px solid Highlight; outline-offset: -2px; }
     .rank, .chip, .score__result { border: 1px solid CanvasText; }
   }

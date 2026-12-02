@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import message_card, empty, error as error_box, search %}
 
-{% block title %}Salseo{% endblock %}
+{% block title %}Prensa{% endblock %}
 {% block kicker %}<p class="page-kicker">Temporada {{ season }}</p>{% endblock %}
 
 {% block content %}
@@ -30,22 +30,22 @@
 </section>
 {% endif %}
 
-<div class="tabs mb-5">
-    <button id="btn-cronicas" type="button" data-on-click="setTab" data-args='["cronicas"]'
-            class="tab-btn active-tab">Crónicas <span class="num">{{ cronicas | length }}</span></button>
-    <button id="btn-datos" type="button" data-on-click="setTab" data-args='["datos"]'
+<div class="tabs mb-5" role="group" aria-label="Sección de Prensa">
+    <button id="btn-cronicas" type="button" aria-pressed="true" data-on-click="setTab" data-args='["cronicas"]'
+            class="tab-btn">Crónicas <span class="num">{{ cronicas | length }}</span></button>
+    <button id="btn-datos" type="button" aria-pressed="false" data-on-click="setTab" data-args='["datos"]'
             class="tab-btn">Datos de Mr. Lucen <span class="num">{{ datos | length }}</span></button>
 </div>
 
-<div class="mb-5">{{ search("search-input", "Buscar en la sección actual", "Buscar en esta sección") }}</div>
+<div class="mb-5 feed">{{ search("search-input", "Buscar en la sección actual", "Buscar en esta sección") }}</div>
 
-<div id="cronicas-container" class="space-y-4">
+<div id="cronicas-container" class="space-y-4 feed">
     {% for message in cronicas %}{{ message_card(message) }}
     {% else %}{{ empty("newspaper", "No hay crónicas esta temporada", "Aquí se guardan las crónicas de cada jornada cuando el cronista las publica.") }}
     {% endfor %}
 </div>
 
-<div id="datos-container" class="space-y-4 hidden">
+<div id="datos-container" class="space-y-4 feed hidden">
     {% for message in datos %}{{ message_card(message) }}
     {% else %}{{ empty("bars", "No hay datos curiosos esta temporada", "Los datos de Mr. Lucen aparecen aquí según se publican en el tablón.") }}
     {% endfor %}
@@ -74,7 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
 function setTab(tab) {
     currentTab = tab;
     ['cronicas', 'datos'].forEach(t => {
-        document.getElementById('btn-' + t).classList.toggle('active-tab', t === tab);
+        document.getElementById('btn-' + t).setAttribute('aria-pressed', String(t === tab));
         document.getElementById(t + '-container').classList.toggle('hidden', t !== tab);
     });
     clearSearch();

@@ -141,6 +141,8 @@ beside them), declared in `base.html`:
 
 ## Layout
 
+- A list of messages sits in `.feed` (46rem), so a line of text stays
+  readable on a wide screen.
 - One column, `.shell`: 66rem wide, 1rem gutters on a phone, 1.5rem from
   48rem. The app bar and the page share it, so their edges line up.
 - A page starts with `.page-head`: an optional kicker (the season), the
@@ -170,14 +172,14 @@ All in `tailwind.input.css`, `@layer components`.
 One `<nav aria-label="Principal">` with one list, at every size (Modern Web
 Guidance, `navbar`):
 
-- **Phone and tablet (under 72rem):** the app bar holds the mark and wordmark,
+- **Phone and tablet (under 76rem):** the app bar holds the mark and wordmark,
   the season button and the theme button. The nav is a tab bar fixed to the
-  bottom (`env(safe-area-inset-bottom)` kept clear): Tablón, Salseo, Mercado,
+  bottom (`env(safe-area-inset-bottom)` kept clear): Tablón, Prensa, Mercado,
   Competiciones and "Más", which opens the remaining links in a native
   `popover`, grouped "Temporada NN-NN" and "La liga". No script: with JS off
   every page is still one or two taps away. A browser without the Popover API
   gets all eight links in one scrolling row.
-- **Wide (72rem and up):** the same list sits inline in the app bar; the
+- **Wide (76rem and up):** the same list sits inline in the app bar; the
   popover list is laid out as part of the row (`display: contents`) and the
   "La liga" label becomes a hairline.
 - The current page carries `aria-current="page"`: a soft pill behind the icon
@@ -217,8 +219,10 @@ hairline.
 - `.btn` (secondary by default), `.btn--primary` (one per view), `.btn--quiet`.
 - `.field` for inputs and selects (edge at 3:1); `.search` wraps a field with
   its icon and clear button.
-- `.tabs` + `.tab-btn`: underlined tabs that change what the page shows; the
-  active one has `active-tab`.
+- `.tabs` + `.tab-btn`: underlined buttons that change which section of the
+  page shows. They are toggle buttons in a named group (`aria-pressed`,
+  rendered in the HTML and kept in step by the script), and the style reads
+  that attribute; the hidden sections carry `hidden` from the server.
 - `.segmented`: two or three buttons with `aria-pressed` that change how one
   table is read.
 - `.chip` (`--brand`, `--gold`, `--warn`, `--danger`): a state or a count.

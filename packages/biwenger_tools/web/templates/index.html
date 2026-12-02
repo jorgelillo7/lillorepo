@@ -6,12 +6,12 @@
 {% block kicker %}<p class="page-kicker">Temporada {{ season }}</p>{% endblock %}
 
 {% block content %}
-    <div class="mb-5">
+    <div class="mb-5 feed">
         {{ search("search-input", "Buscar en los comunicados", "Buscar en todos los comunicados") }}
         <p id="search-counter" class="hidden text-sm text-ink-3 mt-2" role="status"></p>
     </div>
 
-    <div id="messages-container" class="space-y-4">
+    <div id="messages-container" class="space-y-4 feed">
         {% if error %}
             {{ error_box(error) }}
         {% elif messages %}
@@ -21,7 +21,7 @@
         {% endif %}
     </div>
 
-    <nav id="pagination-container" class="mt-8 flex justify-center items-center gap-3 flex-wrap" aria-label="Páginas de comunicados">
+    <nav id="pagination-container" class="feed mt-8 flex justify-center items-center gap-3 flex-wrap" aria-label="Páginas de comunicados">
         {% if total_pages > 1 %}
             <a href="{{ newer_url or '#' }}" class="btn" {% if not newer_url %}aria-disabled="true" tabindex="-1"{% endif %}>
                 {{ icon("chevron-left") }}Más recientes
@@ -33,7 +33,7 @@
         {% endif %}
     </nav>
 
-    <div id="no-results" class="hidden">
+    <div id="no-results" class="hidden feed">
         {{ empty("search", "Sin resultados", "Ningún comunicado contiene ese texto. Prueba con otra palabra o con el nombre del autor.") }}
     </div>
 

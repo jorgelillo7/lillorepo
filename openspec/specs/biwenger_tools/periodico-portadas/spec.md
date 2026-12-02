@@ -1,7 +1,7 @@
 # Capability: periodico-portadas
 
 The league newspaper's front pages: published by sending the image to the bot's
-owner chat, and rendered on `/{season}/salseo`.
+owner chat, and rendered on `/{season}/prensa`.
 
 Both halves ride on a public bucket rather than Firestore — the web reads
 `periodico/{season}/index.json` at request time and resolves each image as
@@ -142,9 +142,9 @@ page is the league newspaper's, not theirs.
   `test_extract_webhook_media_takes_the_largest_photo`,
   `test_extract_webhook_media_ignores_non_image_documents`
 
-### Requirement: The salseo page renders what the manifest holds
+### Requirement: The Prensa page renders what the manifest holds
 
-`/{season}/salseo` SHALL render a "Portadas" section from the season manifest,
+`/{season}/prensa` SHALL render a "Portadas" section from the season manifest,
 newest first, each card linking the full image. A season with no manifest — or
 one briefly unreachable — SHALL render no section rather than an error.
 
@@ -152,8 +152,8 @@ one briefly unreachable — SHALL render no section rather than an error.
 - **WHEN** the manifest lists front pages **THEN** the section renders with the
   image URLs
 - **WHEN** it is missing or malformed **THEN** the page renders without it
-- *Verifies:* `test_salseo_shows_the_league_front_pages`,
-  `test_salseo_survives_a_season_with_no_front_pages`
+- *Verifies:* `test_prensa_shows_the_league_front_pages`,
+  `test_prensa_survives_a_season_with_no_front_pages`
 
 ---
 

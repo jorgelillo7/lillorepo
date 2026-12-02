@@ -22,7 +22,7 @@ Firestore. Se regeneran a mano — ver `docs/` en este módulo.</sub>
 and mounts three blueprints:
 
 - [`routes/main.py`](routes/main.py) — `/version`, `/favicon.ico`, `/manifest.webmanifest`, `/sw.js`, `/`, `/palmares`, `/reglamento`
-- [`routes/season.py`](routes/season.py) — `/<season>/`, `/<season>/salseo`, `/<season>/mercado`, `/<season>/participacion`, `/<season>/lloros-awards` plus the `/api/lloros-awards/*` JSON endpoints
+- [`routes/season.py`](routes/season.py) — `/<season>/`, `/<season>/prensa` (`/<season>/salseo` redirects to it), `/<season>/mercado`, `/<season>/participacion`, `/<season>/lloros-awards` plus the `/api/lloros-awards/*` JSON endpoints
 - [`routes/admin.py`](routes/admin.py) — `/admin` (login + dashboard), `/admin/run-scraper`, `/logout`
 
 Data access lives in `repository.py` — typed Firestore queries (server-side
