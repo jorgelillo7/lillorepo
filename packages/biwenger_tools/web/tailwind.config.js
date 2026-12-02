@@ -18,12 +18,7 @@ const tokens = {
     "--blue-ink": "#1e4fa3", "--blue-soft": "#e3ecfb",
     "--purple-ink": "#6b2a9e", "--purple-soft": "#f1e7fb",
     "--overlay-shadow": "0 12px 32px rgb(21 28 24 / 0.18)",
-    // Names the rulebook page's own styles read.
-    "--page-bg": "var(--bg)", "--page-text": "var(--ink)", "--card-bg": "var(--surface)",
-    "--card-border": "var(--line)", "--nav-text": "var(--ink-2)", "--nav-text-strong": "var(--ink)",
-    "--accent": "#17603a", "--accent-bright": "#2f9e5f", "--focus": "#17603a",
-    "--tab-bg": "var(--surface-2)", "--tab-text": "var(--ink-3)", "--rule": "var(--line)",
-    "--yes": "#2f9e5f", "--no": "#d1352b", "--lift": "0%", "--sink": "0%",
+    "--focus": "#17603a",
   },
   dark: {
     "--bg": "#0b120e", "--surface": "#131c17", "--surface-2": "#1a2620",
@@ -38,8 +33,7 @@ const tokens = {
     "--blue-ink": "#a3c4ff", "--blue-soft": "#16253f",
     "--purple-ink": "#d7b6ff", "--purple-soft": "#2a1b3b",
     "--overlay-shadow": "0 12px 32px rgb(0 0 0 / 0.55)",
-    "--accent": "#1f7a4a", "--accent-bright": "#4fcb86", "--focus": "#6fdc9c",
-    "--yes": "#4fcb86", "--no": "#ff8073", "--lift": "35%", "--sink": "100%",
+    "--focus": "#6fdc9c",
   },
 };
 
@@ -79,9 +73,9 @@ const palette = darkPalette({
   },
 });
 
-// The light grey ramp, tinted towards the pitch green so the pages still
-// written in `gray-*` utilities sit on the same neutrals as the tokens. After
-// the palette plugin, so it wins on `:root`; the dark ramp is `darkNeutral`.
+// The light grey ramp, tinted towards the pitch green so a `gray-*` utility
+// sits on the same neutrals as the tokens. After the palette plugin, so it
+// wins on `:root`; the dark ramp is `darkNeutral`.
 const LIGHT_NEUTRAL = {
   50: "246 248 246", 100: "238 242 238", 200: "223 229 224", 300: "201 210 203",
   400: "148 161 153", 500: "93 106 98", 600: "76 88 80", 700: "56 67 60",

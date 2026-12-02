@@ -490,6 +490,35 @@ YouTube video SHALL load only when someone presses play, from `youtube-nocookie.
 - **THEN** it has no `<iframe>`, only the play button that builds one on `youtube-nocookie.com`
 - *Verifies:* `test_web_app.py: test_reglamento_loads_youtube_only_on_demand`
 
+### Requirement: The rulebook is one page of chapters that open in place
+
+`/reglamento` SHALL render the five chapters and their forty articles in one
+response, drawn with the components and tokens of the rest of the site, with
+no style block of its own. Each chapter SHALL be a heading that holds the
+button which opens it (`aria-expanded`), followed by its content. The first
+chapter is open from the server; the others carry `hidden="until-found"`, so
+the browser's find-in-page still reaches their text. Every chapter
+(`#cap-N`), article (`#art-N-M`) and closing section (`#web-help`,
+`#veredicto`) SHALL keep its anchor, because other pages link to them.
+
+#### Scenario: chapters
+- **WHEN** the reglamento is served **THEN** each of the five chapters has an
+  `<h2>` with its button, the first expanded and the other four collapsed and
+  hidden until found
+- *Verifies:* `test_web_app.py: test_reglamento_chapters_open_from_a_button_in_their_heading`,
+  `test_web_app.py: test_reglamento_renders_every_chapter`
+
+#### Scenario: anchors
+- **WHEN** the reglamento is served **THEN** the forty articles, the five
+  chapters and the two closing sections carry their ids, and the index links
+  every chapter
+- *Verifies:* `test_web_app.py: test_reglamento_keeps_the_anchors_other_pages_link_to`
+
+#### Scenario: site components
+- **WHEN** the reglamento is served **THEN** its `<main>` has the site's page
+  title and search field, no `<style>` and no palette colour class
+- *Verifies:* `test_web_app.py: test_reglamento_draws_itself_with_the_site_components`
+
 ### Requirement: Clausulazo cascades get a table of their own on /mercado
 
 `/mercado` SHALL show the season's clausulazo cascades in a "Clausulazo

@@ -184,6 +184,7 @@ What each guide decided:
 | `ui-atoms/icons.md` | An inline SVG sprite referenced with `<use>` instead of emoji: one request-free set, coloured by `currentColor`, hidden from assistive technology, the control carrying the name. |
 | `ui-atoms/responsive-table.md` | Real tables with header cells and row headers on a phone; a scrolling wrapper is focusable and named; a wide cup table still folds into a card per row. |
 | `ui-components/tabs.md` | Prensa and Competiciones switch sections with a named `tablist` of `tab` buttons and `tabpanel`s named by their tabs. The initial state is in the HTML (`aria-selected`, `hidden` panels) and the style reads `aria-selected`. `focusgroup` is not Baseline, so one script in `base.html` keeps a roving tabindex: Left, Right, Home and End, selection following focus. No `aria-controls`, as the guide says. Panels use plain `hidden`, not `until-found`. With scripts off every panel shows under its heading (`@media (scripting: none)`). |
+| `ui-components/accordion.md` | The rulebook's chapters are the guide's custom accordion, because each chapter needs its own heading: a button with `aria-expanded` inside the `<h2>`, the content after it, no arrow-key handling. A closed chapter is `hidden="until-found"` with no border or padding of its own, and `beforematch` opens what find-in-page reveals. The rulebook page now uses the redesign's components and tokens throughout; the legacy token names it read are gone. |
 | `visual-design/typography.md`, `improve-text-layout-and-legibility.md` | `rem` sizes, no fixed heights around text, a `clamp()` page title within 2.5×, lines capped near 70 characters, `text-wrap: balance` on headings and `pretty` on message text. |
 | `visual-design/color.md` | Token pairs checked for 4.5:1 (3:1 for control edges); state never by colour alone; a `forced-colors` block for marks drawn with backgrounds. |
 | `visual-design/browser-ui-theming.md` | `accent-color`, `color-scheme`, `::selection`, native `<select>` and `<input type="search">` styled as fields. |
@@ -195,8 +196,6 @@ Open after it:
 - The popovers fade and rise on open and fade out on close, with `@starting-style`
   and `overlay` (`animate-element-entry-exit.md`); where `display` cannot
   transition (Firefox) they still close at once.
-- The rulebook page keeps its own layout; it only took the new tokens and faces.
-  Its redesign is a `PENDING.md` line.
 - The calendar's categories read their own soft fill and ink tokens, so dark
   mode gets deep tints with light text (8:1 or more) instead of the palette's
   saturated swaps.

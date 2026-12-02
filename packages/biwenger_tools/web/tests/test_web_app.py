@@ -1129,6 +1129,48 @@ def test_reglamento_renders_every_chapter(client):
     assert "puntuacion_personalizada" in body
 
 
+def test_reglamento_chapters_open_from_a_button_in_their_heading(client):
+    """Each chapter is a heading a screen reader can jump to, with the button
+    that opens it inside. The first is open from the server; the rest are
+    hidden in the way the browser's find-in-page can still reach."""
+    body = client.get("/reglamento").get_data(as_text=True)
+
+    toggles = re.findall(
+        r'<h2>\s*<button type="button" class="chapter__toggle" '
+        r'aria-expanded="(true|false)" data-target="(body-cap-\d+)">',
+        body,
+    )
+    assert [state for state, _ in toggles] == ["true"] + ["false"] * 4
+    for state, target in toggles:
+        hidden = ' hidden="until-found"' if state == "false" else ""
+        assert f'<div id="{target}" class="chapter__body"{hidden}>' in body
+
+
+def test_reglamento_keeps_the_anchors_other_pages_link_to(client):
+    """Competiciones links art. 3.3 and 3.4, and the chapter index links the
+    chapters and the two closing sections."""
+    body = client.get("/reglamento").get_data(as_text=True)
+
+    assert len(re.findall(r'<article class="art" data-article id="art-', body)) == 40
+    for anchor in ("art-3-3", "art-3-4", "art-2-1", "web-help", "veredicto"):
+        assert f'id="{anchor}"' in body
+    for chapter in ("cap-1", "cap-2", "cap-3", "cap-4", "cap-8"):
+        assert f'<section id="{chapter}" class="chapter ' in body
+        assert f'href="#{chapter}"' in body
+
+
+def test_reglamento_draws_itself_with_the_site_components(client):
+    """No style block and no palette of its own: the page head, the search
+    box and the cards are the ones every other page uses."""
+    body = client.get("/reglamento").get_data(as_text=True)
+    main = body[body.index("<main>") : body.index("</main>")]
+
+    assert "<style" not in main
+    assert '<h1 class="page-title">Reglamento</h1>' in main
+    assert 'id="rule-search"' in main and 'class="field field--search"' in main
+    assert not re.search(r"(gray|red|green|amber|purple|blue)-\d{2,3}", main)
+
+
 def test_reglamento_annex_ii_renders_every_h2h_matchday(client):
     """Anexo II (art. 3.1) is the H2H fixture list, now rendered from
     `constants.H2H_ROUNDS` instead of a literal inside the template. It is the
