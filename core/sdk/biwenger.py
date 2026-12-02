@@ -40,7 +40,13 @@ USER_LINEUP_URL = (
 )
 ROUND_URL = f"{BIWENGER_CF_BASE}/rounds/la-liga"
 ROUND_LEAGUE_URL = f"{BIWENGER_API_BASE}/rounds/league"
-ALL_PLAYERS_DATA_URL = f"{BIWENGER_CF_BASE}/competitions/la-liga/data?lang=es&score=100"
+# `score` picks the system `points`/`fitness` come back in; an id the competition
+# has no base system for (a league's custom scoring is one) yields 0 points for
+# everybody. `price` does not depend on it, so the 3 M captain cap is unaffected.
+SOFASCORE_SCORE_ID = 2
+ALL_PLAYERS_DATA_URL = (
+    f"{BIWENGER_CF_BASE}/competitions/la-liga/data?lang=es&score={SOFASCORE_SCORE_ID}"
+)
 
 
 def league_url(league_id: Union[str, int]) -> str:
@@ -508,6 +514,17 @@ class BiwengerClient:
         players_map = {
             player_info["id"]: player_info for _, player_info in players_dict.items()
         }
+        played = [
+            p
+            for p in players_map.values()
+            if (p.get("playedHome") or 0) + (p.get("playedAway") or 0) > 0
+        ]
+        if played and not any(p.get("points") for p in played):
+            logger.warning(
+                "Catalogue reports no points for anyone who played; dropping them."
+            )
+            for p in players_map.values():
+                p["points"] = None
         logger.info("Player database built.", extra={"count": len(players_map)})
         return players_map
 

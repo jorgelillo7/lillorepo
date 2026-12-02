@@ -1059,7 +1059,8 @@ paths:
           schema: {type: string, example: "es"}
         - name: score
           in: query
-          schema: {type: integer, example: 100}
+          description: Scoring system `points` and `fitness` are reported in (2 = SofaScore). An id without a base system, such as a league's custom one, returns 0 points for every player; `price` is the same either way.
+          schema: {type: integer, example: 2}
       responses:
         "200":
           description: Player database.

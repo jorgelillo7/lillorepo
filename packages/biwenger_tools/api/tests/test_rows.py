@@ -303,3 +303,13 @@ def test_a_row_carries_the_catalogue_s_real_output():
 def test_a_player_with_no_games_has_no_points_per_game():
     row = rows_mod.build_row(_bw(1, "A"), build_jp_index([]))
     assert row["games"] == 0 and row["points_per_game"] is None
+
+
+def test_the_catalogue_is_in_the_system_the_projections_are_in():
+    """Real output is only comparable to the projections if both are asked in
+    the same scoring system."""
+    from packages.biwenger_tools.api import config
+
+    assert f"score={config.JP_SCORE_TYPE}" in config.ALL_PLAYERS_DATA_URL.split("?")[
+        1
+    ].split("&")
