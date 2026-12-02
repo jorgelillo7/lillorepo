@@ -220,7 +220,7 @@ def test_favorites_personalize_the_order_and_perfil_0_opts_out(client):
 
 def test_a_place_with_no_waters_and_no_neighbours_invites_the_first(client):
     body = _search(client, "lugar=Illes Balears")
-    assert "¿añades tú la primera?" in body
+    assert "¿Añades tú la primera?" in body
     assert "Cerca de" not in body  # absent, not an empty heading
 
 
@@ -580,7 +580,7 @@ def test_catalog_thumbnails_are_images_a_reader_can_name(client):
         body = client.get("/").get_data(as_text=True)
 
     assert 'src="https://x/bezoya.jpg"' in body
-    assert 'alt="Botella de Bezoya · Segovia"' in body
+    assert 'alt="Botella de Bezoya, Segovia"' in body
     assert "background-image" not in body
     # Which cards wait for lazy loading is the first-row test's business.
 
@@ -598,7 +598,7 @@ def test_the_nearby_cards_on_a_ficha_are_named_but_not_zoomable(client):
     ):
         body = client.get("/agua/bezoya").get_data(as_text=True)
 
-    assert 'alt="Botella de Solán de Cabras · Cuenca"' in body
+    assert 'alt="Botella de Solán de Cabras, Cuenca"' in body
     # The hero is the only zoomable bottle on the page: the viewer binds to
     # `[data-zoom]`, and a neighbour's card is a link to that water, not a
     # photo to open here.
@@ -843,7 +843,7 @@ def test_verified_water_with_other_spring_still_offers_create(client):
 def test_retailer_badge_renders_on_cards(client):
     with patch(f"{_REPO}.get_all_waters", return_value=_naturis_catalog()):
         resp = client.get("/")
-    assert "🛒 Lidl" in resp.get_data(as_text=True)
+    assert 'title="Marca blanca de Lidl"' in resp.get_data(as_text=True)
 
 
 def test_slug_strips_accents_so_dedup_catches_lanjaron(client):
@@ -1192,7 +1192,7 @@ def test_sparkling_waters_wear_the_badge(client):
         detail = client.get("/agua/bezoya").get_data(as_text=True)
     assert 'data-gas="1"' in home
     assert home.lower().count("con gas") >= 2  # card badge + filter chip
-    assert "con gas" in detail
+    assert "con gas" in detail.lower()
 
 
 def test_community_shows_achievements_showcase(client):
@@ -1997,7 +1997,7 @@ def test_the_home_count_does_not_treat_a_blank_province_as_one(client):
     with patch(f"{_REPO}.get_all_waters", return_value=catalog):
         body = client.get("/").get_data(as_text=True)
 
-    assert ">1</span> provincias" in body, "una provincia real, no dos"
+    assert 'data-stat="provincias">1<' in body, "una provincia real, no dos"
 
 
 def test_a_past_analysis_does_not_advertise_the_present_numbers(client):
@@ -3371,7 +3371,7 @@ def test_a_foreign_ficha_says_its_country_recognises_it(client):
         patch(f"{_REPO}.list_analyses", return_value=[]),
     ):
         body = client.get("/agua/evian").get_data(as_text=True)
-    assert "reconocida por Francia · lista UE" in body
+    assert "por Francia, en la lista de la UE" in body
 
 
 def test_the_home_offers_foreign_waters_only_when_there_are_some(client):
@@ -3386,8 +3386,41 @@ def test_the_home_offers_foreign_waters_only_when_there_are_some(client):
         minerals={"tds": 345},
     )
     with patch(f"{_REPO}.get_all_waters", return_value=_catalog()):
-        assert "🌍 De fuera" not in client.get("/").get_data(as_text=True)
+        assert 'id="foreign-toggle"' not in client.get("/").get_data(as_text=True)
     with patch(f"{_REPO}.get_all_waters", return_value=[*_catalog(), evian]):
         body = client.get("/").get_data(as_text=True)
-    assert "🌍 De fuera" in body
+    assert 'id="foreign-toggle"' in body
     assert 'data-foreign="1"' in body
+
+
+# --- The frame: navigation, sign-in, the 404 page -----------------------------
+
+
+def test_an_unknown_address_gets_the_site_404_page(client):
+    with patch(f"{_REPO}.get_all_waters", return_value=_catalog()):
+        resp = client.get("/agua/no-existe")
+    body = resp.get_data(as_text=True)
+    assert resp.status_code == 404
+    assert "Esta página no existe" in body
+    assert 'href="/"' in body  # the way back to the catalogue
+
+
+def test_the_navigation_marks_the_page_on_screen(client):
+    with (
+        patch(f"{_REPO}.get_all_waters", return_value=_catalog()),
+        patch(f"{_REPO}.all_analyses", return_value=[]),
+    ):
+        body = client.get("/comunidad").get_data(as_text=True)
+    current = re.findall(
+        r'<a href="([^"]+)" class="nav-item" aria-current="page">', body
+    )
+    assert current == ["/comunidad"]
+
+
+def test_signed_out_the_bar_leads_to_the_sign_in_on_the_profile(client):
+    with patch(f"{_REPO}.get_all_waters", return_value=_catalog()):
+        home = client.get("/").get_data(as_text=True)
+        profile = client.get("/perfil").get_data(as_text=True)
+    assert 'href="/perfil#entrar"' in home
+    assert 'id="entrar"' in profile
+    assert 'action="/login"' in profile

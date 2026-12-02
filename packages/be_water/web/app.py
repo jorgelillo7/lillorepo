@@ -7,7 +7,7 @@ modules; request helpers and rate limiters live in `helpers.py`.
 
 import os
 
-from flask import Flask
+from flask import Flask, render_template
 
 from core.web.compress import compress_responses
 from core.web.headers import add_security_headers, harden_session_cookie, style_hashes
@@ -27,7 +27,11 @@ from packages.be_water.web import (  # noqa: F401
     photos,
     repository,
 )
-from packages.be_water.web.domain import format_mineral
+from packages.be_water.web.domain import (
+    format_mineral,
+    mineralization_tone,
+    scale_position,
+)
 from packages.be_water.web.routes import add, admin, main, session
 
 template_dir = os.path.join(os.path.dirname(__file__), "templates")
@@ -80,6 +84,14 @@ harden_session_cookie(app)
 
 app.context_processor(helpers.context_data)
 app.add_template_filter(format_mineral, "mineral")
+app.add_template_filter(mineralization_tone, "tone")
+app.add_template_filter(scale_position, "scale_pct")
+
+
+@app.errorhandler(404)
+def not_found(_error):
+    return render_template("not_found.html"), 404
+
 
 main.register(app)
 add.register(app)

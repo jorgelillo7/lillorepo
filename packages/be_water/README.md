@@ -19,8 +19,8 @@
 | **Recomendador** | **Comunidad** |
 | [![Recomendador](web/docs/03-recomendador.png)](web/docs/03-recomendador.png) | [![Comunidad](web/docs/04-comunidad.png)](web/docs/04-comunidad.png) |
 
-<sub>Capturas de la web en local contra los datos reales. Se regeneran a
-mano — ver `web/docs/`.</sub>
+<sub>Screenshots of the site on invented data: run `scripts/be_water_web_fixture.py`,
+then `scripts/web_shots.py` (both docstrings say how).</sub>
 
 A collaborative catalog of Spanish bottled mineral waters, served with Flask on
 Cloud Run. Anyone with the link photographs a bottle label and the entry fills

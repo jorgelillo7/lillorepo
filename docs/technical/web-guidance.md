@@ -190,3 +190,24 @@ Open after it:
 - The rulebook page keeps its own layout; it only took the new tokens and faces.
 - The calendar's category chips in dark mode are heavier than the rest of the page.
 
+## be_water redesign, 2026-12
+
+be_water was redesigned in the same frame as Biwenger
+(`packages/be_water/web/DESIGN.md`). What each guide decided:
+
+| Guide | What it shaped |
+|---|---|
+| `ui-components/navbar.md` | One `<nav>` and one list: a bottom tab bar under 60rem, a row in the app bar above; `aria-current="page"` drives the style; no script. The sign-in form left the bar for `/perfil`. |
+| `ui-atoms/icons.md` | An inline SVG sprite instead of emoji, in templates and in the achievements' data. |
+| `visual-design/color.md` | Token pairs checked for 4.5:1 in both schemes (3:1 for control edges); the mineralization classes as one ordinal ramp; state never by colour alone; a `forced-colors` block for the scale's mark. |
+| `visual-design/typography.md` | One variable family whose width axis gives the titles and figures their face; `rem` sizes, a `clamp()` title within 2.5×, lines near 68 characters. |
+| `ui-atoms/responsive-table.md` | The admin's users table with row headers, in a focusable, named scrolling wrapper. |
+| `visual-design/browser-ui-theming.md` | `accent-color`, `theme-color` per scheme from the bar, native `<select>` and file inputs styled as fields. |
+| `ui-behaviors/cross-document-transitions.md` | A 160 ms cross-fade between pages, only without reduced motion. |
+
+Open after it:
+
+- The phone tab bar makes `scripts/web_fit_check.py` report the bottom edge; use
+  `scripts/web_shots.py --check` against `scripts/be_water_web_fixture.py` instead.
+- Google's sign-in button is an iframe that keeps its own light look in dark mode.
+

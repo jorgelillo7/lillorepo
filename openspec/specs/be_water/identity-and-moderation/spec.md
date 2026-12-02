@@ -64,8 +64,8 @@ working exactly as before, so nobody is forced through Google.
   `test_the_refusal_says_to_use_google`
 
 #### Scenario: the profile is where a nickname gets linked
-The Google button in the nav is only there signed out, so a signed-in nickname
-needs a way in to link itself.
+The sign-in card on `/perfil` is only there signed out, so a signed-in
+nickname needs its own way to link itself.
 - **WHEN** a signed-in, unlinked nickname opens `/perfil` with Sign-In
   configured **THEN** a "Protege tu nick" block offers the Google button, above
   the favourites

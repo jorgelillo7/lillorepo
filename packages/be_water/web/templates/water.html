@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon, scale %}
 
 {% block title %}{{ water.name }} · Be Water{% endblock %}
 
@@ -7,219 +8,202 @@
 {% endblock %}
 
 {% block content %}
-{% set tone = 'sky' if water.mineralization == 'muy débil'
-   else 'teal' if water.mineralization == 'débil'
-   else 'amber' if water.mineralization == 'fuerte'
-   else 'rose' if water.mineralization == 'muy fuerte' else 'slate' %}
+{% set tone = water.mineralization | tone %}
 
-<nav class="text-sm text-slate-500 mb-4" aria-label="breadcrumb">
-    <a href="{{ url_for('index') }}" class="hover:text-sky-600">Catálogo</a>
-    <span class="mx-1">/</span>
+<nav class="breadcrumb" aria-label="Ruta">
+    <a href="{{ url_for('index') }}">Catálogo</a>
+    {{ icon('chevron-right') }}
     {% if water.province and water.is_spanish %}
-    <a href="{{ url_for('recommend', lugar=water.province) }}" class="hover:text-sky-600">{{ water.province }}</a>
-    <span class="mx-1">/</span>
+    <a href="{{ url_for('recommend', lugar=water.province) }}">{{ water.province }}</a>
+    {{ icon('chevron-right') }}
     {% elif not water.is_spanish %}
-    <span class="text-slate-500">{{ water.country_name }}</span>
-    <span class="mx-1">/</span>
+    <span>{{ water.country_name }}</span>
+    {{ icon('chevron-right') }}
     {% endif %}
-    <span class="text-slate-600">{{ water.name }}</span>
+    <span aria-current="page" class="text-ink-2">{{ water.name }}</span>
 </nav>
 
-<article class="grid md:grid-cols-5 gap-6">
-    <!-- Cabecera / identidad -->
-    <section class="md:col-span-2">
-        <div class="bg-gradient-to-br from-{{ tone }}-50 to-{{ tone }}-100 rounded-3xl p-8 text-center ring-1 ring-{{ tone }}-200/60">
+<article class="grid gap-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start">
+    <section class="card card--pad" data-tone="{{ tone }}" aria-labelledby="water-name">
+        <div class="flex gap-4 items-start">
             {% if water.photo_url %}
-            <button type="button" class="block mx-auto mb-4 rounded-2xl cursor-zoom-in"
+            <button type="button" class="shrink-0 rounded-[var(--radius-m)] overflow-hidden cursor-zoom-in bg-surface-2"
                     aria-label="Ampliar la foto de {{ water.name }}"
                     data-zoom data-zoom-src="{{ water.photo_url }}"
                     data-caption="Botella de {{ water.name }}{% if water.analysis_date and photo_is_of_the_analysis %} · análisis de {{ water.analysis_date }}{% elif not photo_is_of_the_analysis %} · foto actual de la ficha{% endif %}">
                 <img src="{{ water.photo_url }}" alt="Botella de {{ water.name }}" fetchpriority="high"
-                     class="h-64 w-auto rounded-2xl object-cover shadow-md ring-1 ring-white/60">
+                     width="120" height="160" class="w-24 h-32 sm:w-28 sm:h-36 object-cover">
             </button>
             {% else %}
-            <div class="text-7xl mb-4">{{ '🫧' if water.sparkling else '💧' }}</div>
+            <div class="water__photo w-24 h-32">{{ icon('bubbles' if water.sparkling else 'bottle') }}</div>
             {% endif %}
-            <h1 class="text-2xl font-extrabold text-slate-900">{{ water.name }}</h1>
-            {% if is_admin %}
-            <a href="{{ url_for('admin_edit_water', water_id=water.id) }}"
-               class="inline-block mt-1 text-[11px] font-semibold text-slate-500 hover:text-sky-600 underline">🛠️ editar ficha</a>
-            {% endif %}
-            <p class="text-slate-500 text-sm mt-1">{{ water.spring }}</p>
-            {% if water.is_spanish %}
-            <p class="text-slate-600 text-sm mt-2 font-medium">📍 {{ water.province }} · {{ water.community }}</p>
-            {% else %}
-            <p class="text-slate-600 text-sm mt-2 font-medium">🌍 {{ water.province ~ ' · ' if water.province }}{{ water.country_name }}</p>
-            {% endif %}
-            {% if water.registry_id or water.bottler %}
-            <p class="text-[11px] text-slate-500 mt-1.5">
-                {% if water.bottler %}<span title="Empresa envasadora">🏭 {{ water.bottler }}</span>{% endif %}
-                {% if water.registry_id and water.bottler %} · {% endif %}
-                {% if water.registry_id %}<span class="font-mono" title="Registro sanitario">{{ water.registry_id }}</span>{% endif %}
+            <div class="min-w-0">
+                <h1 id="water-name" class="page-title">{{ water.name }}</h1>
+                {% if water.spring %}<p class="text-ink-2 mt-1">Manantial {{ water.spring }}</p>{% endif %}
+                <p class="mt-1 flex items-center gap-1.5 text-ink-2">
+                    {% if water.is_spanish %}{{ icon('pin', 'icon--s') }} {{ water.province }}, {{ water.community }}
+                    {% else %}{{ icon('globe', 'icon--s') }} {{ water.province ~ ', ' if water.province }}{{ water.country_name }}{% endif %}
+                </p>
+                {% if is_admin %}
+                <a href="{{ url_for('admin_edit_water', water_id=water.id) }}" class="link text-sm inline-flex items-center gap-1 mt-2">{{ icon('edit', 'icon--s') }} Editar ficha</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="mt-6">
+            <p class="readout readout--big">
+                <span class="readout__value">{{ water.tds | mineral if water.tds is not none else '—' }}</span>
+                <span class="readout__unit">mg/L de residuo seco</span>
             </p>
-            {% endif %}
-            {% if eu_recognised %}
-            <p class="text-[10px] uppercase tracking-wide text-slate-500 font-semibold mt-0.5"
-               title="Figura en la lista oficial de aguas minerales naturales de la UE">reconocida por {{ water.country_name }} · lista UE</p>
-            {% endif %}
-            {% if water.source_of('province') == 'aesan' %}
-            <p class="text-[10px] uppercase tracking-wide text-slate-500 font-semibold mt-0.5"
-               title="Procedencia cruzada con el registro oficial AESAN">registro AESAN</p>
-            {% endif %}
-            <div class="mt-5 inline-flex flex-col items-center">
-                <span class="text-5xl font-extrabold text-{{ tone }}-700">{{ water.tds | mineral if water.tds is not none else '—' }}</span>
-                <span class="text-[11px] uppercase tracking-wider text-{{ tone }}-600/80 font-semibold mt-1">mg/L residuo seco</span>
-                <span class="mt-2 px-3 py-1 rounded-full text-xs font-bold bg-{{ tone }}-200/70 text-{{ tone }}-800">
-                    mineralización {{ water.mineralization }}
-                </span>
-                {% if water.sparkling %}
-                <span class="mt-2 px-3 py-1 rounded-full text-xs font-bold bg-sky-200/70 text-sky-800">
-                    🫧 con gas
-                </span>
-                {% endif %}
-                {% if water.retailer %}
-                <span class="mt-2 px-3 py-1 rounded-full text-xs font-bold bg-slate-200/70 text-slate-700"
-                      title="Marca blanca de {{ water.retailer }}">
-                    🛒 marca blanca de {{ water.retailer }}
-                </span>
-                {% endif %}
+            <div class="mt-3">{{ scale(water.tds, water.mineralization, legend=true) }}</div>
+            <div class="water__tags">
+                <span class="chip" data-tone="{{ tone }}">Mineralización {{ water.mineralization }}</span>
+                {% if water.sparkling %}<span class="chip">{{ icon('bubbles', 'icon--s') }} Con gas</span>{% endif %}
+                {% if water.retailer %}<span class="chip" title="Marca blanca de {{ water.retailer }}">{{ icon('cart', 'icon--s') }} Marca blanca de {{ water.retailer }}</span>{% endif %}
             </div>
-            {% if nickname %}
-            <form method="post" action="{{ url_for('favorite', water_id=water.id) }}" class="mt-6">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                {% if water.id in favorite_ids %}
-                    <button class="px-5 py-2.5 rounded-full bg-rose-100 text-rose-600 font-bold text-sm hover:bg-rose-200 transition">❤️ Favorita — quitar</button>
-                {% else %}
-                    <button class="px-5 py-2.5 rounded-full bg-white ring-1 ring-slate-300 text-slate-700 font-bold text-sm hover:ring-rose-300 hover:text-rose-600 transition">🤍 Marcar favorita</button>
-                {% endif %}
-            </form>
+        </div>
+
+        {% if nickname %}
+        <form method="post" action="{{ url_for('favorite', water_id=water.id) }}" class="mt-5">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if water.id in favorite_ids %}
+            <button class="btn btn--fav btn--block" aria-pressed="true">{{ icon('heart') }} Favorita · quitar</button>
             {% else %}
-            <p class="mt-6 text-xs text-slate-500">Entra con tu nick para marcarla como favorita</p>
+            <button class="btn btn--fav btn--block" aria-pressed="false">{{ icon('heart') }} Marcar favorita</button>
             {% endif %}
-            {% if water.mentions %}
-            <div class="mt-4 space-y-1">
-                {% for m in water.mentions %}
-                <a href="{{ m.url }}" target="_blank" rel="noopener"
-                   class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 ring-1 ring-amber-200 text-xs font-semibold text-amber-700 hover:ring-amber-300 transition">
-                    🏅 {{ m.label }} según {{ m.source }} ↗
-                </a>
-                {% endfor %}
-            </div>
-            {% endif %}
+        </form>
+        {% else %}
+        <p class="mt-5 text-sm text-ink-3"><a class="link" href="{{ url_for('profile') }}#entrar">Entra con tu nick</a> para marcarla como favorita.</p>
+        {% endif %}
+
+        {% if water.mentions %}
+        <ul class="mt-4 flex flex-wrap gap-2">
+            {% for m in water.mentions %}
+            <li><a href="{{ m.url }}" target="_blank" rel="noopener" class="chip chip--warn">
+                {{ icon('medal', 'icon--s') }} {{ m.label }} según {{ m.source }} {{ icon('external', 'icon--s') }}<span class="sr-only">(se abre en otra pestaña)</span>
+            </a></li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if water.registry_id or water.bottler or eu_recognised or water.source_of('province') == 'aesan' or water.label_photo_url %}
+        <dl class="mt-5 pt-4 border-t border-line grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+            {% if water.bottler %}<dt class="text-ink-3">Envasa</dt><dd class="text-ink-2">{{ water.bottler }}</dd>{% endif %}
+            {% if water.registry_id %}<dt class="text-ink-3">Registro sanitario</dt><dd class="text-ink-2 num">{{ water.registry_id }}</dd>{% endif %}
+            {% if eu_recognised %}<dt class="text-ink-3">Reconocida</dt><dd class="text-ink-2">por {{ water.country_name }}, en la lista de la UE</dd>{% endif %}
+            {% if water.source_of('province') == 'aesan' %}<dt class="text-ink-3">Procedencia</dt><dd class="text-ink-2">cruzada con el registro AESAN</dd>{% endif %}
             {% if water.label_photo_url %}
-            <p class="mt-4 text-[11px]">
+            <dt class="text-ink-3">Etiqueta</dt>
+            <dd>
                 {# Keeps the href: without JS the tab still opens, and the
                    label is the photo people actually need to enlarge. #}
                 <a href="{{ water.label_photo_url }}" target="_blank" rel="noopener"
                    data-zoom data-caption="Etiqueta de {{ water.name }}{% if water.analysis_date %} · análisis de {{ water.analysis_date }}{% endif %}"
-                   class="text-slate-500 hover:text-sky-600 underline">📄 ver etiqueta de composición</a>
-            </p>
+                   class="link">Ver la foto de la composición</a>
+            </dd>
             {% endif %}
-        </div>
+        </dl>
+        {% endif %}
     </section>
 
-    <!-- Composición -->
-    <section class="md:col-span-3">
-        <div class="bg-white rounded-3xl ring-1 ring-slate-200 p-6">
-            <h2 class="font-bold text-lg text-slate-900 mb-1">Composición <span class="text-slate-500 font-normal text-sm">(mg/L)</span></h2>
+    <div>
+        <section class="card card--pad" aria-labelledby="composicion">
+            <div class="section-head">
+                <h2 id="composicion" class="section-title">Composición</h2>
+                <span class="text-sm text-ink-3">mg/L</span>
+            </div>
             {% if analyses | length > 1 %}
-            <p class="text-xs text-slate-500 mb-2">Análisis de la etiqueta:</p>
-            <div class="flex flex-wrap gap-2 mb-4">
+            <p class="text-sm text-ink-3 mb-2">Análisis de la etiqueta</p>
+            <div class="filters mb-4">
                 {% for entry in analyses %}
                 {% set is_shown = entry.analysis_date == water.analysis_date %}
                 <a href="{{ url_for('water_detail', water_id=water.id) }}{% if entry.analysis_date != current_analysis_date %}?analisis={{ entry.analysis_date }}{% endif %}"
-                   class="px-3 py-1 rounded-full text-xs tabular-nums ring-1 transition
-                          {% if is_shown %}bg-sky-600 text-white ring-sky-600{% else %}bg-white text-slate-500 ring-slate-200 hover:ring-slate-300{% endif %}">
-                    {{ entry.analysis_date }}{% if entry.analysis_date == current_analysis_date %} · actual{% endif %}
+                   class="filter num"{% if is_shown %} aria-current="page"{% endif %}>
+                    {{ entry.analysis_date }}{% if entry.analysis_date == current_analysis_date %}, actual{% endif %}
                 </a>
                 {% endfor %}
             </div>
             {% if viewing_past %}
-            <p class="text-xs text-amber-700 bg-amber-50 ring-1 ring-amber-200 rounded-xl px-3 py-2 mb-4">
+            <p class="alert alert--warn mb-4">{{ icon('clock') }}<span>
                 Estás viendo un análisis anterior. La composición vigente es la de
-                <a class="underline font-medium" href="{{ url_for('water_detail', water_id=water.id) }}">{{ current_analysis_date }}</a>.
-            </p>
+                <a href="{{ url_for('water_detail', water_id=water.id) }}">{{ current_analysis_date }}</a>.
+            </span></p>
             {% endif %}
             {% else %}
-            <p class="text-xs text-slate-500 mb-4">
-                {% if water.analysis_date %}Análisis de la etiqueta: <span class="tabular-nums font-medium text-slate-500">{{ water.analysis_date }}</span>{% else %}Sin fecha de análisis{% endif %}
+            <p class="text-sm text-ink-3 mb-3">
+                {% if water.analysis_date %}Análisis de la etiqueta: <span class="num">{{ water.analysis_date }}</span>{% else %}Sin fecha de análisis{% endif %}
             </p>
             {% endif %}
             {% if not water.minerals %}
-            <div class="rounded-2xl bg-slate-50 ring-1 ring-slate-200 p-4 text-sm text-slate-600">
-                <p class="font-semibold text-slate-700">Composición pendiente</p>
+            <div class="alert">{{ icon('label') }}<div>
+                <p class="alert__title">Composición pendiente</p>
                 <p class="mt-1">Nadie ha fotografiado todavía la etiqueta de esta agua, y aquí
                 solo se muestran números que salen de una. Si tienes la botella a mano,
-                <a href="{{ url_for('add_water') }}" class="text-sky-600 underline hover:text-sky-700">fotografía su etiqueta</a>
+                <a href="{{ url_for('add_water') }}" class="link">fotografía su etiqueta</a>
                 y la composición aparecerá con su ✓.</p>
-            </div>
+            </div></div>
             {% endif %}
-            <dl class="space-y-3">
+            <dl class="analysis">
                 {% for field in mineral_fields if water.minerals.get(field) is not none %}
                 {% set val = water.minerals[field] %}
                 {% set src = water.source_of(field) %}
-                <div class="grid grid-cols-[7rem_1fr_5rem] items-center gap-3 text-sm">
-                    <dt class="text-slate-500">{{ mineral_labels[field] }}</dt>
+                <div>
+                    <dt>{{ mineral_labels[field] }}</dt>
                     <dd>
                         {% if field != 'ph' %}
                         {# Each mineral is scaled by the most anyone has recorded
                            of it: one shared ceiling pinned half the catalog at
                            full width. #}
                         {% set top = mineral_scale.get(field) or val %}
-                        <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
-                            <div class="h-full rounded-full bg-gradient-to-r from-sky-400 to-cyan-400"
-                                 data-pct="{{ [100, (val / top * 100) | round(1)] | min }}"></div>
-                        </div>
+                        <div class="meter"><div data-pct="{{ [100, (val / top * 100) | round(1)] | min }}"></div></div>
                         {% endif %}
                     </dd>
-                    <dd class="text-right leading-tight">
-                        <div class="font-semibold text-slate-800 tabular-nums">{{ val | mineral }}</div>
+                    <dd class="analysis__value">
+                        {{ val | mineral }}
                         {# The badge is a link, not a tooltip: `title` does
                            nothing on a touch screen, which is where this is
                            read. Each one lands on its own entry in "de dónde
                            salen los datos". #}
-                        {% set badge = 'text-[10px] uppercase tracking-wide font-semibold underline decoration-dotted underline-offset-2' %}
                         {% if src == 'label' %}
-                        <a href="{{ url_for('about') }}#fuente-etiqueta"
-                           class="{{ badge }} text-teal-600"
+                        <a href="{{ url_for('about') }}#fuente-etiqueta" class="src src--label"
                            title="Confirmado de foto de etiqueta">✓ etiqueta</a>
                         {% elif src == 'manual' %}
-                        <a href="{{ url_for('about') }}#fuente-a-mano"
-                           class="{{ badge }} text-amber-600"
+                        <a href="{{ url_for('about') }}#fuente-a-mano" class="src src--manual"
                            title="Aportado a mano por la comunidad">a mano</a>
                         {% endif %}
                     </dd>
                 </div>
                 {% endfor %}
             </dl>
-            <p class="mt-4 text-[11px] text-slate-500 leading-relaxed">
-                <span class="text-teal-600 font-semibold">✓ etiqueta</span> confirmado de foto ·
-                <span class="text-amber-600 font-semibold">a mano</span> aportado por la comunidad.
-                <a href="{{ url_for('about') }}#fuentes" class="underline hover:text-sky-600">Más sobre las fuentes</a>
+            <p class="mt-4 text-sm text-ink-3">
+                <span class="src--label font-semibold">✓ etiqueta</span>: confirmado de una foto.
+                <span class="src--manual font-semibold">A mano</span>: aportado por la comunidad.
+                <a href="{{ url_for('about') }}#fuentes" class="link">Más sobre las fuentes</a>
             </p>
-        </div>
+        </section>
 
-        <!-- Similares -->
-        <div class="mt-6">
-            <h2 class="font-bold text-lg text-slate-900 mb-3">Si no la encuentras, prueba…</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {% if similar %}
+        <section class="section" aria-labelledby="similares">
+            <h2 id="similares" class="section-title mb-3">Si no la encuentras, prueba</h2>
+            <div class="waters">
                 {% for w, dist in similar %}
                     {% include "_water_card.html" %}
                 {% endfor %}
             </div>
-        </div>
-    </section>
+        </section>
+        {% endif %}
+    </div>
 </article>
 
 {# Tap a photo to read it. A label shot is 150 KB of small print — on a phone
    the ficha renders it 64 units tall, which is proof nobody can check. #}
 <dialog id="zoom" closedby="any" aria-labelledby="zoom-caption"
-        class="bg-transparent p-0 max-w-[calc(100%-2rem)] overflow-visible backdrop:bg-[#0f172a]/90">
+        class="bg-transparent p-0 max-w-[calc(100%-2rem)] overflow-visible backdrop:bg-[#08131d]/90">
     <img id="zoom-img" src="" alt=""
-         class="max-h-[85vh] max-w-full rounded-xl object-contain shadow-2xl">
-    <p id="zoom-caption" class="mt-3 text-xs text-[#fff]/80 text-center"></p>
-    <button type="button" id="zoom-close" aria-label="Cerrar" autofocus
-            class="fixed top-4 right-4 h-11 w-11 rounded-full bg-[#fff]/15 text-[#fff] text-2xl leading-none">×</button>
+         class="max-h-[85vh] max-w-full rounded-xl object-contain">
+    <p id="zoom-caption" class="mt-3 text-sm text-[#fff]/85 text-center"></p>
+    <button type="button" id="zoom-close" autofocus
+            class="fixed top-4 right-4 h-11 w-11 rounded-full bg-[#fff]/15 text-[#fff] inline-flex items-center justify-center">{{ icon('close') }}<span class="sr-only">Cerrar</span></button>
 </dialog>
 
 <script nonce="{{ csp_nonce() }}">
