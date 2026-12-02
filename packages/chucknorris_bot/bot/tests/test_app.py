@@ -275,9 +275,23 @@ def test_the_landing_sends_the_security_headers_and_a_strict_csp(client):
 def test_the_landing_has_landmarks_real_headings_and_share_metadata(client):
     body = client.get("/").get_data(as_text=True)
 
-    assert '<header class="hero">' in body and "<main>" in body
-    assert body.count('<h2 class="section-label">') == 2
-    assert body.count('<li class="cmd-card">') == 5
+    assert '<header class="hero">' in body and '<main class="wrap">' in body
+    assert body.count("<h2 ") == 2
+    assert body.count('<li class="command">') == 5
     assert 'name="description"' in body
     assert 'property="og:image"' in body
     assert 'style="' not in body
+
+
+def test_the_landing_serves_its_own_fonts_and_loads_nothing_from_google(client):
+    """The faces are self-hosted, so the CSP allows fonts from the site only."""
+    response = client.get("/")
+    body = response.get_data(as_text=True)
+    csp = response.headers["Content-Security-Policy"]
+
+    assert "font-src 'self'" in csp
+    assert "googleapis" not in csp and "gstatic" not in csp
+    assert "fonts.googleapis.com" not in body
+    for face in ("bevan-latin.woff2", "archivo-latin.woff2"):
+        assert f"fonts/{face}" in body
+        assert client.get(f"/static/fonts/{face}").status_code == 200
