@@ -374,9 +374,11 @@ def oraculo_scales(page_rows: list, picks: dict) -> dict:
 
 
 def league_oraculo(biwenger_players: dict, oraculo_index: dict) -> dict[str, dict]:
-    """`{bw_id: {"page", "chance", "date"}}` for every Biwenger player on
-    Oráculo's predictions page: its points in the page's own scale, the chance
-    of starting and the day of the fixture they refer to.
+    """`{bw_id: {"page", "all", "chance", "date"}}` for every Biwenger player
+    on Oráculo's predictions page: its points in the page's own scale, its
+    all-player route's number for the same fixture (`allPoints` on the row,
+    `None` when that route was not read), the chance of starting and the day
+    of the fixture they refer to.
 
     `oraculo_index` is built from the page's rows as read, before any scale
     fix, so the whole competition can be graded and not only the listed
@@ -390,10 +392,99 @@ def league_oraculo(biwenger_players: dict, oraculo_index: dict) -> dict[str, dic
             continue
         out[str(bw_id)] = {
             "page": entry.get("predictedPoints"),
+            "all": entry.get("allPoints"),
             "chance": entry.get("chance"),
             "date": (entry.get("fixtureDate") or "")[:10] or None,
         }
     return out
+
+
+# Enough for a capture every morning of a long week and several forced picks.
+MAX_READS_KEPT = 40
+
+
+def hours_to_kickoff(round_data: dict, round_id: int, now: datetime) -> float | None:
+    """Hours from `now` to the first kick-off of `round_id`, whichever of the
+    current round and `next` it is; `None` when its kick-off cannot be read."""
+    if not isinstance(round_data, dict):
+        return None
+    games = (
+        round_data.get("games")
+        if round_data.get("id") == round_id
+        else (round_data.get("next") or {}).get("games")
+    )
+    kickoff = round_context.first_kickoff(games)
+    if kickoff is None:
+        return None
+    return round((kickoff - now).total_seconds() / 3600, 1)
+
+
+def oraculo_read(league: dict, now: datetime, hours: float | None) -> dict:
+    """When `league` (a `league_oraculo`) was read, how long before the
+    round's first kick-off, and how much of it Oráculo had filled in. Oráculo
+    adds players and refines chances as the kick-off approaches, so a number
+    means little without the hour it was read at."""
+    rows = list((league or {}).values())
+    return {
+        "at": now.isoformat(),
+        "hours_to_kickoff": hours,
+        "players": len(rows),
+        "with_page_points": sum(1 for row in rows if row.get("page") is not None),
+        "with_all_points": sum(1 for row in rows if row.get("all") is not None),
+        "with_chance": sum(1 for row in rows if row.get("chance") is not None),
+    }
+
+
+def carry_reads(snapshot: dict, previous: dict | None, read: dict) -> None:
+    """Add to `snapshot`, in place, the round's history of Oráculo reads.
+
+    The store replaces the round's document on every capture, so only the
+    last read before kick-off survives by default. `oraculo_reads` keeps one
+    summary line per capture (the newest `MAX_READS_KEPT`), and `first_read`
+    keeps the round's earliest capture whole, both providers, so a decision
+    taken days ahead can be graded against what was known then.
+    """
+    previous = previous or {}
+    reads = [*(previous.get("oraculo_reads") or []), read]
+    snapshot["oraculo_reads"] = reads[-MAX_READS_KEPT:]
+    snapshot["first_read"] = previous.get("first_read") or {
+        **read,
+        "league_oraculo": snapshot.get("league_oraculo") or {},
+        "league_jp": snapshot.get("league_jp") or {},
+    }
+
+
+def _top_players(entries: list | None) -> list[dict]:
+    return [
+        {
+            "slug": entry.get("slug"),
+            "points": entry.get("predictedPoints"),
+            "chance": entry.get("chance"),
+        }
+        for entry in entries or []
+    ]
+
+
+def oraculo_fixtures(fixtures: list | None) -> list[dict]:
+    """Each fixture of Oráculo's lists response as stored: the day, both
+    teams, win/draw/win percentages, the predicted score and each side's top
+    players with their SofaScore points. Team names are the site's."""
+    return [
+        {
+            "fixture_id": fixture.get("fixtureId"),
+            "date": (fixture.get("fixtureDate") or "")[:10] or None,
+            "home": fixture.get("homeTeamName"),
+            "away": fixture.get("awayTeamName"),
+            "home_win": fixture.get("homeWinPct"),
+            "draw": fixture.get("drawPct"),
+            "away_win": fixture.get("awayWinPct"),
+            "predicted_home": fixture.get("predictedHome"),
+            "predicted_away": fixture.get("predictedAway"),
+            "home_top": _top_players(fixture.get("homeTopPlayers")),
+            "away_top": _top_players(fixture.get("awayTopPlayers")),
+        }
+        for fixture in fixtures or []
+    ]
 
 
 def league_jp(rows: list) -> dict[str, int]:

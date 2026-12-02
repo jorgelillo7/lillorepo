@@ -117,6 +117,8 @@ def fetch_picks(league_id: int = LA_LIGA, sistema: str = SISTEMA_BIWENGER) -> di
         )
         return {
             "matchday": data.get("matchday"),
+            "round": data.get("round"),
+            "season": data.get("season"),
             "generated_at": data.get("generatedAt"),
             "model_tag": data.get("modelTag"),
             "picks": data.get("picks") or {},
@@ -204,6 +206,60 @@ def fetch_predictions() -> list[dict]:
     return _cached("predictions", produce)
 
 
+def fantasy_points_url() -> str:
+    return f"{_API_HOST}/api/v1/predictions/fantasy-points"
+
+
+def fetch_fantasy_points(
+    round_name: Optional[str], season: Optional[int], league_id: int = LA_LIGA
+) -> list[dict]:
+    """Every player's predicted points for one round, in LaLiga Fantasy scale.
+
+    The only route with a number for every player. Its scale is not
+    Biwenger's and no parameter changes that, so it is good for ranking
+    players against each other, never for reading as points. `round_name` and
+    `season` are the picks route's own (`"Regular Season - 15"`, `2026`);
+    without both the route would answer for a round of its choosing, so that
+    is an error.
+    """
+    if not round_name or not season:
+        raise OraculoError("Fantasy points need the round and the season")
+
+    def produce() -> list[dict]:
+        params = {"leagueId": league_id, "season": season, "round": round_name}
+        body = _get(fantasy_points_url(), params).json()
+        players = ((body or {}).get("data") or {}).get("players") or []
+        if not players:
+            raise OraculoError(f"Fantasy points carried no players for {round_name!r}")
+        logger.info(
+            "Oráculo fantasy points read.",
+            extra={"round": round_name, "rows": len(players)},
+        )
+        return players
+
+    return _cached(f"fantasy_points:{league_id}:{season}:{round_name}", produce)
+
+
+def with_points_from(page_rows: list[dict], scored: Iterable[dict]) -> list[dict]:
+    """The predictions page's rows with `predictedPoints` taken from `scored`
+    for the same player and fixture, or `None`.
+
+    One source for every row keeps the points in one scale. A row `scored`
+    does not carry keeps its identity and `chance` and loses its points.
+    """
+    points = {
+        (entry.get("playerId"), entry.get("fixtureId")): entry.get("predictedPoints")
+        for entry in scored or []
+    }
+    return [
+        {
+            **row,
+            "predictedPoints": points.get((row.get("playerId"), row.get("fixtureId"))),
+        }
+        for row in page_rows
+    ]
+
+
 def in_sofascore(page_rows: list[dict], picks: dict) -> list[dict]:
     """The predictions page's rows with their points in SofaScore, or none.
 
@@ -214,20 +270,10 @@ def in_sofascore(page_rows: list[dict], picks: dict) -> list[dict]:
     changes, with `predictedPoints` set to `None` so nothing reads a Diario
     AS number as SofaScore.
     """
-    sofascore = {
-        (entry.get("playerId"), entry.get("fixtureId")): entry.get("predictedPoints")
-        for entries in (picks or {}).values()
-        for entry in entries or []
-    }
-    return [
-        {
-            **row,
-            "predictedPoints": sofascore.get(
-                (row.get("playerId"), row.get("fixtureId"))
-            ),
-        }
-        for row in page_rows
-    ]
+    return with_points_from(
+        page_rows,
+        [entry for entries in (picks or {}).values() for entry in entries or []],
+    )
 
 
 def team_outlook(payload: str) -> list[dict]:

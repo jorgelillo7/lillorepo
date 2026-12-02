@@ -14,6 +14,15 @@ info:
     Source of truth in this repo: `core/sdk/oraculo.py`. Where a response
     disagrees with this file, the SDK wins — update the file.
 
+    **Terms of use: the owner's decision (2 December 2026).** The site's terms
+    forbid scraping without permission and its `robots.txt` disallows `/api/`.
+    The owner read both and decided to keep reading it, on these conditions:
+    this is a personal, non-commercial project with no advertising; requests
+    stay few (each route at most once an hour, sequential, identified by the
+    SDK's own user agent); and the data is never republished, on the project's
+    website included. A change that breaks any of the three needs a new
+    decision. Recorded in `docs/external/README.md`.
+
     **The trap that matters: the scoring system.** The same player has a
     different number under each system (Ángel Fortuño, round 13: SofaScore
     7.48, Diario AS 5.22, LaLiga Fantasy 6.96). Only one route can be *asked*
@@ -149,8 +158,12 @@ paths:
         in **LaLiga Fantasy** points (Fortuño 6.96 against 7.48 SofaScore).
         No parameter selects another system: `sistema`, `system`, `scoring`,
         `provider`, `apiProvider`, `fantasy`, `game` and others are ignored
-        and the body is byte-identical. Not read by this repo.
-      x-verified-at: "2026-11-09"
+        and the body is byte-identical. Past rounds are served and regenerated
+        until the round's last match; `chance` reads 0 once it is played. About
+        a third of the rows carry 0 points before the round too: players it
+        expects not to play.
+      x-verified-at: "2026-12-02"
+      x-used-by: "core/sdk/oraculo.py: fetch_fantasy_points — every player's number for the blend (ORACULO_POINTS=all), read as a ranking through the percentile map; and the ledger's league_oraculo"
       parameters:
         - {name: leagueId, in: query, schema: {type: integer, example: 140}}
         - {name: season, in: query, schema: {type: integer, example: 2026}}

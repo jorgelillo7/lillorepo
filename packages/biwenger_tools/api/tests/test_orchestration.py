@@ -20,7 +20,9 @@ def _patch(name: str) -> str:
 
 
 def _base_patches(stack: ExitStack) -> None:
-    """Everything `build_context` needs before it gets to Oráculo."""
+    """Everything `build_context` needs before it gets to Oráculo, read from
+    its lists unless a test asks for every player."""
+    stack.enter_context(patch.object(orchestration.config, "ORACULO_POINTS", "lists"))
     stack.enter_context(patch(_patch("check_api_health")))
     stack.enter_context(patch(_patch("fetch_all_players"), return_value=[]))
     biwenger = MagicMock()
@@ -199,3 +201,56 @@ def test_low_points_coverage_is_logged_as_a_warning():
 
     assert warning.call_args.kwargs["extra"]["with_points"] == 1
     assert warning.call_args.kwargs["extra"]["players"] == len(page)
+
+
+EVERYONE = [
+    {"playerId": 2, "fixtureId": 1, "predictedPoints": 6.1},
+    {"playerId": 4, "fixtureId": 1, "predictedPoints": 3.3},
+    {"playerId": 4, "fixtureId": 99, "predictedPoints": 9.9},
+]
+
+
+def _page_with_fixtures():
+    return [
+        {"playerId": 2, "playerName": "Punta", "slug": "punta-2", "fixtureId": 1},
+        {"playerId": 4, "playerName": "Medio", "slug": "medio-4", "fixtureId": 1},
+        {"playerId": 5, "playerName": "Otro", "slug": "otro-5", "fixtureId": 7},
+    ]
+
+
+def _context_reading_everyone(fantasy_points):
+    with ExitStack() as stack:
+        _base_patches(stack)
+        stack.enter_context(patch.object(orchestration.config, "ORACULO_POINTS", "all"))
+        stack.enter_context(patch(_patch("fetch_picks"), return_value=PICKS_RESULT))
+        stack.enter_context(
+            patch(_patch("fetch_predictions"), return_value=_page_with_fixtures())
+        )
+        stack.enter_context(patch(_patch("fetch_fantasy_points"), fantasy_points))
+        return orchestration.build_context()
+
+
+def test_every_player_takes_points_from_the_all_player_route():
+    """One scale for every row: a listed player reads the all-player number,
+    not his list's, and a row for another fixture takes none."""
+    ctx = _context_reading_everyone(lambda round_name, season: EVERYONE)
+
+    points = {
+        name: find_player_match(name, ctx.oraculo_index)["_oraculo"]["predictedPoints"]
+        for name in ("Punta", "Medio", "Otro")
+    }
+    assert points == {"Punta": 6.1, "Medio": 3.3, "Otro": None}
+    assert ctx.oraculo_index["lists_by_slug"]["punta-2"] == ["delanteros"]
+
+
+def test_a_failed_all_player_read_falls_back_to_the_lists():
+    def broken(round_name, season):
+        raise OraculoError("boom")
+
+    ctx = _context_reading_everyone(broken)
+
+    assert ctx.oraculo_ok is True
+    assert (
+        find_player_match("Medio", ctx.oraculo_index)["_oraculo"]["predictedPoints"]
+        is None
+    )

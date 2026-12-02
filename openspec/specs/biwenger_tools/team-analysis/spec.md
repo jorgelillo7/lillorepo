@@ -181,9 +181,9 @@ own value and determines only the header mark, with the same `should_blend`
 call over the same rows the builder used, so the mark can never drift from
 the numbers.
 
-Coverage counts rows with Oráculo points. A row matched by name with no
-points — every player off Oráculo's lists, since its all-player page is in
-another scoring system — does not count: only points can move a projection,
+Coverage counts rows with Oráculo points. With `ORACULO_POINTS=all` nearly
+every row has them; with `lists` only the ~40 listed players do. A row matched
+by name with no points does not count: only points can move a projection,
 and counting names kept the blend on while it reached one player in twelve.
 Coverage alone is still not enough to declare the blend ran: `should_blend`
 does not know whether a scale existed to blend with. The header mark SHALL require both: at least one

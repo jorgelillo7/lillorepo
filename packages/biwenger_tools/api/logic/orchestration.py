@@ -16,9 +16,11 @@ from typing import Optional, Tuple
 from core.sdk.biwenger import BiwengerClient
 from core.sdk.jp import check_api_health, fetch_all_players
 from core.sdk.oraculo import (
+    fetch_fantasy_points,
     fetch_picks,
     fetch_predictions,
     in_sofascore,
+    with_points_from,
 )
 from core.sdk.telegram import (
     TelegramDeliveryError,
@@ -87,11 +89,10 @@ def _read_oraculo(
     try:
         picks_result = fetch_picks()
         picks = picks_result.get("picks") or {}
-        # The page is Diario AS; only the SofaScore lists lend it points, and
-        # only for the same fixture. Every row is kept: the page carries each
-        # player's next fixture, and filtering to the matchday's dates dropped
-        # whole clubs whenever theirs was an advanced or postponed game.
-        predictions = in_sofascore(fetch_predictions(), picks)
+        # Every row is kept: the page carries each player's next fixture, and
+        # filtering to the matchday's dates dropped whole clubs whenever theirs
+        # was an advanced or postponed game.
+        predictions = _points_for(fetch_predictions(), picks_result)
         _log_points_coverage(predictions)
         lists = {
             name: [entry.get("slug") for entry in entries or []]
@@ -108,6 +109,29 @@ def _read_oraculo(
     except Exception:
         logger.warning("Oráculo read failed — falling back to JP alone.", exc_info=True)
         return {}, None, False
+
+
+def _points_for(page: list, picks_result: dict) -> list:
+    """The page's rows with points in one scale, for the same fixture only.
+
+    The page's own points are Diario AS and never used. With
+    `ORACULO_POINTS=all` every row takes Oráculo's all-player number; when
+    that read fails, or with `lists`, only the listed players keep points, in
+    SofaScore.
+    """
+    picks = picks_result.get("picks") or {}
+    if config.ORACULO_POINTS == "all":
+        try:
+            everyone = fetch_fantasy_points(
+                picks_result.get("round"), picks_result.get("season")
+            )
+            return with_points_from(page, everyone)
+        except Exception:
+            logger.warning(
+                "Oráculo all-player points not read; using its lists.",
+                exc_info=True,
+            )
+    return in_sofascore(page, picks)
 
 
 def _log_points_coverage(predictions: list) -> None:

@@ -47,8 +47,20 @@ def _oraculo_scales() -> dict:
 
 
 def _league_oraculo(biwenger_players: dict) -> dict:
-    """Oráculo's page for every player, from the hour's cached read."""
-    index = build_oraculo_index(oraculo.fetch_predictions())
+    """Oráculo's page for every player, from the hour's cached reads, with
+    its all-player number beside the page's when that route can be read."""
+    page = oraculo.fetch_predictions()
+    try:
+        picks = oraculo.fetch_picks()
+        everyone = oraculo.fetch_fantasy_points(picks.get("round"), picks.get("season"))
+        scored = oraculo.with_points_from(page, everyone)
+        page = [
+            {**row, "allPoints": other["predictedPoints"]}
+            for row, other in zip(page, scored)
+        ]
+    except Exception:
+        logger.exception("Oráculo all-player points not captured.")
+    index = build_oraculo_index(page)
     return projection_ledger.league_oraculo(biwenger_players, index)
 
 
@@ -131,8 +143,27 @@ def capture(ctx) -> dict:
         # Oráculo's page for every player, so a blend over the whole
         # competition and a lineup gate on its chance can be graded on numbers
         # captured before kick-off. The page's past rounds are not kept.
+        # The odds and top players of each fixture, which the lists response
+        # already carries. No decision reads them yet.
+        try:
+            snapshot["oraculo_fixtures"] = projection_ledger.oraculo_fixtures(
+                oraculo.fetch_picks().get("fixtures")
+            )
+        except Exception:
+            logger.exception(
+                "Oráculo fixtures not captured; ours is stored without them."
+            )
         try:
             snapshot["league_oraculo"] = _league_oraculo(ctx.biwenger_players)
+            projection_ledger.carry_reads(
+                snapshot,
+                projection_ledger_store.read(config.CURRENT_SEASON, round_id),
+                projection_ledger.oraculo_read(
+                    snapshot["league_oraculo"],
+                    now,
+                    projection_ledger.hours_to_kickoff(round_data, round_id, now),
+                ),
+            )
         except Exception:
             logger.exception("League Oráculo not captured; ours is stored without it.")
         projection_ledger_store.write(snapshot)

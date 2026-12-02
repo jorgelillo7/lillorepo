@@ -242,6 +242,58 @@ def test_team_outlook_is_fetched_once_an_hour(calendar_html):
     assert m.call_count == 1
 
 
+# --- fetch_fantasy_points / with_points_from -------------------------------
+
+
+def test_fantasy_points_asks_for_one_round_and_is_cached():
+    body = {"data": {"players": [{"playerId": 1, "predictedPoints": 6.5}]}}
+    with requests_mock.Mocker() as m:
+        m.get(oraculo.fantasy_points_url(), json=body)
+        first = oraculo.fetch_fantasy_points("Regular Season - 7", 2026)
+        second = oraculo.fetch_fantasy_points("Regular Season - 7", 2026)
+
+    assert first == second == [{"playerId": 1, "predictedPoints": 6.5}]
+    assert m.call_count == 1
+    assert m.request_history[0].qs == {
+        "leagueid": ["140"],
+        "season": ["2026"],
+        "round": ["regular season - 7"],
+    }
+
+
+def test_fantasy_points_with_no_players_is_an_error_not_an_empty_list():
+    with requests_mock.Mocker() as m:
+        m.get(oraculo.fantasy_points_url(), json={"data": {"players": []}})
+        with pytest.raises(oraculo.OraculoError):
+            oraculo.fetch_fantasy_points("Regular Season - 8", 2026)
+
+
+def test_fantasy_points_without_a_round_is_an_error_and_no_request():
+    with requests_mock.Mocker() as m:
+        with pytest.raises(oraculo.OraculoError):
+            oraculo.fetch_fantasy_points(None, 2026)
+    assert m.call_count == 0
+
+
+def test_page_rows_take_points_for_the_same_player_and_fixture_only():
+    page = [
+        {"playerId": 1, "fixtureId": 9, "predictedPoints": 5.0, "chance": 80},
+        {"playerId": 2, "fixtureId": 9, "predictedPoints": 4.0, "chance": 90},
+        {"playerId": 3, "fixtureId": 4, "predictedPoints": 3.0, "chance": 70},
+    ]
+    scored = [
+        {"playerId": 1, "fixtureId": 9, "predictedPoints": 7.2},
+        {"playerId": 2, "fixtureId": 9, "predictedPoints": 0},
+        {"playerId": 3, "fixtureId": 5, "predictedPoints": 6.0},
+    ]
+
+    rows = oraculo.with_points_from(page, scored)
+
+    assert [row["predictedPoints"] for row in rows] == [7.2, 0, None]
+    assert [row["chance"] for row in rows] == [80, 90, 70]
+    assert page[0]["predictedPoints"] == 5.0
+
+
 # --- in_sofascore ----------------------------------------------------------
 
 

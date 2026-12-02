@@ -79,10 +79,22 @@ projection stored:
   `chance`, keyed by Oráculo's slug. The two disagree by more than a constant
   and the blend reads the page;
 - `league_oraculo`: for **every Biwenger player on Oráculo's predictions
-  page**, its points in the page's scale, his `chance` and the day of the
-  fixture, keyed by the Biwenger id as a string, from the hour's cached read.
+  page**, its points in the page's scale (`page`), the all-player route's
+  number for the same fixture (`all`), his `chance` and the day of the
+  fixture, keyed by the Biwenger id as a string, from the hour's cached reads.
   Oráculo does not keep a past round's pre-match numbers, so a blend over the
-  whole competition or a lineup gate on `chance` can only be graded from this.
+  whole competition or a lineup gate on `chance` can only be graded from this;
+- `oraculo_reads`: one line per capture of the round (when, hours to the
+  first kick-off, players and how many had page points, all-player points and
+  a chance), the newest 40. Oráculo fills in as the kick-off approaches, so a
+  number means little without its hour;
+- `first_read`: the round's earliest capture kept whole (`league_oraculo`,
+  `league_jp`, its time and hours to kick-off). The document is replaced on
+  every capture, so without it only the last read before kick-off would
+  survive, and a decision taken days ahead could not be graded;
+- `oraculo_fixtures`: each fixture of the lists response: day, teams,
+  win/draw/win percentages, predicted score and each side's top players with
+  their SofaScore points. No decision reads it.
 
 `league_jp` exists because whether a fixture moves the projection can only be
 measured on the whole competition; our own squad meets Barcelona a few times
@@ -103,11 +115,21 @@ uses it (`PENDING.md`).
   **THEN** both numbers are kept; a pick for another fixture is not paired
 - **WHEN** Oráculo's page carries a player **THEN** `league_oraculo` holds his
   points, chance and fixture day; a player it does not carry is absent
+- **WHEN** a round is captured again **THEN** `oraculo_reads` gains a line and
+  `first_read` stays the earliest capture
 - *Verifies:* `test_the_snapshot_carries_every_squads_projected_eleven`,
   `test_the_snapshot_carries_oraculo_for_every_player`,
   `test_a_failed_league_oraculo_read_still_writes_our_own_projection`,
   `test_league_oraculo_keeps_the_page_points_chance_and_fixture_day`,
   `test_league_oraculo_leaves_out_a_player_the_page_does_not_carry`,
+  `test_each_capture_adds_its_read_and_keeps_the_rounds_first`,
+  `test_hours_to_kickoff_reads_the_target_round_current_or_next`,
+  `test_an_oraculo_read_says_when_and_how_much_was_filled_in`,
+  `test_the_first_read_of_a_round_is_kept_whole_and_later_ones_as_a_line`,
+  `test_only_the_newest_reads_are_kept`,
+  `test_the_snapshot_carries_the_fixtures_odds_and_top_players`,
+  `test_a_failed_fixtures_read_still_writes_our_own_projection`,
+  `test_oraculo_fixtures_keeps_odds_score_and_top_players`,
   `test_a_failed_league_read_still_writes_our_own_projection`,
   `test_the_snapshot_carries_jornada_perfectas_number_for_every_player`,
   `test_a_failed_league_jp_read_still_writes_our_own_projection`,

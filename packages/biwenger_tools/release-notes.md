@@ -11,7 +11,7 @@ The incredible, and sometimes chaotic, evolution of our little big project.
 * **🔎 Real points as a check**: the morning flags squad players whose projection is far from what they have scored.
 * **🌙 Evening bid review** at 23:30: bids on players ruled out since the morning, and cash still free (report only).
 * **🗄️ The morning keeps what it reads**: every manager's lineup per round, the board archived daily, each bid's result, every manager's cash, and the digest's own decisions.
-* **🔮 Oráculo, said as it is**: the second opinion only has points for the ~40 players on its lists, so a table blends only when most of its rows have them; otherwise it reads "solo JP". Clubs with an advanced or postponed fixture no longer lose their players' chance of starting, and the ledger keeps Oráculo's page for every player so a wider blend can be graded.
+* **🔮 Oráculo for every player**: the second opinion used to reach only the ~40 players on its lists; the projection now blends its number for every player (`ORACULO_POINTS`, on; `lists` goes back). A table blends only when most of its rows have Oráculo points, otherwise it reads "solo JP". Clubs with an advanced or postponed fixture no longer lose their players' chance of starting, and the ledger keeps Oráculo's numbers for every player, with the hour they were read, so the blend can be graded.
 * **🚨 An alarm** when the morning digest has not finished by 07:30 or the kick-off tick fails: a Telegram line, and an email once the Terraform is applied.
 
 ### **v12.3 - Keepers Are Your Call (26 November 2026)**

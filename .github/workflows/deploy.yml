@@ -624,6 +624,7 @@ jobs:
           TRADER_KEEPER_SALE=${{ vars.TRADER_KEEPER_SALE || 'dry_run' }},\
           OFFERS_AUTO_ACCEPT=${{ vars.OFFERS_AUTO_ACCEPT || 'dry_run' }},\
           BID_RECHECK=${{ vars.BID_RECHECK || 'dry_run' }},\
+          ORACULO_POINTS=${{ vars.ORACULO_POINTS || 'all' }},\
           CLAUSE_PROPOSALS=${{ vars.CLAUSE_PROPOSALS || 'on' }},\
           CLAUSE_MAX_VALUE_RATIO=${{ vars.CLAUSE_MAX_VALUE_RATIO || '1.25' }},\
           LEADER_MAX_VALUE_RATIO=${{ vars.LEADER_MAX_VALUE_RATIO || '1.10' }},\

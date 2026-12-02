@@ -191,6 +191,13 @@ OFFERS_AUTO_ACCEPT = os.getenv("OFFERS_AUTO_ACCEPT", "dry_run").strip().lower()
 # five knobs are env-tunable without a deploy, calibrated against a real
 # squad rather than guessed.
 
+# Which Oráculo points the blend reads. `all`: its number for every player,
+# from the one route that has it (LaLiga Fantasy scale, read as a ranking by
+# the percentile map). `lists`: SofaScore points for the ~40 players on its
+# lists, which leaves a full table under `ORACULO_MIN_COVERAGE` and so on
+# Jornada Perfecta alone. Anything else reads as `lists`.
+ORACULO_POINTS = os.getenv("ORACULO_POINTS", "all").strip().lower()
+
 # Weight given to the Oráculo side of the blend, once converted to JP's
 # scale. 0.30 moves enough for real disagreement to matter without letting
 # one odd read reorder the squad.

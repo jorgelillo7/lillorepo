@@ -13,6 +13,24 @@ in the wild.
 | `jornada-perfecta-api.yaml` | Jornada Perfecta routes read by `core/sdk/jp.py` or evaluated: the app's `fitness-daily` API (the only source of projections, behind the app token) and its score ids, which are Biwenger's; the other app routes; and the website's pages (market mirror, probable lineups with starter percentages, player cards, injuries). The site's `robots.txt` disallows AI crawlers, so its pages are documented, not scraped. OpenAPI 3.1. |
 | `biwenger-api.yaml` | Biwenger backend used by `core/sdk/biwenger.py`. Covers auth, account, market (incl. your pending bids), offers (inbox + decisions), squad, lineup, league settings and reports, the board's money movements (enough to rebuild hidden balances), per-player price history, fixture difficulty and the cf-base player DB. OpenAPI 3.1. |
 
+## Terms of use: the owner's decision
+
+Decided by the owner on 2 December 2026, after the terms were raised in a
+review. Analítica Fantasy's terms forbid scraping without permission and its
+`robots.txt` disallows `/api/`; Jornada Perfecta's projections sit behind the
+app's token. Both keep being read, on three conditions:
+
+- **Personal and non-commercial.** One private league, no advertising, nothing
+  sold.
+- **Few requests.** Each Oráculo route at most once an hour, sequential, with a
+  user agent that names this project; Jornada Perfecta once per refresh.
+- **No republication.** Their numbers reach Telegram messages for the owner and
+  the league's own chat, and Firestore for grading. They are never published,
+  the project's website included.
+
+A change that breaks one of the three (a public page showing projections, a
+crawl, a new high-frequency job) needs a new decision first.
+
 ## How to view
 
 Pick one — they all eat the same YAML.

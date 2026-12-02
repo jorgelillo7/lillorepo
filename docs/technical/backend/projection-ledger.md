@@ -203,11 +203,22 @@ one tracks Biwenger's scale. No request is added: both reads are the hour's
 cached ones.
 
 **Oráculo for everyone.** Each projection also stores `league_oraculo`: the
-predictions page's points (Diario AS scale), `chance` and fixture day for every
-Biwenger player it carries. Oráculo regenerates a past round's numbers and
-zeroes `chance` after the match, so this capture is the only clean record for
-grading a blend over the whole competition, or a lineup gate on `chance`. No
-request is added.
+predictions page's points (Diario AS scale), the all-player route's number,
+`chance` and fixture day for every Biwenger player it carries. Oráculo
+regenerates a past round's numbers and zeroes `chance` after the match, so
+this capture is the only clean record for grading the blend over the whole
+competition, or a lineup gate on `chance`.
+
+Oráculo fills in as the kick-off approaches, and the document is replaced on
+every capture, so the read's hour is kept: `oraculo_reads` has one line per
+capture (time, hours to the first kick-off, how many players had points and a
+chance) and `first_read` keeps the round's earliest capture whole, Jornada
+Perfecta's numbers included. The last capture is the kick-off tick's, 15–30
+minutes before the first match; the first is usually a morning digest days
+earlier. Grade a decision against the read nearest to when it was taken.
+
+`oraculo_fixtures` keeps what the lists response says of each fixture: odds,
+predicted score and each side's top players. No decision reads it.
 
 The site's other pages were looked at and left out: the power ranking has no
 starter information (it ranked Espanyol's benched keeper first), and the

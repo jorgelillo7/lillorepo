@@ -61,12 +61,18 @@ for the whole matchday (`docs/external/analitica-fantasy-api.yaml`). The
 blend's percentile map aligns the magnitudes, not the order the two scoring
 systems put players in.
 
-So the page's points SHALL NOT reach the blend. `in_sofascore` SHALL give each
-page row the `predictedPoints` of the same player and fixture on the API's
-SofaScore lists, and `None` to every other row, keeping the row — its identity
-and `chance` are scale-free. The blend then reads Oráculo for the ~40 listed
-players and Jornada Perfecta alone for the rest (`orchestration._read_oraculo`,
-the draft's ranking included). Coverage counts rows with points, not rows
+So the page's points SHALL NOT reach the blend. `with_points_from` SHALL give
+each page row the `predictedPoints` of the same player and fixture in another
+source, and `None` to every other row, keeping the row — its identity and
+`chance` are scale-free. `in_sofascore` is that over the API's SofaScore
+lists; `fetch_fantasy_points` SHALL read the one route with a number for every
+player of a round (LaLiga Fantasy scale, cached an hour, an empty answer is an
+error), which the blend reads as a ranking through its percentile map.
+
+The context (`orchestration._read_oraculo`, the draft's ranking included)
+SHALL take every row's points from one source: the all-player route when
+`ORACULO_POINTS` is `all` (the default), the lists otherwise or when that read
+fails. With the lists the blend reads Oráculo for the ~40 listed players only. Coverage counts rows with points, not rows
 matched by name (`rows.oraculo_coverage`): a full table, where the listed
 players are about one in twelve, stays under `ORACULO_MIN_COVERAGE` and reads
 Jornada Perfecta alone.
@@ -77,7 +83,18 @@ Jornada Perfecta alone.
 - **WHEN** they are not, or the list has him for another fixture **THEN** his
   row stays, with `chance`, and `predictedPoints` is `None`
 - **WHEN** the context is built **THEN** the index carries those rows
+- **WHEN** `ORACULO_POINTS` is `all` **THEN** every row takes the all-player
+  route's number for its fixture, a listed player included, and the lists
+  still name who is on them
+- **WHEN** that route fails **THEN** the lists lend their points and the read
+  still succeeds
 - *Verifies:* `test_page_points_are_replaced_by_the_sofascore_lists_or_dropped`,
+  `test_page_rows_take_points_for_the_same_player_and_fixture_only`,
+  `test_fantasy_points_asks_for_one_round_and_is_cached`,
+  `test_fantasy_points_with_no_players_is_an_error_not_an_empty_list`,
+  `test_fantasy_points_without_a_round_is_an_error_and_no_request`,
+  `test_every_player_takes_points_from_the_all_player_route`,
+  `test_a_failed_all_player_read_falls_back_to_the_lists`,
   `test_a_pick_for_another_fixture_does_not_lend_its_points`,
   `test_the_blend_reads_sofascore_points_never_the_pages_diario_as`
 

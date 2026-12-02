@@ -72,10 +72,13 @@ def _capture(
     outlook=lambda: [],
     scales=None,
     everyone=None,
+    picks=None,
+    previous=None,
 ):
     written = []
     with (
         patch.object(cap.oraculo, "fetch_team_outlook", outlook),
+        patch.object(cap.oraculo, "fetch_picks", picks or (lambda: {})),
         patch.object(cap, "_oraculo_scales", scales or (lambda: {})),
         patch.object(cap, "_league_oraculo", everyone or (lambda players: {})),
         patch.object(cap.projection_ledger, "target_round", lambda data, now: 4910),
@@ -86,6 +89,7 @@ def _capture(
             lambda rid, name, season, rows, now: {"round_id": rid, "xi_differs": False},
         ),
         patch.object(cap.projection_ledger_store, "write", written.append),
+        patch.object(cap.projection_ledger_store, "read", lambda season, rid: previous),
         patch.object(cap.league_compare, "collect_cached", league),
     ):
         result = cap.capture(ctx)
@@ -204,6 +208,24 @@ def test_the_snapshot_carries_oraculo_for_every_player():
     assert written[0]["league_oraculo"] == everyone
 
 
+def test_each_capture_adds_its_read_and_keeps_the_rounds_first():
+    everyone = {"7": {"page": 4.2, "all": 5.0, "chance": 70, "date": "2026-09-18"}}
+    first = {"at": "early", "league_oraculo": {"7": {"page": 1.0}}}
+    previous = {"oraculo_reads": [{"at": "early"}], "first_read": first}
+
+    _, written = _capture(
+        _capture_ctx(),
+        lambda ctx: {},
+        everyone=lambda players: everyone,
+        previous=previous,
+    )
+
+    reads = written[0]["oraculo_reads"]
+    assert [read["at"] for read in reads][0] == "early" and len(reads) == 2
+    assert reads[-1]["players"] == 1 and reads[-1]["with_all_points"] == 1
+    assert written[0]["first_read"] == first
+
+
 def test_a_failed_league_oraculo_read_still_writes_our_own_projection():
     def broken(players):
         raise RuntimeError("page changed")
@@ -212,6 +234,25 @@ def test_a_failed_league_oraculo_read_still_writes_our_own_projection():
 
     assert result["written"] is True
     assert "league_oraculo" not in written[0]
+
+
+def test_the_snapshot_carries_the_fixtures_odds_and_top_players():
+    picks = {"fixtures": [{"fixtureId": 9, "homeWinPct": 44}]}
+
+    _, written = _capture(_capture_ctx(), lambda ctx: {}, picks=lambda: picks)
+
+    assert written[0]["oraculo_fixtures"][0]["fixture_id"] == 9
+    assert written[0]["oraculo_fixtures"][0]["home_win"] == 44
+
+
+def test_a_failed_fixtures_read_still_writes_our_own_projection():
+    def broken():
+        raise RuntimeError("down")
+
+    result, written = _capture(_capture_ctx(), lambda ctx: {}, picks=broken)
+
+    assert result["written"] is True
+    assert "oraculo_fixtures" not in written[0]
 
 
 def _collect(document, outcome, missing):
