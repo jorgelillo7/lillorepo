@@ -1,9 +1,8 @@
 """Google API service initialization for the web app.
 
-Only the Sheets client lives here now — Drive retired with the
-Firestore migration. The Sheets API still needs an explicit SA key for
-the trofeos / Liga H2H reads (the user shared those
-sheets with the SA, not with the Cloud Run compute identity).
+Only the Sheets client lives here. It authenticates as the service's own
+identity (Application Default Credentials, no key file), which the
+competitions workbooks are shared with.
 """
 
 from core.sdk.gcp import get_google_service
