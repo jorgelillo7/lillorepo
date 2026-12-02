@@ -74,7 +74,7 @@ Infrastructure inventory lives in `INFRA.md`; this is the capability list.
 - **Services** — `biwenger-api` (business logic over REST, OIDC-only),
   `biwenger-bot` (Telegram webhook), `biwenger-summary` (analytics web),
   `chucknorris-bot`, `be-water` (own GCP project).
-- **Jobs** — weekly league-board scraper, monthly be_water catalog sync.
+- **Jobs** — weekly league-board scraper (be_water's EU list is refreshed by hand).
 - **Outside GCP** — `interactive_fiction`, a story reader served from
   Cloudflare, and `wishlist`, a shared gift list on a Cloudflare Worker with
   D1; both Node, outside Bazel, tested by their own required CI jobs and
