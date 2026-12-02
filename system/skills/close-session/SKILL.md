@@ -12,7 +12,11 @@ that went stale, and release notes nobody wrote. This skill walks each one and
 ends with a status line per step (the `lists` rule).
 
 Every step that changes a repo goes through a branch and a PR, as `git.md` says;
-a merge needs the owner's word unless they gave it for this session.
+a merge needs the owner's word unless they gave it for this session. The one
+exception is `ai-notes` (step 6), committed straight to `main`.
+
+This skill is the one place that keeps `ai-notes` in shape: nothing else prunes
+it, so a session closed without it leaves the memory to drift.
 
 ## The repos
 
@@ -98,8 +102,32 @@ the ideas inbox and the session log. Commit and push it straight to `main`.
   `PENDING.md`, becomes a memory note, or is deleted.
 - **Memory**: only what the repos cannot hold — the owner's order of work,
   which repos are paused and why, permissions given for this kind of work,
-  anything due on a date. Prune notes the session made wrong, and delete a
-  dated note once it is done.
+  anything due on a date, and a pointer when something in one repo concerns
+  the others. A repo's own knowledge goes in that repo's docs, not here.
+  Prune notes the session made wrong, and delete a dated note once it is done.
+
+**Upkeep**, every close. Only the first 200 lines of `memory/MEMORY.md` load,
+and anything past them is ignored without a warning, so the budget is half
+that:
+
+```bash
+cd ~/Projects/ai-notes
+wc -l memory/MEMORY.md                       # over 100: cut before adding
+for f in memory/*.md; do                     # notes untouched for 90 days
+  [ "$f" = memory/MEMORY.md ] && continue
+  d=$(grep -m1 -o 'modified: [0-9-]*' "$f" | cut -c11-)   # the note's own date,
+  [ -n "$d" ] || d=$(git log -1 --format=%cs -- "$f")      # else its last commit
+  [[ "$d" < "$(date -v-90d +%F)" ]] && echo "$d $f"
+done
+ls log/*.md                                  # a past year's months: archive
+```
+
+- **Over 100 lines**: merge or delete index lines until it is back under.
+- **Stale notes**: for each one, the owner decides with a one-line verdict
+  per note: keep (touch it with the date it was checked), move (to the repo
+  whose docs it belongs in) or delete.
+- **A finished year**: move its months to `log/YYYY/` (`git mv`). The log is
+  never deleted; it is what `grep` finds months later.
 
 ## 7. Report
 
