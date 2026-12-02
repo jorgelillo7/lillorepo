@@ -1,6 +1,11 @@
 """Unit tests for the mineral-similarity engine."""
 
-from packages.be_water.web.domain import Water, mineralization_label
+from packages.be_water.web.domain import (
+    Water,
+    mineralization_label,
+    mineralization_tone,
+    scale_position,
+)
 from packages.be_water.web.similarity import (
     by_mineralization,
     distance,
@@ -45,6 +50,24 @@ def test_mineralization_labels():
     assert mineralization_label(900) == "fuerte"
     assert mineralization_label(3052) == "muy fuerte"
     assert mineralization_label(None) == "desconocida"
+
+
+def test_each_class_has_its_own_tone_and_unknown_is_zero():
+    assert [
+        mineralization_tone(label)
+        for label in ("desconocida", "muy débil", "débil", "fuerte", "muy fuerte")
+    ] == [0, 1, 2, 3, 4]
+
+
+def test_the_scale_mark_falls_inside_its_own_class_segment():
+    """Four equal segments, one per class: a water's mark never lands in a
+    neighbour's segment, and it moves up within its own as the residue grows."""
+    assert scale_position(None) is None
+    for tds, low, high in ((24, 0, 25), (248, 25, 50), (812, 50, 75), (2210, 75, 100)):
+        assert low <= scale_position(tds) <= high, tds
+    assert scale_position(60) < scale_position(248) < scale_position(499)
+    assert scale_position(0) == 0
+    assert scale_position(100_000) == 100
 
 
 def test_distance_orders_by_profile_not_absolute_gap():

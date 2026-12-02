@@ -249,9 +249,9 @@ Surfaces built on provinces and communities SHALL skip non-`ES` waters rather
 than let them fall out silently:
 
 - The **sitemap** SHALL list `?lugar=` pages only for Spanish waters' places.
-- The 🗺️ **Cartógrafo** badge SHALL count Spanish provinces only; a foreign
+- The **Cartógrafo** badge SHALL count Spanish provinces only; a foreign
   region is not a province and must not earn it.
-- A 🌍 **Trotamundos** badge SHALL be earned by adding a water bottled outside
+- A **Trotamundos** badge SHALL be earned by adding a water bottled outside
   Spain.
 
 The **ficha** SHALL still render an origin for a foreign water — region and
@@ -262,7 +262,7 @@ country name — and `country_name` SHALL fall back to the raw code, never blank
 - **THEN** the sitemap carries the Spanish place and not the Portuguese region,
   while both fichas stay indexed
 - **WHEN** a contributor has five Spanish provinces and one foreign region
-- **THEN** the province count is 5 and 🗺️ is not awarded, but 🌍 is
+- **THEN** the province count is 5 and Cartógrafo is not awarded, but Trotamundos is
 - *Verifies:* `test_the_sitemap_lists_only_places_the_spanish_geography_covers`,
   `test_cartographer_does_not_count_a_foreign_locality_as_a_province`,
   `test_a_foreign_water_earns_the_globetrotter_badge`,
@@ -281,9 +281,9 @@ Spain's coverage figures SHALL keep counting Spain's table only.
   country's and the form has not chosen a different country or a Spanish
   province; the notice SHALL name the list and the country.
 - A **foreign ficha** whose name or brand its own country lists SHALL say so
-  ("reconocida por Francia · lista UE").
+  ("reconocida por Francia, en la lista de la UE").
 - Such a water SHALL not count as off the registry for the community stats.
-- The **home** SHALL offer a "🌍 De fuera" filter while the catalog holds a
+- The **home** SHALL offer a "De fuera" filter while the catalog holds a
   foreign water, and only then.
 
 The foreign tables wrap downwards with no common end mark, so their parser
@@ -305,8 +305,8 @@ continuation; a table of a country it has no code for stops the refresh.
   two countries, fills nothing; a form already set to Spain with a province
   is left alone
 - **WHEN** the ficha of a French water France lists is shown **THEN** it says
-  "reconocida por Francia · lista UE"
-- **WHEN** the catalog holds a foreign water **THEN** the home offers "🌍 De
+  "reconocida por Francia, en la lista de la UE"
+- **WHEN** the catalog holds a foreign water **THEN** the home offers "De
   fuera"; without one it does not
 - *Verifies:* `test_foreign_matches_by_name_and_by_country`,
   `test_an_eu_registry_name_fills_country_spring_and_region`,
