@@ -30,9 +30,9 @@
     <button class="button ghost" type="button" id="hideAll">Ocultar todos</button>
     <button class="button ghost" type="button" id="showAll">Mostrar todos</button>
   </p>
-  <div class="table-wrap">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Regalos">
     <table class="admin">
-      <thead><tr><th>Regalo</th><th>Estado</th><th>Quién</th><th>Reservado</th><th>Comprado</th><th></th></tr></thead>
+      <thead><tr><th scope="col">Regalo</th><th scope="col">Estado</th><th scope="col">Quién</th><th scope="col">Reservado</th><th scope="col">Comprado</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
   </div>
