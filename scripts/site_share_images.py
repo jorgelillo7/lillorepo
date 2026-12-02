@@ -1,12 +1,17 @@
 """The share card, favicon and touch icon of jorgelillo7.github.io, drawn from its own home.
 
-  python3 scripts/site_share_images.py ~/Projects/jorgelillo7.github.io
+  python3 scripts/site_share_images.py ~/Projects/jorgelillo7.github.io [--play OUT_DIR]
 
 Writes `assets/og-card.png` (1200x630), `assets/favicon.png` (64) and
 `assets/apple-touch-icon.png` (180) in the site's look: a cool paper page, Instrument Sans
 condensed for the name, and the projects' icons carrying the colour. The icons are read from
 the shelf of the Spanish home (`index.html`, in its order) and the role and focus lines from
 its hero, so a new project needs only its card on the home and a rerun of this script.
+
+With `--play OUT_DIR` it also writes the Play developer page's art to OUT_DIR, which Play
+Console takes by hand (Perfil de desarrollador): `play-developer-icon.png` (512x512, opaque,
+the monogram kept inside the circle Play crops it to) and `play-developer-header.jpg`
+(4096x2304, under 1 MB), the Android apps and games of the shelf beside the name.
 
 Needs Pillow and fontTools with brotli (the site's font is a variable woff2).
 """
@@ -32,6 +37,37 @@ def instance(woff2: Path, width: int, weight: int, out: Path) -> str:
     instancer.instantiateVariableFont(font, {"wdth": width, "wght": weight}, inplace=True)
     font.save(out)
     return str(out)
+
+
+def android_icons(site: Path) -> list[Path]:
+    """The shelf's Android apps and games, in the home's order."""
+    page = (site / "index.html").read_text(encoding="utf-8")
+    cards = re.findall(r'<li class="card project-card" data-kind="(apps|games)">\s*<img src="([^"]+)"', page)
+    return [site / src.lstrip("/") for _, src in cards]
+
+
+def play_art(site: Path, cond: str, norm: str, out: Path) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    # Icon: Play shows it in a circle, so the monogram stays well inside it.
+    scale, px = 4, 512
+    big = Image.new("RGB", (px * scale, px * scale), ACCENT)
+    d = ImageDraw.Draw(big)
+    d.text((px * scale / 2, px * scale * 0.52), "JL", font=ImageFont.truetype(cond, int(px * scale * 0.46)), fill="#ffffff", anchor="mm")
+    big.resize((px, px), Image.LANCZOS).save(out / "play-developer-icon.png", optimize=True)
+    # Header: the page colour, the name and the Android icons, centred so any crop keeps them.
+    w, h = 4096, 2304
+    header = Image.new("RGB", (w, h), PAGE)
+    d = ImageDraw.Draw(header)
+    name = read_home(site)[0]
+    d.text((w / 2, 700), name, font=ImageFont.truetype(cond, 300), fill=INK, anchor="mm")
+    d.text((w / 2, 960), "Apps y juegos Android", font=ImageFont.truetype(norm, 120), fill=MUTED, anchor="mm")
+    icons = android_icons(site)
+    size, gap = 300, 70
+    x0 = (w - (len(icons) * size + (len(icons) - 1) * gap)) // 2
+    for i, icon in enumerate(icons):
+        img, mask = rounded(icon, size, round(size * 0.22))
+        header.paste(img, (x0 + i * (size + gap), 1250), mask)
+    header.save(out / "play-developer-header.jpg", quality=88, optimize=True)
 
 
 def read_home(site: Path) -> tuple[str, str, str, list[Path]]:
@@ -84,6 +120,7 @@ def monogram(cond: str, px: int, radius_frac: float) -> Image.Image:
 
 def main() -> None:
     site = Path(sys.argv[1]).expanduser()
+    play_out = Path(sys.argv[sys.argv.index("--play") + 1]).expanduser() if "--play" in sys.argv else None
     woff2 = site / "assets/fonts/instrument-sans-latin.woff2"
     with tempfile.TemporaryDirectory() as tmp:
         cond = instance(woff2, 75, 700, Path(tmp) / "cond.ttf")
@@ -92,6 +129,8 @@ def main() -> None:
         monogram(cond, 64, 0.22).save(site / "assets/favicon.png", optimize=True)
         # iOS rounds the corners itself, so the touch icon is a full square.
         monogram(cond, 180, 0).save(site / "assets/apple-touch-icon.png", optimize=True)
+        if play_out:
+            play_art(site, cond, norm, play_out)
     print("og-card.png, favicon.png and apple-touch-icon.png written")
 
 
