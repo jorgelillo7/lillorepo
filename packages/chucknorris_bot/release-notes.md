@@ -2,6 +2,14 @@
 
 Chuck Norris doesn't need release notes. Release notes need Chuck Norris.
 
+### **v1.3 - The Boot Comes First (2 December 2026)**
+
+The bot didn't change. Its front door did.
+
+* **🥾 A new landing page**: brick red and leather from the icon, a slab wordmark, and a drawn Telegram chat that shows what you get before you open it.
+* **⌨️ The keyboard, explained**: every command as the key you tap, with what it answers.
+* **🔒 Nothing from elsewhere**: the fonts are served by the site, so the page asks Google for nothing and still runs no script.
+
 ### **v1.2 - Chuck Norris Doesn't Need Permissions (29 September 2026)**
 
 Chuck didn't change. The walls around him did.

@@ -34,6 +34,11 @@ screen as "ChuckBot" with its icon, a cowboy boot kicking a speech bubble
 `python3 scripts/generate_web_icons.py chucknorris-web`, cut from the Gemini
 master in `scripts/web_icons/`.
 
+[<img src="docs/02-landing.png" width="600" alt="The ChuckBot landing page: the boot, the wordmark and a drawn Telegram chat">](docs/02-landing.png)
+
+Its design (colours from the icon, the faces, the rules that keep it
+script-free) is in [`DESIGN.md`](DESIGN.md).
+
 ## Origin
 
 This bot started life on **6 October 2015** as a Node.js + Express experiment — the first commit message was literally *"appbot example"*. Back then it ran on Heroku, used a Bootstrap landing page, and was wired up as a proof of concept for the Telegram Bot API, Node.js and Heroku all at once. It lived quietly at [`jorgelillo7/ChuckNorrisJokesBot`](https://github.com/jorgelillo7/ChuckNorrisJokesBot) for nearly a decade.

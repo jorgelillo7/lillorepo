@@ -17,6 +17,7 @@ from core.web.compress import compress_responses
 from core.web.headers import add_security_headers
 from core.web.logs import use_json_logging
 from core.web.proxy import trust_proxy
+from core.web.static import version_static_urls
 from packages.chucknorris_bot.bot import config, menu
 
 logger = get_logger(__name__)
@@ -25,8 +26,8 @@ logger = get_logger(__name__)
 CSP = {
     "default-src": ["'self'"],
     "script-src": ["'none'"],
-    "style-src": ["'nonce-{nonce}'", "https://fonts.googleapis.com"],
-    "font-src": ["https://fonts.gstatic.com"],
+    "style-src": ["'nonce-{nonce}'"],
+    "font-src": ["'self'"],
     "img-src": ["'self'"],
     "manifest-src": ["'self'"],
     "object-src": ["'none'"],
@@ -39,6 +40,7 @@ app = Flask(__name__)
 compress_responses(app)  # first registered, so it runs last
 use_json_logging(app)
 add_security_headers(app, csp=CSP)
+version_static_urls(app)
 trust_proxy(app)
 
 _CHUCK_API = "https://api.chucknorris.io/jokes/random"
@@ -130,8 +132,8 @@ def manifest() -> Response:
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
-        "background_color": "#0d0d0d",
-        "theme_color": "#0d0d0d",
+        "background_color": "#8f231b",
+        "theme_color": "#8f231b",
         "icons": [
             _icon("icon-192.png", "192x192"),
             _icon("icon-512.png", "512x512"),

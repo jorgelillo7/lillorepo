@@ -76,3 +76,18 @@ icon the manifest lists SHALL be served.
   maskable icons that all resolve
 - *Verifies:* `test_the_landing_page_names_and_icons_itself_for_the_home_screen`,
   `test_the_manifest_names_the_bot_and_serves_every_icon`
+
+### Requirement: The landing page runs no script and loads nothing from elsewhere
+
+The landing page SHALL run no script (`script-src 'none'`), carry its one
+`<style>` by nonce and no `style` attribute, and serve its two typefaces from
+`static/fonts/`, so the CSP allows fonts from the site only. It is one page
+with one exit, the Telegram link: nothing on it needs code or a third party.
+
+#### Scenario: the page and its policy
+- **WHEN** `/` renders **THEN** the CSP says `script-src 'none'` and
+  `font-src 'self'`, names no Google host, the `<style>` carries the nonce,
+  and both font files are served
+- *Verifies:* `test_the_landing_sends_the_security_headers_and_a_strict_csp`,
+  `test_the_landing_has_landmarks_real_headings_and_share_metadata`,
+  `test_the_landing_serves_its_own_fonts_and_loads_nothing_from_google`
