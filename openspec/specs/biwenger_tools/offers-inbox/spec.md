@@ -216,6 +216,53 @@ left in it is knowing it happened, not a button.
   `test_an_actionable_offer_still_arrives_with_its_buttons`,
   `test_run_offers_inbox_sends_one_message_per_actionable_offer`
 
+### Requirement: The morning may accept an offer without the tap
+
+The digest's offers step SHALL accept, without the owner, the offers that clear
+every rail, behind `OFFERS_AUTO_ACCEPT` (`off` / `dry_run` / `live`, default
+`dry_run`). The rails (`auto_accept_picks`):
+
+- the verdict is already ACEPTAR and the squad floor did not hold it back;
+- the player is outside the best eleven and outside the lineup saved on
+  Biwenger, is not a goalkeeper, and is not one the trader is selling;
+- one offer per player, his best; offers furthest over the market go first;
+- after each pick, on the squad that is left: still at `TRADER_MIN_SQUAD` or
+  more (counting the trader's sales as gone), still an eleven that plays, still
+  a reserve in every outfield line;
+- without the best eleven (an unavailable solve) nothing is picked.
+
+Only the exact value `live` accepts. Each accept is attempted once (LP-12); one
+that fails or that Biwenger does not settle as `processed` falls back to its
+card with buttons. An accepted offer is reported in one message with no
+buttons. In `dry_run` the card arrives as before, with buttons and a line that
+says it would have been accepted. `/ofertas` never auto-accepts.
+
+#### Scenario: accepting alone
+- **WHEN** a bench player's offer scores ACEPTAR **THEN** it is picked;
+  **WHEN** he starts in the best eleven or the saved lineup, is a keeper, is the
+  trader's, is held by the floor, or the eleven is unknown **THEN** it is not
+- **WHEN** two offers would take a line's last reserve or the squad under the
+  floor **THEN** only the first is picked; **WHEN** one player has two offers
+  **THEN** only his best
+- **WHEN** live **THEN** it is accepted once and reported without buttons;
+  **WHEN** the accept fails **THEN** it is not retried and the card is sent
+- **WHEN** `dry_run`, any other value, or `/ofertas` **THEN** nothing is accepted
+- *Verifies:* `test_auto_accept_takes_a_bench_player_s_accepted_offer`,
+  `test_auto_accept_never_takes_a_starter_of_the_best_eleven`,
+  `test_auto_accept_never_takes_a_player_in_the_saved_lineup`,
+  `test_auto_accept_never_takes_a_goalkeeper`,
+  `test_auto_accept_only_takes_offers_scored_accept_and_not_held`,
+  `test_auto_accept_leaves_the_trader_s_sales_to_the_trader`,
+  `test_auto_accept_stands_down_without_the_best_eleven`,
+  `test_auto_accept_keeps_the_last_reserve_of_a_line`,
+  `test_auto_accept_rechecks_the_minimum_squad_after_each_sale`,
+  `test_auto_accept_takes_one_offer_per_player_the_best`,
+  `test_auto_accept_live_accepts_once_and_says_so_without_buttons`,
+  `test_auto_accept_dry_run_says_what_it_would_do_and_keeps_the_buttons`,
+  `test_auto_accept_acts_only_on_exactly_live`,
+  `test_auto_accept_never_runs_on_demand`,
+  `test_a_failed_auto_accept_is_tried_once_and_falls_back_to_the_card`
+
 ### Requirement: A decision is recorded on the offer it settled
 
 Tapping ✅ or ❌ used to answer with a second message — "Oferta Aceptada · id

@@ -21,7 +21,17 @@ py_library(
     deps = ["//core:domain"],
 )
 
+# Which board entries the archive keeps: the scraper archives the season, the
+# api's digest the page it reads each morning. Wired like `constants`.
+py_library(
+    name = "board_archive",
+    srcs = ["board_archive.py"],
+    visibility = ["//packages/biwenger_tools:__subpackages__"],
+    deps = ["//core:biwenger"],
+)
+
 exports_files([
+    "board_archive.py",
     "cascades.py",
     "constants.py",
 ])

@@ -177,7 +177,15 @@ matched because the screenshot was of the same default view. Every route, and
 what scale it serves: `docs/external/analitica-fantasy-api.yaml`. Since 9/11
 the blend takes points only from the API's SofaScore lists (~40 players a
 matchday, `oraculo.in_sofascore`) and reads the page for identity and
-`chance`; the rest of the squad is Jornada Perfecta alone. Checked against a screenshot of the site taken independently:
+`chance`; the rest of the squad is Jornada Perfecta alone. Since 2/12 coverage
+counts rows with points, the page's rows are no longer filtered to the
+matchday's dates, and by default (`ORACULO_POINTS=all`) every row takes its
+points from the all-player route (`/predictions/fantasy-points`, LaLiga
+Fantasy scale, read as a ranking by the percentile map). `ORACULO_POINTS=lists`
+goes back to the SofaScore lists, where the league (listed players are about
+8 % of it) stays under the floor and reads Jornada Perfecta alone. The floor
+is judged once per request over every player JP projects, so all its tables
+blend or none does. Checked against a screenshot of the site taken independently:
 Marcos Alonso 4.89 against 4.99, Carl Starfelt 4.20 against 4.29 — within the
 hourly retrain. Per player it carries:
 

@@ -37,7 +37,12 @@ from typing import Optional
 from core.sdk.telegram import send_telegram_message_or_raise
 from core.utils import format_euros, get_logger
 from packages.biwenger_tools.api import config
-from packages.biwenger_tools.api.logic import pact_store, rebuild, rebuild_store
+from packages.biwenger_tools.api.logic import (
+    clause_rails,
+    pact_store,
+    rebuild,
+    rebuild_store,
+)
 from packages.biwenger_tools.api.logic.clausulazo_candidates import (
     filter_affordable,
     gather_rivals,
@@ -65,7 +70,7 @@ from packages.biwenger_tools.api.logic.orchestration import (
     build_context,
     require_telegram,
 )
-from packages.biwenger_tools.api.logic.rows import build_squad_rows
+from packages.biwenger_tools.api.logic.rows import build_market_rows, build_squad_rows
 from packages.biwenger_tools.api.player_formatting import POSITION_SHORT
 
 logger = get_logger(__name__)
@@ -213,7 +218,9 @@ def _format_preview_text(
     )
 
 
-def _format_no_target_text(reason: str, cash: int, excluded: int = 0) -> str:
+def _format_no_target_text(
+    reason: str, cash: int, excluded: int = 0, failed_rails: bool = False
+) -> str:
     """Why there is nothing to buy — and, when it applies, that the pact is
     the reason rather than the budget.
 
@@ -228,11 +235,18 @@ def _format_no_target_text(reason: str, cash: int, excluded: int = 0) -> str:
         if excluded
         else ""
     )
+    rails = (
+        "\n\n📏 <i>Ninguna cláusula asequible pasa las reglas: como mucho "
+        f"{config.CLAUSE_MAX_VALUE_RATIO:.2f}× su valor, que entre en tu once y "
+        f"que sume {config.CLAUSE_MIN_GAIN_PER_M:.0f} SF por millón.</i>"
+        if failed_rails
+        else ""
+    )
     return (
         f"🚨 <b>Emergencia</b>\n"
         f"\n"
         f"Sin candidatos asequibles. Tu cash: <b>{format_euros(cash)}</b>. "
-        f"Motivo: <i>{reason}</i>.{pact}"
+        f"Motivo: <i>{reason}</i>.{pact}{rails}"
     )
 
 
@@ -418,6 +432,66 @@ def _fallback_note(preferred_position: int, in_preferred: bool) -> str:
     )
 
 
+# --- The market first ------------------------------------------------------
+
+# Seconds the clause rails may spend solving elevens for one preview.
+_RAILS_BUDGET_S = 10.0
+# Free agents named before any clause.
+_MARKET_FIRST_N = 2
+
+
+def _standings(biwenger) -> list:
+    """The league table, or `[]`: the leader check degrades to "no leader"."""
+    try:
+        return biwenger.get_standings_full(config.LEAGUE_DATA_URL)
+    except Exception:
+        logger.exception("Standings unreadable — clause rails without the leader.")
+        return []
+
+
+def _market_first(ctx, position: int, cash: int) -> list[dict]:
+    """The best free agents for `position` the cash can pay at their price.
+
+    A raid's answer is the market before it is another clause: the daily
+    market closes every morning, so there is always a close between a raid
+    and the next kick-off, and a free agent costs his price, not a premium.
+    Never raises; an unreadable market names nobody."""
+    try:
+        rows = build_market_rows(
+            ctx.biwenger.get_market_players(config.MARKET_URL),
+            ctx.biwenger_players,
+            ctx.jp_index,
+            ctx.oraculo_index,
+            oraculo_scale=ctx.oraculo_scale,
+        )
+    except Exception:
+        logger.exception("Market unreadable — emergency goes without it.")
+        return []
+    fits = [
+        r
+        for r in rows
+        if position in ({r.get("position_id")} | set(r.get("alt_positions") or []))
+        and 0 < int(r.get("price") or 0) <= cash
+        and sf_of(r) > 0
+    ]
+    return sorted(fits, key=sf_of, reverse=True)[:_MARKET_FIRST_N]
+
+
+def _format_market_first(market: list[dict]) -> str:
+    if not market:
+        return ""
+    names = ", ".join(
+        f"{html.escape(str(r['name']))} (SF {sf_of(r)}, "
+        f"{format_euros(int(r.get('price') or 0))})"
+        for r in market
+    )
+    return (
+        f"\n\n🛒 <b>Primero el mercado</b>: {names}. "
+        "Puja antes del cierre del mercado de la mañana (o /pujar); cuestan "
+        "su precio, no una cláusula."
+    )
+
+
 # --- Flow ----------------------------------------------------------------
 
 
@@ -489,21 +563,34 @@ def preview_clausulazo(
     # one irreversible call, so a protected manager is never even proposed.
     attackable = without_pacted(affordable, pact_store.load())
     excluded = len(affordable) - len(attackable)
-    target, in_preferred = pick_top_in_position(attackable, preferred_position)
+    worth_it = clause_rails.passing(
+        my_rows,
+        attackable,
+        clause_rails.leader_id(_standings(biwenger)),
+        deadline=time.monotonic() + _RAILS_BUDGET_S,
+    )
+    target, in_preferred = pick_top_in_position(worth_it, preferred_position)
+    market = _market_first(ctx, preferred_position, cash)
 
     payload = {
         "cash": cash,
         "preferred_position": preferred_position,
         "losses": losses,
+        "market": [m["bw_id"] for m in market],
     }
 
     if target is None:
-        _send(_format_no_target_text(reason, cash, excluded))
+        _send(
+            _format_no_target_text(
+                reason, cash, excluded, failed_rails=bool(attackable)
+            )
+            + _format_market_first(market)
+        )
         return {**payload, "target": None, "reason": reason, "pact_excluded": excluded}
 
     text = _format_preview_text(
         target, reason, _fallback_note(preferred_position, in_preferred), cash
-    )
+    ) + _format_market_first(market)
     _send(
         text,
         reply_markup=_confirmation_keyboard(

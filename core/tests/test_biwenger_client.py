@@ -5,6 +5,8 @@ import requests
 import requests_mock
 
 from core.sdk.biwenger import (
+    ALL_PLAYERS_DATA_URL,
+    SOFASCORE_SCORE_ID,
     BiwengerClient,
     BiwengerError,
     admin_transfers_url,
@@ -174,6 +176,51 @@ def test_get_competition_maps_downloads_once(load_json_fixture):
         assert m.call_count == 1
         assert players_map[1001]["name"] == "Yamal"
         assert isinstance(teams_map, dict)
+
+
+def test_the_catalogue_is_asked_for_sofascore_points():
+    """`score` picks the system `points` and `fitness` are reported in.
+
+    Any id the competition has no base system for (a league's own custom
+    scoring is one) comes back as every player on 0 points, which reads as a
+    season of nothing. SofaScore is the system the projections are in.
+    """
+    assert f"score={SOFASCORE_SCORE_ID}" in ALL_PLAYERS_DATA_URL.split("?")[1].split(
+        "&"
+    )
+
+
+def test_a_catalogue_with_no_points_anywhere_is_no_data_not_a_season_of_zeros():
+    """Nobody on 0 points despite games played is a payload without a scoring
+    system, so `points` is dropped rather than read as real zeros."""
+    payload = {
+        "data": {
+            "players": {
+                str(i): {"id": i, "points": 0, "playedHome": 3, "playedAway": 2}
+                for i in (1, 2, 3)
+            }
+        }
+    }
+    with requests_mock.Mocker() as m:
+        m.get(TEST_PLAYERS_DATA_URL, json=payload)
+        players_map, _ = BiwengerClient.get_competition_maps(TEST_PLAYERS_DATA_URL)
+    assert all(p["points"] is None for p in players_map.values())
+
+
+def test_a_catalogue_with_points_is_left_alone():
+    """A real 0 next to real scores is a real 0."""
+    payload = {
+        "data": {
+            "players": {
+                "1": {"id": 1, "points": 40, "playedHome": 3, "playedAway": 2},
+                "2": {"id": 2, "points": 0, "playedHome": 1, "playedAway": 0},
+            }
+        }
+    }
+    with requests_mock.Mocker() as m:
+        m.get(TEST_PLAYERS_DATA_URL, json=payload)
+        players_map, _ = BiwengerClient.get_competition_maps(TEST_PLAYERS_DATA_URL)
+    assert players_map[1]["points"] == 40 and players_map[2]["points"] == 0
 
 
 def test_get_manager_squad(biwenger_client_authenticated, load_json_fixture):

@@ -2,6 +2,23 @@
 
 The incredible, and sometimes chaotic, evolution of our little big project.
 
+### **v13.1 - Hands Off (December 2026)**
+
+* **©️ A captain every round**: the lineup counts the captain's double when it picks the eleven, prefers the one most likely to start, passes over a captain who scores less per game than the squad's median, and never goes out without one when the squad has somebody who can wear the armband.
+* **🧤 The second keeper can go**: once the starting keeper's clause lock is over, the trader sells the one left out (`TRADER_KEEPER_SALE`, starts in simulation: the report says "Vendería el portero").
+* **📥 Offers accepted without the tap**: an offer already scored ACEPTAR for a bench outfielder, with the squad keeping its floor, an eleven and a reserve per line (`OFFERS_AUTO_ACCEPT`, starts in simulation).
+* **🎯 Clauses only when they are worth it**: `/recomendar`, `/emergencia` and a new proposal ninety minutes before each clause freeze only suggest a clause close to the player's value that puts a starter in your eleven; `/emergencia` names the best free agents first. Nothing is paid without your tap.
+* **🔎 Real points as a check**: the morning flags squad players whose projection is far from what they have scored.
+* **🌙 Evening bid review** at 23:30: bids on players ruled out since the morning, and cash still free (report only).
+* **🗄️ The morning keeps what it reads**: every manager's lineup per round, the board archived daily, each bid's result, every manager's cash, and the digest's own decisions.
+* **🔮 Oráculo for every player**: the second opinion used to reach only the ~40 players on its lists; the projection now blends its number for every player (`ORACULO_POINTS`, on; `lists` goes back). It blends only when Oráculo has points for most of the league that morning, for every table at once; otherwise they all read "solo JP". Clubs with an advanced or postponed fixture no longer lose their players' chance of starting, and the ledger keeps Oráculo's numbers for every player, with the hour they were read, so the blend can be graded.
+* **📅 Matchdays brought forward**: when a few clubs play a later matchday midweek, Biwenger freezes that matchday's eleven at the first of those games and it also scores the games played months later. The lineup now reads the round's games from Biwenger, values the players who play that night on that game (Oráculo's number for it, since Jornada Perfecta is already on the weekend), values the rest on their season rather than on a borrowed fixture, never fields a club with no game in the round, and the message says how many of the eleven play later. The weekend's round keeps its own lineup.
+* **🛡️ "Cláusulas" instead of "Se acaba la protección"**: the morning now lists your starters whose clause can be paid soon, with the clause against their value and who has the cash for it, and says which to raise and by how much: only the three best, only when a rival outside the pact reaches them, before the freeze. While clauses are frozen it lists what to lower to get 75 % back. You do it in the app; nothing is raised for you.
+* **💾 Prices kept for 400 days**, not 60: the season's first prices were due to be deleted from Christmas on. The days already stored are re-stamped on the next morning.
+* **📏 The Barcelona and Madrid measurement, redone**: it read points from a route whose numbers are not scores. On real results (rounds 10 to 14) defenders still sink against both: 4.8 and 2.1 points under their own mean.
+* **🚨 An alarm** when the morning digest has not finished by 07:30 or the kick-off tick fails: a Telegram line, and an email once the Terraform is applied.
+||||||| 0ab367f2
+
 ### **v13.0 - The League's Own App (2 December 2026)**
 
 * **🏟️ A new look for the web**: the league's green and its trophy gold, the icon in the bar, a clear title on every page with the season beside it, and one set of drawn icons instead of emoji.

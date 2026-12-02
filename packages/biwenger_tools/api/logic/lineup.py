@@ -8,6 +8,7 @@ example that motivated exhaustive backtracking), see the
 "How `/alinear` picks the lineup" section of `../README.md`.
 """
 
+from dataclasses import dataclass
 from html import escape
 from itertools import product
 
@@ -209,6 +210,7 @@ def xi_snapshot(squad_rows: list) -> dict | None:
         return None
     return {
         "total_sf": best["total_sf"],
+        "value": best["value"],
         "starter_ids": {row["bw_id"] for row, _ in best["starters"]},
     }
 
@@ -297,20 +299,30 @@ def _sf(row: dict) -> int:
     - the projection for a "no convocado" whose rate clears
       `LINEUP_SUB_STARTS_ABOVE`, then `_UNCALLED_SF` (1) below it — or when
       `_apply_promotion_cap` capped him to keep his line's bet singular,
-    - `_DOUBTFUL_SF` (0) for injured, sanctioned, no fixture, or no JP data.
+    - `_DOUBTFUL_SF` (0) for injured, sanctioned, no fixture, or no JP data,
+      and for a club with no game in the round the lineup lands on
+      (`no_round_game`, set by `round_fixtures.annotate`).
+
+    A row valued by Oráculo for the round's game (`round_source`
+    `"oraculo"`) skips Jornada Perfecta's guess at the eleven, which is for
+    another game.
 
     Below the threshold the fallbacks never displace someone who is actually
     going to play. Above it that is exactly what they do, and the point: a
     projection of 659 outranks a certain starter on 228, because JP is
     predicting the XI rather than reporting it.
     """
+    if row.get("no_round_game"):
+        return _DOUBTFUL_SF
     jp = row.get("jp_player") or {}
     if jp.get("status") in CANNOT_PLAY:
         return _DOUBTFUL_SF
+    rate = shown_score(row) or 0
+    if row.get("round_source") == "oraculo":
+        return rate or _DOUBTFUL_SF
     next_match = jp.get("nextMatch") or {}
     if next_match.get("status") == "break":
         return _DOUBTFUL_SF
-    rate = shown_score(row) or 0
     if next_match.get("playerInLineup") is False:
         if row.get("_promotion_capped"):
             return _UNCALLED_SF
@@ -359,31 +371,40 @@ def _is_promoted(row: dict) -> bool:
 def _best_eleven(squad_rows: list) -> dict | None:
     """Best (formation, starters, reserves, captain) at the current marks.
 
+    An eleven is worth its projection plus its captain's, since the captain
+    scores twice. Elevens with a captain rank first whenever the squad holds
+    an eligible player who plays: the lineup never goes out without one it
+    could have had.
+
     Raises `LineupSearchExhausted` when every formation hit the node ceiling —
     see that exception for why it is not `None`.
     """
     available = [r for r in squad_rows if _is_available(r)]
     available.sort(key=_sf, reverse=True)
     available = _trim_pool_by_position(available)
+    # From the whole squad, not the trimmed pool: a cheap captain can rank
+    # below the per-line trim and still be worth his double.
+    captaincy = Captaincy.of(squad_rows)
+    captains = sorted(
+        (r for r in squad_rows if r["bw_id"] in captaincy.able),
+        key=captaincy.score,
+        reverse=True,
+    )
 
     best: dict | None = None
-    # Lexicographic (sum_sf, back_bias). Same tiebreaker as `_try_fill`, so
-    # ties between formations (3-4-3 vs 4-4-2 with the same SF) are broken in
-    # favour of the one that places more players further back than their
-    # primary position.
-    # Lexicographic (sum_sf, fallback projection, back_bias, fewest moved).
-    # The fallback
-    # projection outranks the bias deliberately: the bias is worth a point or
-    # two of goal bonus, while the gap between two fallbacks is hundreds of
-    # projected points. Ranked the other way round, a 197 who gains +1 by
-    # dropping back beat a 316 who does not.
-    best_score: tuple[int, int, int, int] = (-1, -1, -(10**9), -(10**9))
+    # Lexicographic (has captain, sum_sf + captain, fallback projection,
+    # back_bias, fewest moved). The fallback projection outranks the bias
+    # deliberately: the bias is worth a point or two of goal bonus, while the
+    # gap between two fallbacks is hundreds of projected points. Ranked the
+    # other way round, a 197 who gains +1 by dropping back beat a 316 who
+    # does not.
+    best_score: tuple = (False, -1, -1, -(10**9), -(10**9))
 
     abandoned = 0
     for label, n_def, n_mid, n_fwd in FORMATIONS:
         slots = {GK: 1, DEF: n_def, MID: n_mid, FWD: n_fwd}
         try:
-            assignment = _try_fill(available, slots)
+            options = _captained_assignments(available, slots, captains, captaincy)
         except _SearchTooWide:
             # One formation of fourteen. The others are searched normally, and
             # the eleven that comes back is the best of those — worse than the
@@ -399,32 +420,37 @@ def _best_eleven(squad_rows: list) -> dict | None:
             )
             abandoned += 1
             continue
-        if assignment is None:
-            continue
 
-        total_sf = sum(_sf(r) for r, _ in assignment)
-        total_bias = _back_bias(assignment)
-        score = (
-            total_sf,
-            _fallback_total(assignment),
-            total_bias,
-            -_displacements(assignment),
-        )
-        if score <= best_score:
-            continue
+        for assignment in options:
+            total_sf = sum(_sf(r) for r, _ in assignment)
+            worth = captaincy.value(assignment)
+            score = (
+                worth is not None,
+                total_sf + (worth or 0),
+                _fallback_total(assignment),
+                _back_bias(assignment),
+                -_displacements(assignment),
+            )
+            if score <= best_score:
+                continue
 
-        starter_ids = {r["bw_id"] for r, _ in assignment}
-        reserves = _pick_reserves(squad_rows, starter_ids)
-        captain = _pick_captain([r for r, _ in assignment])
+            starter_ids = {r["bw_id"] for r, _ in assignment}
+            reserves = _pick_reserves(squad_rows, starter_ids)
+            starters = [r for r, _ in assignment]
+            captain = captaincy.chosen(starters) or _pick_captain(starters)
 
-        best_score = score
-        best = {
-            "formation": label,
-            "starters": assignment,
-            "reserves": reserves,
-            "captain": captain,
-            "total_sf": total_sf,
-        }
+            best_score = score
+            best = {
+                "formation": label,
+                "starters": assignment,
+                "reserves": reserves,
+                "captain": captain,
+                "captain_sf": _sf(captain) if captain else 0,
+                "total_sf": total_sf,
+                # Projection plus the captain's worth: the unit to subtract
+                # when comparing two elevens.
+                "value": total_sf + (worth or 0),
+            }
 
     if best is None and abandoned == len(FORMATIONS):
         # Nothing was searched to completion, so we know nothing about this
@@ -434,6 +460,138 @@ def _best_eleven(squad_rows: list) -> dict | None:
             f"all {abandoned} formations hit the {_MAX_SEARCH_NODES}-state ceiling"
         )
     return best
+
+
+def _can_captain(row: dict) -> bool:
+    """Eligible for the armband and expected to play: forcing a player who
+    will not play into the eleven to captain him doubles nothing."""
+    return captain_eligible(row) and plays(row)
+
+
+def _captain_score(row: dict, use_chance: bool = True) -> int:
+    """What his armband is worth: his projection, scaled by Oráculo's chance
+    of starting when `use_chance` and Oráculo has one. The double of a player
+    who does not start is nothing."""
+    chance = row.get("oraculo_chance")
+    if not use_chance or chance is None:
+        return _sf(row)
+    return round(_sf(row) * max(0, min(100, chance)) / 100)
+
+
+def _all_have_chance(rows: list) -> bool:
+    """Chance weighs only when Oráculo covers every candidate: scaling the
+    covered ones alone hands the armband to whoever it has not read."""
+    return bool(rows) and all(r.get("oraculo_chance") is not None for r in rows)
+
+
+@dataclass(frozen=True)
+class Captaincy:
+    """Who may captain this squad and what each armband is worth.
+
+    `able`: eligible and expected to play — the eleven never goes out without
+    one of them when it holds one. `preferred`: those not below the squad's
+    median points per game (players with enough games); the floor ranks
+    captains, it never decides whether the eleven has one.
+    """
+
+    able: frozenset
+    preferred: frozenset
+    use_chance: bool
+
+    @classmethod
+    def of(cls, squad_rows: list) -> "Captaincy":
+        able_rows = [r for r in squad_rows if _can_captain(r)]
+        return cls(
+            able=frozenset(r["bw_id"] for r in able_rows),
+            preferred=frozenset(captain_pool(squad_rows)),
+            use_chance=_all_have_chance(able_rows),
+        )
+
+    def score(self, row: dict) -> int:
+        return _captain_score(row, self.use_chance)
+
+    def chosen(self, rows: list) -> dict | None:
+        """The armband among `rows`: a preferred captain when one is there."""
+        able = [r for r in rows if r["bw_id"] in self.able]
+        best = [r for r in able if r["bw_id"] in self.preferred] or able
+        return max(best, key=self.score) if best else None
+
+    def value(self, assignment: list) -> int | None:
+        """The chosen captain's worth in an assignment, `None` without one."""
+        captain = self.chosen([r for r, _ in assignment])
+        return None if captain is None else self.score(captain)
+
+
+def captain_pool(squad_rows: list) -> set:
+    """Ids of the squad's preferred captains: eligible, expected to play, and
+    not below the squad's median points per game among players with enough
+    games. When the output floor leaves nobody, every able player is in."""
+    from packages.biwenger_tools.api.logic.output_check import MIN_GAMES
+
+    able = [r for r in squad_rows if _can_captain(r)]
+    measured = sorted(
+        r["points_per_game"]
+        for r in squad_rows
+        if (r.get("games") or 0) >= MIN_GAMES and r.get("points_per_game") is not None
+    )
+    if not measured:
+        return {r["bw_id"] for r in able}
+    median = measured[len(measured) // 2]
+    above = {
+        r["bw_id"]
+        for r in able
+        if (r.get("games") or 0) < MIN_GAMES
+        or r.get("points_per_game") is None
+        or r["points_per_game"] >= median
+    }
+    return above or {r["bw_id"] for r in able}
+
+
+def _captained_assignments(
+    players: list, slots: dict, captains: list, captaincy: "Captaincy"
+) -> list:
+    """The candidate assignments for one formation: the plain best, plus the
+    best one built around each captain who could beat it.
+
+    Exact for "projection plus the best captain": the value of an eleven with
+    captain `c` is at most the plain optimum's sum plus `c`'s projection, so
+    candidates are walked best first and the walk stops once that bound
+    cannot beat what is already in hand.
+    """
+    plain = _try_fill(players, slots)
+    options = [plain] if plain is not None else []
+    plain_sum = sum(_sf(r) for r, _ in plain) if plain is not None else None
+    in_plain = {r["bw_id"] for r, _ in plain or []}
+    plain_captain = captaincy.value(plain) if plain is not None else None
+    best_value = None if plain_captain is None else (plain_sum or 0) + plain_captain
+
+    for captain in captains:
+        if captain["bw_id"] in in_plain:
+            continue
+        if plain_captain is not None and captaincy.score(captain) <= plain_captain:
+            break
+        if (
+            best_value is not None
+            and plain_sum is not None
+            and plain_sum + captaincy.score(captain) <= best_value
+        ):
+            break
+        rest = [r for r in players if r["bw_id"] != captain["bw_id"]]
+        for pos in sorted(_positions(captain)):
+            if slots.get(pos, 0) <= 0:
+                continue
+            fewer = {**slots, pos: slots[pos] - 1}
+            sub = _try_fill(rest, fewer)
+            if sub is None:
+                continue
+            assignment = [*sub, (captain, pos)]
+            options.append(assignment)
+            value = sum(_sf(r) for r, _ in assignment) + (
+                captaincy.value(assignment) or 0
+            )
+            if best_value is None or value > best_value:
+                best_value = value
+    return options
 
 
 def _demote_surplus_promotions(starters: list) -> bool:
@@ -854,7 +1012,8 @@ _NO_SUBSTITUTE = (float("-inf"), float("-inf"), -1)
 
 
 def _pick_captain(starters: list) -> dict | None:
-    """Pick the highest-SF starter strictly below the 3M MV cap, or `None`.
+    """Pick the starter whose armband is worth most strictly below the 3M MV
+    cap, or `None`.
 
     Biwenger rejects any captain whose cf-base price is ≥ 3M. The `price`
     on the row is the cf-base value (from cf.biwenger.com via
@@ -867,13 +1026,16 @@ def _pick_captain(starters: list) -> dict | None:
     A player JP left out of its projected XI is excluded even when
     `LINEUP_SUB_STARTS_ABOVE` promoted him into the eleven. Starting him is a
     bet with the bench as insurance; captaining him doubles the bet and has
-    none. Returning `None` is the better outcome when the only candidates are
-    players the provider says are starting on the bench.
+    none.
+
+    The worth is `_captain_score`, scaled by the chance of starting only when
+    every eligible starter has one.
     """
     eligible = [r for r in starters if captain_eligible(r)]
     if not eligible:
         return None
-    return max(eligible, key=_sf)
+    use_chance = _all_have_chance(eligible)
+    return max(eligible, key=lambda r: _captain_score(r, use_chance))
 
 
 def captain_eligible(row: dict) -> bool:
@@ -977,7 +1139,8 @@ def diff_against_current(result: dict, squad_rows: list, current: dict) -> dict:
         "current_formation": current.get("formation"),
         "current_captain_id": current.get("captain_id"),
         "current_sf": saved["total_sf"],
-        "delta": result["total_sf"] - saved["total_sf"],
+        "delta": result.get("value", result["total_sf"])
+        - saved.get("value", saved["total_sf"]),
     }
 
 

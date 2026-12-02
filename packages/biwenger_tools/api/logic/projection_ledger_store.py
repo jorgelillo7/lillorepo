@@ -68,6 +68,17 @@ def write_actual(season: str, round_id: int, actual: dict) -> None:
     )
 
 
+def write_league_lineups(season: str, round_id: int, lineups: list[dict]) -> None:
+    """Set a round's `league_lineups` (every manager's fielded lineup), leaving
+    the projection and the outcome alone."""
+    fs.set_document(
+        COLLECTION,
+        doc_id(season, round_id),
+        {"league_lineups": lineups},
+        merge=["league_lineups"],
+    )
+
+
 def write_backfill(
     season: str, round_id: int, round_name: str | None, captured_at: str, actual: dict
 ) -> None:

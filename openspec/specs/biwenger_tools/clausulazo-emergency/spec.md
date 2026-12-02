@@ -62,6 +62,25 @@ candidates it SHALL return `None`.
   `test_pick_target_falls_back_to_top_sf_when_position_empty`,
   `test_pick_target_returns_none_when_no_candidates`
 
+### Requirement: The market first, and only a clause worth paying
+
+After a raid the daily market closes once more before the next kick-off, and
+a free agent costs his price, not a premium. The single-pick preview SHALL name first
+the best free agents for the line (up to two, affordable at their price, from
+one market read) with a pointer to bid before the close, and SHALL propose a
+clause only when it passes `clause_rails` (`clausulazo-recommendations`). When
+an affordable clause exists but none passes, the message says the rails, not
+the budget, stopped it, and carries no button. The rebuild plan is unchanged.
+
+#### Scenario: market first
+- **WHEN** the line has affordable free agents **THEN** they are named before
+  the clause, with a pointer to bid before the market's morning close
+- **WHEN** no affordable clause passes the rails **THEN** none is proposed and
+  the message says why
+- *Verifies:* `test_the_market_is_named_before_any_clause`,
+  `test_a_clause_that_fails_the_rails_is_not_proposed`,
+  `test_the_market_first_lists_affordable_free_agents_of_the_line`
+
 ### Requirement: The blend, when present, reaches every pool `/emergencia` builds
 
 `preview_clausulazo`, `_preview_rebuild` and `execute_rebuild` SHALL build the

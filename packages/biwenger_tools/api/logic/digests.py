@@ -31,9 +31,11 @@ from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import (
     actions,
     auto_bid,
+    daily_record,
     digest_runs,
     fixture_run,
     offers,
+    output_check,
     provider_watch,
     trader_run,
 )
@@ -195,13 +197,13 @@ def _notify_step_failed(token: str, chat_id: str, title: str) -> None:
         logger.exception("Could not notify a failed digest step.")
 
 
-def _safe_run_protection_watch(ctx) -> dict:
-    """Warn about clause protection ending on one of my players. Never raises:
-    a board or squad read failing must not cost the offers step after it."""
+def _safe_run_clause_summary(ctx) -> dict:
+    """The "Cláusulas" summary for my starters. Never raises: a board or squad
+    read failing must not cost the offers step after it."""
     try:
-        return actions.run_protection_watch(ctx)
+        return actions.run_clause_summary(ctx)
     except Exception as exc:
-        logger.exception("Protection watch failed inside daily digest.")
+        logger.exception("Clause summary failed inside daily digest.")
         return {"error": str(exc)}
 
 
@@ -212,7 +214,9 @@ def _safe_run_offers_inbox(ctx, trader_sells: set) -> dict:
     trader's sells count as gone, so the two never sell the squad below its
     minimum between them."""
     try:
-        return offers.run_offers_inbox(ctx, only_accept=True, trader_sells=trader_sells)
+        return offers.run_offers_inbox(
+            ctx, only_accept=True, trader_sells=trader_sells, auto_accept=True
+        )
     except Exception as exc:
         logger.exception("Offers inbox step failed inside daily digest.")
         return {"error": str(exc)}
@@ -235,6 +239,33 @@ def _safe_run_trader(ctx, rows: dict, rounds, token: str, chat_id: str) -> dict:
         )
     except Exception as exc:
         logger.exception("Trader step failed inside daily digest.")
+        return {"error": str(exc)}
+
+
+def _safe_record(ctx) -> dict:
+    """Keep the morning's reads (board archive, bid outcomes, league cash).
+    Never raises: it runs after every step that moves money."""
+    try:
+        return daily_record.run(ctx)
+    except Exception as exc:
+        logger.exception("Daily record step failed inside daily digest.")
+        return {"error": str(exc)}
+
+
+def _safe_output_check(token: str, chat_id: str, built: dict) -> dict:
+    """Flag the squad's projections far from their real output, ranked across
+    the squad and the market already built. Never raises; a check only."""
+    try:
+        squad = built.get("squad") or []
+        found = output_check.flags(
+            squad + (built.get("market") or []), {r["bw_id"] for r in squad}
+        )
+        text = output_check.message(found)
+        if text:
+            send_telegram_message(bot_token=token, chat_id=chat_id, text=text)
+        return {"flagged": [f["bw_id"] for f in found]}
+    except Exception as exc:
+        logger.exception("Output check failed inside daily digest.")
         return {"error": str(exc)}
 
 
@@ -283,7 +314,7 @@ def run_daily() -> dict:
         digest_runs.finish(day, ok=False, now=time.time())
         _notify_digest_failure(exc)
         raise
-    digest_runs.finish(day, ok=True, now=time.time())
+    digest_runs.finish(day, ok=True, now=time.time(), summary=result)
     return result
 
 
@@ -345,6 +376,7 @@ def _run_daily_inner() -> dict:
         token, chat_id, _market_rows, "Mercado", extra_cols=[fixture_column]
     )
 
+    check_result = _safe_output_check(token, chat_id, built)
     lineup_result = _safe_run_auto_pick(ctx)
 
     if _auto_bid_pause_active():
@@ -352,7 +384,7 @@ def _run_daily_inner() -> dict:
         auto_bid_result = {"paused_until": config.AUTO_BID_PAUSED_UNTIL}
     else:
         auto_bid_result = _safe_run_auto_bid(ctx)
-    protection_result = _safe_run_protection_watch(ctx)
+    clauses_result = _safe_run_clause_summary(ctx)
     trader_result = _safe_run_trader(ctx, built, rounds, token, chat_id)
     # A sale raises cash after auto-bid has spent the morning's; a second pass
     # bids with it. The first pass's bids are in its log and are not repeated.
@@ -360,6 +392,7 @@ def _run_daily_inner() -> dict:
     if trader_result.get("sold") and not _auto_bid_pause_active():
         second_bid = _safe_run_auto_bid(ctx, quiet_if_idle=True)
     offers_result = _safe_run_offers_inbox(ctx, set(trader_result.get("selling") or []))
+    record_result = _safe_record(ctx)
 
     sent_count = int(team_sent) + int(market_sent)
     logger.info(
@@ -382,8 +415,10 @@ def _run_daily_inner() -> dict:
         "market": market_count,
         "lineup": lineup_result,
         "auto_bid": auto_bid_result,
-        "protection": protection_result,
+        "clauses": clauses_result,
         "offers": offers_result,
         "trader": trader_result,
+        "record": record_result,
+        "output_check": check_result,
         **({"auto_bid_after_sales": second_bid} if second_bid is not None else {}),
     }

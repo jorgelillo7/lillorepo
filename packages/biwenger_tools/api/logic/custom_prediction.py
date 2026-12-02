@@ -176,17 +176,16 @@ def custom_prediction(
     return round(blended)
 
 
-def should_blend(rows: list, coverage_min: float) -> bool:
-    """All-or-nothing per read: below `coverage_min`, nobody in this read
-    gets blended, because a partial blend promotes whoever Oráculo happened
-    to have looked at first."""
-    return oraculo_coverage(rows) >= coverage_min
-
-
 def global_scale(
     biwenger_players: dict, jp_index: dict, oraculo_index: dict
 ) -> ProjectionScale | None:
-    """`build_scale` over the whole player population, not a table.
+    """`build_scale` over the whole player population, not a table, or `None`
+    when Oráculo has points for too few of them.
+
+    That `None` is the one decision on whether this request blends at all:
+    under `ORACULO_MIN_COVERAGE` of the players Jornada Perfecta projects,
+    nobody is blended. Taken per table it left a squad on Jornada Perfecta
+    alone beside a blended market or rival, and they are compared.
 
     The scale is a conversion between two providers' ranges, not a property
     of which 15 players happen to be in front of a reader — building it from
@@ -201,4 +200,7 @@ def global_scale(
         build_row(player, jp_index, oraculo_index)
         for player in biwenger_players.values()
     ]
+    projected = [row for row in rows if _jp_sf(row) is not None]
+    if oraculo_coverage(projected) < config.ORACULO_MIN_COVERAGE:
+        return None
     return build_scale(rows)

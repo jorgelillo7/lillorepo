@@ -8,9 +8,14 @@ from packages.biwenger_tools.api.logic import price_history_store as store
 class _FakeFirestore:
     def __init__(self):
         self.docs = {}
+        self.writes = 0
 
     def set_document(self, collection_path, doc_id, data, merge=False):
-        self.docs[(collection_path, doc_id)] = dict(data)
+        self.writes += 1
+        if merge:
+            self.docs[(collection_path, doc_id)].update(data)
+        else:
+            self.docs[(collection_path, doc_id)] = dict(data)
 
     def query(self, collection_path, order_by=None, direction="ASCENDING", limit=None):
         rows = [d for (path, _), d in self.docs.items() if path == collection_path]
@@ -39,3 +44,28 @@ def test_recent_returns_the_last_days_oldest_first_with_integer_ids(monkeypatch)
         store.write(date(2026, 10, day), {7: price})
 
     assert store.recent(2) == [{7: 2}, {7: 3}]
+
+
+def test_history_is_kept_for_more_than_a_season():
+    assert store.TTL_DAYS >= 400
+
+
+def test_days_stored_under_a_shorter_retention_are_given_the_current_one(monkeypatch):
+    """A day written when history lasted sixty days would be deleted on its
+    old date; it is re-stamped once, its prices untouched."""
+    fake = _FakeFirestore()
+    monkeypatch.setattr(store, "fs", fake)
+    store.write(date(2026, 10, 26), {7: 1})
+    store.write(date(2026, 12, 2), {7: 2})
+    old = fake.docs[(store.COLLECTION, "2026-10-26")]
+    old["expires_at"] = datetime(2026, 12, 25, tzinfo=timezone.utc)
+    fake.writes = 0
+
+    assert store.extend_expiry() == 1
+
+    assert old["expires_at"] == datetime(2026, 10, 26, tzinfo=timezone.utc) + timedelta(
+        days=store.TTL_DAYS
+    )
+    assert old["prices"] == {"7": 1}
+    assert store.extend_expiry() == 0
+    assert fake.writes == 1

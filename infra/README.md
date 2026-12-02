@@ -21,9 +21,10 @@ another existing resource takes a temporary `import` block, or
 | `secrets.tf` | Secret **containers** and who may read them — never values |
 | `storage.tf` | Buckets `biwenger` and `be-water-photos`, their public read and writers; `biwenger-draft-private` (public access prevention enforced) for the draft skill's season folders |
 | `cloud_run_iam.tf` | Who may invoke each Cloud Run service and the scraper job |
-| `scheduler.tf` | Daily digest and weekly scraper triggers (`europe-west1`) |
-| `firestore.tf` | Both `(default)` databases, their weekly backups (Sundays, kept 28 days), `messages` composite indexes, field overrides and the `bids.expires_at` / `price_snapshots.expires_at` TTLs |
+| `scheduler.tf` | Daily digest, quarter-hour kick-off tick (07:00–23:45) and weekly scraper triggers (`europe-west1`) |
+| `firestore.tf` | Both `(default)` databases, their weekly backups (Sundays, kept 28 days), `messages` composite indexes, field overrides and the `bids`, `price_snapshots` and `league_snapshots` `expires_at` TTLs |
 | `budgets.tf` | The three €1 monthly alerts on the billing account |
+| `monitoring.tf` | The run alarm: an email when the digest is not done by 07:30 or the kick-off tick fails (log match); the address comes from `alert_email` |
 | `ci_plan.tf` | The read-only identity CI plans with: its own WIF pool, `terraform-plan` and its viewer grants |
 
 ## What is deliberately not managed

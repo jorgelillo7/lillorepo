@@ -32,14 +32,16 @@ resource "google_cloud_scheduler_job" "daily_digest" {
 
 # Biwenger freezes the eleven at the round's first kick-off. Every quarter hour
 # the API asks whether that kick-off is half an hour away and sets the lineup
-# only then; every other tick reads the fixtures and returns. LaLiga kicks off
-# from 12:00, so the ticks start at 10:00.
+# only then; every other tick reads the fixtures and returns. The same tick
+# runs the api's other self-gating checks (`logic/tick_checks.py`): from 07:30
+# the late-digest alarm, the clause proposal before a freeze, the evening bid
+# review. So the ticks start at 07:00, not at 10:00 as the lineup alone needs.
 resource "google_cloud_scheduler_job" "kickoff_lineup" {
   project          = local.biwenger
   region           = local.scheduler_region
   name             = "biwenger-kickoff-lineup-trigger"
   description      = "Triggers biwenger-api /lineups/kickoff — sets the lineup 30 min before the round's first match"
-  schedule         = "*/15 10-23 * * *"
+  schedule         = "*/15 7-23 * * *"
   time_zone        = "Europe/Madrid"
   attempt_deadline = "180s"
 

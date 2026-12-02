@@ -664,3 +664,20 @@ def test_only_the_last_week_s_cascades_reach_the_summary(mock_external_deps):
     text = mock_send.call_args.kwargs["text"]
     assert text.count("Clausulazo Burst") == 1
     assert "jue 27/11" in text
+
+
+def test_an_entry_still_inside_the_fold_window_waits_for_the_next_run(
+    mock_external_deps,
+):
+    """Biwenger folds a move made minutes later into the same entry under a new
+    date; archiving it now would store the same money twice."""
+    with patch(
+        "packages.biwenger_tools.scraper_job.main.time.time",
+        return_value=_JULY_10 + 1000 + 60,
+    ):
+        with _board_and_archive(
+            mock_external_deps, board=[_TRANSFER, _SEASON_START], archived=set()
+        ):
+            main()
+    (written,) = _archive_writes(mock_external_deps["firestore"])
+    assert dict(written).keys() == {board_entry_key(_SEASON_START)}

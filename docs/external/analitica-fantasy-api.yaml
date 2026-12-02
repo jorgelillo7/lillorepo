@@ -14,6 +14,14 @@ info:
     Source of truth in this repo: `core/sdk/oraculo.py`. Where a response
     disagrees with this file, the SDK wins — update the file.
 
+    **Terms of use: the owner's decision (recorded 2 December 2026).** The
+    site's terms forbid scraping without permission and its `robots.txt`
+    disallows `/api/`. The owner accepts reading it for this project: personal
+    and non-commercial with no advertising, few requests (each route at most
+    once an hour, sequential, identified by the SDK's own user agent), and no
+    republication of its data, the project's website included. See
+    `docs/external/README.md`.
+
     **The trap that matters: the scoring system.** The same player has a
     different number under each system (Ángel Fortuño, round 13: SofaScore
     7.48, Diario AS 5.22, LaLiga Fantasy 6.96). Only one route can be *asked*
@@ -149,8 +157,12 @@ paths:
         in **LaLiga Fantasy** points (Fortuño 6.96 against 7.48 SofaScore).
         No parameter selects another system: `sistema`, `system`, `scoring`,
         `provider`, `apiProvider`, `fantasy`, `game` and others are ignored
-        and the body is byte-identical. Not read by this repo.
-      x-verified-at: "2026-11-09"
+        and the body is byte-identical. Past rounds are served and regenerated
+        until the round's last match; `chance` reads 0 once it is played. About
+        a third of the rows carry 0 points before the round too: players it
+        expects not to play.
+      x-verified-at: "2026-12-02"
+      x-used-by: "core/sdk/oraculo.py: fetch_fantasy_points — every player's number for the blend (ORACULO_POINTS=all), read as a ranking through the percentile map; and the ledger's league_oraculo"
       parameters:
         - {name: leagueId, in: query, schema: {type: integer, example: 140}}
         - {name: season, in: query, schema: {type: integer, example: 2026}}
@@ -239,7 +251,34 @@ paths:
         a day behind the API. `/biwenger/predicciones/sofascore` redirects
         here; `?sistema=` and `?modo=` are ignored.
       x-verified-at: "2026-11-09"
-      x-used-by: "core/sdk/oraculo.py: fetch_predictions — identity and chance only; its points are replaced by in_sofascore"
+      x-used-by: "core/sdk/oraculo.py: fetch_predictions — identity and chance only; its points are replaced by in_sofascore. The projection ledger keeps the page's own points for every player (league_oraculo), for grading only"
+      responses:
+        "200":
+          description: HTML; rows are objects opening with `playerId`.
+          content:
+            text/html:
+              schema: {$ref: "#/components/schemas/PredictedPlayer"}
+
+  /biwenger/predicciones/la-liga/temporada-{season}/jornada-{number}:
+    servers:
+      - url: https://www.analiticafantasy.com
+    get:
+      tags: [pages]
+      summary: "Page: one matchday's predicted points, Diario AS scale"
+      description: |
+        The same rows as `/biwenger/predicciones`, for one matchday: only the
+        players who had it as their next fixture when the page was last
+        rebuilt. On 2026-12-02 `jornada-23` (two games brought forward) had
+        105 rows and `jornada-15` 354, rebuilt on 30 November: six clubs
+        missing, two because their previous game was that evening and four
+        because their next game was the advanced one. The payload names the
+        round (`"round": "Regular Season - 15"`, `updatedAt`) and lists
+        `availableRounds`.
+      x-verified-at: "2026-12-02"
+      x-used-by: "core/sdk/oraculo.py: fetch_round_predictions — identity, chance and fixture for the matchday Jornada Perfecta projects and for the round the lineup lands on; completed by with_missing_from, points from fetch_fantasy_points"
+      parameters:
+        - {name: season, in: path, required: true, schema: {type: integer}}
+        - {name: number, in: path, required: true, schema: {type: integer}}
       responses:
         "200":
           description: HTML; rows are objects opening with `playerId`.

@@ -309,35 +309,39 @@ def test_a_squad_that_cannot_field_an_eleven_ranks_at_zero():
     assert summary["Jorge"]["eleven"] == 0
 
 
-# --- the protection watch (daily digest) -----------------------------------
+# --- the clause summary (daily digest) --------------------------------------
 
 _SEASON_START = [{"type": "seasonStarted", "content": {}, "date": 1}]
 
 
-def _watch_ctx(my_lock):
+def _clauses_ctx(my_lock, clause=9_000_000, invested=0):
     """Me (1) with one player whose clause lock is `my_lock`; one rival (2)
     at the 50M start with an empty squad."""
     biwenger = MagicMock()
     biwenger.user_id = 1
-    biwenger.get_league_users.return_value = {1: "Me", 2: "Luceneta"}
+    biwenger.get_league_users.return_value = {1: "Me", 2: "Rival Rico"}
     biwenger.get_all_board_messages.return_value = _SEASON_START
+    biwenger.get_round.return_value = {}
 
     def squad(_url, manager_id):
         if manager_id != 1:
             return []
-        return [{"id": 7, "owner": {"clause": 9_000_000, "clauseLockedUntil": my_lock}}]
+        owner = {"clause": clause, "clauseLockedUntil": my_lock, "invested": invested}
+        return [{"id": 7, "owner": owner}]
 
     biwenger.get_manager_squad.side_effect = squad
     from packages.biwenger_tools.api.logic.orchestration import OrchestratorContext
 
     return OrchestratorContext(
         biwenger=biwenger,
-        biwenger_players={7: {"id": 7, "name": "Parrott", "position": 2, "price": 1}},
+        biwenger_players={
+            7: {"id": 7, "name": "Estrella", "position": 2, "price": 6_000_000}
+        },
         jp_index={"by_name": {}, "by_slug": {}},
     )
 
 
-def _watch(ctx):
+def _clauses(ctx):
     from packages.biwenger_tools.api.logic import actions
 
     with (
@@ -346,28 +350,33 @@ def _watch(ctx):
         patch(_patches("pact_store.load"), return_value=set()),
         patch(_patches("board_archive_store.load"), return_value=[]),
     ):
-        result = actions.run_protection_watch(ctx)
+        result = actions.run_clause_summary(ctx)
     return result, mock_send
 
 
-def test_protection_watch_reads_nothing_more_on_a_quiet_morning():
-    """No lock ending means no board read and no rival squads: a normal
-    morning costs the digest one squad read and no message."""
-    ctx = _watch_ctx(my_lock=None)
-    result, mock_send = _watch(ctx)
-    mock_send.assert_not_called()
-    ctx.biwenger.get_all_board_messages.assert_not_called()
-    assert result == {"ending": 0, "sent": 0}
-
-
-def test_protection_watch_warns_when_a_lock_ends_and_a_rival_can_pay():
+def test_the_clause_summary_reads_nothing_more_when_no_clause_can_be_paid_soon():
+    """A lock ending next week means no board read and no rival squads: the
+    morning costs one squad read and no message."""
     import time
 
-    ctx = _watch_ctx(my_lock=int(time.time()) + 3_600)
-    result, mock_send = _watch(ctx)
+    ctx = _clauses_ctx(my_lock=int(time.time()) + 7 * 86_400)
+    result, mock_send = _clauses(ctx)
+    mock_send.assert_not_called()
+    ctx.biwenger.get_all_board_messages.assert_not_called()
+    assert result == {"payable": 0, "sent": 0}
+
+
+def test_the_clause_summary_names_who_can_pay_and_what_to_raise():
+    import time
+
+    ctx = _clauses_ctx(my_lock=int(time.time()) + 3_600)
+    result, mock_send = _clauses(ctx)
     text = mock_send.call_args.kwargs["text"]
-    assert "Parrott" in text and "Luceneta" in text
-    assert result == {"ending": 1, "sent": 1}
+    assert "Cláusulas" in text and "Se acaba la protección" not in text
+    assert "Estrella" in text and "Rival Rico" in text and "1.50× valor" in text
+    assert "⬆️ Sube <b>Estrella</b> +41.010.000 €" in text
+    assert result == {"payable": 1, "sent": 1}
+    ctx.biwenger.raise_clause.assert_not_called()
 
 
 # --- /saldos reads the board archive too -----------------------------------
@@ -382,7 +391,7 @@ def _money(ctx, archive):
 
 
 def test_league_money_adds_what_only_the_archive_holds():
-    ctx = _watch_ctx(my_lock=None)
+    ctx = _clauses_ctx(my_lock=None)
     sale = {
         "type": "transfer",
         "content": [{"from": {"id": 2}, "amount": 5_000_000}],
@@ -396,7 +405,7 @@ def test_league_money_adds_what_only_the_archive_holds():
 
 
 def test_an_unreadable_archive_leaves_the_live_board_and_says_so():
-    ctx = _watch_ctx(my_lock=None)
+    ctx = _clauses_ctx(my_lock=None)
     (rows, _, _, _, lost), _ = _money(ctx, {"side_effect": RuntimeError("503")})
     assert lost is None
     assert next(r for r in rows if r["id"] == 2)["cash"] == 50_000_000

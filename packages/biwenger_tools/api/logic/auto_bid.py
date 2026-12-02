@@ -279,7 +279,29 @@ def captain_upgrade(candidate: dict, squad_rows: list | None) -> bool:
     price = candidate.get("price") or 0
     if not 0 < price < lineup.CAPTAIN_MAX_PRICE or candidate.get("uncalled"):
         return False
-    return candidate["sf"] > best_captain_sf(squad_rows)
+    if candidate["sf"] <= best_captain_sf(squad_rows):
+        return False
+    return not _scores_less_than_our_captain(candidate.get("row") or {}, squad_rows)
+
+
+def _scores_less_than_our_captain(row: dict, squad_rows: list) -> bool:
+    """Whether his points per game fall short of the squad's best eligible
+    captain's, both having played enough games for the figure to mean
+    something. Unmeasured, the projection decides alone."""
+    from packages.biwenger_tools.api.logic.output_check import MIN_GAMES
+
+    def measured(r: dict) -> float | None:
+        if (r.get("games") or 0) < MIN_GAMES:
+            return None
+        return r.get("points_per_game")
+
+    mine = measured(row)
+    ours = [
+        v
+        for r in squad_rows
+        if lineup.captain_eligible(r) and (v := measured(r)) is not None
+    ]
+    return mine is not None and bool(ours) and mine < max(ours)
 
 
 def bid_sf(candidate: dict, would_be_bench: bool) -> tuple[int, Optional[str]]:
@@ -496,8 +518,11 @@ def _already_bid_ids(day: str) -> set[int]:
         return set()
 
 
-def _log_bid(day: str, candidate: dict, bid_amount: int, offer: dict) -> None:
-    """Record a successful bid so a retried run won't repeat it."""
+def _log_bid(
+    day: str, candidate: dict, bid_amount: int, offer: dict, source: str = "auto_bid"
+) -> None:
+    """Record a successful bid so a retried run won't repeat it. `source` says
+    which step placed it; the next morning's digest writes its outcome here."""
     now = datetime.now(MADRID_TZ)
     firestore.set_document(
         _log_collection_path(day),
@@ -510,6 +535,7 @@ def _log_bid(day: str, candidate: dict, bid_amount: int, offer: dict) -> None:
             "bid": bid_amount,
             "offer_id": offer.get("id"),
             "status": offer.get("status"),
+            "source": source,
             "created_at": now.isoformat(),
             # Firestore TTL field — the policy on the `bids` collection-group
             # deletes the doc once this timestamp is in the past. Shift in UTC:

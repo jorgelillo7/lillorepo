@@ -14,9 +14,10 @@ the way an incremental ledger could; the whole read is ~15 sequential requests
 and one Firestore list in under 5 seconds.
 
 - **Source:** `packages/biwenger_tools/api/logic/league_cash.py` (pure),
+  `packages/biwenger_tools/api/logic/clause_summary.py` (pure),
   `packages/biwenger_tools/api/logic/board_archive_store.py`,
   `packages/biwenger_tools/api/logic/actions.py` (`run_league_cash`,
-  `run_protection_watch`), `packages/biwenger_tools/api/logic/digests.py`,
+  `run_clause_summary`), `packages/biwenger_tools/api/logic/digests.py`,
   `packages/biwenger_tools/api/logic/image_formatter.py` (`build_cash_image`),
   `packages/biwenger_tools/api/app.py` (`POST /league/cash`),
   `packages/biwenger_tools/bot/app.py` (`/saldos`)
@@ -263,41 +264,62 @@ something changes.
 - *Verifies:* `test_exposed_takes_the_best_projections_first`,
   `test_build_cash_image_draws_the_exposure_block`
 
-### Requirement: The digest warns when a protection is about to end
+### Requirement: The digest sends a "Cláusulas" summary, and raises nothing
 
-`run_protection_watch`, chained into the daily digest, SHALL send one short
-message when a **starter of the best eleven** has a clause lock
-(`clauseLockedUntil`) ending within the next 24 hours **and** some rival has
-the **cash** to pay that clause — one line per player under one heading with
-the moment the clauses open. Otherwise it SHALL send nothing.
+`run_clause_summary`, chained into the daily digest, SHALL send one message
+when a **starter of the best eleven** has a clause that can be paid soon: open
+now, or with a lock (`clauseLockedUntil`) ending within 24 hours. For each, in
+order of projection: the clause, its ratio to his value, the rivals who reach
+it from **cash** (what they would recover by lowering their own clauses
+included; pacts marked), how many more reach it only by going negative, and
+when it opens if it is still locked. The heading says when clauses freeze or
+until when they are frozen (`round_context`). It replaces the "Se acaba la
+protección" alert.
 
-Two things stay out on purpose, because the message used to list all twelve
-players and went unread. A bench player taken by a clause pays his clause,
-usually far above his value: that is money, not a threat. And a rival who
-could pay only by going negative is not named: every rival always can.
+Then what to do, by hand (`clause_summary.summary`). The defence is narrow:
+raising costs the amount raised and lowering refunds 75 %, so only a **star**
+is worth it — one of the three best-projected starters — and only when a rival
+**outside the pact** reaches his clause from cash. The advice is to raise it
+before the freeze to just past that rival's cash, rounded up to 10,000, and
+says so when the owner's cash does not cover it. While clauses are frozen
+nothing is raised and every clause the owner has put money into is listed to
+lower, with what comes back. Nothing is raised or lowered by the code.
 
-A quiet morning SHALL cost one squad read: the board and the rival squads are
-read only once a lock is actually ending. A failure SHALL NOT stop the digest.
+A bench player stays out: taken by a clause he pays his clause, usually above
+his value. A morning with no such starter and nothing to lower SHALL send
+nothing and cost one squad read; the board and the rival squads are read only
+when a rival's reach matters. A failure SHALL NOT stop the digest.
 
-#### Scenario: quiet, ending, unreachable
-- **WHEN** no lock ends within a day **THEN** nothing is sent and the board is
-  not read
-- **WHEN** a starter's lock ends and a rival has the cash **THEN** one line
-  names the player, the clause and the rivals, pacts marked
-- **WHEN** rivals could pay only by going negative **THEN** they are not named,
-  and with nobody else nothing is sent
-- **WHEN** the player is on the bench **THEN** he is not named
-- **WHEN** the watch raises **THEN** the digest records it and runs the offers
-  step anyway
-- *Verifies:* `test_protection_ending_keeps_only_locks_ending_inside_the_window`,
-  `test_protection_watch_reads_nothing_more_on_a_quiet_morning`,
-  `test_protection_watch_warns_when_a_lock_ends_and_a_rival_can_pay`,
-  `test_protection_alert_names_who_can_pay_with_their_cash_and_marks_the_pact`,
-  `test_protection_alert_leaves_out_who_could_only_pay_by_going_negative`,
-  `test_protection_alert_is_silent_when_no_rival_has_the_cash`,
-  `test_protection_alert_names_only_the_starters`,
-  `test_protection_alert_is_one_line_per_player_under_one_heading`,
-  `test_run_daily_runs_the_protection_watch_and_survives_its_failure`,
+#### Scenario: who can pay, what to raise, when to lower
+- **WHEN** a clause is open or its lock ends within a day **THEN** it counts as
+  payable soon; a lock ending next week or no clause does not
+- **WHEN** a starter's clause can be paid soon **THEN** his block names the
+  clause, the ratio, who reaches it from cash with pacts marked, and how many
+  more by going negative
+- **WHEN** he is a star and a rival outside the pact reaches it from cash
+  **THEN** the advice is to raise it past that rival's cash before the freeze,
+  and says when the owner cannot afford it
+- **WHEN** four starters are reachable **THEN** only the three best are raised,
+  and a bench player is not listed
+- **WHEN** only a pacted rival or a negative balance reaches it **THEN** nothing
+  is raised
+- **WHEN** clauses are frozen **THEN** what was raised is listed to lower with
+  the 75 % that returns, and nothing is raised
+- **WHEN** no starter can be claused soon and nothing was raised **THEN**
+  nothing is sent and the board is not read
+- **WHEN** the summary raises an error **THEN** the digest records it and runs
+  the offers step anyway
+- *Verifies:* `test_a_clause_can_be_paid_soon_when_it_is_open_or_its_lock_ends_within_a_day`,
+  `test_each_starter_shows_his_clause_its_ratio_and_who_can_pay`,
+  `test_a_star_a_rival_reaches_from_cash_is_raised_past_the_richest_outside_the_pact`,
+  `test_a_raise_the_owner_cannot_afford_says_so`,
+  `test_only_the_stars_are_raised_and_the_bench_is_left_out`,
+  `test_a_clause_only_the_pact_or_a_negative_balance_reaches_is_not_raised`,
+  `test_while_clauses_are_frozen_what_was_raised_is_lowered_and_nothing_is_raised`,
+  `test_nothing_is_said_when_no_starter_can_be_claused_and_nothing_was_raised`,
+  `test_the_clause_summary_reads_nothing_more_when_no_clause_can_be_paid_soon`,
+  `test_the_clause_summary_names_who_can_pay_and_what_to_raise`,
+  `test_run_daily_runs_the_clause_summary_and_survives_its_failure`,
   `test_a_squad_row_carries_the_raw_clause_lock`
 
 ---

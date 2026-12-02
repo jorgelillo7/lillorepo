@@ -582,6 +582,137 @@ def test_a_matchday_is_finished_only_when_every_part_is():
 
 
 # ---------------------------------------------------------------------------
+# league_oraculo
+# ---------------------------------------------------------------------------
+
+
+def _page_index(*entries):
+    from packages.biwenger_tools.api.logic.rows import build_oraculo_index
+
+    return build_oraculo_index(list(entries))
+
+
+def test_league_oraculo_keeps_the_page_points_chance_and_fixture_day():
+    index = _page_index(
+        {
+            "playerName": "Punta",
+            "slug": "punta-2",
+            "predictedPoints": 4.2,
+            "allPoints": 5.1,
+            "chance": 70,
+            "fixtureDate": "2026-09-18T18:00:00+00:00",
+        }
+    )
+    players = {7: {"id": 7, "name": "Punta"}}
+
+    assert pl.league_oraculo(players, index) == {
+        "7": {"page": 4.2, "all": 5.1, "chance": 70, "date": "2026-09-18"}
+    }
+
+
+def test_league_oraculo_leaves_out_a_player_the_page_does_not_carry():
+    index = _page_index({"playerName": "Punta", "slug": "punta-2", "chance": 70})
+    players = {7: {"id": 7, "name": "Punta"}, 9: {"id": 9, "name": "Nadie"}}
+
+    assert pl.league_oraculo(players, index) == {
+        "7": {"page": None, "all": None, "chance": 70, "date": None}
+    }
+
+
+def test_hours_to_kickoff_reads_the_target_round_current_or_next():
+    now = datetime(2026, 9, 18, 9, 0, tzinfo=MADRID_TZ)
+    kickoff = datetime(2026, 9, 18, 21, 0, tzinfo=MADRID_TZ).timestamp()
+    later = datetime(2026, 9, 25, 21, 0, tzinfo=MADRID_TZ).timestamp()
+    round_data = {
+        "id": 1,
+        "games": [{"date": kickoff}],
+        "next": {"id": 2, "games": [{"date": later}]},
+    }
+
+    assert pl.hours_to_kickoff(round_data, 1, now) == 12.0
+    assert pl.hours_to_kickoff(round_data, 2, now) == 180.0
+    assert pl.hours_to_kickoff({"id": 1}, 1, now) is None
+
+
+def test_an_oraculo_read_says_when_and_how_much_was_filled_in():
+    now = datetime(2026, 9, 18, 9, 0, tzinfo=MADRID_TZ)
+    league = {
+        "7": {"page": 4.2, "all": 5.0, "chance": 70},
+        "9": {"page": None, "all": None, "chance": 50},
+    }
+
+    assert pl.oraculo_read(league, now, 12.0) == {
+        "at": now.isoformat(),
+        "hours_to_kickoff": 12.0,
+        "players": 2,
+        "with_page_points": 1,
+        "with_all_points": 1,
+        "with_chance": 2,
+    }
+
+
+def test_the_first_read_of_a_round_is_kept_whole_and_later_ones_as_a_line():
+    read = {"at": "t1", "hours_to_kickoff": 80.0}
+    first = {"league_oraculo": {"7": {"page": 4.2}}, "league_jp": {"7": 400}}
+    pl.carry_reads(first, None, read)
+    assert first["first_read"] == {
+        **read,
+        "league_oraculo": {"7": {"page": 4.2}},
+        "league_jp": {"7": 400},
+    }
+    assert first["oraculo_reads"] == [read]
+
+    later = {"league_oraculo": {"7": {"page": 5.0}}, "league_jp": {"7": 420}}
+    pl.carry_reads(later, first, {"at": "t2", "hours_to_kickoff": 0.5})
+    assert later["first_read"] == first["first_read"]
+    assert [r["at"] for r in later["oraculo_reads"]] == ["t1", "t2"]
+
+
+def test_only_the_newest_reads_are_kept():
+    previous = {"oraculo_reads": [{"at": n} for n in range(pl.MAX_READS_KEPT)]}
+    snapshot = {}
+    pl.carry_reads(snapshot, previous, {"at": "new"})
+    assert len(snapshot["oraculo_reads"]) == pl.MAX_READS_KEPT
+    assert snapshot["oraculo_reads"][-1] == {"at": "new"}
+
+
+def test_oraculo_fixtures_keeps_odds_score_and_top_players():
+    fixtures = [
+        {
+            "fixtureId": 9,
+            "fixtureDate": "2026-09-18T18:00:00+00:00",
+            "homeTeamName": "Local",
+            "awayTeamName": "Visitante",
+            "homeWinPct": 44,
+            "drawPct": 28,
+            "awayWinPct": 28,
+            "predictedHome": 2,
+            "predictedAway": 0,
+            "homeTopPlayers": [
+                {"slug": "punta-2", "predictedPoints": 5.6, "chance": 80, "x": 1}
+            ],
+        }
+    ]
+
+    assert pl.oraculo_fixtures(fixtures) == [
+        {
+            "fixture_id": 9,
+            "date": "2026-09-18",
+            "home": "Local",
+            "away": "Visitante",
+            "home_win": 44,
+            "draw": 28,
+            "away_win": 28,
+            "predicted_home": 2,
+            "predicted_away": 0,
+            "home_top": [{"slug": "punta-2", "points": 5.6, "chance": 80}],
+            "away_top": [],
+        }
+    ]
+    assert pl.oraculo_fixtures(None) == []
+
+
+# ---------------------------------------------------------------------------
 # oraculo_scales
 # ---------------------------------------------------------------------------
 
@@ -642,3 +773,40 @@ def test_oraculo_scales_ignores_a_pick_for_another_fixture():
     }
 
     assert pl.oraculo_scales(page, picks) == {}
+
+
+def test_league_lineups_keep_every_manager_and_the_raw_lineup():
+    import json
+
+    data = {
+        "league": {
+            "standings": [
+                {
+                    "id": 1,
+                    "name": "A",
+                    "position": 2,
+                    "lineup": {
+                        "type": "3-4-3",
+                        "players": [5, None, 6],
+                        "captain": {"id": 6},
+                        "points": 50,
+                        "date": 1_790_000_000,
+                    },
+                },
+                {"id": 2, "name": "B"},
+            ]
+        }
+    }
+    lineups = pl.extract_league_lineups(data)
+    assert lineups[0] == {
+        "id": 1,
+        "name": "A",
+        "position": 2,
+        "formation": "3-4-3",
+        "player_ids": [5, 6],
+        "captain_id": 6,
+        "points": 50,
+        "saved_at": 1_790_000_000,
+        "lineup": json.dumps(data["league"]["standings"][0]["lineup"], sort_keys=True),
+    }
+    assert lineups[1]["formation"] is None and lineups[1]["player_ids"] == []

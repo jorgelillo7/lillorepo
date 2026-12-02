@@ -296,7 +296,8 @@ The same board read would serve the overbid item in `PENDING.md`, since
 
 A standing "who is at risk" list would name all fourteen players every morning
 (three rivals could pay any of them from cash). What shipped instead: a digest
-warning when a protection is about to end, and the top three by projection in
+summary of the starters who can be claused soon, with advice for the three
+best only, and the top three by projection in
 `/saldos` — see the [`league-cash` spec](../../openspec/specs/biwenger_tools/league-cash/spec.md).
 
 ### Fixture difficulty over the coming rounds

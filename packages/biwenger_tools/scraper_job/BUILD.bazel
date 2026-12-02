@@ -11,6 +11,7 @@ python_job(
     job = job(
         main = "main.py",
         package_srcs = [
+            "//packages/biwenger_tools:board_archive.py",
             "//packages/biwenger_tools:cascades.py",
             "//packages/biwenger_tools:constants.py",
         ],
@@ -25,6 +26,7 @@ python_job(
             "@pypi//unidecode",
             "@pypi//beautifulsoup4",
             "@pypi//python_dotenv",
+            "//packages/biwenger_tools:board_archive",
             "//packages/biwenger_tools:cascades",
             "//packages/biwenger_tools:constants",
         ],

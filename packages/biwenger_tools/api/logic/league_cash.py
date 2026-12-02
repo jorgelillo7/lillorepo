@@ -16,7 +16,7 @@ from typing import Any
 
 from core.constants import MADRID_TZ
 from core.sdk.biwenger import board_entry_key, superseded_by
-from packages.biwenger_tools.api.player_formatting import short_position, shown_score
+from packages.biwenger_tools.api.player_formatting import shown_score
 
 SEASON_START_TYPE = "seasonStarted"
 
@@ -238,16 +238,6 @@ def reach(clause: int, rivals: list[dict]) -> Reach:
     return Reach(by_cash, by_max_bid)
 
 
-def protection_ending(rows: list[dict], now: float, within: float) -> list[dict]:
-    """Squad rows whose clause lock ends in `(now, now + within]`."""
-    return [
-        r
-        for r in rows
-        if r.get("clause_locked_until") is not None
-        and now < r["clause_locked_until"] <= now + within
-    ]
-
-
 def exposed(rows: list[dict], n: int) -> list[dict]:
     """The `n` rows with the best shown projection; unprojected rows last out."""
     scored = [r for r in rows if shown_score(r) is not None]
@@ -257,40 +247,6 @@ def exposed(rows: list[dict], n: int) -> list[dict]:
 def _names(rivals: tuple[dict, ...]) -> str:
     return ", ".join(
         escape(r["name"]) + (" (pacto)" if r.get("pacted") else "") for r in rivals
-    )
-
-
-def protection_alert(
-    rows: list[dict], rivals: list[dict], starters: set | None = None
-) -> str | None:
-    """Telegram HTML naming the players whose protection is ending that a rival
-    could clause with the cash he has, or `None` when there is none.
-
-    Only the eleven counts when `starters` is given: losing a bench player to
-    a clause pays the clause, usually far above his value. Rivals who could
-    pay only by going negative are left out — any of them always can.
-    """
-    lines, opens = [], []
-    for row in rows:
-        if starters is not None and row.get("bw_id") not in starters:
-            continue
-        who = reach(row.get("clause_value") or 0, rivals)
-        if not who.by_cash:
-            continue
-        opens.append(row["clause_locked_until"])
-        lines.append(
-            f"• <b>{escape(row['name'])}</b>"
-            f" ({short_position(row.get('position_id'))})"
-            f" · {_eur(row['clause_value'])} — {_names(who.by_cash)}"
-        )
-    if not lines:
-        return None
-    when = datetime.fromtimestamp(min(opens), MADRID_TZ)
-    return (
-        "🔓 <b>Se acaba la protección</b> — clausulables desde el "
-        f"{when.strftime('%d/%m a las %H:%M')}\n"
-        + "\n".join(lines)
-        + "\n<i>Si te interesa, sube la cláusula en la app.</i>"
     )
 
 

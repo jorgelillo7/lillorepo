@@ -981,6 +981,12 @@ paths:
         is their weighted mean, rounded — higher is harder. The competition
         catalogue (`/competitions/la-liga/data`) does **not** carry it on
         either host.
+
+        A finished game lists its `reports[]` (who played, with events).
+        **`reports[].points` is not the game's fantasy score**, with or
+        without `score=2`: it differed from the catalogue's `fitness` and the
+        player-detail `reports[].points["2"]` for 278 of 309 players of one
+        round. Read who played here and the score from one of those two.
       parameters:
         - name: roundID
           in: path
@@ -1059,7 +1065,8 @@ paths:
           schema: {type: string, example: "es"}
         - name: score
           in: query
-          schema: {type: integer, example: 100}
+          description: Scoring system `points` and `fitness` are reported in (2 = SofaScore). An id without a base system, such as a league's custom one, returns 0 points for every player; `price` is the same either way.
+          schema: {type: integer, example: 2}
       responses:
         "200":
           description: Player database.

@@ -284,3 +284,59 @@ def test_the_message_names_each_candidates_run():
         },
     }
     assert "calendario fácil 30" in recs._format_telegram_text(payload)
+
+
+# --- only clauses worth paying are recommended --------------------------------
+
+
+def test_recommendations_keep_only_clauses_that_pass_the_rails(monkeypatch):
+    from unittest.mock import patch
+
+    good, dear = _row(1, "Bueno", 2), _row(2, "Caro", 2)
+    ctx = MagicMock()
+    ctx.biwenger.get_manager_squad.return_value = []
+    ctx.biwenger.get_account_state.return_value = {"cash": 20_000_000, "max_bid": 0}
+    seen = {}
+
+    def rails(mine, candidates, leader, **k):
+        seen["candidates"] = [c["bw_id"] for c in candidates]
+        return [{**good, "clause_ratio": 1.1, "clause_gain_per_m": 40.0}]
+
+    with (
+        patch.object(recs, "build_context", return_value=ctx),
+        patch.object(recs, "gather_rivals", return_value=[good, dear]),
+        patch.object(recs, "build_squad_rows", return_value=[]),
+        patch.object(recs.clause_rails, "passing", side_effect=rails),
+        patch.object(recs.pact_store, "load", return_value=set()),
+        patch.object(recs, "read_fixture_runs", return_value=None),
+        patch.object(recs, "require_telegram", return_value=None),
+    ):
+        result = recs.run_recommendations()
+    assert seen["candidates"] == [1, 2]
+    assert [r["bw_id"] for r in result["recommendations"]["DEF"]] == [1]
+    assert result["recommendations"]["DEF"][0]["ratio"] == 1.1
+
+
+def test_the_message_shows_each_clause_s_ratio_and_gain():
+    payload = {
+        "budget": {"cash": 1, "max_bid": 1, "margin": 1, "target": 2},
+        "recommendations": {
+            "GK": [],
+            "MID": [],
+            "FWD": [],
+            "DEF": [
+                {
+                    "bw_id": 1,
+                    "name": "V",
+                    "owner": "A",
+                    "clause": 1,
+                    "sf": 400,
+                    "multi": [],
+                    "ratio": 1.12,
+                    "gain_per_m": 41.0,
+                }
+            ],
+        },
+    }
+    text = recs._format_telegram_text(payload)
+    assert "1.12× valor" in text and "+41 SF/M" in text

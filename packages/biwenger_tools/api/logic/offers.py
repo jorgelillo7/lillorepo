@@ -26,7 +26,7 @@ from core.sdk.telegram import send_telegram_message
 from core.utils import format_euros, get_logger
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import auto_bid as ab
-from packages.biwenger_tools.api.logic import fixture_run, lineup
+from packages.biwenger_tools.api.logic import fixture_run, lineup, trader
 from packages.biwenger_tools.api.logic.actions import read_fixture_runs
 from packages.biwenger_tools.api.logic.orchestration import (
     OrchestratorContext,
@@ -126,6 +126,7 @@ def run_offers_inbox(
     notify_empty: bool = False,
     only_accept: bool = False,
     trader_sells: frozenset | set = frozenset(),
+    auto_accept: bool = False,
 ) -> dict:
     """Fetch + score the inbox, post one Telegram message per offer.
 
@@ -146,6 +147,11 @@ def run_offers_inbox(
 
     `trader_sells` are the players the trader sells or has listed today; they
     count as gone when the floor is applied.
+
+    `auto_accept` (the digest only) lets `OFFERS_AUTO_ACCEPT` take the offers
+    `auto_accept_picks` clears: `live` accepts each once and reports it without
+    buttons, `dry_run` keeps the card and says it would have, anything else
+    does nothing.
     """
     ctx = ctx or build_context()
     telegram = require_telegram()
@@ -208,10 +214,37 @@ def run_offers_inbox(
         squad_ids={row["bw_id"] for row in my_team},
     )
 
+    mode = config.OFFERS_AUTO_ACCEPT if auto_accept else "off"
+    picks = (
+        auto_accept_picks(
+            every,
+            my_team,
+            (xi_base or {}).get("starter_ids"),
+            min_squad=config.TRADER_MIN_SQUAD,
+            trader_sells=set(trader_sells),
+        )
+        if mode in ("live", "dry_run")
+        else []
+    )
+    accepted_ids: list = []
+    for scored in picks:
+        if mode == "dry_run":
+            scored["reasons"].append(
+                "🤖 Modo prueba: con OFFERS_AUTO_ACCEPT=live la aceptaría sola"
+            )
+            continue
+        if _accept_alone(ctx.biwenger, scored):
+            accepted_ids.append(scored["offer_id"])
+            send_telegram_message(
+                bot_token=token, chat_id=chat_id, text=_format_auto_accepted(scored)
+            )
+
     actionable: list[dict] = []
     muted: list[dict] = []
     parked: list[dict] = []
     for scored in every:
+        if scored["offer_id"] in accepted_ids:
+            continue
         scored["fixture"] = (
             None
             if upcoming is None
@@ -257,11 +290,112 @@ def run_offers_inbox(
         extra={"offers": len(inbox), "sent": sent, "muted": len(muted)},
     )
     return {
-        "sent": sent,
+        "sent": sent + len(accepted_ids),
         "offers": len(inbox),
         "actionable": len(actionable),
         "muted": len(muted),
+        **(
+            {"auto_accepted": accepted_ids}
+            if mode == "live"
+            else {"auto_accept_would": [s["offer_id"] for s in picks]}
+            if mode == "dry_run"
+            else {}
+        ),
     }
+
+
+def auto_accept_picks(
+    scored: list[dict],
+    my_team: list[dict],
+    xi_starter_ids: set | None,
+    *,
+    min_squad: int,
+    trader_sells: set,
+) -> list[dict]:
+    """The offers safe to accept without the owner, best over the market first.
+
+    Each one is scored ACEPTAR and not held by the squad floor; for a player
+    outside the best eleven and the saved lineup, never a keeper, never one the
+    trader is selling; one offer per player, his best. The rails are checked
+    again after each pick on the squad that is left: the minimum squad, an
+    eleven that plays, and a reserve for every outfield line. Without the best
+    eleven nothing is picked.
+    """
+    if not xi_starter_ids or not my_team:
+        return []
+    by_id = {row["bw_id"]: row for row in my_team}
+    best_per_player: dict = {}
+    for s in scored:
+        pid = s.get("player_id")
+        row = by_id.get(pid)
+        if (
+            s.get("recommendation") != REC_ACCEPT
+            or s.get("floor_held")
+            or s.get("is_starter")
+            or row is None
+            or pid in xi_starter_ids
+            or pid in trader_sells
+            or row.get("position_id") == lineup.GK
+        ):
+            continue
+        current = best_per_player.get(pid)
+        if current is None or (s.get("offer_amount") or 0) > (
+            current.get("offer_amount") or 0
+        ):
+            best_per_player[pid] = s
+    candidates = sorted(
+        best_per_player.values(),
+        key=lambda s: (-(s.get("vs_market_pct") or 0), -(s.get("offer_amount") or 0)),
+    )
+    team = list(my_team)
+    pending_trader = {r["bw_id"] for r in team} & trader_sells
+    picks = []
+    for s in candidates:
+        rest = [r for r in team if r["bw_id"] != s["player_id"]]
+        if len(rest) - len(pending_trader) < min_squad:
+            continue
+        if not trader.has_eleven(rest):
+            continue
+        if trader.bench_lines(team) - trader.bench_lines(rest):
+            continue
+        team = rest
+        picks.append(s)
+    return picks
+
+
+def _accept_alone(biwenger, scored: dict) -> bool:
+    """Accept one offer, once. A failure is logged and the offer falls back to
+    its card with buttons; it is never retried (LP-12)."""
+    try:
+        settled = biwenger.decide_offer(int(scored["offer_id"]), DECISION_ACCEPT)
+    except Exception:
+        logger.exception(
+            "Auto-accepting an offer failed.", extra={"offer_id": scored["offer_id"]}
+        )
+        scored["reasons"].append("No se pudo aceptar sola: decide tú")
+        return False
+    if (settled or {}).get("status") != SETTLED_STATUS[DECISION_ACCEPT]:
+        scored["reasons"].append("Biwenger no cerró la venta: decide tú")
+        return False
+    logger.info(
+        "Offer auto-accepted.",
+        extra={"offer_id": scored["offer_id"], "player_id": scored.get("player_id")},
+    )
+    return True
+
+
+def _format_auto_accepted(s: dict) -> str:
+    """The note for an offer accepted without the owner. No buttons: it is done."""
+    esc = lambda x: escape(str(x), quote=False)  # noqa: E731
+    pct = s.get("vs_market_pct")
+    over = f" ({pct:+.0f}% sobre su valor)" if pct is not None else ""
+    return (
+        "🤖 <b>Oferta aceptada sola</b>\n"
+        f"{esc(s.get('name', '?'))} · {esc(format_euros(s.get('offer_amount') or 0))}"
+        f"{over}\n"
+        "<i>Fuera del once, con recambio en su línea y la plantilla por encima "
+        "del mínimo.</i>"
+    )
 
 
 def apply_squad_floor(
@@ -547,7 +681,7 @@ def _xi_impact(
             (row for row in my_team if row.get("bw_id") in entrant_ids), None
         )
         return {
-            "xi_loss": max(0, base["total_sf"] - without["total_sf"]),
+            "xi_loss": max(0, _value(base) - _value(without)),
             "breaks_xi": False,
             "replacement_name": entrant.get("name") if entrant else None,
             "replacement_sf": (shown_score(entrant) or 0) if entrant else None,
@@ -555,6 +689,12 @@ def _xi_impact(
     except Exception:
         logger.exception("XI impact failed — scoring without the depth signal.")
         return blank
+
+
+def _value(snapshot: dict) -> int:
+    """An eleven's projection plus its captain's worth: selling the captain
+    costs his armband even when the eleven without him sums more."""
+    return snapshot.get("value", snapshot["total_sf"])
 
 
 def _score_offer(

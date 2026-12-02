@@ -112,6 +112,17 @@ def test_coverage_counts_rows_with_an_opinion():
     assert rows_mod.oraculo_coverage(built) == 0.5
 
 
+def test_coverage_ignores_a_row_matched_by_name_without_points():
+    index = _index([_oraculo("A", "a-1", 4.0), _oraculo("B", "b-2", None)])
+    jp = build_jp_index([])
+    built = [
+        rows_mod.build_row(_bw(1, "A"), jp, index),
+        rows_mod.build_row(_bw(2, "B"), jp, index),
+    ]
+    assert [row["oraculo_matched"] for row in built] == [True, True]
+    assert rows_mod.oraculo_coverage(built) == 0.5
+
+
 def test_coverage_of_nothing_is_zero_not_a_crash():
     assert rows_mod.oraculo_coverage([]) == 0.0
 
@@ -207,18 +218,52 @@ def test_no_scale_leaves_the_row_with_no_custom_prediction_key():
     assert "custom_prediction" not in rows[0]
 
 
-def test_low_coverage_still_skips_the_blend_even_with_a_scale():
-    """A scale alone is not enough — a read where Oráculo covers too few of
-    these exact players must not blend, per `ORACULO_MIN_COVERAGE`."""
-    index = _index([_oraculo("A", "a-1", 4.0)])
-    jp = build_jp_index([_jp_with_rate("A", "a", 430), _jp_with_rate("B", "b", 300)])
-    biwenger_players = {1: _bw(1, "A"), 2: _bw(2, "B")}
-    squad = [{"id": 1, "owner": {}}, {"id": 2, "owner": {}}]
-    rows = rows_mod.build_squad_rows(
-        squad, biwenger_players, jp, index, oraculo_scale=_SCALE
+def _two_squads(points):
+    """Ten players, five per squad; `points` gives each one's Oráculo number
+    (`None` for a name match without one). Returns both squads' rows, built
+    from the request's own scale."""
+    from packages.biwenger_tools.api.logic import custom_prediction as cp
+
+    names = [f"Jugador{chr(65 + n)}" for n in range(10)]
+    index = _index([_oraculo(name, name.lower(), p) for name, p in zip(names, points)])
+    jp = build_jp_index(
+        [
+            _jp_with_rate(name, name.lower(), 300 + 20 * n)
+            for n, name in enumerate(names)
+        ]
     )
-    a_row = next(r for r in rows if r["name"] == "A")
-    assert a_row["custom_prediction"] == 430
+    players = {n: _bw(n, name) for n, name in enumerate(names, start=1)}
+    scale = cp.global_scale(players, jp, index)
+    squads = []
+    for ids in (range(1, 6), range(6, 11)):
+        squad = [{"id": n, "owner": {}} for n in ids]
+        squads.append(
+            rows_mod.build_squad_rows(squad, players, jp, index, oraculo_scale=scale)
+        )
+    return squads
+
+
+def _blended(rows):
+    return ["custom_prediction" in row for row in rows]
+
+
+def test_two_tables_of_one_request_blend_together_above_the_league_floor():
+    """One squad has points for two of its five players, the other for all
+    five: seven in ten league-wide. Both are blended, so a comparison between
+    them reads one projection; the three without points keep their JP rate."""
+    thin, full = _two_squads([4.0, 5.0, None, None, None, 3.0, 4.5, 5.5, 6.0, 2.5])
+
+    assert _blended(thin) == _blended(full) == [True] * 5
+    assert [r["custom_prediction"] for r in thin[2:]] == [340, 360, 380]
+    assert any(r["custom_prediction"] != 300 + 20 * n for n, r in enumerate(thin[:2]))
+
+
+def test_two_tables_of_one_request_stay_on_jp_together_below_the_league_floor():
+    """The same full squad beside a thinner league (five in ten): neither is
+    blended, although on its own it has points for every player."""
+    thin, full = _two_squads([4.0, None, None, None, None, 3.0, 4.5, 5.5, 6.0, None])
+
+    assert _blended(thin) == _blended(full) == [False] * 5
 
 
 # --- the shortlists are readable before the projections exist --------------
@@ -278,3 +323,38 @@ def test_a_row_carries_the_players_team():
         {**_bw(1, "Pedri"), "teamID": 3}, build_jp_index([]), _index([])
     )
     assert row["team_id"] == 3
+
+
+# --- real output from the catalogue already loaded ---------------------------
+
+
+def test_a_row_carries_the_catalogue_s_real_output():
+    bw = {
+        **_bw(1, "A"),
+        "points": 40,
+        "playedHome": 3,
+        "playedAway": 2,
+        "fitness": [6, 4, None, 8, 2],
+        "priceIncrement": 30_000,
+    }
+    row = rows_mod.build_row(bw, build_jp_index([]))
+    assert row["points"] == 40
+    assert row["games"] == 5
+    assert row["points_per_game"] == 8.0
+    assert row["fitness"] == [6, 4, None, 8, 2]
+    assert row["price_increment"] == 30_000
+
+
+def test_a_player_with_no_games_has_no_points_per_game():
+    row = rows_mod.build_row(_bw(1, "A"), build_jp_index([]))
+    assert row["games"] == 0 and row["points_per_game"] is None
+
+
+def test_the_catalogue_is_in_the_system_the_projections_are_in():
+    """Real output is only comparable to the projections if both are asked in
+    the same scoring system."""
+    from packages.biwenger_tools.api import config
+
+    assert f"score={config.JP_SCORE_TYPE}" in config.ALL_PLAYERS_DATA_URL.split("?")[
+        1
+    ].split("&")

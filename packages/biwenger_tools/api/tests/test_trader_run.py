@@ -113,8 +113,10 @@ def _history():
     return days
 
 
-def _live(monkeypatch, ctx, squad=None):
+def _live(monkeypatch, ctx, squad=None, keep_log=False):
     sent = []
+    if not keep_log:
+        monkeypatch.setattr(trader_run, "_log_bid", lambda *a: None)
     monkeypatch.setattr(trader_run, "price_history_store", _Store(_history()))
     monkeypatch.setattr(
         trader_run, "send_telegram_message", lambda **kw: sent.append(kw["text"])
@@ -205,9 +207,79 @@ def test_recently_owned_is_who_left_the_squad_in_the_window():
 
 
 def test_a_live_run_never_accepts_an_offer_for_a_keeper(monkeypatch):
-    """A second keeper is advised for sale; the owner makes it, not the run."""
+    """With keeper sales off a second keeper is advised for sale; the owner
+    makes it, not the run."""
+    monkeypatch.setattr(config, "TRADER_KEEPER_SALE", "off")
     ctx = _ctx(cash=0, inbox=[_offer(7, 2, 5_000_000)])
     result, sent = _live(monkeypatch, ctx, squad=_squad() + [_player(2, 50, GK)])
     assert all(c.args[0] != 7 for c in ctx.biwenger.decide_offer.call_args_list)
     assert 2 not in result["sold"] and 2 not in result["selling"]
     assert "Te aconsejo vender" in sent[0] and "P2" in sent[0]
+
+
+# --- TRADER_KEEPER_SALE ------------------------------------------------------
+
+
+def _keeper_live(monkeypatch, keeper_mode, inbox=()):
+    monkeypatch.setattr(config, "TRADER_KEEPER_SALE", keeper_mode)
+    ctx = _ctx(cash=0, inbox=list(inbox))
+    result, sent = _live(monkeypatch, ctx, squad=_squad() + [_player(2, 50, GK)])
+    return ctx, result, sent
+
+
+def test_keeper_sale_live_accepts_the_spare_keepers_offer_once(monkeypatch):
+    ctx, result, _ = _keeper_live(monkeypatch, "live", inbox=[_offer(7, 2, 5_000_000)])
+    calls = [c for c in ctx.biwenger.decide_offer.call_args_list if c.args[0] == 7]
+    assert len(calls) == 1
+    assert 2 in result["sold"]
+
+
+def test_keeper_sale_dry_run_reports_what_it_would_sell_and_sells_nothing(
+    monkeypatch,
+):
+    ctx, result, sent = _keeper_live(
+        monkeypatch, "dry_run", inbox=[_offer(7, 2, 5_000_000)]
+    )
+    assert all(c.args[0] != 7 for c in ctx.biwenger.decide_offer.call_args_list)
+    assert 2 not in result["sold"]
+    assert "Vendería el portero" in sent[0] and "P2" in sent[0]
+
+
+def test_keeper_sale_only_acts_on_exactly_live(monkeypatch):
+    for mode in ("on", "true", "yes", "off", ""):
+        ctx, result, _ = _keeper_live(
+            monkeypatch, mode, inbox=[_offer(7, 2, 5_000_000)]
+        )
+        assert all(c.args[0] != 7 for c in ctx.biwenger.decide_offer.call_args_list)
+
+
+# --- the trader's bids go into the bid log -------------------------------------
+
+
+def test_the_trader_s_bids_are_logged_beside_auto_bid_s(monkeypatch):
+    logged = []
+    monkeypatch.setattr(
+        trader_run.auto_bid,
+        "_log_bid",
+        lambda day, cand, amount, offer, source="auto_bid": logged.append(
+            (day, cand["player_id"], amount, source)
+        ),
+    )
+    ctx = _ctx(cash=10_000_000)
+    ctx.biwenger.place_market_bid.return_value = {"id": 9, "status": "waiting"}
+    result, _ = _live(monkeypatch, ctx, keep_log=True)
+    assert 50 in result["bid"]
+    ((day, player, amount, source),) = logged
+    assert (day, player, source) == ("2026-10-12", 50, "trader")
+    assert amount == ctx.biwenger.place_market_bid.call_args.kwargs["amount"]
+
+
+def test_a_failed_log_write_never_costs_the_bid(monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("firestore")
+
+    monkeypatch.setattr(trader_run.auto_bid, "_log_bid", boom)
+    ctx = _ctx(cash=10_000_000)
+    result, _ = _live(monkeypatch, ctx, keep_log=True)
+    assert 50 in result["bid"]
+    assert ctx.biwenger.place_market_bid.call_count == 1

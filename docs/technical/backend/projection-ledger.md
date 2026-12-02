@@ -202,6 +202,24 @@ reads the page. Graded against real points over a few rounds, they say which
 one tracks Biwenger's scale. No request is added: both reads are the hour's
 cached ones.
 
+**Oráculo for everyone.** Each projection also stores `league_oraculo`: the
+predictions page's points (Diario AS scale), the all-player route's number,
+`chance` and fixture day for every Biwenger player it carries. Oráculo
+regenerates a past round's numbers and zeroes `chance` after the match, so
+this capture is the only clean record for grading the blend over the whole
+competition, or a lineup gate on `chance`.
+
+Oráculo fills in as the kick-off approaches, and the document is replaced on
+every capture, so the read's hour is kept: `oraculo_reads` has one line per
+capture (time, hours to the first kick-off, how many players had points and a
+chance) and `first_read` keeps the round's earliest capture whole, Jornada
+Perfecta's numbers included. The last capture is the kick-off tick's, 15–30
+minutes before the first match; the first is usually a morning digest days
+earlier. Grade a decision against the read nearest to when it was taken.
+
+`oraculo_fixtures` keeps what the lists response says of each fixture: odds,
+predicted score and each side's top players. No decision reads it.
+
 The site's other pages were looked at and left out: the power ranking has no
 starter information (it ranked Espanyol's benched keeper first), and the
 saves and rating leaderboards are season averages the projections already
@@ -211,23 +229,40 @@ contain.
 
 `scripts/projections/opponent_effect.py` asks whether facing Barcelona or Real
 Madrid sinks a player's points, and whether Jornada Perfecta already prices it
-in. Read-only; one request per finished round to the public round endpoint,
-none from the account's player-detail budget.
+in. It writes nothing to Biwenger or Firestore.
 
 Each appearance is measured against **the same player's mean in his other
 games**, Barcelona and Madrid left out of that mean. A weak defender is
 therefore never mistaken for a bad fixture.
 
-Measured after round 11, in the round endpoint's SofaScore points (`score=2`;
-a defender or keeper averages about 4 a game). These are close to, not equal
-to, the `rawStats.score2` the league's scoring builds on (see "Where the gap
-comes from"); a comparison of a player with himself is unaffected.
+**Where the points come from.** The competition catalogue's `fitness`
+(`score=2`, SofaScore): each player's last five results, newest first, one
+entry per game of his club. The round route (`/rounds/la-liga/{id}`) says who
+played each game and nothing more. **Its `reports[].points` must not be used
+as a score**: with `score=2` it differed from the real one for 278 of the 309
+players of round 14 (a keeper on 4 read 0). The first measurements here, up to
+round 12, were taken from it and are withdrawn. The catalogue lines up with
+the reports exactly (1,566 reports over rounds 10 to 14, every one with a
+score), and the script prints that check on every run.
+
+So one run sees five games per club and costs ten public reads (the round
+list, eight rounds, the catalogue). `--history FILE` keeps every appearance
+seen and merges the next run into it: run at least every five rounds, the
+file holds the season from round 10 on. Rounds 1 to 9 would take one
+player-detail read per player, some 550 on a route that is rate-limited hard,
+and are not fetched.
+
+Measured on rounds 10 to 14 (2 December 2026; a defender or keeper averages
+about 4 a game):
 
 | Against | Defenders | Keepers |
 |---|---|---|
-| Barcelona | −3.3, 45 of 56 below their own mean; 9 of 11 games negative | −3.6 (n = 9) |
-| Real Madrid | −2.4, 40 of 54 below; 10 of 11 games negative | −0.6 (n = 11) |
-| Next worst (Real Sociedad, Elche) | about −1 | — |
+| Barcelona | −4.8, 19 of 19 below their own mean; 5 of 5 games negative | −3.7 (n = 4) |
+| Real Madrid | −2.1, 13 of 18 below; 4 of 5 games negative | +1.6 (n = 5) |
+| Next worst (Deportivo, Sevilla) | about −1 | — |
+
+Five games each is a small sample; the direction matches what the withdrawn
+figures said.
 
 How to read it:
 

@@ -73,6 +73,12 @@ AUTO_BID_PAUSED_UNTIL = os.getenv("AUTO_BID_PAUSED_UNTIL", "2026-09-01")
 # (the day's price snapshot is still stored). Switch without a deploy:
 #   gcloud run services update biwenger-api --update-env-vars TRADER_MODE=dry_run
 TRADER_MODE = os.getenv("TRADER_MODE", "live").lower()
+# The keeper the best eleven leaves out, once the starting keeper's clause lock
+# has ended: a second keeper exposes both to a clause and holds money the
+# market needs. `live` sells him through the trader (which must be live too);
+# `dry_run` names him in the report as the sale it would make; anything else
+# only advises, as before. Only the exact value `live` sells.
+TRADER_KEEPER_SALE = os.getenv("TRADER_KEEPER_SALE", "dry_run").strip().lower()
 # How far below zero the wallet may end away from a round's eve, in euros.
 TRADER_NEGATIVE_LIMIT = int(os.getenv("TRADER_NEGATIVE_LIMIT", "1000000"))
 TRADER_SELL_AFTER_FALLS = 2
@@ -114,6 +120,12 @@ TRADER_MIN_SALE_SHARE = 0.95
 DAILY_LINEUP_ENABLED = os.getenv("DAILY_LINEUP_ENABLED", "true").lower() != "false"
 
 
+# In a round split over months, a player whose game is played in another week
+# has no number for it: he is valued on his number for another game, capped by
+# his season points per game, times this. Below 1 because the game is far off
+# and he may be injured, dropped or gone by then. Set by hand, not measured.
+LINEUP_STAND_IN_WEIGHT = float(os.getenv("LINEUP_STAND_IN_WEIGHT", "0.85"))
+
 # A player Jornada Perfecta leaves out of its projected XI still starts when
 # his projection clears this, because JP is guessing the lineup and a guess
 # about a 659 is worth less than the 659. Below it he keeps the old treatment:
@@ -139,6 +151,24 @@ LINEUP_SUB_STARTS_ABOVE = int(os.getenv("LINEUP_SUB_STARTS_ABOVE", "300"))
 # is what stands between them and a legal eleven.
 EMERGENCY_CASH_FLOOR = int(os.getenv("EMERGENCY_CASH_FLOOR", "0"))
 
+# When a rival's clause is worth paying (`logic/clause_rails.py`), read by
+# `/recomendar`, `/emergencia` and the pre-freeze proposal. What is paid over
+# the player's value goes to the seller on the day. Gain is the best eleven's
+# projection plus its captain's.
+CLAUSE_MAX_VALUE_RATIO = float(os.getenv("CLAUSE_MAX_VALUE_RATIO", "1.25"))
+LEADER_MAX_VALUE_RATIO = float(os.getenv("LEADER_MAX_VALUE_RATIO", "1.10"))
+CLAUSE_MIN_GAIN_PER_M = float(os.getenv("CLAUSE_MIN_GAIN_PER_M", "25"))
+
+# The one-tap clause proposal ninety minutes before each clause freeze
+# (`logic/clause_offence.py`). It only proposes; `off` silences it.
+CLAUSE_PROPOSALS = os.getenv("CLAUSE_PROPOSALS", "on").strip().lower()
+
+# The evening's last tick reviews the day's waiting bids
+# (`logic/bid_recheck.py`): `dry_run` reports the bids hit by news and the free
+# cash, `off` skips it. There is no `live` yet: withdrawing a bid needs a call
+# the SDK does not have.
+BID_RECHECK = os.getenv("BID_RECHECK", "dry_run").strip().lower()
+
 # How long an approved rebuild plan stays executable. Clause values move, so a
 # basket approved and forgotten is a basket priced against a market that no
 # longer exists.
@@ -154,10 +184,25 @@ REBUILD_PLAN_TTL_SECONDS = int(os.getenv("REBUILD_PLAN_TTL_SECONDS", "1800"))
 #     --update-env-vars OFFERS_MUTE_REJECTED=0
 OFFERS_MUTE_REJECTED = os.getenv("OFFERS_MUTE_REJECTED", "1") not in ("0", "false", "")
 
+# Offers the morning digest may accept without the owner's tap: scored ACEPTAR,
+# for a player outside the best eleven and the saved lineup, never a keeper,
+# with the squad left above `TRADER_MIN_SQUAD`, an eleven that plays and a
+# reserve in every line. `live` accepts; `dry_run` keeps the card and says it
+# would have; anything else leaves every offer to the owner. Only the exact
+# value `live` accepts.
+OFFERS_AUTO_ACCEPT = os.getenv("OFFERS_AUTO_ACCEPT", "dry_run").strip().lower()
+
 # --- ORÁCULO BLEND (see logic/custom_prediction.py) ------------------------
 # A second opinion nudges the JP-based projection; it never replaces it. All
 # five knobs are env-tunable without a deploy, calibrated against a real
 # squad rather than guessed.
+
+# Which Oráculo points the blend reads. `all`: its number for every player,
+# from the one route that has it (LaLiga Fantasy scale, read as a ranking by
+# the percentile map). `lists`: SofaScore points for the ~40 players on its
+# lists, which leaves a full table under `ORACULO_MIN_COVERAGE` and so on
+# Jornada Perfecta alone. Anything else reads as `lists`.
+ORACULO_POINTS = os.getenv("ORACULO_POINTS", "all").strip().lower()
 
 # Weight given to the Oráculo side of the blend, once converted to JP's
 # scale. 0.30 moves enough for real disagreement to matter without letting
@@ -176,10 +221,12 @@ ORACULO_MAX_MOVE = float(os.getenv("ORACULO_MAX_MOVE", "0.25"))
 # not a verdict.
 ORACULO_LIST_BONUS = float(os.getenv("ORACULO_LIST_BONUS", "0.03"))
 
-# Minimum share of scored rows Oráculo must cover before the blend runs at
-# all, all-or-nothing per read. A partial blend is worse than none: whoever
-# Oráculo happened to have looked at first jumps the queue for no reason
-# anyone can see.
+# Minimum share of the players Jornada Perfecta projects that Oráculo must
+# have points for before the blend runs at all, decided once per request so
+# every table reads the same projection. A partial blend is worse than none:
+# whoever Oráculo happened to have looked at first jumps the queue for no
+# reason anyone can see. With `ORACULO_POINTS=lists` the league stays under
+# this floor and reads Jornada Perfecta alone; 0 blends whoever has points.
 ORACULO_MIN_COVERAGE = float(os.getenv("ORACULO_MIN_COVERAGE", "0.60"))
 
 # Below this starting-XI probability (%), damp Oráculo's contribution to

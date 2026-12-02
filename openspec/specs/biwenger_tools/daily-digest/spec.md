@@ -1,8 +1,8 @@
 # Capability: daily-digest
 
 The 07:15 Madrid cron orchestration (`POST /digests/daily`): send the squad +
-market images to Telegram, then chain the lineup, auto-bid, a warning when a
-clause protection is about to end (`league-cash` spec) and any offer worth
+market images to Telegram, then chain the lineup, auto-bid, the "Cláusulas"
+summary of the starters who can be claused soon (`league-cash` spec) and any offer worth
 accepting. This is
 the capability the project SLO covers.
 
@@ -197,6 +197,10 @@ reads Oráculo once per request and SHALL degrade to Jornada Perfecta alone on
 any failure — the index comes back empty, `oraculo_ok` false, and every reader
 already treats an empty index as "no opinion on anybody".
 
+The read SHALL log how many of Oráculo's players carry points, as a warning
+when their share is under `ORACULO_MIN_COVERAGE`, so a blend that is off for
+lack of points is said and not discovered.
+
 The same read also derives `oraculo_scale`, the JP/Oráculo percentile map,
 once from the whole `biwenger_players` population
 (`custom_prediction.global_scale`) — never per table. It shares the index's
@@ -248,7 +252,8 @@ never shipped.
 - *Verifies:* `test_an_oraculo_error_leaves_the_index_empty_and_does_not_raise`,
   `test_an_oraculo_error_from_predictions_is_caught_too`,
   `test_a_shape_change_at_the_provider_is_caught_too`,
-  `test_a_failing_global_scale_degrades_to_jp_alone_without_raising`
+  `test_a_failing_global_scale_degrades_to_jp_alone_without_raising`,
+  `test_low_points_coverage_is_logged_as_a_warning`
 
 #### Scenario: top-level failure alerts
 - **WHEN** the inner run raises (e.g. Biwenger 5xx during build_context)
@@ -276,6 +281,86 @@ deadline a round, a single self-gating tick is enough.
 - **THEN** the lineup is set from the digest's own context, before auto-bid
 - **WHEN** it is off **THEN** the step is skipped and reported as `disabled`
 - *Verifies:* operational switch, exercised by the digest's own chain
+
+---
+
+### Requirement: A late digest raises an alarm
+
+From 07:30 Madrid (`digest_runs.OVERDUE_AT`), the kick-off tick SHALL check the
+day's `digest_runs` document: a run not `done` and not yet reported SHALL log
+`Daily digest overdue.` at ERROR, the line the run alarm (`infra/monitoring.tf`,
+an email) matches, send one Telegram line, and mark the day `overdue_alerted`
+so later ticks stay quiet. The mark never blocks a late run of the digest.
+
+#### Scenario: the alarm
+- **WHEN** the digest is not done by 07:30 **THEN** it is overdue; before 07:30,
+  done, or already reported **THEN** it is not
+- **WHEN** it is overdue **THEN** the marker line is logged and Telegram told, once
+- *Verifies:* `test_a_digest_not_done_by_half_past_seven_is_overdue`,
+  `test_before_half_past_seven_nothing_is_overdue`,
+  `test_a_done_digest_or_one_already_reported_is_not_overdue`,
+  `test_the_alarm_logs_the_marker_the_alert_policy_matches`,
+  `test_the_alarm_fires_once_a_day`,
+  `test_a_new_day_s_document_with_only_the_alarm_still_lets_the_digest_run`
+
+### Requirement: A projection far from real output is flagged
+
+Every row carries what the competition catalogue already loaded says the player
+has done (`points`, `games` from `playedHome` + `playedAway`, `points_per_game`,
+`fitness`, `price_increment`), at no extra read. After the market section the
+digest SHALL rank the squad and the market by projection and by points per game
+(players with at least `output_check.MIN_GAMES` games) and send one note naming
+the squad's players whose two ranks differ by half the population or more. It
+is a check and changes no decision; ranks are compared rather than values
+because the catalogue's scoring is not established to be the league's. A
+failure never costs the digest.
+
+#### Scenario: the check
+- **WHEN** projection and output agree **THEN** nobody is flagged; **WHEN** a
+  high projection meets low output, or the reverse, **THEN** he is flagged
+- **WHEN** he has played too few games **THEN** he is not evidence
+- **WHEN** the digest runs **THEN** the note is sent when anything is flagged
+  and a failure leaves the digest whole
+- *Verifies:* `test_a_row_carries_the_catalogue_s_real_output`,
+  `test_a_player_with_no_games_has_no_points_per_game`,
+  `test_agreement_flags_nobody`,
+  `test_a_high_projection_with_low_output_is_flagged`,
+  `test_a_low_projection_with_high_output_is_flagged`,
+  `test_too_few_games_is_not_evidence`,
+  `test_only_the_asked_players_are_reported`,
+  `test_the_message_names_each_flag_and_says_it_is_a_check`,
+  `test_the_digest_sends_the_output_check_for_the_squad`,
+  `test_a_failing_output_check_never_costs_the_digest`
+
+### Requirement: The morning keeps what it read
+
+After every step that moves money, the digest SHALL keep what it read
+(`daily_record.run`), each part guarded so one failing never costs the others or
+the digest: the board's newest page into `board_archive` (`league-scraper`); the
+last three days' bid outcomes (`auto-bid`); and `league_snapshots/{day}`, every
+manager's cash rebuilt from the board and its archive, kept 60 days. That costs
+one extra board read a morning and no other Biwenger call. Rivals' squads with clause,
+cost and lock are not taken: they need one read per manager.
+
+The day's run SHALL store what it returned as `digest_runs/{day}.summary`,
+written after the status and on its own, so a summary Firestore refuses never
+leaves the day open to a second run.
+
+#### Scenario: the record
+- **WHEN** the digest runs **THEN** the record runs after the offers step and its
+  result is in the summary; **WHEN** it fails **THEN** the digest still returns
+- **WHEN** a record part fails **THEN** the parts after it still run
+- **THEN** the cash snapshot needs no read beyond the board page
+- **WHEN** the run finishes **THEN** the status is written first, then the
+  summary, storable (sets as lists, keys as strings); a refused summary is logged
+- *Verifies:* `test_the_digest_keeps_its_record_after_the_money_steps`,
+  `test_a_failing_record_never_costs_the_digest`,
+  `test_one_failing_step_never_costs_the_others`,
+  `test_the_cash_snapshot_is_rebuilt_from_the_board_with_no_extra_read`,
+  `test_the_digest_s_decisions_are_stored_with_its_run`,
+  `test_finishing_stores_the_status_then_the_summary`,
+  `test_a_summary_that_cannot_be_stored_never_costs_the_status`,
+  `test_the_summary_is_made_storable`
 
 ---
 

@@ -13,6 +13,12 @@ info:
     reads, one full fetch per JP refresh (`core/sdk/jp.py` caches on
     `max(updated_at)`).
 
+    **Terms of use: the owner's decision (recorded 2 December 2026).** The
+    owner accepts reading the app's API for this project: personal and
+    non-commercial with no advertising, few requests (one full fetch per JP
+    refresh), and no republication of its data, the project's website
+    included. See `docs/external/README.md`.
+
     Source of truth in this repo: `core/sdk/jp.py`. Where a response
     disagrees with this file, the SDK wins — update the file.
 

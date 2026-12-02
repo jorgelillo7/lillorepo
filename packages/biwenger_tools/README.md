@@ -106,8 +106,50 @@ among players projecting 400+, 91 below, 15 for one at JP 12 — and with most o
 the league being substitutes, they set the median. The percentile map has no
 such bias and survives either provider rescaling its own numbers.
 
+### How a player is valued
+
+**Sources and what each is for.**
+
+| Source | Role |
+|---|---|
+| Jornada Perfecta `fitness-daily` | The base: one number per player for his next game as it sees it. |
+| Oráculo, all-player route (LaLiga Fantasy scale) | The blend's second opinion, at 30 % (`ORACULO_W`). Read as a rank through the percentile map, never as points; one map holds one scale. |
+| Oráculo, Biwenger page per matchday | Chance of starting and which fixture a row is for. Its points (Diario AS) never reach the blend; the ledger stores them for grading. |
+| Oráculo, recommendation lists (SofaScore) | The list bonus, and the points source when the all-player route cannot be read (`ORACULO_POINTS=lists`). |
+
+**One gate, once per request.** Oráculo must have points for 60 % of the
+players Jornada Perfecta projects (`ORACULO_MIN_COVERAGE`), counted over the
+league. Under it nobody is blended and every table of that request reads
+Jornada Perfecta alone, which is what happens while a round is in play.
+
+**Split and advanced rounds.** Rounds and fixtures come from Biwenger, read by
+round id. A matchday brought forward for a few clubs is a round of its own: the
+eleven locks at its first kick-off, scores every game of it, however late, and
+the prize arrives after the last one. The round after it has its own lineup.
+For the lineup each player is valued for his club's game in the target round:
+
+- Jornada Perfecta's number when it is for that game, blended as usual;
+- Oráculo's number for that game when Jornada Perfecta's is for another;
+- otherwise his number for another game, marked as a stand-in. When his game
+  is months away the stand-in is capped by his season points per game and
+  weighted by `LINEUP_STAND_IN_WEIGHT` (0.85, set by hand), and a player with a
+  real number is worth at least his own stand-in value. So a stand-in never
+  beats a real number on raw points alone: the season's output decides.
+
+A club with no game in the round scores 0. Market, offers, trader and clauses
+keep valuing a player on his next game.
+
+**Where it is measured.** The ledger (`proyecciones`) keeps, per round,
+`league_jp` (Jornada Perfecta for every player), `league_oraculo` (Oráculo for
+every player, both scales), `oraculo_reads` and `first_read` (when each read
+was taken, and the round's first whole). The 30 % rests on two rounds; grade it
+again around Jornada 21, and the stand-in weight after the first split round
+has paid.
+
 Behaviour is specified in
-[`team-analysis`](../../openspec/specs/biwenger_tools/team-analysis/spec.md) and
+[`oraculo-reader`](../../openspec/specs/core/oraculo-reader/spec.md),
+[`team-analysis`](../../openspec/specs/biwenger_tools/team-analysis/spec.md),
+[`projection-ledger`](../../openspec/specs/biwenger_tools/projection-ledger/spec.md) and
 [`auto-pick-lineup`](../../openspec/specs/biwenger_tools/auto-pick-lineup/spec.md).
 Whether any of it actually beats JP alone is being measured — see
 [`projection-ledger.md`](../../docs/technical/backend/projection-ledger.md),

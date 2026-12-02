@@ -284,20 +284,56 @@ def test_a_mid_table_player_converts_close_to_his_own_jp_level():
     assert abs(blended - jp_mid) <= jp_mid * 0.05
 
 
-# --- should_blend -------------------------------------------------------------
+# --- the request's one decision to blend ---------------------------------
 
 
-def test_should_blend_is_true_at_or_above_the_threshold():
-    rows = [_row(matched=True), _row(matched=True), _row(matched=False)]
-    assert cp.should_blend(rows, coverage_min=0.60) is True
+def _league(points_by_name: dict, unprojected: tuple = ()):
+    """Players named after `points_by_name`, each with a JP rate unless he is
+    in `unprojected`, and an Oráculo row carrying his points (`None` for a
+    name match without a number)."""
+    players = {
+        n: {"id": n, "name": name, "position": 3, "price": 1}
+        for n, name in enumerate(points_by_name, start=1)
+    }
+    jp_index = build_jp_index(
+        [
+            {
+                "name": name,
+                "slug": name.lower(),
+                "predict": [{"type": SCORE_SF, "rate": 100 + 10 * n}],
+            }
+            for n, name in enumerate(points_by_name)
+            if name not in unprojected
+        ]
+    )
+    oraculo_index = build_oraculo_index(
+        [
+            {"playerName": name, "slug": name.lower(), "predictedPoints": points}
+            for name, points in points_by_name.items()
+        ]
+    )
+    return players, jp_index, oraculo_index
 
 
-def test_should_blend_is_false_below_the_threshold():
-    """Coverage 1/3 must not scrape by on a 0.60 floor — a partial blend
-    is worse than none: whoever Oráculo happened to look at first would
-    jump the queue for no reason anyone could see."""
-    rows = [_row(matched=True), _row(matched=False), _row(matched=False)]
-    assert cp.should_blend(rows, coverage_min=0.60) is False
+def test_the_request_blends_when_enough_projected_players_have_points():
+    league = _league({"Ana": 4.0, "Beto": 3.0, "Caro": 2.0, "Dani": None, "Eva": None})
+    assert cp.global_scale(*league) is not None
+
+
+def test_the_request_does_not_blend_below_the_floor():
+    """Two in five is under the 0.60 floor: nobody is blended, because a
+    partial blend promotes whoever Oráculo happened to look at first."""
+    league = _league({"Ana": 4.0, "Beto": 3.0, "Caro": None, "Dani": None, "Eva": None})
+    assert cp.global_scale(*league) is None
+
+
+def test_a_player_jp_does_not_project_does_not_count_against_coverage():
+    """He cannot be blended either way, so he is not in the share."""
+    league = _league(
+        {"Ana": 4.0, "Beto": 3.0, "Caro": 2.0, "Dani": None, "Eva": None, "Fer": None},
+        unprojected=("Fer",),
+    )
+    assert cp.global_scale(*league) is not None
 
 
 # --- global_scale: the scale over the whole population, not a table --------

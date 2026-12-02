@@ -27,23 +27,34 @@ squad off the market at once.
 
 ---
 
-### Requirement: Every day's prices are kept for sixty days
+### Requirement: Every day's prices are kept for more than a season
 
 The step SHALL store every priced player's cf-base price once a day in
 `price_snapshots/{YYYY-MM-DD}`, from the players map the digest already reads,
 together with the ids in the squad that day (`squad`), with an `expires_at`
-sixty days out for the collection's TTL policy — whatever
+`TTL_DAYS` (400) out for the collection's TTL policy — whatever
 `TRADER_MODE` is, `off` included, so switching the trader on finds history
 waiting. A second write the same day replaces the first.
 
+Retention was sixty days until December 2026, which would have started
+deleting the season's first prices at Christmas. After the day's write the
+step SHALL re-stamp every stored day whose expiry is earlier than its date
+plus `TTL_DAYS` (`extend_expiry`), touching nothing else in it; once none is
+left that costs one read of the oldest day. A document is about 13 KB, so 400
+days are some 5 MB against Firestore's 1 GiB free tier.
+
 #### Scenario: one document a day
 - **WHEN** the day is written twice **THEN** one document holds the later
-  prices and an expiry sixty days after the date
+  prices and an expiry `TTL_DAYS` after the date
 - **WHEN** the last days are read **THEN** they come oldest first, keyed by
   integer player id
 - **WHEN** the mode is `off` **THEN** the day is still stored and nothing else
   happens
+- **WHEN** a day carries an expiry from a shorter retention **THEN** it is
+  re-stamped once with the current one and its prices are untouched
 - *Verifies:* `test_a_day_is_stored_once_under_its_date_with_an_expiry`,
+  `test_history_is_kept_for_more_than_a_season`,
+  `test_days_stored_under_a_shorter_retention_are_given_the_current_one`,
   `test_recent_returns_the_last_days_oldest_first_with_integer_ids`,
   `test_off_still_keeps_the_price_history_but_plans_nothing`,
   `test_prices_keep_every_priced_player_by_id`
@@ -106,12 +117,22 @@ advised for sale whatever his price does: a manager's only keeper cannot be
 claused, a second one exposes both. Auto-bid only signs a keeper who would start
 (`auto-bid`), so this is the step that flags the one he replaces.
 
-**A goalkeeper SHALL NEVER be sold by the trader**, for any reason — second
-keeper, falling price, low projection or long absence. Every keeper the rules
-below would sell goes to a "Te aconsejo vender (portero: lo vendes tú)" block of
-the report instead, no offer for him is accepted, and he still counts towards
-the squad (and is not among the players the offers step treats as gone). The
-owner sells him by hand, from the offers inbox's buttons or the app. The minimum squad, the
+**The only goalkeeper, and the one who starts, SHALL NEVER be sold by the
+trader**, for any reason — falling price, low projection or long absence. The
+one exception is the **spare keeper**: with two or more keepers, the one the best
+eleven leaves out is sold once the starting keeper's clause lock has ended,
+behind `TRADER_KEEPER_SALE` (`off` / `dry_run` / `live`, default `dry_run`),
+and like any sale only above `TRADER_MIN_SQUAD`: at the floor he is held until
+a signing lifts the squad.
+Only the exact value `live` sells him, and only through a live trader: the
+accepted offer goes through the same `sale_offers` share as any other sale, and
+he then counts as gone for the offers step. In `dry_run` the report names him
+under "Vendería el portero" and nothing is sold; in any other value he is
+advised under "Te aconsejo vender (portero: lo vendes tú)" as before. Every
+other keeper the rules below would sell is advised, no offer for him is
+accepted, and he still counts towards the squad (and is not among the players
+the offers step treats as gone). The owner sells him by hand, from the offers
+inbox's buttons or the app. The minimum squad, the
 eleven-that-plays guard and the signing hold still apply: a new keeper who drops
 out of the eleven for a week is not sold cheap days after he was bought. And
 while the starting keeper is inside his own signing hold the old one SHALL be
@@ -219,6 +240,21 @@ most days, so it sold players still gaining value.
   `test_a_falling_keeper_is_advised_and_stays_in_the_squad`,
   `test_the_report_advises_the_keeper_sale_for_the_owner_to_make`,
   `test_a_live_run_never_accepts_an_offer_for_a_keeper`
+- **WHEN** keeper sales are `live` and the starting keeper's clause lock has
+  ended **THEN** the spare keeper is sold, once; never the starter, never the
+  only keeper; inside the lock he is held
+- **WHEN** keeper sales are `dry_run` **THEN** the report names the sale and
+  nothing reaches Biwenger; any value other than `live` never sells
+- *Verifies:*
+  `test_with_keeper_sales_on_the_spare_keeper_is_sold`,
+  `test_keeper_sales_never_sell_the_keeper_who_starts`,
+  `test_keeper_sales_never_sell_the_only_keeper`,
+  `test_keeper_sales_wait_for_the_starting_keepers_clause_lock`,
+  `test_keeper_sales_off_by_default_only_advise`,
+  `test_keeper_sale_live_accepts_the_spare_keepers_offer_once`,
+  `test_keeper_sale_dry_run_reports_what_it_would_sell_and_sells_nothing`,
+  `test_keeper_sale_only_acts_on_exactly_live`,
+  `test_at_the_squad_floor_the_spare_keeper_waits_for_a_signing`
 - **WHEN** the squad holds two keepers **THEN** the one out of the eleven is
   advised on a flat price, never the one who starts, and never below the minimum
   squad; a new keeper who drops out of the eleven is held while the signing

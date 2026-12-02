@@ -14,7 +14,6 @@ import time
 from typing import TYPE_CHECKING
 
 from core.sdk.jp import get_predict_rate
-from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic.player_matching import (
     build_jp_index,
     find_jp_player,
@@ -96,15 +95,18 @@ def build_oraculo_index(
 
 
 def oraculo_coverage(rows: list) -> float:
-    """Share of rows Oráculo has an opinion on, 0.0 for an empty list.
+    """Share of rows Oráculo has points for, 0.0 for an empty list.
 
-    What `ORACULO_MIN_COVERAGE` is compared against: below it the blend is
-    switched off for the whole read, because a partial blend promotes whoever
-    Oráculo happened to look at first.
+    What `ORACULO_MIN_COVERAGE` is compared against, over every player
+    Jornada Perfecta projects (`custom_prediction.global_scale`): below it the
+    blend is off for the whole request, because a partial blend promotes
+    whoever Oráculo happened to look at first. A row matched by name with no
+    points does not count: only points can move a projection, and counting
+    names kept the blend on while it reached one player in twelve.
     """
     if not rows:
         return 0.0
-    return sum(1 for row in rows if row.get("oraculo_matched")) / len(rows)
+    return sum(1 for row in rows if row.get("oraculo_points") is not None) / len(rows)
 
 
 def build_row(
@@ -142,6 +144,28 @@ def build_row(
         # notice when the two disagree.
         "bw_status": biwenger_player.get("status"),
         "bw_status_info": biwenger_player.get("statusInfo"),
+        # What he has actually done, from the same catalogue. A check on the
+        # projection, never a replacement: the catalogue's scoring system is
+        # not established to be the league's.
+        **_real_output(biwenger_player),
+    }
+
+
+def _real_output(biwenger_player: dict) -> dict:
+    """Season points, games played, points per game, the last results and
+    today's price move, as the competition catalogue reports them."""
+    games = int(biwenger_player.get("playedHome") or 0) + int(
+        biwenger_player.get("playedAway") or 0
+    )
+    points = biwenger_player.get("points")
+    return {
+        "points": points,
+        "games": games,
+        "points_per_game": (
+            round(points / games, 2) if games and points is not None else None
+        ),
+        "fitness": biwenger_player.get("fitness") or [],
+        "price_increment": biwenger_player.get("priceIncrement"),
     }
 
 
@@ -155,14 +179,13 @@ def enrich_with_custom_prediction(
     those candidates against squad rows, so a second blending path would
     price one side differently from the other.
 
-    `oraculo_scale` is a percentile map between two providers, not a
-    property of this row-set (see
-    `logic/custom_prediction.py::global_scale`); only `should_blend`'s
-    coverage check is legitimately per-table, since coverage genuinely asks
-    "does Oráculo know these exact players". No `oraculo_index` or no
-    `oraculo_scale` means the caller has nothing to blend with — rows come
-    out exactly as they do without this step, so every call site that has
-    not been threaded yet keeps working unchanged.
+    `oraculo_scale` is a percentile map between two providers, built once
+    per request over the whole competition, and it is also the request's one
+    decision to blend: `None` when Oráculo covers too few players (see
+    `logic/custom_prediction.py::global_scale`). Every table of a request
+    therefore reads the same projection. No `oraculo_index` or no
+    `oraculo_scale` means there is nothing to blend with, and rows come out
+    exactly as they do without this step.
 
     Imports `custom_prediction` locally: that module already imports
     `oraculo_coverage` from here, and a module-level import back would make
@@ -172,11 +195,10 @@ def enrich_with_custom_prediction(
         return
     from packages.biwenger_tools.api.logic import custom_prediction as cp
 
-    blend_on = cp.should_blend(rows, config.ORACULO_MIN_COVERAGE)
     for row in rows:
         jp_sf = get_predict_rate(row.get("jp_player"), SCORE_SF)
         row["custom_prediction"] = (
-            cp.custom_prediction(row, jp_sf, oraculo_scale, blend_on=blend_on)
+            cp.custom_prediction(row, jp_sf, oraculo_scale, blend_on=True)
             if jp_sf is not None
             else None
         )
@@ -236,6 +258,7 @@ def build_squad_rows(
             # Don't show up in PNG output (only "Clausulable"/"Cláusula" are
             # rendered as extra columns there).
             row["clause_value"] = int(clause_raw) if clause_raw else 0
+            row["clause_invested"] = int(owner.get("invested") or 0)
             row["clause_locked_until"] = locked_until
             row["clausulable_now"] = locked_until is None or (
                 (locked_until - time.time()) <= 0

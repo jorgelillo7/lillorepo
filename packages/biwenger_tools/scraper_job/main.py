@@ -8,7 +8,7 @@ entries are archived raw, append-only, in `board_archive/{season}/entries`.
 """
 
 import hashlib
-import json
+import time
 from datetime import datetime, timedelta, timezone
 from html import escape
 from typing import NamedTuple
@@ -20,12 +20,16 @@ from core.domain.models import Anulacion, Clausulazo, LeagueMessage, mark_cancel
 from core.sdk import firestore
 from core.sdk.biwenger import (
     BOARD_FOLD_WINDOW_SECONDS,
-    MONEY_ENTRY_TYPES,
     BiwengerClient,
-    board_entry_key,
 )
 from core.sdk.telegram import send_telegram_message
 from core.utils import get_logger
+from packages.biwenger_tools.board_archive import (
+    document,
+    moves_money,
+    new_entries,
+    season_floor,
+)
 from packages.biwenger_tools.cascades import Cascade, find_cascades
 from packages.biwenger_tools.scraper_job import config
 from packages.biwenger_tools.scraper_job.logic.processing import (
@@ -52,15 +56,6 @@ class _Tally(NamedTuple):
     missing: int = 0
     cancelled: int = 0
     cascades: tuple[Cascade, ...] = ()
-
-
-def _season_floor(season: str) -> datetime:
-    """1 July of the season's first year, Madrid: nothing older belongs to it.
-
-    The code rolls over to the new season in May, weeks before Biwenger opens
-    it in July, while the feeds still return last season's movements.
-    """
-    return datetime(2000 + int(season[:2]), 7, 1, tzinfo=MADRID_TZ)
 
 
 def _clausulazo_time(c: Clausulazo) -> datetime:
@@ -201,7 +196,7 @@ def _write_clausulazos_and_tabla(biwenger: BiwengerClient, cfg) -> _Tally:
     players_map = biwenger.get_all_players_data_map(cfg.ALL_PLAYERS_DATA_URL)
     raw = biwenger.get_all_clausulazos(cfg.CLAUSULAZOS_URL)
     season = cfg.TEMPORADA_ACTUAL
-    floor = _season_floor(season)
+    floor = season_floor(season)
     fetched = [
         c for c in parse_clausulazos(raw, players_map) if _clausulazo_time(c) >= floor
     ]
@@ -263,12 +258,6 @@ def _stored_ids(collection_path: str) -> set[str]:
     return {snap.id for snap in collection.select([]).stream()}
 
 
-def _moves_money(entry: dict) -> bool:
-    return entry.get("type") in MONEY_ENTRY_TYPES or '"amount"' in json.dumps(
-        entry.get("content")
-    )
-
-
 def _season_money_entries(entries: list[dict], floor: datetime) -> list[dict]:
     """The money entries from the latest `seasonStarted` on, never before `floor`.
 
@@ -286,7 +275,7 @@ def _season_money_entries(entries: list[dict], floor: datetime) -> list[dict]:
             extra={"entries": len(entries)},
         )
     since = max([floor.timestamp(), *starts])
-    return [e for e in entries if _moves_money(e) and e.get("date", 0) >= since]
+    return [e for e in entries if moves_money(e) and e.get("date", 0) >= since]
 
 
 def _archive_board(biwenger: BiwengerClient, cfg) -> _Tally:
@@ -300,11 +289,8 @@ def _archive_board(biwenger: BiwengerClient, cfg) -> _Tally:
     )
     collection = f"board_archive/{cfg.TEMPORADA_ACTUAL}/entries"
     archived = _stored_ids(collection)
-    new = {
-        key: entry
-        for entry in _season_money_entries(entries, _season_floor(cfg.TEMPORADA_ACTUAL))
-        if (key := board_entry_key(entry)) not in archived
-    }
+    season = _season_money_entries(entries, season_floor(cfg.TEMPORADA_ACTUAL))
+    new = new_entries(season, archived, since=0, now=time.time())
     logger.info(
         "Board archived.",
         extra={"read": len(entries), "archived": len(archived), "new": len(new)},
@@ -312,17 +298,7 @@ def _archive_board(biwenger: BiwengerClient, cfg) -> _Tally:
     if new:
         firestore.batch_write(
             collection,
-            [
-                (
-                    key,
-                    {
-                        "type": e.get("type"),
-                        "date": e.get("date"),
-                        "entry": json.dumps(e, sort_keys=True, ensure_ascii=False),
-                    },
-                )
-                for key, e in new.items()
-            ],
+            [(key, document(e)) for key, e in new.items()],
         )
     return _Tally(len(new), len(archived) + len(new))
 

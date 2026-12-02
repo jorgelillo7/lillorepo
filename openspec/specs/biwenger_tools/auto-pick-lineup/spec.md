@@ -16,7 +16,7 @@ cf-base player values.
 
 Biwenger freezes the whole eleven at the first kick-off of the round the
 lineup lands on (`settings.lineupRoundChanges = 0`). `POST /lineups/kickoff`,
-ticked every quarter hour from 10:00 to 23:45 Madrid, SHALL run the same pick
+ticked every quarter hour from 07:00 to 23:45 Madrid, SHALL run the same pick
 as `/lineups/auto-pick` when that kick-off is within (`LEAD` − `TICK`, `LEAD`]
 = (15, 30] minutes, so exactly one tick a round sets it, and SHALL otherwise
 return `due: false` having only read the fixtures — no Biwenger login. The
@@ -25,6 +25,26 @@ the next once it is under way. The kick-off is read live at every tick, so a
 match moved earlier or later moves the tick with it, and a postponed round
 ("Jornada 6 (aplazada)"), which lists every game of its matchday, is never the
 target.
+
+The same tick SHALL run the api's other self-gating checks
+(`tick_checks.run`) on the round it read, each returning nothing on a tick it
+has nothing to do and none costing the others or the lineup: the late-digest
+alarm (`daily-digest`), the clause proposal before a freeze
+(`clausulazo-recommendations`) and the evening bid review (`auto-bid`). A
+check that did something is reported under `checks`. A kick-off tick that
+fails logs `lineups.kickoff failed.` at ERROR, the line the run alarm
+(`infra/monitoring.tf`) matches. `kickoff_lineup.due` takes the lead, so the
+checks that fire a set time before a kick-off use the same window rule.
+
+#### Scenario: the tick's other checks
+- **WHEN** a check reports something **THEN** it appears under `checks` and the
+  lineup is still set; **WHEN** one fails **THEN** the others still run
+- **WHEN** a lead other than the lineup's is given **THEN** exactly one tick is due for it
+- **WHEN** the tick fails **THEN** the alarm's log line is written
+- *Verifies:* `test_the_tick_reports_its_other_checks_and_still_sets_the_lineup`,
+  `test_a_lead_other_than_the_lineup_s_is_honoured`,
+  `test_one_failing_check_never_costs_the_others`,
+  `test_a_failing_kickoff_tick_logs_the_line_the_alert_policy_matches`
 
 The 07:15 digest still sets a lineup every morning (`daily-digest`, "The
 morning lineup is a floor"); it is what stands if this tick fails.
@@ -49,6 +69,87 @@ morning lineup is a floor"); it is what stands if this tick fails.
   `test_the_due_tick_sets_the_lineup`,
   `test_lineups_kickoff_calls_run_kickoff_lineup`,
   `test_fetch_round_needs_no_login`
+
+### Requirement: The eleven is valued for the round it lands on
+
+A lineup is registered for one Biwenger round at that round's first kick-off
+and scores that round's games only, whenever they are played. A matchday
+brought forward for a few clubs is such a round: in 2026/27 "Jornada 23" had
+two games on 2 December and eight in February, and the eleven frozen at the
+first of them scores all ten; "Jornada 6" was frozen on 3 September and paid
+on 22 October. The weekend's round after it is another round, with its own
+eleven and its own kick-off tick.
+
+The round's games SHALL come from Biwenger's round read by id
+(`round_fixtures.read_open`): the round-less read's `next.games` lists only
+the games about to be played. Before the search, `round_fixtures.annotate`
+SHALL value each squad row for his club's game in that round:
+
+- a club with no game in the round scores 0 in the search, so he is fielded
+  only when nobody else can fill the slot;
+- when Jornada Perfecta's next match for him (`nextMatch.rivalTeamIdRemote`)
+  is another game and Oráculo has the round's game, he takes Oráculo's number
+  converted to Jornada Perfecta's scale, and Jornada Perfecta's guess at the
+  eleven, which is for the other game, is not applied;
+- when it is another game and nobody has the round's game, he keeps his number
+  as the best guide left. When that game is played in another week than the
+  round's first, the number is a stand-in for a game months away: it SHALL be
+  capped by his season points per game (in Jornada Perfecta's hundredths) and
+  multiplied by `LINEUP_STAND_IN_WEIGHT` (0.85, set by hand). In such a round
+  a player with a real number SHALL be worth at least his own stand-in value,
+  so between a real number and a stand-in the season's output decides and a
+  stand-in never wins on raw points alone. A round whose games are all in one
+  week has no stand-ins and no number moves. How the sources combine is
+  described in `packages/biwenger_tools/README.md`, "How a player is valued".
+
+When some of the round's games are played in another week, or a starter has
+no game in it, the lineup message SHALL say so in one line: how many of the
+eleven play their game later, how many are valued on another game's numbers,
+how many have no game. A round in play, when Jornada Perfecta still answers
+for the game a club has yet to play, adds nothing. The projection ledger captures the same valuation. An unreadable
+calendar leaves the rows as they are. Every other table (market, offers,
+trader, clauses) keeps valuing a player on his next game.
+
+#### Scenario: a matchday brought forward
+- **WHEN** two games of a later matchday are played midweek **THEN** the tick
+  is due half an hour before the first of them, for that round
+- **WHEN** the target round is read **THEN** every club of the matchday has its
+  game, also the ones played months later, and Jornada Perfecta is placed on
+  the round its fixtures belong to
+- **WHEN** a club has no game in the round **THEN** its players score 0 in the
+  search
+- **WHEN** Jornada Perfecta's number is for another game **THEN** Oráculo's
+  number for the round's game replaces it, or it is kept and marked when there
+  is none; a number for the round's own game is left alone
+- **WHEN** a stand-in for a game months away meets a real number for this
+  week's game **THEN** the stand-in is capped by season output and weighted
+  down, and the real number is never below that player's own stand-in value;
+  **WHEN** every game of the round is in one week **THEN** no number
+  changes
+- **WHEN** the round is split **THEN** the message says how many of the eleven
+  play later and how many are valued on another game; an ordinary round, or
+  one targeted while the previous is in play, adds nothing; a starter with no
+  game is named
+- **WHEN** the calendar cannot be read **THEN** the pick goes ahead on each
+  player's next game
+- *Verifies:* `test_an_advanced_game_is_the_deadline_of_its_own_round`,
+  `test_the_matchday_number_is_read_from_the_round_name`,
+  `test_every_club_of_the_round_has_its_game_from_the_round_read_by_id`,
+  `test_the_target_round_is_read_whole_and_jp_is_placed_on_the_round_after`,
+  `test_an_ordinary_round_is_both_the_target_and_jps`,
+  `test_an_unreadable_calendar_is_no_rounds_not_an_error`,
+  `test_a_club_with_no_game_in_the_round_scores_nothing_in_the_search`,
+  `test_jps_number_for_another_game_gives_way_to_oraculos_for_the_rounds_game`,
+  `test_a_number_for_another_game_is_kept_and_marked_when_nobody_has_the_rounds`,
+  `test_a_number_for_the_rounds_own_game_is_left_alone`,
+  `test_a_stand_in_for_a_game_months_away_does_not_beat_tonights_number_on_points`,
+  `test_a_good_number_for_tonight_is_kept_above_the_stand_in_floor`,
+  `test_a_round_in_play_keeps_every_number_as_it_is`,
+  `test_rows_are_untouched_without_the_calendar`,
+  `test_the_message_warns_of_a_split_round_and_is_silent_on_an_ordinary_one`,
+  `test_a_round_in_play_does_not_read_as_a_split_one`,
+  `test_a_starter_with_no_game_in_the_round_is_named_in_the_message`,
+  `test_the_pick_values_the_squad_for_the_round_it_lands_on_and_says_so`
 
 ---
 
@@ -306,6 +407,66 @@ we can't see. When no starter qualifies it SHALL return `None` (caller PUTs
   `test_pick_captain_returns_none_when_every_starter_over_cap`,
   `test_pick_captain_returns_none_when_all_prices_unknown`,
   `test_pick_captain_ignores_unknown_price_when_known_options_exist`
+
+### Requirement: The captain is part of the eleven's value
+
+The captain's points count twice, so the search SHALL value an eleven as its
+projected total plus the projection of its best captain — a starter who passes
+`captain_eligible` and whom the projection expects to play. The captain is not
+chosen after the eleven is fixed: an eleven that fields a cheap captain can beat
+one that projects a few points more and has nobody to captain.
+
+When the squad holds at least one player who could captain and is expected to
+play, the lineup SHALL NOT go out without a captain, even when fielding him
+costs more than his captaincy brings back. A player who cannot play is never
+forced into the eleven to captain it. Captain candidates come from the whole
+squad, not from the per-line pool the search trims.
+
+A captain's worth is `_captain_score`: his projection scaled by Oráculo's chance
+of starting, but only when Oráculo covers every candidate (scaling the covered
+ones alone would hand the armband to whoever it has not read). Among the
+captains an eleven holds, those not below the squad's median points per game
+(over at least `output_check.MIN_GAMES` games) are preferred (`Captaincy`): the
+floor ranks captains, it never decides whether the eleven has one, and never
+forces a player into the eleven.
+
+`total_sf` stays the plain sum of the eleven's projections, for display and the
+ledger; `captain_sf` is the captain's projection, and `value` the sum plus the
+captain's worth. Two elevens are compared by `value`: the offers inbox's loss
+for selling a player, the preview's delta and the clause rails' gain. Selling
+the only captain costs his armband even when the eleven without him sums more;
+a saved eleven that sums more but has no captain is not reported as better.
+
+#### Scenario: captain in the objective
+- **WHEN** a cheap forward projects a little less than the dear one he would
+  replace **THEN** the eleven fields him and he captains
+- **WHEN** any eligible player who plays exists **THEN** the lineup has a
+  captain; **WHEN** the only eligible one cannot play **THEN** he is not forced in
+- **WHEN** the cheap captain ranks below the trimmed pool **THEN** he is still found
+- **WHEN** small squads are solved **THEN** the value matches a brute-force oracle
+- **THEN** `total_sf` is the plain sum and `captain_sf` the captain's projection
+- *Verifies:* `test_the_eleven_is_chosen_with_its_captain_counted`,
+  `test_a_squad_with_an_eligible_player_who_plays_never_goes_without_a_captain`,
+  `test_a_captain_who_cannot_play_is_never_forced_into_the_eleven`,
+  `test_a_cheap_captain_outside_the_trimmed_pool_is_still_found`,
+  `test_the_captain_aware_search_matches_a_brute_force_oracle`,
+  `test_total_sf_stays_the_plain_sum_and_the_captain_is_reported_apart`
+- **WHEN** two captains differ in their chance of starting **THEN** the surer
+  one can win on a lower projection
+- **WHEN** a candidate scores below the squad's median output **THEN** another
+  is preferred; **WHEN** he is the only one **THEN** he still captains
+- **WHEN** a starter under the median and a bench player above it could
+  captain **THEN** the starter captains; the bench player is not forced in
+- **WHEN** Oráculo covers only some candidates **THEN** nobody is scaled
+- **WHEN** elevens are compared **THEN** `value` is subtracted, captain included
+- *Verifies:* `test_the_captain_is_weighed_by_his_chance_of_starting`,
+  `test_a_captain_below_the_squad_s_median_output_is_passed_over`,
+  `test_the_output_floor_never_leaves_the_lineup_without_a_captain`,
+  `test_the_output_floor_prefers_a_captain_but_never_forces_a_weak_one_in`,
+  `test_the_chance_of_starting_weighs_only_when_every_candidate_has_one`,
+  `test_the_eleven_s_value_counts_its_captain`,
+  `test_selling_the_only_captain_costs_the_eleven_his_armband`,
+  `test_the_preview_delta_is_never_negative_against_a_captainless_eleven`
 
 ### Requirement: Message rendering
 

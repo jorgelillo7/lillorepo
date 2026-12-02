@@ -11,11 +11,13 @@ Pure functions only; `projection_ledger_store.py` owns the one collection
 this needs, so a Firestore failure can never reach here.
 """
 
+import json
 from datetime import datetime, timedelta
 
 from core.sdk.jp import get_predict_rate
 from packages.biwenger_tools.api.logic import round_context
 from packages.biwenger_tools.api.logic.lineup import solve_lineup
+from packages.biwenger_tools.api.logic.player_matching import find_player_match
 from packages.biwenger_tools.api.player_formatting import SCORE_SF
 
 
@@ -194,6 +196,32 @@ def outcome_totals(document: dict) -> tuple[int, int] | None:
     return blended, jp_only
 
 
+def extract_league_lineups(round_league_data: dict) -> list[dict]:
+    """Every manager's fielded lineup for a round, from `get_round_league()`'s
+    payload: formation, eleven and bench ids in Biwenger's order (empty slots
+    dropped), captain, round points, standing position, and `saved_at` when the
+    payload dates it. `lineup` keeps the raw block as JSON, so a field not
+    modelled here is not lost."""
+    standings = (round_league_data.get("league") or {}).get("standings") or []
+    out = []
+    for entry in standings:
+        lineup = entry.get("lineup") or {}
+        out.append(
+            {
+                "id": entry.get("id"),
+                "name": entry.get("name"),
+                "position": entry.get("position"),
+                "formation": lineup.get("type"),
+                "player_ids": [pid for pid in (lineup.get("players") or []) if pid],
+                "captain_id": (lineup.get("captain") or {}).get("id"),
+                "points": lineup.get("points"),
+                "saved_at": lineup.get("date"),
+                "lineup": json.dumps(lineup, sort_keys=True),
+            }
+        )
+    return out
+
+
 def extract_league_points(round_league_data: dict) -> list[dict]:
     """Every manager's score for the round, from `get_round_league()`'s
     payload: `lineup.points`, the round's own score — the standing's `points`
@@ -343,6 +371,125 @@ def oraculo_scales(page_rows: list, picks: dict) -> dict:
             "chance": row.get("chance"),
         }
     return out
+
+
+def league_oraculo(biwenger_players: dict, oraculo_index: dict) -> dict[str, dict]:
+    """`{bw_id: {"page", "all", "chance", "date"}}` for every Biwenger player
+    on Oráculo's predictions page: its points in the page's own scale, its
+    all-player route's number for the same fixture (`allPoints` on the row,
+    `None` when that route was not read), the chance of starting and the day
+    of the fixture they refer to.
+
+    `oraculo_index` is built from the page's rows as read, before any scale
+    fix, so the whole competition can be graded and not only the listed
+    players. A player the page does not carry is left out.
+    """
+    out = {}
+    for bw_id, player in (biwenger_players or {}).items():
+        match = find_player_match(player.get("name") or "", oraculo_index)
+        entry = (match or {}).get("_oraculo")
+        if not entry:
+            continue
+        out[str(bw_id)] = {
+            "page": entry.get("predictedPoints"),
+            "all": entry.get("allPoints"),
+            "chance": entry.get("chance"),
+            "date": (entry.get("fixtureDate") or "")[:10] or None,
+        }
+    return out
+
+
+# Enough for a capture every morning of a long week and several forced picks.
+MAX_READS_KEPT = 40
+
+
+def hours_to_kickoff(round_data: dict, round_id: int, now: datetime) -> float | None:
+    """Hours from `now` to the first kick-off of `round_id`, whichever of the
+    current round and `next` it is; `None` when its kick-off cannot be read."""
+    if not isinstance(round_data, dict):
+        return None
+    games = (
+        round_data.get("games")
+        if round_data.get("id") == round_id
+        else (round_data.get("next") or {}).get("games")
+    )
+    kickoff = round_context.first_kickoff(games)
+    if kickoff is None:
+        return None
+    return round((kickoff - now).total_seconds() / 3600, 1)
+
+
+def oraculo_read(league: dict | None, now: datetime, hours: float | None) -> dict:
+    """When `league` (a `league_oraculo`) was read, how long before the
+    round's first kick-off, and how much of it Oráculo had filled in. Oráculo
+    adds players and refines chances as the kick-off approaches, so a number
+    means little without the hour it was read at."""
+    rows = list((league or {}).values())
+    return {
+        "at": now.isoformat(),
+        "hours_to_kickoff": hours,
+        "players": len(rows),
+        "with_page_points": sum(1 for row in rows if row.get("page") is not None),
+        "with_all_points": sum(1 for row in rows if row.get("all") is not None),
+        "with_chance": sum(1 for row in rows if row.get("chance") is not None),
+    }
+
+
+def carry_reads(snapshot: dict, previous: dict | None, read: dict) -> None:
+    """Add to `snapshot`, in place, the round's history of Oráculo reads.
+
+    The store replaces the round's document on every capture, so only the
+    last read before kick-off survives by default. `oraculo_reads` keeps one
+    summary line per capture (the newest `MAX_READS_KEPT`), and `first_read`
+    keeps the round's earliest capture whole, both providers, so a decision
+    taken days ahead can be graded against what was known then. A capture
+    whose Oráculo read failed still adds its line and never becomes the first.
+    """
+    previous = previous or {}
+    reads = [*(previous.get("oraculo_reads") or []), read]
+    snapshot["oraculo_reads"] = reads[-MAX_READS_KEPT:]
+    first = previous.get("first_read")
+    if not first and snapshot.get("league_oraculo"):
+        first = {
+            **read,
+            "league_oraculo": snapshot["league_oraculo"],
+            "league_jp": snapshot.get("league_jp") or {},
+        }
+    if first:
+        snapshot["first_read"] = first
+
+
+def _top_players(entries: list | None) -> list[dict]:
+    return [
+        {
+            "slug": entry.get("slug"),
+            "points": entry.get("predictedPoints"),
+            "chance": entry.get("chance"),
+        }
+        for entry in entries or []
+    ]
+
+
+def oraculo_fixtures(fixtures: list | None) -> list[dict]:
+    """Each fixture of Oráculo's lists response as stored: the day, both
+    teams, win/draw/win percentages, the predicted score and each side's top
+    players with their SofaScore points. Team names are the site's."""
+    return [
+        {
+            "fixture_id": fixture.get("fixtureId"),
+            "date": (fixture.get("fixtureDate") or "")[:10] or None,
+            "home": fixture.get("homeTeamName"),
+            "away": fixture.get("awayTeamName"),
+            "home_win": fixture.get("homeWinPct"),
+            "draw": fixture.get("drawPct"),
+            "away_win": fixture.get("awayWinPct"),
+            "predicted_home": fixture.get("predictedHome"),
+            "predicted_away": fixture.get("predictedAway"),
+            "home_top": _top_players(fixture.get("homeTopPlayers")),
+            "away_top": _top_players(fixture.get("awayTopPlayers")),
+        }
+        for fixture in fixtures or []
+    ]
 
 
 def league_jp(rows: list) -> dict[str, int]:

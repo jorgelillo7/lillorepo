@@ -831,3 +831,20 @@ def test_lineups_kickoff_calls_run_kickoff_lineup(client):
     mock_run.assert_called_once_with()
     assert resp.status_code == 200
     assert resp.get_json()["due"] is False
+
+
+def test_a_failing_kickoff_tick_logs_the_line_the_alert_policy_matches(client, caplog):
+    """`infra/monitoring.tf` matches this exact message; renaming the route's
+    action name would silence the alarm."""
+    import logging
+
+    with (
+        patch(
+            "packages.biwenger_tools.api.app.actions.run_kickoff_lineup",
+            side_effect=RuntimeError("boom"),
+        ),
+        caplog.at_level(logging.ERROR),
+    ):
+        resp = client.post("/lineups/kickoff")
+    assert resp.status_code == 500
+    assert any(r.getMessage() == "lineups.kickoff failed." for r in caplog.records)

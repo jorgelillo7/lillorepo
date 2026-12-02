@@ -22,7 +22,6 @@ from matplotlib.transforms import Bbox  # noqa: E402
 
 from core.constants import MADRID_TZ  # noqa: E402
 from core.sdk.jp import get_predict_rate  # noqa: E402
-from packages.biwenger_tools.api import config  # noqa: E402
 from packages.biwenger_tools.api.logic import custom_prediction as cp  # noqa: E402
 from packages.biwenger_tools.api.logic.rows import clausulable_str  # noqa: E402
 from packages.biwenger_tools.api.player_formatting import (  # noqa: E402
@@ -246,23 +245,15 @@ def _oraculo_cell(row: dict) -> str:
 def _blended_rows(rows: list[dict]) -> tuple[list[dict], bool]:
     """Every row, its `custom_prediction` untouched, and whether the blend ran.
 
-    `custom_prediction` is already on the row by the time it gets here —
-    `logic/rows.py` computed it from a global `k`, not one derived from
-    whoever happens to be in this table. Recomputing it here from just
-    these rows is the defect this closes: the same player rendered a
-    different number depending on who shared his table. `blend_ran` is
-    still read with the same `should_blend` call the builder used, over the
-    same rows, so the header mark can never drift from the numbers.
-
-    A row that arrives with no `custom_prediction` at all (a call site that
-    has not been threaded through an Oráculo index/`k` yet, or a read where
-    Oráculo matched the player but had not scored his fixture, so `k` came
-    back `None` despite full coverage) falls back to the plain JP rate — and
-    the header must say so: `should_blend` alone only counts matches, not
-    whether the builder actually had a `k` to blend with.
+    `custom_prediction` is already on the row by the time it gets here:
+    `logic/rows.py` computed it from the request's one scale, or left the key
+    off when the request does not blend (Oráculo unread, or covering too few
+    players league-wide). Recomputing or re-deciding it here from just these
+    rows let the same player render a different number depending on who
+    shared his table. A row without the key falls back to the plain JP rate,
+    and the header says so.
     """
-    carries_a_blend = any("custom_prediction" in row for row in rows)
-    blend_ran = carries_a_blend and cp.should_blend(rows, config.ORACULO_MIN_COVERAGE)
+    blend_ran = any("custom_prediction" in row for row in rows)
     enriched = []
     for row in rows:
         custom = row.get("custom_prediction")

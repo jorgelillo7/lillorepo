@@ -77,7 +77,24 @@ projection stored:
 - `oraculo_scales`: for every player Oráculo projects both on its predictions
   page and in its API lists for the same fixture, both numbers and his
   `chance`, keyed by Oráculo's slug. The two disagree by more than a constant
-  and the blend reads the page.
+  and the blend reads the page;
+- `league_oraculo`: for **every Biwenger player on Oráculo's predictions
+  page**, its points in the page's scale (`page`), the all-player route's
+  number for the same fixture (`all`), his `chance` and the day of the
+  fixture, keyed by the Biwenger id as a string, from the hour's cached reads.
+  Oráculo does not keep a past round's pre-match numbers, so a blend over the
+  whole competition or a lineup gate on `chance` can only be graded from this;
+- `oraculo_reads`: one line per capture of the round (when, hours to the
+  first kick-off, players and how many had page points, all-player points and
+  a chance), the newest 40. Oráculo fills in as the kick-off approaches, so a
+  number means little without its hour;
+- `first_read`: the round's earliest capture kept whole (`league_oraculo`,
+  `league_jp`, its time and hours to kick-off). The document is replaced on
+  every capture, so without it only the last read before kick-off would
+  survive, and a decision taken days ahead could not be graded;
+- `oraculo_fixtures`: each fixture of the lists response: day, teams,
+  win/draw/win percentages, predicted score and each side's top players with
+  their SofaScore points. No decision reads it.
 
 `league_jp` exists because whether a fixture moves the projection can only be
 measured on the whole competition; our own squad meets Barcelona a few times
@@ -96,7 +113,25 @@ uses it (`PENDING.md`).
   fixtures are kept, played ones never, and every row has a clean-sheet chance
 - **WHEN** Oráculo's page and API both carry a player for the same fixture
   **THEN** both numbers are kept; a pick for another fixture is not paired
+- **WHEN** Oráculo's page carries a player **THEN** `league_oraculo` holds his
+  points, chance and fixture day; a player it does not carry is absent
+- **WHEN** a round is captured again **THEN** `oraculo_reads` gains a line and
+  `first_read` stays the earliest capture, also when this capture's Oráculo
+  read failed
 - *Verifies:* `test_the_snapshot_carries_every_squads_projected_eleven`,
+  `test_the_snapshot_carries_oraculo_for_every_player`,
+  `test_a_failed_league_oraculo_read_still_writes_our_own_projection`,
+  `test_league_oraculo_keeps_the_page_points_chance_and_fixture_day`,
+  `test_league_oraculo_leaves_out_a_player_the_page_does_not_carry`,
+  `test_each_capture_adds_its_read_and_keeps_the_rounds_first`,
+  `test_a_failed_oraculo_read_keeps_the_rounds_earlier_reads`,
+  `test_hours_to_kickoff_reads_the_target_round_current_or_next`,
+  `test_an_oraculo_read_says_when_and_how_much_was_filled_in`,
+  `test_the_first_read_of_a_round_is_kept_whole_and_later_ones_as_a_line`,
+  `test_only_the_newest_reads_are_kept`,
+  `test_the_snapshot_carries_the_fixtures_odds_and_top_players`,
+  `test_a_failed_fixtures_read_still_writes_our_own_projection`,
+  `test_oraculo_fixtures_keeps_odds_score_and_top_players`,
   `test_a_failed_league_read_still_writes_our_own_projection`,
   `test_the_snapshot_carries_jornada_perfectas_number_for_every_player`,
   `test_a_failed_league_jp_read_still_writes_our_own_projection`,
@@ -278,13 +313,42 @@ projection, and round-trip per-player points as integer keys.
   `test_a_document_without_player_points_is_left_alone`,
   `test_a_rewritten_outcome_keeps_nothing_of_the_old_one`
 
+### Requirement: Every manager's lineup is kept with the round
+
+When a finished round's payload is read for its outcome, the ledger SHALL store
+every manager's fielded lineup as `league_lineups` on the round's document:
+formation, the ids fielded (empty slots dropped), captain, round points,
+standing position, `saved_at` when the payload dates it, and the raw lineup as
+JSON. It is written whenever the payload was read, even when the outcome itself
+is refused for a missing report, and a failed write never costs the outcome. It
+costs no extra read: the payload is the one the outcome already reads.
+
+#### Scenario: rivals' lineups
+- **WHEN** a finished round is collected **THEN** every manager's lineup is stored
+- **WHEN** the outcome is incomplete **THEN** the lineups are stored anyway
+- **WHEN** the write fails **THEN** the outcome is still returned
+- *Verifies:* `test_a_finished_round_stores_every_manager_s_lineup`,
+  `test_the_lineups_are_stored_even_when_the_outcome_is_incomplete`,
+  `test_a_failed_lineup_write_never_costs_the_outcome`,
+  `test_league_lineups_keep_every_manager_and_the_raw_lineup`
+
 ### Requirement: The opponent effect compares each player with himself
 
 `opponent_effect` SHALL measure each appearance against a given opponent as
 the player's points minus **his own mean in his other games**, those games
 excluding every watched opponent (`WATCHED`: Barcelona, Real Madrid), and
 SHALL leave out a player with fewer than `MIN_OTHER_GAMES` other games. Games
-SHALL be counted once however many round ids list them. It SHALL also
+SHALL be counted once however many round ids list them.
+
+The points SHALL come from the competition catalogue's `fitness` (each
+player's last results, newest first, one per game of his club), matched to a
+game by how many games back it is for the club (`games_back`). The round
+route's reports say who played and SHALL NOT be read for points: its
+`reports[].points` is not the game's score. A game the list does not reach,
+or an entry that is not a score, yields no appearance, and `alignment` counts
+the reports left without one. A run reads one round id per recent matchday,
+at most `MAX_ROUNDS` (`matchdays_to_read`), and `merge` adds its appearances
+to those of earlier runs, one per player and game. It SHALL also
 aggregate per team and game, since one heavy defeat sinks a whole back line,
 and, on rounds whose snapshot holds `league_jp`, set Jornada Perfecta's
 projection delta beside the real one over the same baseline rounds.
@@ -294,6 +358,13 @@ No threshold or verdict: it is read, not acted on, until a rule is proposed in
 
 #### Scenario: the measurement
 - **WHEN** a game appears under three round ids **THEN** it counts once
+- **WHEN** the round route's points and the catalogue's differ **THEN** the
+  catalogue's are the score; a game beyond the catalogue's reach, or one with
+  a status in place of a score, is left out and counted by the check
+- **WHEN** a run is merged into an earlier one **THEN** each player and game
+  appears once, with the later reading
+- **WHEN** the season lists a matchday under several ids **THEN** a run reads
+  one of them, the latest matchdays first, up to its limit
 - **WHEN** a defender scored −7 against Barcelona and 5 on average elsewhere
   **THEN** the delta is −12, whatever he scored against Madrid
 - **WHEN** a player has too few other games, or another position **THEN** he
@@ -313,7 +384,11 @@ No threshold or verdict: it is read, not acted on, until a rule is proposed in
   `test_an_empty_sample_has_no_summary`,
   `test_by_match_groups_one_teams_defence_in_one_game`,
   `test_jp_and_real_deltas_are_measured_on_the_same_rounds`,
-  `test_a_round_without_a_league_jp_capture_is_not_used`
+  `test_a_round_without_a_league_jp_capture_is_not_used`,
+  `test_the_score_is_the_catalogues_never_the_round_routes`,
+  `test_a_game_the_catalogue_does_not_reach_or_did_not_score_is_left_out`,
+  `test_runs_are_merged_one_appearance_per_player_and_game`,
+  `test_a_run_reads_each_recent_matchday_once_and_no_more_than_its_limit`
 
 ### Requirement: The squad gap splits a round into base and bonuses
 

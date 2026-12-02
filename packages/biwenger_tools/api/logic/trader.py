@@ -45,6 +45,9 @@ class Rules:
     keep_line_reserves: bool = False
     # No buy from a club the squad already holds this many of; 0 is no cap.
     max_per_club: int = 0
+    # Sell the keeper the eleven leaves out, once the starting keeper's clause
+    # lock has ended. Off, every keeper sale is only advised.
+    sell_spare_keeper: bool = False
 
 
 @dataclass(frozen=True)
@@ -209,7 +212,7 @@ def _deadwood(row: dict, rules: Rules, now: float = 0.0, kickoffs=()) -> bool:
     return lineup.projected_sf(row) < rules.dead_sf
 
 
-def _bench_lines(rows: list[dict]) -> set:
+def bench_lines(rows: list[dict]) -> set:
     """The outfield lines the squad has a reserve for: a player outside the
     best eleven whom the projection expects to play, in any line he can play.
     The keeper's line is left out — a second keeper is a sale of its own."""
@@ -304,7 +307,7 @@ def plan_sells(
         if (
             rules.keep_line_reserves
             and not spare
-            and _bench_lines(keep) - _bench_lines(rest)
+            and bench_lines(keep) - bench_lines(rest)
         ):
             # One injury in his line and the eleven would play a man short.
             held.append((row, "único suplente de su línea"))
@@ -322,7 +325,9 @@ def plan_sells(
         else:
             why = ""
         move = Move(row, int(row.get("price") or 0), s, why)
-        if row.get("position_id") == lineup.GK:
+        if row.get("position_id") == lineup.GK and not (
+            spare and rules.sell_spare_keeper
+        ):
             advised.append(move)
             continue
         keep = rest
@@ -477,8 +482,9 @@ def _eur(amount: int) -> str:
     return f"{amount / 1e6:.2f} M".replace(".", ",")
 
 
-def report(result: Plan, live: bool) -> str:
-    """The Telegram summary, in Spanish, HTML-escaped."""
+def report(result: Plan, live: bool, keeper_dry_run: bool = False) -> str:
+    """The Telegram summary, in Spanish, HTML-escaped. `keeper_dry_run` says
+    the advised spare keeper would be sold once keeper sales go live."""
     title = "🤖 <b>Mercado automático</b>" + (
         "" if live else " — <i>simulación, no se ha tocado nada</i>"
     )
@@ -507,7 +513,11 @@ def report(result: Plan, live: bool) -> str:
         lines.append(f"• <i>se queda {escape(row['name'])}: {why}</i>")
     if result.advised:
         lines.append("")
-        lines.append("<b>Te aconsejo vender</b> (portero: lo vendes tú)")
+        lines.append(
+            "<b>Vendería el portero</b> (prueba: aún no vende porteros solo)"
+            if keeper_dry_run
+            else "<b>Te aconsejo vender</b> (portero: lo vendes tú)"
+        )
     for m in result.advised:
         why = m.reason or f"{-m.streak} días bajando"
         lines.append(f"• {escape(m.row['name'])} — {_eur(m.amount)}, {why}")

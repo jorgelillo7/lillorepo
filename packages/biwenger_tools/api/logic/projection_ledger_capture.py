@@ -16,13 +16,17 @@ from packages.biwenger_tools.api.logic import (
     league_compare,
     projection_ledger,
     projection_ledger_store,
+    round_fixtures,
 )
 from packages.biwenger_tools.api.logic.real_points import (
     missing_reports,
     personalizado,
     reports_for_rounds,
 )
-from packages.biwenger_tools.api.logic.rows import build_squad_rows
+from packages.biwenger_tools.api.logic.rows import (
+    build_oraculo_index,
+    build_squad_rows,
+)
 
 logger = get_logger(__name__)
 
@@ -41,6 +45,24 @@ def _oraculo_scales() -> dict:
         oraculo.fetch_predictions(), oraculo.matchday_dates(picks)
     )
     return projection_ledger.oraculo_scales(page, picks.get("picks") or {})
+
+
+def _league_oraculo(biwenger_players: dict) -> dict:
+    """Oráculo's page for every player, from the hour's cached reads, with
+    its all-player number beside the page's when that route can be read."""
+    page = oraculo.fetch_predictions()
+    try:
+        picks = oraculo.fetch_picks()
+        everyone = oraculo.fetch_fantasy_points(picks.get("round"), picks.get("season"))
+        scored = oraculo.with_points_from(page, everyone)
+        page = [
+            {**row, "allPoints": other["predictedPoints"]}
+            for row, other in zip(page, scored)
+        ]
+    except Exception:
+        logger.exception("Oráculo all-player points not captured.")
+    index = build_oraculo_index(page)
+    return projection_ledger.league_oraculo(biwenger_players, index)
 
 
 def capture(ctx) -> dict:
@@ -74,6 +96,13 @@ def capture(ctx) -> dict:
             ctx.jp_index,
             ctx.oraculo_index,
             oraculo_scale=ctx.oraculo_scale,
+        )
+        # The same valuation the pick itself uses for this round.
+        round_fixtures.annotate(
+            rows,
+            getattr(ctx, "rounds", None),
+            getattr(ctx, "oraculo_target_index", None),
+            ctx.oraculo_scale,
         )
         round_name = _round_name_for(round_data, round_id)
         snapshot = projection_ledger.build_snapshot(
@@ -119,6 +148,37 @@ def capture(ctx) -> dict:
             snapshot["oraculo_scales"] = _oraculo_scales()
         except Exception:
             logger.exception("Oráculo scales not captured; ours is stored without it.")
+        # Oráculo's page for every player, so a blend over the whole
+        # competition and a lineup gate on its chance can be graded on numbers
+        # captured before kick-off. The page's past rounds are not kept.
+        # The odds and top players of each fixture, which the lists response
+        # already carries. No decision reads them yet.
+        try:
+            snapshot["oraculo_fixtures"] = projection_ledger.oraculo_fixtures(
+                oraculo.fetch_picks().get("fixtures")
+            )
+        except Exception:
+            logger.exception(
+                "Oráculo fixtures not captured; ours is stored without them."
+            )
+        try:
+            snapshot["league_oraculo"] = _league_oraculo(ctx.biwenger_players)
+        except Exception:
+            logger.exception("League Oráculo not captured; ours is stored without it.")
+        # The write replaces the document, so the round's earlier reads are
+        # carried forward even when this one failed.
+        try:
+            projection_ledger.carry_reads(
+                snapshot,
+                projection_ledger_store.read(config.CURRENT_SEASON, round_id),
+                projection_ledger.oraculo_read(
+                    snapshot.get("league_oraculo"),
+                    now,
+                    projection_ledger.hours_to_kickoff(round_data, round_id, now),
+                ),
+            )
+        except Exception:
+            logger.exception("The round's earlier Oráculo reads were not carried.")
         projection_ledger_store.write(snapshot)
         return {
             "written": True,
@@ -136,7 +196,7 @@ _PLAYER_READ_DELAY = 1.0
 
 
 def _outcome_for(
-    ctx, round_id: int, squad_ids=(), matchday=None
+    ctx, round_id: int, squad_ids=(), matchday=None, season: str | None = None
 ) -> tuple[dict | None, list]:
     """One finished round's real points — for the eleven fielded and for
     every other player in `squad_ids`, so the record shows what the bench
@@ -149,6 +209,8 @@ def _outcome_for(
     """
     matchday = matchday or [round_id]
     round_league = ctx.biwenger.get_round_league(round_id)
+    if season is not None:
+        _store_league_lineups(season, round_id, round_league)
     applied = projection_ledger.extract_applied_lineup(
         round_league, ctx.biwenger.user_id
     )
@@ -179,6 +241,17 @@ def _outcome_for(
             applied["player_ids"], applied["captain_id"], points
         ),
     }, []
+
+
+def _store_league_lineups(season: str, round_id: int, round_league: dict) -> None:
+    """Every manager's lineup from the payload just read. Never raises: it is
+    the extra, the outcome is the record."""
+    try:
+        projection_ledger_store.write_league_lineups(
+            season, round_id, projection_ledger.extract_league_lineups(round_league)
+        )
+    except Exception:
+        logger.exception("League lineups not stored; the outcome goes on.")
 
 
 def collect(ctx) -> dict:
@@ -219,7 +292,9 @@ def collect(ctx) -> dict:
             return {"covered": round_id, "by": covering}
 
         squad_ids = [p["bw_id"] for p in snapshot.get("players") or []]
-        outcome, missing = _outcome_for(ctx, round_id, squad_ids, matchday=matchday)
+        outcome, missing = _outcome_for(
+            ctx, round_id, squad_ids, matchday=matchday, season=season
+        )
         if outcome is None:
             now = datetime.now(MADRID_TZ)
             if missing and projection_ledger.refusal_is_final(snapshot, now):

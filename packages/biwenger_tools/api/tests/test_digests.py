@@ -161,6 +161,7 @@ def _digest_env(
 
     # The trading step writes Firestore; tests that need it re-patch it.
     stack.enter_context(patch(_patches("trader_run.run"), return_value={}))
+    stack.enter_context(patch(_patches("daily_record.run"), return_value={}))
 
     mock_cfg.USER_SQUAD_URL = "x/{manager_id}"
     mock_cfg.MARKET_URL = "x"
@@ -484,15 +485,15 @@ def test_run_daily_sends_no_league_value_snapshot():
     assert "league_values" not in result
 
 
-def test_run_daily_runs_the_protection_watch_and_survives_its_failure():
-    """The clause-protection step sits between the bids and the offers; if it
+def test_run_daily_runs_the_clause_summary_and_survives_its_failure():
+    """The clause summary sits between the bids and the offers; if it
     raises, the offers step still runs."""
     stack, _, _, mock_offers = _digest_env()
     try:
         from packages.biwenger_tools.api.logic import digests
 
         with patch(
-            _patches("actions.run_protection_watch"),
+            _patches("actions.run_clause_summary"),
             side_effect=RuntimeError("board down"),
         ) as mock_watch:
             result = digests.run_daily()
@@ -501,7 +502,7 @@ def test_run_daily_runs_the_protection_watch_and_survives_its_failure():
 
     mock_watch.assert_called_once()
     mock_offers.assert_called_once()
-    assert "error" in result["protection"]
+    assert "error" in result["clauses"]
 
 
 def test_run_daily_swallows_offers_inbox_failure():
@@ -777,3 +778,94 @@ def test_run_daily_reads_each_round_and_the_squad_once_and_shares_its_session():
     assert ctx_biwenger.get_manager_squad.call_count == 1
     (shared,) = mock_auto_bid.call_args.args
     assert shared.biwenger is mock_offers.call_args.args[0].biwenger
+
+
+# --- what the morning keeps --------------------------------------------------
+
+
+def test_the_digest_keeps_its_record_after_the_money_steps():
+    stack, _, _, mock_offers = _digest_env()
+    order = []
+    mock_offers.side_effect = lambda *a, **k: order.append("offers") or {}
+    record = stack.enter_context(
+        patch(
+            _patches("daily_record.run"),
+            side_effect=lambda ctx: order.append("record") or {"archive": {}},
+        )
+    )
+    try:
+        from packages.biwenger_tools.api.logic import digests
+
+        result = digests.run_daily()
+    finally:
+        stack.close()
+    record.assert_called_once()
+    assert order == ["offers", "record"]
+    assert result["record"] == {"archive": {}}
+
+
+def test_a_failing_record_never_costs_the_digest():
+    stack, _, _, _ = _digest_env()
+    stack.enter_context(
+        patch(_patches("daily_record.run"), side_effect=RuntimeError("firestore"))
+    )
+    try:
+        from packages.biwenger_tools.api.logic import digests
+
+        result = digests.run_daily()
+    finally:
+        stack.close()
+    assert "error" in result["record"]
+
+
+def test_the_digest_s_decisions_are_stored_with_its_run(runs):
+    _, finish = runs
+    with patch(_patches("_run_daily_inner"), return_value={"sent": 2, "x": {1}}):
+        from packages.biwenger_tools.api.logic import digests
+
+        digests.run_daily()
+    assert finish.call_args.kwargs["summary"] == {"sent": 2, "x": {1}}
+
+
+def test_the_digest_sends_the_output_check_for_the_squad():
+    stack, _, _, _ = _digest_env()
+    sent = []
+    stack.enter_context(
+        patch(
+            _patches("output_check.flags"),
+            return_value=[
+                {
+                    "bw_id": 1,
+                    "name": "X",
+                    "sf": 600,
+                    "points_per_game": 1.0,
+                    "direction": "over",
+                }
+            ],
+        )
+    )
+    stack.enter_context(
+        patch(_patches("send_telegram_message"), side_effect=lambda **k: sent.append(k))
+    )
+    try:
+        from packages.biwenger_tools.api.logic import digests
+
+        result = digests.run_daily()
+    finally:
+        stack.close()
+    assert any("Proyección vs puntos reales" in m["text"] for m in sent)
+    assert result["output_check"] == {"flagged": [1]}
+
+
+def test_a_failing_output_check_never_costs_the_digest():
+    stack, _, _, _ = _digest_env()
+    stack.enter_context(
+        patch(_patches("output_check.flags"), side_effect=RuntimeError("boom"))
+    )
+    try:
+        from packages.biwenger_tools.api.logic import digests
+
+        result = digests.run_daily()
+    finally:
+        stack.close()
+    assert "error" in result["output_check"]

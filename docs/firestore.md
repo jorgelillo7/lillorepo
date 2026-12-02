@@ -45,6 +45,10 @@ pactos/actual
 public_members/actual
 public_cache/{key}
 proyecciones/{season}-{round_id}
+digest_runs/{YYYY-MM-DD}
+price_snapshots/{YYYY-MM-DD}
+league_snapshots/{YYYY-MM-DD}
+clause_proposals/{season}-{round_id}
 ```
 
 There is an intermediate "season" document (`comunicados/{season}`,
@@ -163,8 +167,13 @@ back on. A few hundred docs per season, ~3 KB at most.
 the ids and amounts in `content`, never names or icons, so a team renaming
 itself does not re-key an entry.
 
-**Append-only.** The scraper writes only keys it has not stored and never
-rewrites or deletes one. The first run of a season archives it back to
+**Append-only.** Two writers, one rule (`packages/biwenger_tools/board_archive.py`):
+the weekly scraper archives the season's board, and the morning digest
+(`api/logic/daily_record.py`) archives its newest page, paging back until it
+reaches an archived entry (five pages at most). Both store only keys not stored
+yet, and only entries older than Biwenger's fold window (15 min): a younger one
+can still gain a move and come back under a new key. Neither rewrites or
+deletes one. The first run of a season archives it back to
 `seasonStarted`; run it by hand right after a deploy that changes the key
 (OPERATIONS, "Scraper Job").
 
@@ -189,10 +198,13 @@ chronological DESC, so `order_by("__name__")` returns e.g.
 
 ### `auto_bid_log/{YYYY-MM-DD}/bids/{player_id}` — Auto-bid run log
 
-One document per successful bid placed by `/market/auto-bid`. The run
-reads today's collection up-front and skips any player already bid, so
-a Cloud Scheduler retry of a half-completed run is a no-op on the
-players that already went through.
+One document per successful bid placed by `/market/auto-bid` or by the
+market trader (`source`). The run reads today's collection up-front and skips
+any player already bid, so a Cloud Scheduler retry of a half-completed run is a
+no-op on the players that already went through. The next mornings' digests
+(`api/logic/daily_record.py`) write each bid's outcome back from the board,
+merged, for the last three days' bids; a bid with no matching auction stays
+unsettled rather than being marked lost.
 
 | Field         | Type      | Notes |
 |---------------|-----------|-------|
@@ -203,7 +215,13 @@ players that already went through.
 | `bid`         | int       | Amount we sent in the offer (euros) |
 | `offer_id`    | int       | Biwenger's `data.id` from the offer response |
 | `status`      | string    | Biwenger's `data.status` (e.g. `"waiting"`) |
+| `source`      | string    | `auto_bid` or `trader` |
 | `created_at`  | string    | ISO timestamp (Europe/Madrid) of the bid |
+| `won`         | bool      | Set the morning after: whether the auction was ours |
+| `winning_bid` | int       | The winning amount |
+| `winner`, `winner_id` | string, int | Who won it |
+| `runner_up`   | int       | The best losing bid on the board, or null |
+| `closed`      | int       | Unix seconds the auction closed |
 | `expires_at`  | timestamp | TTL field — Firestore deletes the doc when this passes (90 days) |
 
 **Doc id:** the `player_id` as a string.
@@ -222,8 +240,11 @@ not here.
 | `pactos/actual` | fixed | `api/logic/pact_store.py` | One document, rewritten on every `/pacto` toggle; deliberately not per season |
 | `public_members/actual` | fixed | `api/logic/public_members_store.py` · spec `telegram-commands` | One document: the chat ids allowed the public commands, their names, and the last chats that wrote without access; rewritten on every `/publico` change; not per season |
 | `public_cache/{key}` | `league_cash`, `movements`, `managers`, `team:{id}`, `top` | `api/logic/public_cache.py` · spec `league-cash` | One document per read, overwritten: the last good payload, the last failure and a read lease, shared across instances |
-| `digest_runs/{YYYY-MM-DD}` | Madrid day | `api/logic/digest_runs.py` · spec `daily-digest` | One per day, taken in a transaction: `running`, then `done` (blocks the day) or `failed` (open for a retry); a stale `running` stops blocking after 15 min |
-| `proyecciones/{season}-{round_id}` | season + round | `api/logic/projection_ledger_store.py` · `docs/technical/backend/projection-ledger.md` | One per round, kept |
+| `digest_runs/{YYYY-MM-DD}` | Madrid day | `api/logic/digest_runs.py` · spec `daily-digest` | One per day, taken in a transaction: `running`, then `done` (blocks the day) or `failed` (open for a retry); a stale `running` stops blocking after 15 min. `summary` holds what the run returned (lineup, bids, trades, offers, record), written after the status; `overdue_alerted` marks the day the late-digest alarm fired. Not pruned |
+| `proyecciones/{season}-{round_id}` | season + round | `api/logic/projection_ledger_store.py` · `docs/technical/backend/projection-ledger.md` | One per round, kept. `league_lineups` (every manager's fielded lineup: formation, ids, captain, points, raw JSON) is set when the round's outcome is read. `league_oraculo` (Oráculo's page points, all-player points, chance and fixture day per Biwenger id), `oraculo_reads` (one line per capture: time, hours to kick-off, coverage), `first_read` (the round's earliest capture, whole) and `oraculo_fixtures` (odds and top players per fixture) are set with the projection |
+| `price_snapshots/{YYYY-MM-DD}` | Madrid day | `api/logic/price_history_store.py` · spec `market-trader` | Every player's price and the squad that day; TTL 60 days |
+| `league_snapshots/{YYYY-MM-DD}` | Madrid day | `api/logic/daily_record.py` · spec `daily-digest` | Every manager's cash rebuilt from the board and its archive (`cash`, keyed by manager id), with no extra Biwenger read; TTL 60 days. Rivals' squads with clause, cost and lock are not stored: they need one read per manager |
+| `clause_proposals/{season}-{round_id}` | season + round | `api/logic/clause_offence.py` · spec `clausulazo-recommendations` | One per round: the lock that lets only one tick send the pre-freeze clause proposal, and what it proposed |
 
 ---
 
@@ -318,6 +339,8 @@ log so it stays small without a custom cleanup job.
 | Collection group | TTL field    | Set by                                | Retention |
 |------------------|--------------|---------------------------------------|-----------|
 | `bids`           | `expires_at` | `auto_bid._log_bid` (created_at + N)  | 90 days   |
+| `price_snapshots` | `expires_at` | `price_history_store.write`          | 60 days   |
+| `league_snapshots` | `expires_at` | `daily_record.snapshot_cash`        | 60 days   |
 
 ### Create / verify the policy
 
@@ -345,7 +368,8 @@ timestamp automatically.
 | Web reads | `packages/biwenger_tools/web/repository.py` | One query per function, inline — no generic abstraction |
 | Writes (scraper) | `packages/biwenger_tools/scraper_job/main.py` | Firestore-only writes; `comunicados` appended incrementally, `clausulazos` insert-only, `board_archive` append-only, `participacion` and `tabla_justicia` wipe+bulk-write |
 | Reads (`/saldos`) | `packages/biwenger_tools/api/logic/board_archive_store.py` | The season's `board_archive`, merged with the live board by `league_cash.with_archive`; unreadable → live board only, said on the image |
-| Writes (auto-bid) | `packages/biwenger_tools/api/logic/auto_bid.py` | One doc per placed bid under `auto_bid_log/{date}/bids/{player_id}` (TTL 90d) |
+| Writes (auto-bid) | `packages/biwenger_tools/api/logic/auto_bid.py` | One doc per placed bid under `auto_bid_log/{date}/bids/{player_id}` (TTL 90d); the trader's bids too, through `trader_run` |
+| Writes (morning record) | `packages/biwenger_tools/api/logic/daily_record.py` | `board_archive` append, bid outcomes merged into `auto_bid_log`, `league_snapshots/{day}` |
 | SDK | `core/sdk/firestore.py` | Generic helpers only: `get_client`, `list_documents`, `set_document`, `query`, `count`, `batch_write`, `delete_collection` |
 
 ---

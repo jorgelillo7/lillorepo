@@ -1,9 +1,14 @@
 """How much a fixture moves a player's points: each appearance against a given
 opponent, measured against the same player's own mean in his other games.
 
-Pure. Reads Biwenger round payloads (`games[].home/away.reports[].points`)
-that the caller fetched; the scoring system is whatever those were fetched
-with. How to read the output: `docs/technical/backend/projection-ledger.md`.
+Pure. Who played which game comes from Biwenger round payloads
+(`games[].home/away.reports[].player`) that the caller fetched. The points do
+**not**: `reports[].points` on the round route is not the game's fantasy
+score (in one round it differed from the real one for 278 of 309 players).
+They come from the competition catalogue's `fitness`, each player's last
+results, newest first, one entry per game of his club: the score when he
+played, a status or nothing when he did not. How to read the output:
+`docs/technical/backend/projection-ledger.md`.
 """
 
 import statistics
@@ -27,47 +32,150 @@ class Appearance:
     team: str | None
     opponent: str | None
     home: bool
-    points: int
+    points: int | float
     round_id: int | None
     round_name: str | None
     game_id: int | None
 
 
-def appearances(rounds: list[dict]) -> list[Appearance]:
-    """Every scored report of every finished game, each game once.
+def matchdays_to_read(season_rounds: list[dict], limit: int) -> list[int]:
+    """One round id per matchday that has been played or is in play, the
+    latest listed first, at most `limit`. A matchday's "aplazada" ids list
+    the same games as its first id, so one read covers them."""
+    seen: set = set()
+    ids = []
+    for rnd in reversed(season_rounds):
+        if rnd.get("status") == "pending":
+            continue
+        name = (rnd.get("name") or "").split(" (")[0].strip() or rnd.get("id")
+        if name in seen:
+            continue
+        seen.add(name)
+        ids.append(rnd["id"])
+    return ids[:limit]
+
+
+def _finished_games(rounds: list[dict]) -> list[tuple[dict, dict]]:
+    """`(game, round)` for every finished game, each game once.
 
     Biwenger lists a postponed matchday's games under the original round and
     again under each "aplazada" id, so games are deduplicated by their id;
     the first round that lists one names it.
     """
     seen: set = set()
-    out: list[Appearance] = []
+    out = []
     for rnd in rounds:
         for game in rnd.get("games") or []:
             if game.get("status") != "finished" or game.get("id") in seen:
                 continue
             seen.add(game.get("id"))
-            for side, other in (("home", "away"), ("away", "home")):
-                team, opp = game.get(side) or {}, game.get(other) or {}
-                for report in team.get("reports") or []:
-                    if report.get("points") is None:
-                        continue
-                    player = report.get("player") or {}
-                    out.append(
-                        Appearance(
-                            player_id=player.get("id"),
-                            name=player.get("name"),
-                            position=player.get("position"),
-                            team=team.get("name"),
-                            opponent=opp.get("name"),
-                            home=side == "home",
-                            points=report["points"],
-                            round_id=rnd.get("id"),
-                            round_name=rnd.get("name"),
-                            game_id=game.get("id"),
-                        )
-                    )
+            out.append((game, rnd))
     return out
+
+
+def games_back(rounds: list[dict]) -> dict[tuple, int]:
+    """`{(team_id, game_id): n}`: the game is that club's `n`-th most recent
+    finished one among `rounds`, 0 the latest. This is the index of the
+    game's result in a player's `fitness`, so `rounds` must hold every game
+    the club has played since the oldest one of interest."""
+    by_team: dict = defaultdict(list)
+    for game, _ in _finished_games(rounds):
+        for side in ("home", "away"):
+            team_id = (game.get(side) or {}).get("id")
+            by_team[team_id].append((game.get("date") or 0, game.get("id")))
+    return {
+        (team_id, game_id): index
+        for team_id, games in by_team.items()
+        for index, (_, game_id) in enumerate(sorted(games, reverse=True))
+    }
+
+
+def _score(results: list | None, index: int) -> int | float | None:
+    """The score at `index` of a `fitness` list, or `None` when the player did
+    not play that game or the list does not reach it."""
+    if not results or index >= len(results):
+        return None
+    value = results[index]
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value
+
+
+def _reports(rounds: list[dict]):
+    """`(report, side, game, round, games back)` for every report of every
+    finished game."""
+    back = games_back(rounds)
+    for game, rnd in _finished_games(rounds):
+        for side in ("home", "away"):
+            team = game.get(side) or {}
+            index = back.get((team.get("id"), game.get("id")))
+            for report in team.get("reports") or []:
+                yield report, side, game, rnd, index
+
+
+def appearances(rounds: list[dict], fitness: dict) -> list[Appearance]:
+    """Every appearance in a finished game whose score the catalogue holds.
+
+    `fitness` is `{player_id: [latest result, …]}` from the competition
+    catalogue. A report names who played; his score is the `fitness` entry
+    for that game of his club. A game further back than the list reaches, or
+    a report whose entry is not a score, yields no appearance.
+    """
+    out: list[Appearance] = []
+    for report, side, game, rnd, index in _reports(rounds):
+        player = report.get("player") or {}
+        points = (
+            _score(fitness.get(player.get("id")), index) if index is not None else None
+        )
+        if points is None:
+            continue
+        team = game.get(side) or {}
+        opp = game.get("away" if side == "home" else "home") or {}
+        out.append(
+            Appearance(
+                player_id=player.get("id"),
+                name=player.get("name"),
+                position=player.get("position"),
+                team=team.get("name"),
+                opponent=opp.get("name"),
+                home=side == "home",
+                points=points,
+                round_id=rnd.get("id"),
+                round_name=rnd.get("name"),
+                game_id=game.get("id"),
+            )
+        )
+    return out
+
+
+def alignment(rounds: list[dict], fitness: dict, depth: int = 5) -> dict:
+    """How well `fitness` lines up with who the round payloads say played,
+    over each club's last `depth` games: `matched` reports with a score,
+    `unscored` reports whose entry is not one. A shifted list, from a game
+    missing in `rounds` or a player who changed club, shows up as `unscored`.
+    """
+    matched = unscored = 0
+    for report, _, _, _, index in _reports(rounds):
+        if index is None or index >= depth:
+            continue
+        results = fitness.get((report.get("player") or {}).get("id"))
+        if results is None:
+            continue
+        if _score(results, index) is None:
+            unscored += 1
+        else:
+            matched += 1
+    return {"matched": matched, "unscored": unscored}
+
+
+def merge(known: list[Appearance], fresh: list[Appearance]) -> list[Appearance]:
+    """`known` with `fresh` added, one appearance per player and game; a
+    fresh one replaces what was known. The catalogue only reaches five games
+    back, so the season is built by merging one run's appearances into the
+    last."""
+    merged = {(a.player_id, a.game_id): a for a in known}
+    merged.update({(a.player_id, a.game_id): a for a in fresh})
+    return list(merged.values())
 
 
 def _by_player(apps: list[Appearance]) -> dict[int | None, list[Appearance]]:

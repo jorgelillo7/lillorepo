@@ -121,6 +121,11 @@ the decision that loses most points against hindsight (~8 a round).
   `test_the_best_captain_is_the_highest_eligible_projection_in_the_squad`,
   `test_only_a_better_captain_under_the_cap_gets_the_upgrade`,
   `test_a_better_captain_on_the_market_is_bid_the_tier_above`
+- **WHEN** both he and the squad's best eligible captain have played at least
+  `output_check.MIN_GAMES` games and his points per game are the lower
+  **THEN** the projection alone does not earn him the upgrade; unmeasured, the
+  projection decides
+- *Verifies:* `test_a_captain_target_must_not_score_less_than_the_squad_s_captain`
 
 ### Requirement: A closed round's unpaid prize counts as cash
 
@@ -483,7 +488,55 @@ bidding, so a retried half-run does not double-bid.
   double-bid on retry) rather than skipping every candidate
 - *Verifies:* `test_already_bid_ids_returns_empty_set_on_firestore_error`
 
-### Requirement: A Biwenger rejection does not abort the run
+### Requirement: Every bid's outcome is written back
+
+The market trader's bids SHALL be logged in the same `auto_bid_log`, with
+`source` `trader` (auto-bid's carry `auto_bid`); a failed log write never costs
+the bid. Each morning the digest SHALL settle the last three days' unsettled
+bids from the board it read: the first market auction for that player closed
+after the bid and within three days gives `won`, `winning_bid`, `winner`,
+`winner_id`, `runner_up` and `closed`, merged so the log's own fields stay. A
+bid with no matching auction stays unsettled, never marked lost; a settled bid
+is not written again.
+
+#### Scenario: outcomes
+- **WHEN** the auction closed after the bid **THEN** the outcome names the winner,
+  the winning bid and the runner-up; **WHEN** it closed before **THEN** nothing
+- **WHEN** no auction matches **THEN** the bid stays unsettled
+- **WHEN** the trader bids **THEN** the bid is logged as the trader's
+- *Verifies:* `test_a_won_bid_records_the_winning_bid_and_the_runner_up`,
+  `test_a_lost_bid_names_the_winner`,
+  `test_an_auction_closed_before_the_bid_does_not_settle_it`,
+  `test_settling_writes_the_outcome_and_keeps_the_log_s_fields`,
+  `test_a_bid_with_no_matching_auction_stays_unsettled`,
+  `test_a_settled_bid_is_not_written_again`,
+  `test_the_trader_s_bids_are_logged_beside_auto_bid_s`,
+  `test_a_failed_log_write_never_costs_the_bid`
+
+### Requirement: The evening reviews the day's waiting bids
+
+At the kick-off job's last tick of the evening (23:30–23:45), `BID_RECHECK`
+(`off` / `dry_run`, default `dry_run`) SHALL review the waiting bids once a day:
+a bid on a player Jornada Perfecta rules out, or does not have in its eleven,
+at that read is named for withdrawal (whatever he was at bid time, which the
+log does not keep), and cash not committed to a bid is reported.
+It never acts on Biwenger: the withdraw call is not in the SDK, so there is no
+`live` yet, and the owner acts in the app.
+
+#### Scenario: the review
+- **WHEN** it is the evening's last tick **THEN** the review runs, once;
+  **WHEN** any other tick or `off` **THEN** it does nothing and opens no session
+- **WHEN** a waiting bid's player is out or dropped **THEN** he is named
+- **WHEN** nothing changed and no cash is free **THEN** nothing is sent
+- **THEN** no bid is placed or raised
+- *Verifies:* `test_the_review_is_due_only_at_the_evening_s_last_tick`,
+  `test_a_bid_on_a_player_ruled_out_or_dropped_is_named`,
+  `test_the_review_reads_each_waiting_bid`,
+  `test_the_review_says_nothing_when_nothing_changed`,
+  `test_the_review_never_acts_on_biwenger`,
+  `test_the_review_can_be_switched_off`
+
+
 
 If Biwenger rejects one bid (4xx), the system SHALL log it and continue to the
 next candidate; only successful bids count and decrement cash.

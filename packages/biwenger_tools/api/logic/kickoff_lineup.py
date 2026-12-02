@@ -17,9 +17,10 @@ LEAD = timedelta(minutes=30)
 TICK = timedelta(minutes=15)
 
 
-def due(round_data: dict, now: datetime) -> int | None:
+def due(round_data: dict, now: datetime, lead: timedelta = LEAD) -> int | None:
     """The round id to set the lineup for if its first kick-off is within
-    (`LEAD` − `TICK`, `LEAD`] of `now`, else `None`.
+    (`lead` − `TICK`, `lead`] of `now`, else `None`. Other steps that fire a
+    set time before a kick-off pass their own `lead`.
 
     The round is `target_round`'s: the current one before it starts, the next
     once it is under way. A postponed round ("Jornada 6 (aplazada)") lists
@@ -37,4 +38,4 @@ def due(round_data: dict, now: datetime) -> int | None:
     kickoff = round_context.first_kickoff(games)
     if kickoff is None:
         return None
-    return round_id if LEAD - TICK < kickoff - now <= LEAD else None
+    return round_id if lead - TICK < kickoff - now <= lead else None
