@@ -71,6 +71,15 @@ def recent_squads(days: int) -> list[set[int]]:
     return [{int(p) for p in d["squad"]} for d in reversed(docs) if d.get("squad")]
 
 
+def prices_on(day: date) -> dict[int, int] | None:
+    """`day`'s prices keyed by integer player id, or `None` when no snapshot
+    was stored that day — which is not a market of free players."""
+    doc = fs.get_document(COLLECTION, day.isoformat())
+    if doc is None:
+        return None
+    return {int(k): v for k, v in (doc.get("prices") or {}).items()}
+
+
 def recent(days: int) -> list[dict[int, int]]:
     """The last `days` snapshots, oldest first, keyed by integer player id."""
     docs = fs.query(COLLECTION, order_by="date", direction="DESCENDING", limit=days)

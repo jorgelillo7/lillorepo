@@ -6,6 +6,7 @@ regression rows measured against the owner's real squad — never an
 assertion of whatever the code happens to compute today.
 """
 
+from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import custom_prediction as cp
 from packages.biwenger_tools.api.logic.player_matching import build_jp_index
 from packages.biwenger_tools.api.logic.rows import build_oraculo_index
@@ -370,3 +371,52 @@ def test_global_scale_is_none_with_no_oraculo_data():
     biwenger_players = {1: {"id": 1, "name": "A", "position": 3, "price": 1}}
     jp_index = build_jp_index([{"name": "A", "slug": "a"}])
     assert cp.global_scale(biwenger_players, jp_index, {}) is None
+
+
+# ---------------------------------------------------------------------------
+# weight override and scale_from_pairs
+# ---------------------------------------------------------------------------
+
+
+def test_the_weight_defaults_to_the_configured_one():
+    """Production never passes a weight: the blend must read the config."""
+    row = _row(oraculo_points=10.0, jp_sf=400)
+    scale = _scale(2.0)
+
+    assert cp.custom_prediction(row, 400, scale, blend_on=True) == cp.custom_prediction(
+        row, 400, scale, blend_on=True, weight=config.ORACULO_W
+    )
+
+
+def test_an_explicit_weight_replaces_the_configured_one():
+    """A backtest asks 'what if the weight were 50 %' without touching the
+    environment: a heavier weight must move the number further (inside the
+    cap), and a weight of zero must leave JP untouched."""
+    row = _row(oraculo_points=10.0, jp_sf=400, chance=None)
+    scale = cp.ProjectionScale(oraculo=(0.0, 10.0), jp=(0, 480))
+
+    none = cp.custom_prediction(row, 400, scale, blend_on=True, weight=0.0)
+    light = cp.custom_prediction(row, 400, scale, blend_on=True, weight=0.1)
+    heavy = cp.custom_prediction(row, 400, scale, blend_on=True, weight=0.5)
+
+    assert none == 400
+    assert 400 < light < heavy
+
+
+def test_scale_from_pairs_sorts_each_side_on_its_own():
+    """The map pairs percentiles, not players: (3, 90) and (1, 120) give
+    oraculo (1, 3) against jp (90, 120)."""
+    scale = cp.scale_from_pairs([(3.0, 90), (1.0, 120)])
+
+    assert scale == cp.ProjectionScale(oraculo=(1.0, 3.0), jp=(90, 120))
+
+
+def test_scale_from_pairs_drops_what_build_scale_drops():
+    """A zero reading and a missing JP are not evidence of a range."""
+    scale = cp.scale_from_pairs([(0.0, 100), (2.0, 0), (2.0, None), (4.0, 50)])
+
+    assert scale == cp.ProjectionScale(oraculo=(4.0,), jp=(50,))
+
+
+def test_scale_from_pairs_of_nothing_is_none():
+    assert cp.scale_from_pairs([]) is None

@@ -399,6 +399,13 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
     differed are evidence, and the script deliberately refuses a verdict until
     there are enough of them.
 
+    Re-check the Oráculo blend and its weight over the whole league, on real
+    SofaScore points, with
+    `packages/biwenger_tools/scripts/projections/oraculo_backtest.py`
+    (usage in its docstring: `--from-round`, `--weights`, `--cache-dir`,
+    `--max-requests`, default 50 Biwenger requests). Past Oráculo rounds are
+    cached on disk, so a repeat run reads nothing.
+
     Re-measure the auto-bid shares (`TIER_T*_OVERBID` in `auto_bid.py`)
     against the season's settled auctions, roughly once a month:
 
