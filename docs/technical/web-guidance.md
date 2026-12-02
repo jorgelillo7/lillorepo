@@ -138,6 +138,13 @@ Ordered by impact per unit of work. S = small, M = medium, L = large.
   down to `'self'`; seed photos and the font cached immutable; `HEAD` on uploaded
   photos. `srcset` was dropped: Safari cannot encode WebP from a canvas, where
   the photos are made, and phones already need near the stored size.
+  Redesigned in 2026-12 (`packages/wishlist/DESIGN.md`): Fredoka in place of
+  Fraunces; the state as a sticker with a word and a glyph, never colour alone,
+  and token pairs at 4.5:1 (`visual-design/color.md`); filter rows that scroll
+  sideways on a phone with their scrollbar kept and an end fade
+  (`ui-atoms/scrollability-affordance-hints.md`); `rem` sizes and a `clamp()`
+  title within 2.5× (`visual-design/typography.md`); sentence-case table
+  headers in `/admin`.
 - **household:**
   - `script-src 'unsafe-inline'` where a hash would do;
   - font sizes are in `px`;

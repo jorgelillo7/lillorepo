@@ -143,7 +143,7 @@ describe("photos", () => {
     const cache = async (path: string) =>
       (await worker.fetch(new Request(ORIGIN + path), env)).headers.get("Cache-Control");
     expect(await cache("/photos/lobito-book.jpg")).toBe("public, max-age=31536000, immutable");
-    expect(await cache("/fonts/fraunces-latin.woff2")).toBe("public, max-age=31536000, immutable");
+    expect(await cache("/fonts/fredoka-latin.woff2")).toBe("public, max-age=31536000, immutable");
     expect(await cache("/list.js")).toBeNull();
     expect(await cache("/app.css")).toBeNull();
     expect(await cache("/")).toBeNull();

@@ -60,16 +60,10 @@ function stateBlock(gift, claim) {
     });
     return [button];
   }
-  if (claim.boughtAt) {
-    return [
-      el("span", { class: "badge bought" }, claim.mine ? "✓ Lo has comprado tú" : "✓ Comprado"),
-      el("span", { class: "when" }, `Comprado el ${when(claim.boughtAt)}`),
-    ];
-  }
-  const parts = [
-    el("span", { class: "badge reserved" }, claim.mine ? "Lo has reservado tú" : "Reservado"),
-    el("span", { class: "when" }, `Reservado el ${when(claim.reservedAt)}`),
-  ];
+  // The state itself is the sticker on the photo; here go the time and, for the
+  // browser that reserved it, what it can do next.
+  if (claim.boughtAt) return [el("span", { class: "when" }, `Comprado el ${when(claim.boughtAt)}`)];
+  const parts = [el("span", { class: "when" }, `Reservado el ${when(claim.reservedAt)}`)];
   if (claim.mine) {
     const bought = el("button", { class: "button secondary", type: "button" }, "Ya lo he comprado");
     const release = el("button", { class: "button ghost", type: "button" }, "Ya no lo regalo");
@@ -182,7 +176,7 @@ function setFilter(change) {
 /** The occasion's look: colours and header icon by CSS, and the browser bar's colour. */
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme ?? "navidad";
-  const accent = getComputedStyle(document.documentElement).getPropertyValue("--red").trim();
+  const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
   if (accent) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", accent);
 }
 
@@ -190,28 +184,50 @@ function applyTheme(theme) {
 // page's largest paint, ahead of the rest.
 const EAGER = 4;
 
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+const CLOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+
+/** The state as a sticker on the photo: what a glance at the grid should answer. */
+function sticker(claim) {
+  if (!claim) return null;
+  const bought = Boolean(claim.boughtAt);
+  const text = bought
+    ? claim.mine ? "Lo has comprado tú" : "Comprado"
+    : claim.mine ? "Lo has reservado tú" : "Reservado";
+  const node = el("span", { class: `sticker ${bought ? "bought" : "reserved"}` }, text);
+  // A fixed glyph from this file, never visitor text.
+  node.insertAdjacentHTML("afterbegin", bought ? CHECK : CLOCK);
+  return node;
+}
+
 function card(gift, index) {
   const claim = claims.get(gift.id);
   const photo = gift.photo;
-  const label = recipientLabel(gift.for);
+  // With one recipient the label says nothing the page does not.
+  const label = (list.recipients?.length ?? 0) > 1 ? recipientLabel(gift.for) : null;
   return el(
     "article",
     { class: ["gift", gift.featured && "featured", claim?.boughtAt && "done"].filter(Boolean).join(" ") },
     el(
-      "a",
-      { class: "photo", href: photo, target: "_blank", rel: "noopener" },
-      el("img", {
-        src: photo,
-        alt: gift.title,
-        ...(index >= EAGER ? { loading: "lazy" } : {}),
-        ...(index === 0 ? { fetchpriority: "high" } : {}),
-      }),
+      "div",
+      { class: "media" },
+      el(
+        "a",
+        { class: "photo", href: photo, target: "_blank", rel: "noopener" },
+        el("img", {
+          src: photo,
+          alt: gift.title,
+          ...(index >= EAGER ? { loading: "lazy" } : {}),
+          ...(index === 0 ? { fetchpriority: "high" } : {}),
+        }),
+      ),
+      gift.featured && el("span", { class: "ribbon" }, "★ Favorito"),
+      sticker(claim),
     ),
     el(
       "div",
       { class: "body" },
-      (label || gift.featured) &&
-        el("div", { class: "tags" }, gift.featured && el("span", { class: "fav" }, "★ Favorito"), label && el("span", { class: "tag" }, label)),
+      label && el("div", { class: "tags" }, el("span", { class: "tag" }, label)),
       el("h3", {}, gift.title),
       gift.detail && el("p", { class: "detail" }, gift.detail),
       gift.note && el("p", { class: "note" }, gift.note),

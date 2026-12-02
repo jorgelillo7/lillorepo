@@ -18,7 +18,9 @@ Cloudflare's SQLite. Node, outside Bazel, like `interactive_fiction`. The page t
   (`?para=older&tipo=coches&estado=libres&buscar=lego`), so a link can open one child's list. The
   recipient is the first level, a solid segmented control; the kind (six fixed
   categories in `src/gifts.ts`, only those the recipient has gifts of) and the state are
-  lighter chips, the state's coloured by state.
+  lighter chips, the state's coloured by state. Each gift's state is a sticker on its
+  photo (Reservado, Comprado) and a favourite wears a gold ribbon; the design is in
+  [`DESIGN.md`](DESIGN.md).
 - **The list lives in D1**, not in the repo: events, their recipients and gifts
   (`/api/list`). `gifts.json` and `photos/` are only the first Christmas list, imported
   once by `migrations/0003_seed_gifts.sql`; editing them changes nothing on the site.
@@ -72,7 +74,7 @@ wishlist/
 ├── gifts.json            # The first list, the seed behind migrations/0003 (not the live list)
 ├── photos/               # Its 1280 px JPEGs without metadata, shipped as static assets
 ├── web/                  # The list page, the admin page, styles and scripts
-├── web/fonts/            # Fraunces (latin subset) and its OFL licence, served by the site
+├── web/fonts/            # Fredoka (latin subset) and its OFL licence, served by the site
 ├── web/icon-*.png        # Home-screen icon and favicon (180, 192, 512 px), generated: see "Icon"
 ├── web/admin-icon-*.png  # The same gift on green with a golden key, for the /admin shortcut
 ├── src/app.ts            # Routes, claims, Basic auth; src/worker.ts only exports it
