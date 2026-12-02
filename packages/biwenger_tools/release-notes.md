@@ -2,6 +2,14 @@
 
 The incredible, and sometimes chaotic, evolution of our little big project.
 
+### **v13.2 - The Web, Up to Date (December 2026)**
+
+* **📖 The rulebook looks like the rest of the web**: chapters that open and close, and a search that finds everything.
+* **🗂️ Real tabs in Prensa and Competiciones**, which also work with the keyboard.
+* **🌙 Dark mode done properly** for the calendar's colours and the «Más» and season menus.
+* **⚡ Competiciones opens at once** with the last read, and refreshes behind it.
+* **⏳ A loading ring** on a tab that takes a while, so a tap never looks ignored.
+
 ### **v13.1 - Hands Off (December 2026)**
 
 * **©️ A captain every round**: the lineup counts the captain's double when it picks the eleven, prefers the one most likely to start, passes over a captain who scores less per game than the squad's median, and never goes out without one when the squad has somebody who can wear the armband.

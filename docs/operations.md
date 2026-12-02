@@ -432,6 +432,8 @@ skill's approach). Playwright stays outside the lock: install it once with
 |---|---|---|
 | `scripts/web_console_sweep.py [--site …]` | What the browser complains about on every public page, light and dark | a console error or an uncaught error |
 | `scripts/web_fit_check.py URL [--dark]` | Whether a header fits phones from 320 to 430 px with 16 px to spare, and a bottom tab bar stays inside the screen | a header control reaches the edge, a tab-bar item leaves the screen or the page scrolls sideways |
+| `scripts/web_shots.py BASE OUT name=/path… [--check] [--auth USER:PASSWORD]` | Screenshots of a local site, or `--check`: every page at 320–1440 px in both schemes; `--auth` for Basic-auth pages (Wishlist `/admin`) | `--check`: a sideways scroll or a console error |
+| `scripts/check_image_imports.py packages/<pkg>/<module>…` | Whether every `core.*`/`packages.*` import resolves inside the module's built image (after moving code or editing `package_srcs`) | an import the image cannot resolve |
 | `scripts/web_visual_diff.py BEFORE AFTER PATH…` | Whether a CSS change moved any pixel, before vs after, per width | any page differs (lazy photos differ too: read the box) |
 
 ## ⚠️ Important Notes
