@@ -192,9 +192,6 @@ What each guide decided:
 
 Open after it:
 
-- `scripts/web_fit_check.py` measures a header's links against the screen edge,
-  which a bottom tab bar reaches by design; `scripts/biwenger_web_shots.py --check`
-  covers this site instead.
 - The section buttons of Prensa and Competiciones are toggle buttons, not the
   `tablist` the tabs guide describes: `focusgroup` is not Baseline, and a
   hand-written roving tabindex was left out.
@@ -226,8 +223,6 @@ decided:
 
 Open after it:
 
-- The phone tab bar makes `scripts/web_fit_check.py` report the bottom edge; use
-  `scripts/web_shots.py --check` against `scripts/be_water_web_fixture.py` instead.
 - Google's sign-in button takes `filled_black` when the page is dark, pinned or
   the system's, and `outline` otherwise; the theme is set before Google's script
   renders it. Switching scheme on the page re-themes it on the next load.
