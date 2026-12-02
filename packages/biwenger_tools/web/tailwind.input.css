@@ -440,7 +440,8 @@
     border-radius: 999px; border: 2px solid currentColor; }
   .video__mark .icon { width: 1.75rem; height: 1.75rem; fill: currentColor; }
   .lightbox { padding: 0; max-width: min(56rem, calc(100dvw - 2rem)); background: transparent; overflow: visible; }
-  .lightbox::backdrop { background: rgb(0 0 0 / 0.75); }
+  .lightbox::backdrop { background: rgb(0 0 0 / 0.75); overflow: hidden; overscroll-behavior: contain; }
+  .lightbox:modal { overscroll-behavior: contain; }
   .lightbox__image { width: auto; height: auto; max-width: 100%; max-height: 90dvh; border-radius: var(--radius-m); }
   .lightbox__close { position: absolute; top: 0.5rem; inset-inline-end: 0.5rem; padding: 0.5rem; border-radius: 999px; }
 
@@ -476,6 +477,6 @@
   @media (forced-colors: active) {
     .nav-item[aria-current="page"], .tab-btn[aria-selected="true"], .segmented > button[aria-pressed="true"] {
       outline: 2px solid Highlight; outline-offset: -2px; }
-    .rank, .chip, .score__result { border: 1px solid CanvasText; }
+    .rank, .chip, .score__result, .art__badge, .step, .chapter__mark { border: 1px solid CanvasText; }
   }
 }

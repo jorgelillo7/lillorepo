@@ -512,29 +512,29 @@
                         <table class="table">
                             <thead>
                                 <tr>
-                                    <th scope="col">Valor de mercado/compra</th>
+                                    <th scope="col" class="th-wrap">Valor de mercado/compra</th>
                                     <th scope="col" class="is-num">Cláusula</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td>Hasta 2.000.000 €</td>
+                                    <th scope="row">Hasta 2.000.000 €</th>
                                     <td class="is-num is-key">200 %</td>
                                 </tr>
                                 <tr>
-                                    <td>De 2.000.001 € a 5.000.000 €</td>
+                                    <th scope="row">De 2.000.001 € a 5.000.000 €</th>
                                     <td class="is-num is-key">175 %</td>
                                 </tr>
                                 <tr>
-                                    <td>De 5.000.001 € a 10.000.000 €</td>
+                                    <th scope="row">De 5.000.001 € a 10.000.000 €</th>
                                     <td class="is-num is-key">150 %</td>
                                 </tr>
                                 <tr>
-                                    <td>De 10.000.001 € a 50.000.000 €</td>
+                                    <th scope="row">De 10.000.001 € a 50.000.000 €</th>
                                     <td class="is-num is-key">125 %</td>
                                 </tr>
                                 <tr>
-                                    <td>Más de 50.000.000 €</td>
+                                    <th scope="row">Más de 50.000.000 €</th>
                                     <td class="is-num is-key">100 %</td>
                                 </tr>
                             </tbody>
@@ -675,7 +675,7 @@
                                     {% for i in range(h2h_matchdays) %}
                                     {% set j = h2h_rounds[i % h2h_rounds|length] %}
                                     <tr>
-                                        <td class="is-key">{{ i + 1 }}</td>
+                                        <th scope="row">{{ i + 1 }}</th>
                                         <td>{{ j.p1[0] }} – {{ j.p1[1] }}</td>
                                         <td>{{ j.p2[0] }} – {{ j.p2[1] }}</td>
                                         <td>{{ j.p3[0] }} – {{ j.p3[1] }}</td>
@@ -1211,7 +1211,9 @@
 <!-- Modal imagen -->
 <dialog id="image-modal" closedby="any" aria-label="Imagen ampliada" class="lightbox">
     <img id="modal-image" src="" alt="" class="lightbox__image">
-    <button id="close-modal" type="button" class="btn lightbox__close">{{ icon("close") }}<span class="sr-only">Cerrar</span></button>
+    <form method="dialog">
+        <button id="close-modal" class="btn lightbox__close" autofocus>{{ icon("close") }}<span class="sr-only">Cerrar</span></button>
+    </form>
 </dialog>
 
 <script nonce="{{ csp_nonce() }}">
@@ -1312,7 +1314,6 @@
     // Image modal
     const modal = document.getElementById('image-modal');
     const modalImage = document.getElementById('modal-image');
-    document.getElementById('close-modal').addEventListener('click', () => modal.close());
     modal.addEventListener('close', () => { modalImage.src = ''; });
     document.querySelectorAll('.zoomable-image').forEach(button => {
         button.addEventListener('click', () => {

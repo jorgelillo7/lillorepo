@@ -182,9 +182,10 @@ What each guide decided:
 |---|---|
 | `ui-components/navbar.md` | One `<nav>` and one list at every size; the phone's "Más" and the season list are native popovers that work without script; `aria-current="page"` drives the current-page style; a row of all links where the Popover API is missing. |
 | `ui-atoms/icons.md` | An inline SVG sprite referenced with `<use>` instead of emoji: one request-free set, coloured by `currentColor`, hidden from assistive technology, the control carrying the name. |
-| `ui-atoms/responsive-table.md` | Real tables with header cells and row headers on a phone; a scrolling wrapper is focusable and named; a wide cup table still folds into a card per row. |
+| `ui-atoms/responsive-table.md` | Real tables with header cells and row headers on a phone; a scrolling wrapper is focusable and named; a wide cup table still folds into a card per row. The rulebook's two tables (clause brackets, Anexo II) have a row header per row, and the Anexo's wrapper is a named, focusable region. |
 | `ui-components/tabs.md` | Prensa and Competiciones switch sections with a named `tablist` of `tab` buttons and `tabpanel`s named by their tabs. The initial state is in the HTML (`aria-selected`, `hidden` panels) and the style reads `aria-selected`. `focusgroup` is not Baseline, so one script in `base.html` keeps a roving tabindex: Left, Right, Home and End, selection following focus. No `aria-controls`, as the guide says. Panels use plain `hidden`, not `until-found`. With scripts off every panel shows under its heading (`@media (scripting: none)`). |
 | `ui-components/accordion.md` | The rulebook's chapters are the guide's custom accordion, because each chapter needs its own heading: a button with `aria-expanded` inside the `<h2>`, the content after it, no arrow-key handling. A closed chapter is `hidden="until-found"` with no border or padding of its own, and `beforematch` opens what find-in-page reveals. The rulebook page now uses the redesign's components and tokens throughout; the legacy token names it read are gone. |
+| `ui-components/dialog.md` | The rulebook's lightbox is a native modal `<dialog>` with a name, closed by a `<form method="dialog">` button that takes the initial focus, `closedby="any"` with the fallback in `base.html`, and `overscroll-behavior: contain` on the dialog and its backdrop. |
 | `visual-design/typography.md`, `improve-text-layout-and-legibility.md` | `rem` sizes, no fixed heights around text, a `clamp()` page title within 2.5×, lines capped near 70 characters, `text-wrap: balance` on headings and `pretty` on message text. |
 | `visual-design/color.md` | Token pairs checked for 4.5:1 (3:1 for control edges); state never by colour alone; a `forced-colors` block for marks drawn with backgrounds. |
 | `visual-design/browser-ui-theming.md` | `accent-color`, `color-scheme`, `::selection`, native `<select>` and `<input type="search">` styled as fields. |
@@ -193,6 +194,11 @@ What each guide decided:
 
 Open after it:
 
+- The chevron of a chapter (`/reglamento`) and of a `.fold` row sits at the far
+  edge of its row; `accordion.md` prefers the marker next to the label.
+- No template uses a Tailwind palette class (`gray-*`, `red-*`…) any more, so
+  the palette half of `tools/bazel/tailwind_dark_palette.js` is only kept for
+  `white`, the tokens and the dark rules in this site.
 - The popovers fade and rise on open and fade out on close, with `@starting-style`
   and `overlay` (`animate-element-entry-exit.md`); where `display` cannot
   transition (Firefox) they still close at once.

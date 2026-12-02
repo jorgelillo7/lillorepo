@@ -471,8 +471,8 @@ JavaScript off.
 ### Requirement: The site is not listed by search engines
 
 The site is a private league's noticeboard reached by link. Every page SHALL carry
-`<meta name="robots" content="noindex">`, and SHALL have exactly one `<h1>`: a visually
-hidden one drawn from the page title, unless the page draws its own. The rulebook's
+`<meta name="robots" content="noindex">`, and SHALL have exactly one `<h1>`, drawn from
+the page title or from the page's own wording of it. The rulebook's
 YouTube video SHALL load only when someone presses play, from `youtube-nocookie.com`.
 
 #### Scenario: noindex

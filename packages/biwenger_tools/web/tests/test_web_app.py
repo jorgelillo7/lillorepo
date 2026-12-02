@@ -1179,7 +1179,9 @@ def test_reglamento_annex_ii_renders_every_h2h_matchday(client):
     body = client.get("/reglamento").get_data(as_text=True)
 
     for matchday in range(1, H2H_MATCHDAYS + 1):
-        assert f">{matchday}</td>" in body, f"falta la jornada {matchday}"
+        assert f'<th scope="row">{matchday}</th>' in body, (
+            f"falta la jornada {matchday}"
+        )
     # The base repeats every seven rounds; round 1 rests Manu and round 7
     # rests Rubén, which pins both ends of the cycle.
     assert H2H_ROUNDS[0]["descansa"] == "Manu"
@@ -1823,8 +1825,8 @@ def test_pages_ask_search_engines_not_to_index_them(mock_count, mock_get, client
     "packages.biwenger_tools.web.routes.season.repository.count_messages_by_category"
 )
 def test_every_page_has_exactly_one_h1(mock_count, mock_get, client):
-    """The base draws a visually hidden <h1> from the page title; a page with
-    its own heading (the reglamento) replaces it rather than adding a second."""
+    """The base draws the <h1> from the page title, or from the `heading`
+    block where a page words it differently (the reglamento)."""
     _paged(mock_count, mock_get, 1, ["h1"])
     for path in ("/24-25/", "/reglamento"):
         body = client.get(path).get_data(as_text=True)
