@@ -16,7 +16,7 @@ cf-base player values.
 
 Biwenger freezes the whole eleven at the first kick-off of the round the
 lineup lands on (`settings.lineupRoundChanges = 0`). `POST /lineups/kickoff`,
-ticked every quarter hour from 10:00 to 23:45 Madrid, SHALL run the same pick
+ticked every quarter hour from 07:00 to 23:45 Madrid, SHALL run the same pick
 as `/lineups/auto-pick` when that kick-off is within (`LEAD` − `TICK`, `LEAD`]
 = (15, 30] minutes, so exactly one tick a round sets it, and SHALL otherwise
 return `due: false` having only read the fixtures — no Biwenger login. The
@@ -25,6 +25,26 @@ the next once it is under way. The kick-off is read live at every tick, so a
 match moved earlier or later moves the tick with it, and a postponed round
 ("Jornada 6 (aplazada)"), which lists every game of its matchday, is never the
 target.
+
+The same tick SHALL run the api's other self-gating checks
+(`tick_checks.run`) on the round it read, each returning nothing on a tick it
+has nothing to do and none costing the others or the lineup: the late-digest
+alarm (`daily-digest`), the clause proposal before a freeze
+(`clausulazo-recommendations`) and the evening bid review (`auto-bid`). A
+check that did something is reported under `checks`. A kick-off tick that
+fails logs `lineups.kickoff failed.` at ERROR, the line the run alarm
+(`infra/monitoring.tf`) matches. `kickoff_lineup.due` takes the lead, so the
+checks that fire a set time before a kick-off use the same window rule.
+
+#### Scenario: the tick's other checks
+- **WHEN** a check reports something **THEN** it appears under `checks` and the
+  lineup is still set; **WHEN** one fails **THEN** the others still run
+- **WHEN** a lead other than the lineup's is given **THEN** exactly one tick is due for it
+- **WHEN** the tick fails **THEN** the alarm's log line is written
+- *Verifies:* `test_the_tick_reports_its_other_checks_and_still_sets_the_lineup`,
+  `test_a_lead_other_than_the_lineup_s_is_honoured`,
+  `test_one_failing_check_never_costs_the_others`,
+  `test_a_failing_kickoff_tick_logs_the_line_the_alert_policy_matches`
 
 The 07:15 digest still sets a lineup every morning (`daily-digest`, "The
 morning lineup is a floor"); it is what stands if this tick fails.

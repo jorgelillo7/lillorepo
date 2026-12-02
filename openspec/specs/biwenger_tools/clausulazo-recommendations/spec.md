@@ -82,6 +82,69 @@ different scales, exactly the defect the shared scale exists to prevent.
   one the raw rate favours
 - *Verifies:* `test_gather_rivals_threads_the_oraculo_blend_into_every_rival_squad`
 
+### Requirement: Only clauses worth paying are suggested
+
+`/recomendar`, `/emergencia` and the pre-freeze proposal SHALL suggest a rival's
+clause only when it passes every rail of `clause_rails.passing`:
+
+- the clause is at most `CLAUSE_MAX_VALUE_RATIO` (1.25) times the player's value
+  today, or `LEADER_MAX_VALUE_RATIO` (1.10) when the seller leads the league;
+  an unknown value is never paid;
+- the player starts in our best eleven once signed;
+- our eleven's projection plus its captain's gains at least
+  `CLAUSE_MIN_GAIN_PER_M` (25) per million of the clause.
+
+Candidates are judged best projection first, within a time budget, and returned
+best gain per million first, each carrying its ratio and gain; `/recomendar`
+shows both on every line. A clause paid well above value hands the difference
+to the seller the day it is paid; the dials are env-tunable without a deploy.
+The leader is the first of the standings; unreadable standings mean no leader.
+
+#### Scenario: the rails
+- **WHEN** the clause is fair and the player walks into the eleven **THEN** he
+  passes; **WHEN** the ratio is too high, the leader is paid above 1.10, the
+  eleven would not field him, the gain per million is too small, or his value
+  is unknown **THEN** he does not
+- **THEN** the best gain per million comes first, and the search stops at its deadline
+- **WHEN** `/recomendar` runs **THEN** only passing clauses are listed, with
+  their ratio and gain
+- *Verifies:* `test_a_fair_clause_on_a_player_who_walks_into_the_eleven_passes`,
+  `test_a_clause_far_over_the_player_s_value_is_refused`,
+  `test_the_leader_is_paid_only_at_a_tighter_ratio`,
+  `test_a_player_the_eleven_would_not_field_is_refused`,
+  `test_too_little_gain_per_million_is_refused`,
+  `test_an_unknown_value_is_never_paid`,
+  `test_the_best_gain_per_million_comes_first`,
+  `test_the_search_stops_at_its_deadline`,
+  `test_the_leader_is_the_first_in_the_standings`,
+  `test_recommendations_keep_only_clauses_that_pass_the_rails`,
+  `test_the_message_shows_each_clause_s_ratio_and_gain`
+
+### Requirement: One clause proposal before each freeze, for the owner to tap
+
+Ninety minutes before each clause freeze (24 h before a round's first kick-off),
+the kick-off tick SHALL send the best rival clause the cash can pay that passes
+the rails and the non-aggression pact, with the emergency flow's confirm button
+(`e:c:<player>:<owner>:<amount>`), or one line saying none passes. It never pays:
+only the owner's tap does. One proposal per round, guarded by a transaction on
+`clause_proposals/{season}-{round}`, which also stores what was proposed. Every
+other tick returns nothing without a login. `CLAUSE_PROPOSALS=off` silences it.
+
+#### Scenario: the proposal
+- **WHEN** the tick is ninety minutes before the freeze **THEN** it is due, and
+  no other tick is; off the window or switched off **THEN** no session is opened
+- **WHEN** a clause passes **THEN** it is proposed with the confirm button;
+  **WHEN** none does **THEN** one line says so, without a button
+- **WHEN** the due tick is delivered twice **THEN** the second proposes nothing
+- **THEN** nothing is ever paid
+- *Verifies:* `test_the_proposal_is_due_ninety_minutes_before_the_freeze`,
+  `test_a_tick_off_the_window_never_logs_in`,
+  `test_proposals_can_be_switched_off`,
+  `test_the_due_tick_proposes_the_best_clause_with_the_confirm_button`,
+  `test_nothing_worth_it_is_said_without_a_button`,
+  `test_a_second_delivery_of_the_due_tick_proposes_nothing`,
+  `test_the_proposal_never_pays_anything`
+
 ### Requirement: Telegram formatting
 
 The recommendations message SHALL show exact euros, a multi-position badge, mark

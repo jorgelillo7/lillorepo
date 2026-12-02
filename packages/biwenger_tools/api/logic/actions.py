@@ -33,6 +33,7 @@ from packages.biwenger_tools.api.logic import (
     public_cache,
     public_members_store,
     round_context,
+    tick_checks,
     top_players,
     trader,
 )
@@ -868,15 +869,19 @@ def run_kickoff_lineup(now: datetime | None = None) -> dict:
     """Set the lineup if the round's first kick-off is half an hour away.
 
     Called every quarter of an hour; all but one tick a round only read the
-    fixtures, with no Biwenger login. The due one runs the same pick as
+    fixtures, with no Biwenger login. The same round read feeds
+    `tick_checks`, which gate themselves the same way. The due one runs the same pick as
     `/lineups/auto-pick`, Telegram confirmation included.
     """
     now = now or datetime.now(MADRID_TZ)
-    round_id = kickoff_lineup.due(fetch_round(), now)
+    round_data = fetch_round()
+    checks = tick_checks.run(round_data, now)
+    extra = {"checks": checks} if checks else {}
+    round_id = kickoff_lineup.due(round_data, now)
     if round_id is None:
-        return {"due": False}
+        return {"due": False, **extra}
     logger.info("Kick-off lineup due.", extra={"round_id": round_id})
-    return {"due": True, "round_id": round_id, **run_auto_pick_lineup()}
+    return {"due": True, "round_id": round_id, **run_auto_pick_lineup(), **extra}
 
 
 def run_auto_pick_lineup(dry_run: bool = False, ctx=None) -> dict:

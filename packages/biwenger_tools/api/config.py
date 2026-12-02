@@ -145,6 +145,24 @@ LINEUP_SUB_STARTS_ABOVE = int(os.getenv("LINEUP_SUB_STARTS_ABOVE", "300"))
 # is what stands between them and a legal eleven.
 EMERGENCY_CASH_FLOOR = int(os.getenv("EMERGENCY_CASH_FLOOR", "0"))
 
+# When a rival's clause is worth paying (`logic/clause_rails.py`), read by
+# `/recomendar`, `/emergencia` and the pre-freeze proposal. Buyers in this
+# kind of league pay 1.5-1.8 times value; the difference is a gift to the
+# seller on the day. Gain is the best eleven's projection plus its captain's.
+CLAUSE_MAX_VALUE_RATIO = float(os.getenv("CLAUSE_MAX_VALUE_RATIO", "1.25"))
+LEADER_MAX_VALUE_RATIO = float(os.getenv("LEADER_MAX_VALUE_RATIO", "1.10"))
+CLAUSE_MIN_GAIN_PER_M = float(os.getenv("CLAUSE_MIN_GAIN_PER_M", "25"))
+
+# The one-tap clause proposal ninety minutes before each clause freeze
+# (`logic/clause_offence.py`). It only proposes; `off` silences it.
+CLAUSE_PROPOSALS = os.getenv("CLAUSE_PROPOSALS", "on").strip().lower()
+
+# The evening's last tick reviews the day's waiting bids
+# (`logic/bid_recheck.py`): `dry_run` reports the bids hit by news and the free
+# cash, `off` skips it. There is no `live` yet: withdrawing a bid needs a call
+# the SDK does not have.
+BID_RECHECK = os.getenv("BID_RECHECK", "dry_run").strip().lower()
+
 # How long an approved rebuild plan stays executable. Clause values move, so a
 # basket approved and forgotten is a basket priced against a market that no
 # longer exists.

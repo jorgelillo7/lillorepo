@@ -9,3 +9,9 @@ variable "billing_account" {
     error_message = "billing_account must look like XXXXXX-XXXXXX-XXXXXX (set TF_BILLING_ACCOUNT in CI)."
   }
 }
+
+variable "alert_email" {
+  description = "Where the run alarm (monitoring.tf) emails. Empty creates the policy with no channel."
+  type        = string
+  default     = ""
+}

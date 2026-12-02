@@ -8,11 +8,20 @@ that kick-off is half an hour away, and only then is the lineup set.
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
+import pytest
+
 from core.constants import MADRID_TZ
 from packages.biwenger_tools.api.logic import actions
 from packages.biwenger_tools.api.logic import kickoff_lineup as kl
 
 KICKOFF = datetime(2026, 11, 20, 21, 0, tzinfo=MADRID_TZ)
+
+
+@pytest.fixture(autouse=True)
+def _quiet_checks():
+    """The tick's other checks have tests of their own."""
+    with patch.object(actions.tick_checks, "run", return_value={}):
+        yield
 
 
 def _games(*kickoffs: datetime) -> list:
@@ -106,3 +115,24 @@ def test_the_due_tick_sets_the_lineup():
 
     pick.assert_called_once_with()
     assert result == {"due": True, "round_id": 4911, "applied": True}
+
+
+def test_the_tick_reports_its_other_checks_and_still_sets_the_lineup():
+    with (
+        patch.object(actions, "fetch_round", return_value=_upcoming()),
+        patch.object(actions, "run_auto_pick_lineup", return_value={"applied": True}),
+        patch.object(
+            actions.tick_checks, "run", return_value={"digest_overdue": {"x": 1}}
+        ),
+    ):
+        result = actions.run_kickoff_lineup(now=KICKOFF - timedelta(minutes=30))
+    assert result["applied"] is True
+    assert result["checks"] == {"digest_overdue": {"x": 1}}
+
+
+def test_a_lead_other_than_the_lineup_s_is_honoured():
+    lead = timedelta(hours=25, minutes=30)
+    assert kl.due(_upcoming(), KICKOFF - lead, lead=lead) == 4911
+    assert (
+        kl.due(_upcoming(), KICKOFF - lead - timedelta(minutes=15), lead=lead) is None
+    )

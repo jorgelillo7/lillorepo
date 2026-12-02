@@ -307,8 +307,21 @@ def preview_env():
         affordable,
         losses=None,
         my_rows=None,
+        rails=None,
+        market=None,
     ):
         stack = ExitStack()
+        # The clause rails and the market note have tests of their own; here
+        # every affordable candidate passes and the market names nobody,
+        # unless a test says otherwise.
+        stack.enter_context(
+            patch.object(
+                emergency.clause_rails,
+                "passing",
+                rails or (lambda mine, cands, leader, **k: list(cands)),
+            )
+        )
+        stack.enter_context(patch(_patches("_market_first"), return_value=market or []))
 
         biwenger = MagicMock(user_id=99)
         biwenger.get_manager_squad.return_value = my_squad
@@ -1550,3 +1563,73 @@ def test_rebuild_plan_never_signs_a_pacted_managers_player(preview_env):
                 pass
 
     assert captured["affordable"] == []
+
+
+# --- the clause rails and the market first -----------------------------------
+
+
+def test_a_clause_that_fails_the_rails_is_not_proposed(preview_env):
+    biwenger_players = {10: _bw_player(10, "Gk", position=1)}
+    rivals = [_cand(50, position=2, sf=500)]
+    _, mock_send = preview_env(
+        cash=10_000_000,
+        my_squad=_squad(10),
+        biwenger_players=biwenger_players,
+        rivals=rivals,
+        affordable=rivals,
+        losses=[_loss(42, "AnaDef", position=2)],
+        rails=lambda mine, cands, leader, **k: [],
+    )
+    result = emergency.preview_clausulazo()
+    assert result["target"] is None
+    text = mock_send.call_args.args[0]
+    assert "pasa las reglas" in text
+    assert mock_send.call_args.kwargs.get("reply_markup") is None
+
+
+def test_the_market_is_named_before_any_clause(preview_env):
+    biwenger_players = {10: _bw_player(10, "Gk", position=1)}
+    rivals = [_cand(50, position=2, sf=500)]
+    free = {
+        "bw_id": 70,
+        "name": "Libre",
+        "price": 1_000_000,
+        "jp_player": {"predict": [{"type": 2, "rate": 450}]},
+    }
+    _, mock_send = preview_env(
+        cash=10_000_000,
+        my_squad=_squad(10),
+        biwenger_players=biwenger_players,
+        rivals=rivals,
+        affordable=rivals,
+        losses=[_loss(42, "AnaDef", position=2)],
+        market=[free],
+    )
+    result = emergency.preview_clausulazo()
+    text = mock_send.call_args.args[0]
+    assert "Primero el mercado" in text and "Libre" in text and "06:59" in text
+    assert result["market"] == [70]
+
+
+def test_the_market_first_lists_affordable_free_agents_of_the_line():
+    from packages.biwenger_tools.api.logic.orchestration import OrchestratorContext
+
+    biwenger = MagicMock()
+    biwenger.get_market_players.return_value = [
+        {"player": {"id": 1}},
+        {"player": {"id": 2}},
+        {"player": {"id": 3}},
+    ]
+    players = {
+        1: {"id": 1, "name": "A", "position": 2, "price": 1_000_000},
+        2: {"id": 2, "name": "B", "position": 2, "price": 50_000_000},
+        3: {"id": 3, "name": "C", "position": 4, "price": 1_000_000},
+    }
+    ctx = OrchestratorContext(
+        biwenger=biwenger,
+        biwenger_players=players,
+        jp_index={"by_name": {}, "by_slug": {}},
+    )
+    with patch(_patches("sf_of"), return_value=300):
+        picked = emergency._market_first(ctx, 2, cash=5_000_000)
+    assert [r["bw_id"] for r in picked] == [1]

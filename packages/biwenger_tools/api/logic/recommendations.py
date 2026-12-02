@@ -6,7 +6,9 @@ Computes "if someone clauses one of my players, who should I go after?":
    the rest of my squad's market value).
 2. Walk every rival's squad and keep the players whose clause is currently
    activatable AND whose clause amount ≤ `max_bid`.
-3. Group by primary position (GK / DEF / MID / FWD), order by SF score
+3. Keep only the clauses worth paying (`clause_rails`): close to the player's
+   value, a starter in our eleven, enough projected gain per million.
+4. Group by primary position (GK / DEF / MID / FWD), order by SF score
    descending, return the top-N per position.
 
 Multi-position players (DEF/MID, MID/FWD, …) appear once — under their
@@ -14,12 +16,13 @@ primary position — with a `multi` list of secondary positions. The bot
 formats that as a `[multi: MED]` badge.
 """
 
+import time
 from typing import Optional
 
 from core.sdk.telegram import send_telegram_message_or_raise
 from core.utils import format_euros, get_logger
 from packages.biwenger_tools.api import config
-from packages.biwenger_tools.api.logic import fixture_run, pact_store
+from packages.biwenger_tools.api.logic import clause_rails, fixture_run, pact_store
 from packages.biwenger_tools.api.logic.actions import read_fixture_runs
 from packages.biwenger_tools.api.logic.clausulazo_candidates import (
     annotate_pact,
@@ -31,6 +34,7 @@ from packages.biwenger_tools.api.logic.orchestration import (
     build_context,
     require_telegram,
 )
+from packages.biwenger_tools.api.logic.rows import build_squad_rows
 from packages.biwenger_tools.api.player_formatting import POSITION_SHORT
 
 logger = get_logger(__name__)
@@ -95,6 +99,8 @@ def _serialise_row(row: dict, upcoming: dict | None = None) -> dict:
         "sf": sf_of(row),
         "multi": [_short_position_es(a) for a in alts],
         "pacted": bool(row.get("pacted")),
+        "ratio": row.get("clause_ratio"),
+        "gain_per_m": row.get("clause_gain_per_m"),
         "fixture": (
             None
             if upcoming is None
@@ -162,6 +168,8 @@ def _format_telegram_text(payload: dict) -> str:
             lines.append(
                 f"  · {pact}{r['name']} ({r['owner']}) — "
                 f"cláusula {format_euros(r['clause'])} · SF {r['sf']}"
+                + (f" · {r['ratio']:.2f}× valor" if r.get("ratio") else "")
+                + (f" · +{r['gain_per_m']:.0f} SF/M" if r.get("gain_per_m") else "")
                 + (f" · calendario {r['fixture']}" if r.get("fixture") else "")
                 + badge
             )
@@ -173,6 +181,19 @@ def _format_telegram_text(payload: dict) -> str:
             f"<i>{PACT_BADGE} pacto de no agresión — /emergencia no los propone.</i>"
         )
     return "\n".join(lines)
+
+
+# Seconds the clause rails may spend solving elevens for one request.
+_RAILS_BUDGET_S = 15.0
+
+
+def _standings(biwenger) -> list:
+    """The league table, or `[]`: the leader check degrades to "no leader"."""
+    try:
+        return biwenger.get_standings_full(config.LEAGUE_DATA_URL)
+    except Exception:
+        logger.exception("Standings unreadable — clause rails without the leader.")
+        return []
 
 
 def run_recommendations(
@@ -217,6 +238,19 @@ def run_recommendations(
         oraculo_scale=ctx.oraculo_scale,
     )
     affordable = filter_affordable(rivals, my_ids, target)
+    my_rows = build_squad_rows(
+        my_squad,
+        ctx.biwenger_players,
+        ctx.jp_index,
+        ctx.oraculo_index,
+        oraculo_scale=ctx.oraculo_scale,
+    )
+    affordable = clause_rails.passing(
+        my_rows,
+        affordable,
+        clause_rails.leader_id(_standings(ctx.biwenger)),
+        deadline=time.monotonic() + _RAILS_BUDGET_S,
+    )
     annotate_pact(affordable, pact_store.load())
     recommendations = _pick_top_per_position(
         affordable, top, upcoming=read_fixture_runs(ctx.biwenger)

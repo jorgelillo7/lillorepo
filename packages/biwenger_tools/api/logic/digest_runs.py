@@ -8,6 +8,8 @@ instance killed mid-run) stops blocking after `STALE_S`.
 """
 
 import json
+from datetime import datetime
+from datetime import time as dt_time
 
 from core.sdk import firestore as fs
 from core.utils import get_logger
@@ -16,6 +18,11 @@ logger = get_logger(__name__)
 
 COLLECTION = "digest_runs"
 STALE_S = 900
+# The digest starts at 07:15 and is due within five minutes (its SLO); by
+# 07:30 a run that is not `done` has failed or never started.
+OVERDUE_AT = dt_time(7, 30)
+# The message the alert policy matches (`infra/monitoring.tf`).
+OVERDUE_LOG = "Daily digest overdue."
 
 
 def may_start(doc: dict, now: float) -> bool:
@@ -71,3 +78,33 @@ def _storable(value):
             default=lambda v: sorted(v) if isinstance(v, (set, frozenset)) else str(v),
         )
     )
+
+
+def overdue(doc: dict, now: datetime) -> bool:
+    """Whether the day's digest is late and not yet reported: past
+    `OVERDUE_AT` (Madrid), not `done`, and no alarm raised for the day."""
+    if now.timetz().replace(tzinfo=None) < OVERDUE_AT:
+        return False
+    return doc.get("status") != "done" and not doc.get("overdue_alerted")
+
+
+def check_overdue(now: datetime, notify=None) -> dict:
+    """Raise the late-digest alarm once a day: an ERROR log the alert policy
+    matches, and a Telegram line through `notify` when given. Marks the day
+    so the next ticks stay quiet; a later digest run is not blocked by it."""
+    day = now.date().isoformat()
+    doc = fs.get_document(COLLECTION, day) or {}
+    if not overdue(doc, now):
+        return {}
+    logger.error(OVERDUE_LOG, extra={"day": day, "status": doc.get("status")})
+    fs.set_document(COLLECTION, day, {"overdue_alerted": True}, merge=True)
+    if notify is not None:
+        try:
+            notify(
+                "🚨 <b>El digest de hoy no ha terminado</b> "
+                f"(estado: {doc.get('status') or 'sin empezar'}). "
+                "Las pujas y la alineación de la mañana pueden faltar."
+            )
+        except Exception:
+            logger.exception("Could not send the late-digest alarm.")
+    return {"overdue": day, "status": doc.get("status")}

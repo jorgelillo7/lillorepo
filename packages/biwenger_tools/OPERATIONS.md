@@ -456,6 +456,32 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
     off the market at once, use the app's "retirar todos" — the same
     `{type: "remove"}` call the SDK has as `withdraw_all_sales`.
 
+    **Hands-off switches.** Each step that sells, accepts or proposes on its
+    own has one variable. Those that move money start in `dry_run`: the
+    morning report says what they would have done, and nothing reaches
+    Biwenger until the value is exactly `live`. They are repository
+    variables, read by `deploy.yml` at every api deploy, so a value set
+    there survives the next deploy (a `gcloud run services update` does not):
+
+    | Variable | Values (default first) | What it does |
+    |---|---|---|
+    | `TRADER_KEEPER_SALE` | `dry_run` / `live` / `off` | Sells the keeper the eleven leaves out once the starter's clause lock has ended (needs `TRADER_MODE=live`) |
+    | `OFFERS_AUTO_ACCEPT` | `dry_run` / `live` / `off` | Accepts an ACEPTAR offer for a bench outfielder when the squad keeps its floor, an eleven and a reserve per line |
+    | `BID_RECHECK` | `dry_run` / `off` | 23:30 review of the day's waiting bids (report only) |
+    | `CLAUSE_PROPOSALS` | `on` / `off` | One clause proposal with a confirm button 90 min before each clause freeze |
+    | `CLAUSE_MAX_VALUE_RATIO`, `LEADER_MAX_VALUE_RATIO`, `CLAUSE_MIN_GAIN_PER_M` | `1.25`, `1.10`, `25` | The rails every clause suggestion passes |
+
+    ```bash
+    gh variable set OFFERS_AUTO_ACCEPT --body live   # takes effect at the next api deploy
+    ```
+
+    **When the morning message does not arrive.** From 07:30 the
+    quarter-hour tick checks `digest_runs/{today}`; a run not `done` logs
+    `Daily digest overdue.` at ERROR, says so on Telegram once, and the alert
+    policy in `infra/monitoring.tf` emails it (with a failed kick-off tick).
+    Read `digest_runs/{today}` (`status`, `summary`) and the api's logs for
+    `/digests/daily`; a `failed` day can be re-run by hitting the route again.
+
     Squad values and the full offers inbox are not in the digest — both are
     on demand (`/comparar`, `/ofertas`). The digest only sends an offer
     scored ACEPTAR, plus a warning when a player's clause protection is about

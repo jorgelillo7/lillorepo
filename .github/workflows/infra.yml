@@ -34,6 +34,7 @@ jobs:
     env:
       TF_IN_AUTOMATION: "1"
       TF_VAR_billing_account: ${{ secrets.TF_BILLING_ACCOUNT }}
+      TF_VAR_alert_email: ${{ secrets.TF_ALERT_EMAIL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

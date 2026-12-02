@@ -279,6 +279,25 @@ deadline a round, a single self-gating tick is enough.
 
 ---
 
+### Requirement: A late digest raises an alarm
+
+From 07:30 Madrid (`digest_runs.OVERDUE_AT`), the kick-off tick SHALL check the
+day's `digest_runs` document: a run not `done` and not yet reported SHALL log
+`Daily digest overdue.` at ERROR, the line the run alarm (`infra/monitoring.tf`,
+an email) matches, send one Telegram line, and mark the day `overdue_alerted`
+so later ticks stay quiet. The mark never blocks a late run of the digest.
+
+#### Scenario: the alarm
+- **WHEN** the digest is not done by 07:30 **THEN** it is overdue; before 07:30,
+  done, or already reported **THEN** it is not
+- **WHEN** it is overdue **THEN** the marker line is logged and Telegram told, once
+- *Verifies:* `test_a_digest_not_done_by_half_past_seven_is_overdue`,
+  `test_before_half_past_seven_nothing_is_overdue`,
+  `test_a_done_digest_or_one_already_reported_is_not_overdue`,
+  `test_the_alarm_logs_the_marker_the_alert_policy_matches`,
+  `test_the_alarm_fires_once_a_day`,
+  `test_a_new_day_s_document_with_only_the_alarm_still_lets_the_digest_run`
+
 ### Requirement: A projection far from real output is flagged
 
 Every row carries what the competition catalogue already loaded says the player

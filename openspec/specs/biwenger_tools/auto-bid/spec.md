@@ -513,7 +513,29 @@ is not written again.
   `test_the_trader_s_bids_are_logged_beside_auto_bid_s`,
   `test_a_failed_log_write_never_costs_the_bid`
 
-### Requirement: A Biwenger rejection does not abort the run
+### Requirement: The evening reviews the day's waiting bids
+
+At the kick-off job's last tick of the evening (23:30–23:45), `BID_RECHECK`
+(`off` / `dry_run`, default `dry_run`) SHALL review the waiting bids once a day:
+a bid on a player Jornada Perfecta now rules out, or no longer has in its
+eleven, is named for withdrawal, and cash not committed to a bid is reported.
+It never acts on Biwenger: the withdraw call is not in the SDK, so there is no
+`live` yet, and the owner acts in the app.
+
+#### Scenario: the review
+- **WHEN** it is the evening's last tick **THEN** the review runs, once;
+  **WHEN** any other tick or `off` **THEN** it does nothing and opens no session
+- **WHEN** a waiting bid's player is out or dropped **THEN** he is named
+- **WHEN** nothing changed and no cash is free **THEN** nothing is sent
+- **THEN** no bid is placed or raised
+- *Verifies:* `test_the_review_is_due_only_at_the_evening_s_last_tick`,
+  `test_a_bid_on_a_player_ruled_out_or_dropped_is_named`,
+  `test_the_review_reads_each_waiting_bid`,
+  `test_the_review_says_nothing_when_nothing_changed`,
+  `test_the_review_never_acts_on_biwenger`,
+  `test_the_review_can_be_switched_off`
+
+
 
 If Biwenger rejects one bid (4xx), the system SHALL log it and continue to the
 next candidate; only successful bids count and decrement cash.

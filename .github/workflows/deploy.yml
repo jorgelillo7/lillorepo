@@ -621,6 +621,13 @@ jobs:
           DRAFT_APPLY_TO_BIWENGER=${{ vars.DRAFT_APPLY_TO_BIWENGER || 'false' }},\
           LINEUP_SUB_STARTS_ABOVE=${{ vars.LINEUP_SUB_STARTS_ABOVE || '350' }},\
           OFFERS_MUTE_REJECTED=${{ vars.OFFERS_MUTE_REJECTED || '1' }},\
+          TRADER_KEEPER_SALE=${{ vars.TRADER_KEEPER_SALE || 'dry_run' }},\
+          OFFERS_AUTO_ACCEPT=${{ vars.OFFERS_AUTO_ACCEPT || 'dry_run' }},\
+          BID_RECHECK=${{ vars.BID_RECHECK || 'dry_run' }},\
+          CLAUSE_PROPOSALS=${{ vars.CLAUSE_PROPOSALS || 'on' }},\
+          CLAUSE_MAX_VALUE_RATIO=${{ vars.CLAUSE_MAX_VALUE_RATIO || '1.25' }},\
+          LEADER_MAX_VALUE_RATIO=${{ vars.LEADER_MAX_VALUE_RATIO || '1.10' }},\
+          CLAUSE_MIN_GAIN_PER_M=${{ vars.CLAUSE_MIN_GAIN_PER_M || '25' }},\
           GIT_COMMIT=${GITHUB_SHA::7},\
           DEPLOY_TIME=$(TZ=Europe/Madrid date '+%d/%m/%Y %H:%M')"
 
