@@ -226,3 +226,11 @@ Open after it:
 - The sun/moon button stays in the bar against `dark-mode-toggle.md`'s
   advice, by the owner's choice: Biwenger keeps it there too, so both sites
   work the same way.
+
+## Loading indicator on the navigation, 2026-12
+
+Both Biwenger and be_water: a tapped tab shows an indeterminate ring in place
+of its icon while its page loads (`ui-components/spinner.md`), so a cold start
+or a Sheets read no longer looks like a tap that did nothing. The page itself
+still arrives whole: out-of-order HTML streaming (`performance/out-of-order-html-streaming.md`)
+would let the frame render first, but it is not Baseline.

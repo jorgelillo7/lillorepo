@@ -385,3 +385,15 @@ opens what find-in-page reveals. The `.chevron` turns from `[open]` or
 - **Don't:** Put a league value (a title, an author, a team name) into an
   `innerHTML` template without `escapeHtml()` from `base.html`.
 - **Don't:** Add shadows or hover effects to cards.
+
+## Loading
+
+A tab of the navigation whose page takes a while to answer (a cold start of
+the service, a Sheets read) swaps its icon for an indeterminate ring the moment
+it is tapped, faded in after 150 ms so a quick page never flashes it. The ring
+is a native `<progress>` with no value (Modern Web Guidance, `spinner`): a
+conic trail in `--brand-ink` on `--line`, slower and without the dash under
+reduced motion, drawn in system colours under forced colours. A hidden status
+line says "Cargando <tab>…" for screen readers. Returning through the
+back/forward cache clears it. No timer runs on the page being left: the
+reveal is CSS.

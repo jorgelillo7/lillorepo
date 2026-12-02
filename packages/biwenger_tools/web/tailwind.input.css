@@ -68,6 +68,34 @@
   .nav-item[aria-current="page"], .nav-item.is-current { color: var(--brand-ink); font-weight: 700; }
   .nav-item[aria-current="page"] .icon, .nav-item.is-current .icon { background: var(--brand-soft); }
 
+  /* A tab whose page takes a while (a cold start, a Sheets read) swaps its
+     icon for an indeterminate ring (Modern Web Guidance, spinner): a native
+     <progress> with no value, a conic trail, slower and without the dash
+     under reduced motion, system colours under forced colours. */
+  .nav-item.is-loading .icon { display: none; }
+  progress.spinner {
+    --_from: calc(90deg + var(--arc-start, 0deg));
+    --_to: calc(90deg + var(--arc-end, 158deg));
+    --_duration: 1.5s;
+    width: 1.5rem; height: 1.5rem; margin-block: 0.125rem; border-radius: 50%;
+    appearance: none; border: 0;
+    background: conic-gradient(from var(--_from), var(--brand-ink) calc(var(--_to) - var(--_from)), transparent 0) var(--line);
+    mask-image: radial-gradient(farthest-side, transparent calc(100% - 3px), black calc(100% - 3px));
+    /* Faded in after 150 ms, so a quick page shows the icon's slot empty for
+       an instant rather than a flash of the ring. */
+    opacity: 0;
+    animation: spinner-show 200ms 150ms forwards, spinner-turn var(--_duration) linear infinite var(--spinner-dash, );
+  }
+  progress.spinner::-webkit-progress-bar, progress.spinner::-webkit-progress-value { display: none; background: none; }
+  progress.spinner::-moz-progress-bar { display: none; background: none; }
+  @media (prefers-reduced-motion: reduce) {
+    progress.spinner { --_duration: 6s; --spinner-dash: ; --arc-end: 158deg; }
+  }
+  @media (forced-colors: active) {
+    progress.spinner { forced-color-adjust: none;
+      background: conic-gradient(from var(--_from), CanvasText calc(var(--_to) - var(--_from)), transparent 0) Canvas; }
+  }
+
   .nav-more { margin: 0; padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius-l);
     background: var(--surface); color: var(--ink); box-shadow: var(--overlay-shadow);
     position: fixed; inset: auto 0.5rem calc(var(--nav-bar-size) + 0.5rem + env(safe-area-inset-bottom)) auto;
@@ -480,4 +508,15 @@
       outline: 2px solid Highlight; outline-offset: -2px; }
     .rank, .chip, .score__result, .art__badge, .step, .chapter__mark { border: 1px solid CanvasText; }
   }
+}
+
+@property --arc-start { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@property --arc-end { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@property --spinner-dash { syntax: "*"; inherits: false; initial-value: , spinner-dash 3s ease-in-out infinite; }
+@keyframes spinner-turn { to { rotate: 1turn; } }
+@keyframes spinner-show { to { opacity: 1; } }
+@keyframes spinner-dash {
+  from { --arc-start: 0deg; --arc-end: 3deg; }
+  50% { --arc-start: 100deg; --arc-end: 358deg; }
+  to { --arc-start: 360deg; --arc-end: 363deg; }
 }
