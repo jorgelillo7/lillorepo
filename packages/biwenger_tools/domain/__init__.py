@@ -1,4 +1,4 @@
-from core.domain.models import (
+from packages.biwenger_tools.domain.models import (
     Clausulazo,
     JusticeEntry,
     LeagueMessage,

@@ -53,7 +53,7 @@ graph TD
 ## Repository Structure
 
 ```
-/core           Shared library: Biwenger SDK, JP SDK, GCP, Telegram, domain models
+/core           Shared library: GCP, Firestore, Telegram, Gemini, HTTP retry, web helpers
 /packages       Self-contained projects, one per subdirectory. Most are
                 deployed services (table above); my_photos is a personal
                 project with no code to ship yet
@@ -118,25 +118,24 @@ The macro still defaults to the `//core` umbrella when `core_deps` is omitted, s
 
 This scopes the **build graph**, not the image: `docker/Dockerfile.base` pip-installs every dependency regardless, so narrowing `core_deps` does not make a container smaller. Nor does it shrink `core_srcs.tar`, which ships all of `core/` unconditionally. A size win needs two more things that do not exist yet — that base image generated from the lock (see `PENDING.md`) **and** a per-service base, since today all six images share one.
 
-| Target | Contains |
-|--------|----------|
-| `//core:biwenger` | Biwenger API client (URL constants, paginators, market offers) |
-| `//core:domain` | Domain models — `LeagueMessage`, `Participation`, `Clausulazo`, `JusticeEntry`, `Palmares` |
-| `//core:firestore` | Thin Firestore CRUD helpers (get/set/list/query/count/batch_write/delete_collection) |
-| `//core:gcp` | Sheets API + Cloud Run Jobs trigger helpers + GCS object upload/download |
-| `//core:gemini` | Gemini client behind the label OCR |
-| `//core:http` | `retry_http_request` — the shared retry/backoff wrapper |
-| `//core:jp` | Jornada Perfecta private API client (in-process cache + freshness probe) |
-| `//core:oraculo` | Analítica Fantasy's Oráculo reader (API + RSC payload) |
-| `//core:serving` | Gunicorn production runner |
-| `//core:telegram` | Telegram Bot API client + webhook helpers (parse, secret validation) |
-| `//core:web` | Flask helpers — CSRF, rate limiting, proxy trust |
-| `//core` | Umbrella — all of the above |
-| `//core:core_srcs` | Tar of sources for Docker layers |
+`core` holds what two or more packages import, with no knowledge of any one of them:
 
-Every slice also carries `core/utils.py` and `core/constants.py` (`MADRID_TZ`), which are small and genuinely cross-package. `LEAGUE_ID` is **not** among them — league-specific values live in `packages/biwenger_tools/constants.py`, because anything in that shared base reaches every package that links any slice at all.
+| Target | Contains | Used by |
+|--------|----------|---------|
+| `//core:base` | `utils.py` (logger, secret readers) and `constants.py` (`MADRID_TZ`) | every package |
+| `//core:firestore` | Thin Firestore CRUD helpers (get/set/list/query/count/batch_write/delete_collection) | be_water, biwenger_tools |
+| `//core:gcp` | Sheets API + Cloud Run Jobs trigger helpers + GCS object upload/download | be_water, biwenger_tools |
+| `//core:gemini` | Gemini client behind the label OCR | be_water |
+| `//core:http` | `retry_http_request` — the shared retry/backoff wrapper | biwenger_tools |
+| `//core:serving` | Gunicorn production runner | every service |
+| `//core:telegram` | Telegram Bot API client + webhook helpers (parse, secret validation) | every package |
+| `//core:web` | Flask helpers — CSRF, rate limiting, proxy trust, headers, compression | every web service |
+| `//core` | Umbrella — all of the above | |
+| `//core:core_srcs` | Tar of sources for Docker layers | |
 
-Domain models live in `core/domain/` with symmetric `from_firestore` / `to_firestore` methods. They are a slice of their own rather than part of that shared base: they are read by `biwenger_tools` alone, and while they sat in the base a `Clausulazo` edit rebuilt and re-tested the Chuck Norris bot.
+`//core:gemini` and `//core:http` have one consumer each today. They stay because they are generic clients the next package is likely to need: Gemini already generates the images in lillo-android-apps, through that repo's own script. Every slice also carries `//core:base`. `LEAGUE_ID` is **not** in it — league-specific values live in `packages/biwenger_tools/constants.py`, because anything in that shared base reaches every package that links any slice at all.
+
+What only Biwenger reads lives in that package: the Biwenger, Jornada Perfecta and Oráculo clients in `packages/biwenger_tools/sdk/` (`:biwenger_sdk`, `:jp_sdk`, `:oraculo_sdk`) and the domain models in `packages/biwenger_tools/domain/` (`:domain`, with symmetric `from_firestore` / `to_firestore` methods). A service that links one also lists its files in `package_srcs`, because the code layer copies only the module's own directory.
 
 ## Service accounts
 

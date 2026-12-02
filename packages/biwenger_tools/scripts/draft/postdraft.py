@@ -29,7 +29,6 @@ from collections import defaultdict
 import requests
 
 from core.sdk import firestore as fs
-from core.sdk.jp import fetch_all_players, get_predict_rate
 from core.sdk.telegram import send_telegram_animation, send_telegram_message
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import league_compare
@@ -38,6 +37,7 @@ from packages.biwenger_tools.api.logic.player_matching import (
     find_player_match,
 )
 from packages.biwenger_tools.api.player_formatting import SCORE_SF
+from packages.biwenger_tools.sdk.jp import fetch_all_players, get_predict_rate
 
 COMPETITION_URL = "https://cf.biwenger.com/api/v2/competitions/la-liga/data?lang=es"
 HEADERS = {"User-Agent": "Mozilla/5.0"}

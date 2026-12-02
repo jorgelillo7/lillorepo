@@ -25,7 +25,7 @@ Python rules load from `.claude/rules/python.md` when a Python file is opened.
 ## Structure
 
 ```
-/core           Shared libraries (Biwenger SDK, JP SDK, GCP, Telegram; domain models; utils)
+/core           Shared libraries: what two or more packages import (GCP, Firestore, Telegram, web helpers, serving, utils), plus the generic HTTP retry and Gemini clients
 /packages       Self-contained projects (the table in README.md is the inventory)
   biwenger_tools/   Fantasy-league platform: api, bot, scraper_job, web
   be_water/         Bottled-water catalog (own GCP project be-water-app): web, scripts
@@ -35,7 +35,7 @@ Python rules load from `.claude/rules/python.md` when a Python file is opened.
   my_photos/        Plan only, no code
 /docker         Docker configurations
 /infra          Terraform for the static GCP layer of both projects (see infra/README.md)
-/docs           Documentation (operations.md = repo-wide runbook + index; per-package commands in packages/*/OPERATIONS.md; setup/linter.md = lint/format; personal/ = non-code personal notes, the one place Spanish is allowed)
+/docs           Documentation (operations.md = repo-wide runbook + index; per-package commands in packages/*/OPERATIONS.md; setup/linter.md = lint/format)
 /openspec       Behaviour specs — the canonical source of project decisions (see "Specs")
 /scripts        CI guards and lint (lint.sh, check_*.py, affected_tests.py, coverage_report.py), the security sweep, GCP cost and cleanup, system install and skill sync, browser checks of the web pages (web_*.py)
 /system         Personal skills, rules and subagent roles, installed into ~/.claude/ (see .claude/CLAUDE.md)

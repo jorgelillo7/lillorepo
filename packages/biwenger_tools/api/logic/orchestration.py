@@ -15,18 +15,6 @@ from datetime import datetime
 from typing import Optional, Tuple
 
 from core.constants import MADRID_TZ
-from core.sdk.biwenger import BiwengerClient
-from core.sdk.jp import check_api_health, fetch_all_players
-from core.sdk.oraculo import (
-    fetch_fantasy_points,
-    fetch_picks,
-    fetch_predictions,
-    fetch_round_predictions,
-    in_sofascore,
-    round_name,
-    with_missing_from,
-    with_points_from,
-)
 from core.sdk.telegram import (
     TelegramDeliveryError,
     send_telegram_message,
@@ -45,6 +33,18 @@ from packages.biwenger_tools.api.logic.round_fixtures import (
     read_open,
 )
 from packages.biwenger_tools.api.logic.rows import build_oraculo_index
+from packages.biwenger_tools.sdk.biwenger import BiwengerClient
+from packages.biwenger_tools.sdk.jp import check_api_health, fetch_all_players
+from packages.biwenger_tools.sdk.oraculo import (
+    fetch_fantasy_points,
+    fetch_picks,
+    fetch_predictions,
+    fetch_round_predictions,
+    in_sofascore,
+    round_name,
+    with_missing_from,
+    with_points_from,
+)
 
 logger = get_logger(__name__)
 

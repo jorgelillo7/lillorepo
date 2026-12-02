@@ -21,7 +21,7 @@ How to read its output, and the ways it is easy to misread:
   `test_projection_ledger_capture.py`, `test_projection_ledger_store.py`,
   `test_real_points.py`, `test_opponent_effect.py`, `test_squad_gap.py`,
   `test_oraculo_backtest.py`, `test_eleven.py`, `test_custom_prediction.py`;
-  `core/tests/test_oraculo.py`
+  `packages/biwenger_tools/sdk/tests/test_oraculo.py`
 
 ---
 
@@ -76,7 +76,7 @@ projection stored:
 - `team_outlook`: each team's win, draw and loss chances, expected goals for
   and against, and clean-sheet chance (`exp(-goals_against)`) for the round
   the projection lands on, from Analítica Fantasy's calendar predictor
-  (`core/sdk/oraculo.py`, `fetch_team_outlook`). Team names are the site's;
+  (`packages/biwenger_tools/sdk/oraculo.py`, `fetch_team_outlook`). Team names are the site's;
 - `oraculo_scales`: for every player Oráculo projects both on its predictions
   page and in its API lists for the same fixture, both numbers and his
   `chance`, keyed by Oráculo's slug. The two disagree by more than a constant

@@ -5,10 +5,10 @@ cf-base player values.
 
 - **Source:** `packages/biwenger_tools/api/logic/lineup.py`,
   `kickoff_lineup.py` (pure), `actions.py` (`run_kickoff_lineup`),
-  `core/sdk/biwenger.py` (`fetch_round`); `infra/scheduler.tf`
+  `packages/biwenger_tools/sdk/biwenger.py` (`fetch_round`); `infra/scheduler.tf`
   (`kickoff_lineup`)
 - **Verified by:** `packages/biwenger_tools/api/tests/test_lineup.py`,
-  `test_kickoff_lineup.py`, `test_routes.py`; `core/tests/test_biwenger_client.py`
+  `test_kickoff_lineup.py`, `test_routes.py`; `packages/biwenger_tools/sdk/tests/test_biwenger_client.py`
 
 ---
 

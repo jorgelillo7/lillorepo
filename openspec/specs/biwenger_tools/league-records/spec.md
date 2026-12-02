@@ -6,8 +6,8 @@ Firestore: board messages, per-author participation, clausulazos, the
 reads them, and both go through these models so that neither needs to know
 the stored shape.
 
-- **Source:** `core/domain/models.py`
-- **Verified by:** `core/tests/test_domain_models.py`
+- **Source:** `packages/biwenger_tools/domain/models.py`
+- **Verified by:** `packages/biwenger_tools/sdk/tests/test_domain_models.py`
 
 ---
 

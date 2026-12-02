@@ -184,7 +184,7 @@ Stage by path, always. `git add -A` sweeps up whatever else is in the tree, and
 after an agent that reliably means things that must not be committed:
 
 ```bash
-git add core/sdk/biwenger.py packages/biwenger_tools/constants.py   # yes
+git add packages/biwenger_tools/sdk/biwenger.py packages/biwenger_tools/constants.py   # yes
 git add -A                                                           # no
 ```
 

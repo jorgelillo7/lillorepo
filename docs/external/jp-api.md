@@ -1,6 +1,6 @@
 # Jornada Perfecta — private API
 
-Unofficial API consumed by `core/sdk/jp.py` for Automanager (SofaScore) player
+Unofficial API consumed by `packages/biwenger_tools/sdk/jp.py` for Automanager (SofaScore) player
 ratings. The full map of routes — the API and the website — is
 `jornada-perfecta-api.yaml`; this page keeps the request recipe. Discovered by intercepting the Android app — see
 `docs/technical/reverse-engineering/frida-android-intercept.md` for the method
@@ -35,7 +35,7 @@ writing over a few minutes — so timestamps within a batch differ slightly
 across players, and the batch matches the "Última actualización" shown in
 the app.
 
-## Caching (`core/sdk/jp.py`)
+## Caching (`packages/biwenger_tools/sdk/jp.py`)
 
 `fetch_all_players` caches in-process per `(competition, score_type)`. Before
 serving the cache it fires a cheap `limit=5` probe (~200 ms) and compares

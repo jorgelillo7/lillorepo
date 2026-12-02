@@ -165,6 +165,7 @@ jobs:
               - 'MODULE.bazel'
               - 'packages/biwenger_tools/web/**'
               - 'packages/biwenger_tools/*.py'
+              - 'packages/biwenger_tools/domain/**'
             scraper:
               - 'core/**'
               - 'tools/**'
@@ -172,6 +173,8 @@ jobs:
               - 'MODULE.bazel'
               - 'packages/biwenger_tools/scraper_job/**'
               - 'packages/biwenger_tools/*.py'
+              - 'packages/biwenger_tools/sdk/**'
+              - 'packages/biwenger_tools/domain/**'
             bot:
               - 'core/**'
               - 'tools/**'
@@ -186,6 +189,7 @@ jobs:
               - 'MODULE.bazel'
               - 'packages/biwenger_tools/api/**'
               - 'packages/biwenger_tools/*.py'
+              - 'packages/biwenger_tools/sdk/**'
             chucknorris_bot:
               - 'core/**'
               - 'tools/**'

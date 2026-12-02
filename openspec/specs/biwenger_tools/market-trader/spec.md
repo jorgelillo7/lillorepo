@@ -19,7 +19,7 @@ squad off the market at once.
 - **Source:** `packages/biwenger_tools/api/logic/trader.py`,
   `price_history.py` (pure), `price_history_store.py`, `trader_run.py`
   (service, `_act` for `live`), `digests.py` (`_safe_run_trader`), `actions.py`
-  (`read_open_rounds`); `core/sdk/biwenger.py` (`list_squad_for_sale`,
+  (`read_open_rounds`); `packages/biwenger_tools/sdk/biwenger.py` (`list_squad_for_sale`,
   `get_my_pending_bids`)
 - **Verified by:** `packages/biwenger_tools/api/tests/test_trader.py`,
   `test_price_history.py`, `test_price_history_store.py`,

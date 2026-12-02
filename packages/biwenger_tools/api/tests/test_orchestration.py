@@ -3,16 +3,16 @@
 
 `OraculoError` is the level-3 fallback from the Oráculo design: unreachable
 or wrong, the read degrades to JP alone and the whole context still comes
-back. Mocked at the boundary (`core.sdk.oraculo`, `core.sdk.jp`,
-`BiwengerClient`) — nothing here touches the network.
+back. Mocked at the boundary (`packages.biwenger_tools.sdk.oraculo`,
+`packages.biwenger_tools.sdk.jp`, `BiwengerClient`) — nothing here touches the network.
 """
 
 from contextlib import ExitStack
 from unittest.mock import MagicMock, patch
 
-from core.sdk.oraculo import OraculoError
 from packages.biwenger_tools.api.logic import orchestration
 from packages.biwenger_tools.api.logic.player_matching import find_player_match
+from packages.biwenger_tools.sdk.oraculo import OraculoError
 
 
 def _patch(name: str) -> str:

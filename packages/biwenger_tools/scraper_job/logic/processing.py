@@ -4,14 +4,14 @@ from datetime import datetime
 import unidecode
 
 from core.constants import MADRID_TZ
-from core.domain.models import (
+from core.utils import get_logger
+from packages.biwenger_tools.domain.models import (
     Anulacion,
     Clausulazo,
     JusticeEntry,
     LeagueMessage,
     Participation,
 )
-from core.utils import get_logger
 
 logger = get_logger(__name__)
 
@@ -153,7 +153,8 @@ def parse_anulaciones(raw_data: dict, players_map: dict) -> list:
 
     A draft transfer carries no `from` and is skipped: only a move from one
     manager to another can undo a clausulazo. Whether it does is decided
-    against the clausulazos (`core.domain.models.mark_cancelled`), not here.
+    against the clausulazos
+    (`packages.biwenger_tools.domain.models.mark_cancelled`), not here.
     """
     entries = raw_data.get("data", [])
     if isinstance(entries, dict):

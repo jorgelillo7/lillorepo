@@ -7,7 +7,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from core.domain.models import (
+from packages.biwenger_tools.constants import H2H_MATCHDAYS, H2H_ROUNDS
+from packages.biwenger_tools.domain.models import (
     Clausulazo,
     JusticeEntry,
     LeagueMessage,
@@ -15,7 +16,6 @@ from core.domain.models import (
     Participation,
     SeasonStanding,
 )
-from packages.biwenger_tools.constants import H2H_MATCHDAYS, H2H_ROUNDS
 from packages.biwenger_tools.web import services
 from packages.biwenger_tools.web.app import app
 from packages.biwenger_tools.web.routes import main as main_routes

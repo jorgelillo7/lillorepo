@@ -15,7 +15,6 @@ from typing import Any
 
 from core.constants import MADRID_TZ
 from core.sdk import firestore
-from core.sdk.biwenger import board_entry_key
 from core.utils import get_logger
 from packages.biwenger_tools import board_archive
 from packages.biwenger_tools.api import config
@@ -26,6 +25,7 @@ from packages.biwenger_tools.api.logic import (
     draft,
     league_cash,
 )
+from packages.biwenger_tools.sdk.biwenger import board_entry_key
 
 logger = get_logger(__name__)
 

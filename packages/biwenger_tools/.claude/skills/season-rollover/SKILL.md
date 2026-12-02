@@ -131,7 +131,7 @@ report/roundPoints) and outputs two blocks:
 
 If the script fails (auth error, network issue), continue with the rollover anyway
 and tell the user to write the doc manually in the Firestore console under
-`palmares/<season>`. The required field shape is documented in `core.domain.models`
+`palmares/<season>`. The required field shape is documented in `packages.biwenger_tools.domain.models`
 (`Palmares.to_firestore()` / `SeasonStanding.to_firestore()`).
 
 If `palmares/<season>` already exists, `--write-firestore` refuses to overwrite

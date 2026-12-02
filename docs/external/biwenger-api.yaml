@@ -11,7 +11,7 @@ info:
     responses. It can change without notice. Use at your own risk and only
     against your own Biwenger account.
 
-    Source of truth in this repo: `core/sdk/biwenger.py`. Any time a
+    Source of truth in this repo: `packages/biwenger_tools/sdk/biwenger.py`. Any time a
     payload disagrees with this spec, the SDK wins — please update the
     spec to match.
 
