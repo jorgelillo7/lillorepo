@@ -254,14 +254,14 @@ def test_cartographer_does_not_count_a_foreign_locality_as_a_province():
     ]
     stats = build_community_stats(catalog, "2026-09")[0]
     assert len(stats["provinces"]) == 5
-    assert not any(b["emoji"] == "🗺️" for b in stats["badges"])
+    assert not any(b["icon"] == "map" for b in stats["badges"])
 
 
 def test_a_foreign_water_earns_the_globetrotter_badge():
     catalog = [_geo_water("f", "Fafe", country="PT")]
     stats = build_community_stats(catalog, "2026-09")[0]
     assert stats["foreign_added"] == 1
-    assert any(b["emoji"] == "🌍" for b in stats["badges"])
+    assert any(b["icon"] == "globe" for b in stats["badges"])
 
 
 def test_an_analysis_with_no_water_is_not_credited():

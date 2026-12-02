@@ -1,85 +1,95 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
 {% block title %}Admin · Be Water{% endblock %}
 
 {% block content %}
-<header class="text-center mb-8">
-    <h1 class="text-3xl font-extrabold tracking-tight text-slate-900">🛡️ Administración</h1>
-    <p class="mt-2 text-slate-500 text-sm">
-        Sesión verificada con Google: <span class="font-semibold">{{ google_email }}</span>
-    </p>
+<header class="page-head">
+    <div>
+        <h1 class="page-title">Administración</h1>
+        <p class="page-lede">Sesión verificada con Google: <strong>{{ google_email }}</strong></p>
+    </div>
 </header>
 
+<div class="max-w-3xl space-y-5">
 {% if stranded %}
-<section class="max-w-3xl mx-auto mb-6 bg-rose-50 rounded-3xl ring-1 ring-rose-200 p-5">
-    <h2 class="font-bold text-rose-900">⚠️ Fotos sin promover ({{ stranded | length }})</h2>
-    <p class="text-sm text-rose-800/80 mt-1">
-        Estas fichas apuntan a <span class="font-mono text-xs">uploads/</span>, que se
-        barre periódicamente: hoy se ven, dentro de unas semanas no. Vuelve a subir la
-        foto desde la ficha.
-    </p>
-    <ul class="mt-3 text-sm space-y-1">
-        {% for w in stranded %}
-        <li><a class="text-rose-700 underline" href="{{ url_for('water_detail', water_id=w.id) }}">{{ w.name }}</a></li>
-        {% endfor %}
-    </ul>
+<section class="alert alert--error items-start">
+    {{ icon('alert') }}
+    <div>
+        <h2 class="alert__title">Fotos sin promover ({{ stranded | length }})</h2>
+        <p class="mt-1">
+            Estas fichas apuntan a <code>uploads/</code>, que se
+            barre periódicamente: hoy se ven, dentro de unas semanas no. Vuelve a subir la
+            foto desde la ficha.
+        </p>
+        <ul class="mt-2 space-y-1">
+            {% for w in stranded %}
+            <li><a href="{{ url_for('water_detail', water_id=w.id) }}">{{ w.name }}</a></li>
+            {% endfor %}
+        </ul>
+    </div>
 </section>
 {% endif %}
 
 {% if geo_gaps %}
-<section class="max-w-3xl mx-auto mb-6 bg-amber-50 rounded-3xl ring-1 ring-amber-200 p-5">
-    <h2 class="font-bold text-amber-900">🗺️ Procedencia por revisar ({{ geo_gaps | length }})</h2>
-    <p class="text-sm text-amber-800/80 mt-1">
-        Una provincia equivocada no se arregla releyendo la etiqueta: alguien tiene que
-        saber de dónde salió la botella.
-    </p>
-    <ul class="mt-3 text-sm space-y-2">
-        {% for water, reasons in geo_gaps %}
-        <li>
-            <a class="text-amber-800 font-semibold underline" href="{{ url_for('admin_edit_water', water_id=water.id) }}">{{ water.name }}</a>
-            <a class="ml-1 text-[10px] text-amber-600/70 underline" href="{{ url_for('water_detail', water_id=water.id) }}">ver ficha</a>
-            {% if not water.is_spanish %}<span class="ml-1 text-[10px] uppercase font-bold text-amber-600">{{ water.country_name }}</span>{% endif %}
-            <ul class="ml-4 text-amber-900/70 text-xs mt-0.5">
-                {% for reason in reasons %}<li>· {{ reason }}</li>{% endfor %}
-            </ul>
-        </li>
-        {% endfor %}
-    </ul>
+<section class="alert alert--warn items-start">
+    {{ icon('map') }}
+    <div class="min-w-0">
+        <h2 class="alert__title">Procedencia por revisar ({{ geo_gaps | length }})</h2>
+        <p class="mt-1">
+            Una provincia equivocada no se arregla releyendo la etiqueta: alguien tiene que
+            saber de dónde salió la botella.
+        </p>
+        <ul class="mt-2 space-y-2">
+            {% for water, reasons in geo_gaps %}
+            <li>
+                <a href="{{ url_for('admin_edit_water', water_id=water.id) }}">{{ water.name }}</a>
+                <a class="ms-1 text-sm font-normal" href="{{ url_for('water_detail', water_id=water.id) }}">ver ficha</a>
+                {% if not water.is_spanish %}<span class="chip ms-1">{{ water.country_name }}</span>{% endif %}
+                <ul class="ms-4 text-sm list-disc">
+                    {% for reason in reasons %}<li>{{ reason }}</li>{% endfor %}
+                </ul>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
 </section>
 {% endif %}
 
-<section class="max-w-3xl mx-auto bg-white rounded-3xl ring-1 ring-slate-200 overflow-hidden">
-    <div class="overflow-x-auto">
-        <table class="w-full text-sm">
+<section class="card" aria-labelledby="usuarios">
+    <h2 id="usuarios" class="section-title px-4 pt-4 md:px-6">Usuarios</h2>
+    {% if rows %}
+    <div class="table-wrap mt-2" tabindex="0" role="region" aria-labelledby="usuarios">
+        <table class="table">
             <thead>
-                <tr class="text-left text-xs uppercase tracking-wider text-slate-500 border-b border-slate-100">
-                    <th class="px-5 py-3">Usuario</th>
-                    <th class="px-3 py-3">Alta</th>
-                    <th class="px-3 py-3">Última visita</th>
-                    <th class="px-3 py-3 text-center">❤️</th>
-                    <th class="px-3 py-3 text-center">💧</th>
-                    <th class="px-5 py-3 text-right">Acción</th>
+                <tr>
+                    <th scope="col" class="ps-4 md:ps-6">Usuario</th>
+                    <th scope="col">Alta</th>
+                    <th scope="col">Última visita</th>
+                    <th scope="col" class="is-num">Favoritas</th>
+                    <th scope="col" class="is-num">Aguas</th>
+                    <th scope="col" class="is-num pe-4 md:pe-6"><span class="sr-only">Acción</span></th>
                 </tr>
             </thead>
             <tbody>
                 {% for row in rows %}
-                <tr class="border-b border-slate-50 {{ 'opacity-50' if row.blocked }}">
-                    <td class="px-5 py-3 font-semibold text-slate-800">
-                        {{ row.nickname }}{% if row.google_email %} <span title="Vinculado a Google">🔒</span>{% endif %}
-                        {% if row.blocked %}<span class="ml-1 text-[10px] uppercase font-bold text-rose-500">bloqueado</span>{% endif %}
-                        {% if row.google_email %}<div class="text-xs font-normal text-slate-500 break-all">{{ row.google_email }}</div>{% endif %}
-                    </td>
-                    <td class="px-3 py-3 text-slate-500 tabular-nums">{{ row.created_at or '—' }}</td>
-                    <td class="px-3 py-3 text-slate-500 tabular-nums">{{ row.last_seen or '—' }}</td>
-                    <td class="px-3 py-3 text-center text-slate-600">{{ row.favorites }}</td>
-                    <td class="px-3 py-3 text-center text-slate-600">{{ row.waters }}</td>
-                    <td class="px-5 py-3 text-right">
+                <tr{% if row.blocked %} class="is-muted"{% endif %}>
+                    <th scope="row" class="ps-4 md:ps-6">
+                        <span class="inline-flex items-center gap-1.5">{{ row.nickname }}{% if row.google_email %} <span title="Vinculado a Google">{{ icon('lock', 'icon--s') }}<span class="sr-only">vinculado a Google</span></span>{% endif %}</span>
+                        {% if row.blocked %}<span class="chip chip--danger ms-1">bloqueado</span>{% endif %}
+                        {% if row.google_email %}<div class="text-sm font-normal text-ink-3 break-all">{{ row.google_email }}</div>{% endif %}
+                    </th>
+                    <td>{{ row.created_at or '—' }}</td>
+                    <td>{{ row.last_seen or '—' }}</td>
+                    <td class="is-num">{{ row.favorites }}</td>
+                    <td class="is-num">{{ row.waters }}</td>
+                    <td class="is-num pe-4 md:pe-6">
                         <form method="post" action="{{ url_for('admin_toggle_block', nickname=row.nickname) }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             {% if row.blocked %}
-                            <button class="px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-700 ring-1 ring-teal-200 hover:bg-teal-100 transition">Desbloquear</button>
+                            <button class="btn btn--small">Desbloquear</button>
                             {% else %}
-                            <button class="px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-600 ring-1 ring-rose-200 hover:bg-rose-100 transition">Bloquear</button>
+                            <button class="btn btn--small btn--danger">Bloquear</button>
                             {% endif %}
                         </form>
                     </td>
@@ -88,14 +98,15 @@
             </tbody>
         </table>
     </div>
-    {% if not rows %}
-    <p class="text-center text-slate-500 py-10">Sin usuarios todavía.</p>
+    {% else %}
+    <div class="empty">{{ icon('user') }}<p class="empty__title">Sin usuarios todavía</p></div>
     {% endif %}
 </section>
 
-<p class="max-w-3xl mx-auto mt-4 text-xs text-slate-500">
-    💧 = aguas aportadas · ❤️ = favoritas · 🔒 = nick vinculado a Google (solo se entra con esa cuenta). Los bloqueados no pueden entrar ni
-    añadir. Admins actuales ({{ admin_emails | join(', ') }}) — para promover a
+<p class="text-sm text-ink-3">
+    El candado marca un nick vinculado a Google: solo se entra con esa cuenta. Los bloqueados no pueden entrar ni
+    añadir. Admins actuales ({{ admin_emails | join(', ') }}); para promover a
     alguien, añade su email a <code>BEWATER_ADMIN_EMAILS</code> en deploy.yml.
 </p>
+</div>
 {% endblock %}

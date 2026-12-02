@@ -1,136 +1,123 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
 {% block title %}Comunidad · Be Water{% endblock %}
 
 {% block content %}
-<header class="text-center mb-8">
-    <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">🏆 La comunidad</h1>
-    <p class="mt-3 text-slate-500 max-w-lg mx-auto text-sm sm:text-base">
-        Quien fotografía etiquetas, hace historia — literalmente: un agua puede
-        medirse muchas veces. Añadir un agua vale dos puntos, rescatar un análisis
-        que le faltaba otros dos, y cada valor confirmado de etiqueta, uno más.
-    </p>
-    <div class="mt-5 inline-flex rounded-full bg-white ring-1 ring-slate-200 p-1 text-sm font-semibold">
-        <a href="{{ url_for('community_page', periodo='siempre') }}"
-           class="px-4 py-1.5 rounded-full {{ 'bg-slate-900 text-white' if period != 'mes' else 'text-slate-600' }}">Histórico</a>
-        <a href="{{ url_for('community_page', periodo='mes') }}"
-           class="px-4 py-1.5 rounded-full {{ 'bg-slate-900 text-white' if period == 'mes' else 'text-slate-600' }}">Este mes</a>
+<header class="page-head">
+    <div>
+        <h1 class="page-title">La comunidad</h1>
+        <p class="page-lede">
+            Quien fotografía etiquetas hace historia, literalmente: un agua puede
+            medirse muchas veces. Añadir un agua vale dos puntos, rescatar un análisis
+            que le faltaba otros dos, y cada valor confirmado de etiqueta, uno más.
+        </p>
+    </div>
+    <div class="segmented" role="group" aria-label="Periodo">
+        <a href="{{ url_for('community_page', periodo='siempre') }}"{% if period != 'mes' %} aria-current="page"{% endif %}>Histórico</a>
+        <a href="{{ url_for('community_page', periodo='mes') }}"{% if period == 'mes' %} aria-current="page"{% endif %}>Este mes</a>
     </div>
 </header>
 
-<!-- La misión: cubrir el registro oficial entero -->
-<section class="max-w-xl mx-auto mb-10 bg-white rounded-3xl ring-1 ring-slate-200 p-6">
-    <div class="flex items-baseline justify-between mb-2">
-        <h2 class="font-bold text-slate-900">📋 Cobertura del registro AESAN</h2>
-        <span class="text-sm font-semibold text-sky-600">{{ aesan.covered }} de {{ aesan.total }} aguas oficiales</span>
-    </div>
-    <div class="h-3 rounded-full bg-slate-100 overflow-hidden">
-        <div class="h-full rounded-full bg-gradient-to-r from-sky-400 to-cyan-400"
-             data-pct="{{ (aesan.covered / aesan.total * 100) | round(1) }}"></div>
-    </div>
-    {% if aesan.covered >= aesan.total %}
-    <p class="text-xs font-semibold text-emerald-600 mt-2">
-        🎉 ¡Registro completo! Habéis fichado las {{ aesan.total }} aguas minerales
-        naturales que España reconoce oficialmente (AESAN).
-    </p>
-    {% else %}
-    <p class="text-xs text-slate-500 mt-2">
-        Tu catálogo tiene {{ catalog_size }} fichas. España reconoce oficialmente
-        {{ aesan.total }} aguas minerales naturales distintas (AESAN) y ya cubres
-        <strong>{{ aesan.covered }}</strong> de ellas — no es lo mismo que el tamaño
-        del catálogo. Quedan <strong>{{ aesan.total - aesan.covered }}</strong> por fichar
-        — cada botella nueva suma.
-    </p>
-    <details class="mt-3">
-        <summary class="text-xs font-semibold text-sky-600 cursor-pointer select-none">
-            Ver las {{ pending | length }} aguas pendientes de fichar
-        </summary>
-        <div class="mt-3 max-h-64 overflow-y-auto space-y-3 pr-1">
-            {% for province, group in pending | groupby('province') %}
-            <div>
-                <p class="text-xs font-semibold text-slate-700">{{ province }}</p>
-                <ul class="text-xs text-slate-500 list-disc list-inside">
-                    {% for w in group %}
-                    <li>{{ w.name }}{% if w.place %} — {{ w.place }}{% endif %}</li>
-                    {% endfor %}
-                </ul>
-            </div>
-            {% endfor %}
-        </div>
-    </details>
-    {% endif %}
-</section>
-
+<div class="grid gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] items-start">
+<div>
 {% if not ranking %}
-    <div class="max-w-md mx-auto text-center bg-white rounded-2xl ring-1 ring-slate-200 p-8">
-        <p class="text-4xl mb-3">🥇</p>
-        <p class="text-slate-600 font-medium">El podio está vacío{{ ' este mes' if period == 'mes' }} —
-            <a href="{{ url_for('add_water') }}" class="text-sky-600 hover:underline">añade un agua</a>
-            y estrénalo.</p>
+    <div class="empty card">
+        {{ icon('trophy') }}
+        <p class="empty__title">Nadie ha sumado puntos{{ ' este mes' if period == 'mes' }}</p>
+        <p class="empty__text"><a href="{{ url_for('add_water') }}" class="link">Añade un agua</a> y estrena la clasificación.</p>
     </div>
 {% else %}
     {% set score_key = 'month_score' if period == 'mes' else 'score' %}
-    <!-- Podio -->
-    <section class="flex items-end justify-center gap-3 sm:gap-6 mb-10">
-        {% set medals = ['🥇', '🥈', '🥉'] %}
-        {% set heights = ['h-36', 'h-28', 'h-24'] %}
-        {% set order = [1, 0, 2] %}
-        {% for pos in order %}
-            {% if ranking | length > pos %}
-            {% set s = ranking[pos] %}
-            <div class="flex flex-col items-center gap-2 w-28 sm:w-36">
-                <span class="text-3xl">{{ medals[pos] }}</span>
-                <span class="font-extrabold text-slate-900 truncate max-w-full">{{ s.nickname }}</span>
-                <div class="{{ heights[pos] }} w-full bg-gradient-to-t from-sky-100 to-cyan-50 rounded-t-2xl ring-1 ring-sky-200/60 flex flex-col items-center justify-center">
-                    <span class="text-2xl font-extrabold text-sky-700">{{ s[score_key] }}</span>
-                    <span class="text-[10px] uppercase tracking-wider text-sky-600/70 font-semibold">puntos</span>
+    <section class="card" aria-labelledby="ranking-title">
+        <h2 id="ranking-title" class="sr-only">Clasificación</h2>
+        <ol class="rows">
+            {% for s in ranking %}
+            <li class="row items-start">
+                <span class="rank{{ ' rank--1' if loop.first }}">{{ loop.index }}</span>
+                <div class="row__main">
+                    <p class="row__title">{{ s.nickname }}</p>
+                    <p class="row__meta num">
+                        {{ s.month_waters if period == 'mes' else s.waters_added }} aguas,
+                        {{ s.month_fields if period == 'mes' else s.fields_verified }} valores verificados
+                    </p>
+                    {% if s.badges %}
+                    <ul class="flex flex-wrap gap-1.5 mt-2">
+                        {% for b in s.badges %}
+                        <li class="chip" title="{{ b.description }}">{{ icon(b.icon, "icon--s") }} {{ b.name }}</li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
                 </div>
-            </div>
-            {% endif %}
-        {% endfor %}
+                <p class="row__value"><span class="text-xl condensed">{{ s[score_key] }}</span> <span class="text-sm font-normal text-ink-3">pts</span></p>
+            </li>
+            {% endfor %}
+        </ol>
     </section>
-
-    <!-- Tabla completa con logros -->
-    <section class="max-w-2xl mx-auto space-y-3">
-        {% for s in ranking %}
-        <div class="bg-white rounded-2xl ring-1 ring-slate-200 p-4 flex flex-wrap items-center gap-3">
-            <span class="font-bold text-slate-500 w-6">{{ loop.index }}</span>
-            <span class="font-bold text-slate-900 flex-1">{{ s.nickname }}</span>
-            <span class="text-sm text-slate-500">
-                💧 {{ s.month_waters if period == 'mes' else s.waters_added }} aguas ·
-                ✓ {{ s.month_fields if period == 'mes' else s.fields_verified }} verificados
-            </span>
-            {% if s.badges %}
-            <div class="w-full flex flex-wrap gap-1.5 pl-9">
-                {% for b in s.badges %}
-                <span class="px-2 py-0.5 rounded-full bg-slate-50 ring-1 ring-slate-200 text-[11px] font-semibold text-slate-600"
-                      title="{{ b.description }}">{{ b.emoji }} {{ b.name }}</span>
-                {% endfor %}
-            </div>
-            {% endif %}
-        </div>
-        {% endfor %}
-    </section>
-
-    <p class="text-center mt-8 text-sm text-slate-500">
-        📸 <a href="{{ url_for('add_water') }}" class="text-sky-600 hover:underline font-semibold">Fotografía una etiqueta</a>
-        y suma — quedan muchas aguas sin verificar.
+    <p class="mt-4 text-sm text-ink-3">
+        <a href="{{ url_for('add_water') }}" class="link">Fotografía una etiqueta</a>
+        y suma: quedan muchas aguas sin verificar.
     </p>
 {% endif %}
+</div>
 
-<!-- Vitrina de logros: lo que hay por conseguir -->
-<section class="max-w-2xl mx-auto mt-12">
-    <h2 class="text-center font-bold text-lg text-slate-900 mb-4">Los logros</h2>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {% for a in achievements %}
-        <div class="bg-white rounded-2xl ring-1 ring-slate-200 p-4 flex items-center gap-3">
-            <span class="text-2xl">{{ a.emoji }}</span>
-            <div>
-                <p class="font-bold text-slate-800 text-sm">{{ a.name }}</p>
-                <p class="text-xs text-slate-500">{{ a.description }}</p>
+<div class="space-y-5">
+    <!-- The mission: cover the whole official registry -->
+    <section class="card card--pad" aria-labelledby="aesan-title">
+        <h2 id="aesan-title" class="section-title">Cobertura del registro AESAN</h2>
+        <p class="mt-2 flex items-baseline gap-2">
+            <span class="stat__value">{{ aesan.covered }}</span>
+            <span class="text-ink-3">de {{ aesan.total }} aguas oficiales</span>
+        </p>
+        <div class="meter mt-2"><div data-pct="{{ (aesan.covered / aesan.total * 100) | round(1) }}"></div></div>
+        {% if aesan.covered >= aesan.total %}
+        <p class="alert alert--ok mt-3">{{ icon('check') }}<span>
+            Registro completo. Habéis fichado las {{ aesan.total }} aguas minerales
+            naturales que España reconoce oficialmente (AESAN).</span>
+        </p>
+        {% else %}
+        <p class="text-sm text-ink-2 mt-3">
+            Tu catálogo tiene {{ catalog_size }} fichas. España reconoce oficialmente
+            {{ aesan.total }} aguas minerales naturales distintas (AESAN) y ya cubres
+            <strong>{{ aesan.covered }}</strong> de ellas, que no es lo mismo que el tamaño
+            del catálogo. Quedan <strong>{{ aesan.total - aesan.covered }}</strong> por fichar:
+            cada botella nueva suma.
+        </p>
+        <details class="fold mt-3">
+            <summary class="text-sm font-semibold text-brand">
+                Ver las {{ pending | length }} aguas pendientes de fichar {{ icon('chevron-down', 'chevron') }}
+            </summary>
+            <div class="mt-3 max-h-72 overflow-y-auto space-y-3 pe-1" tabindex="0" role="region" aria-label="Aguas pendientes">
+                {% for province, group in pending | groupby('province') %}
+                <div>
+                    <p class="text-sm font-semibold text-ink">{{ province }}</p>
+                    <ul class="text-sm text-ink-3">
+                        {% for w in group %}
+                        <li>{{ w.name }}{% if w.place %}, {{ w.place }}{% endif %}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endfor %}
             </div>
-        </div>
-        {% endfor %}
-    </div>
-</section>
+        </details>
+        {% endif %}
+    </section>
+
+    <!-- What there is to earn -->
+    <section class="card" aria-labelledby="logros-title">
+        <h2 id="logros-title" class="section-title px-4 pt-4 md:px-6 md:pt-5">Los logros</h2>
+        <ul class="rows mt-2">
+            {% for a in achievements %}
+            <li class="row">
+                <span class="text-brand">{{ icon(a.icon) }}</span>
+                <div class="row__main">
+                    <p class="row__title">{{ a.name }}</p>
+                    <p class="row__meta">{{ a.description }}</p>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>
+</div>
 {% endblock %}
