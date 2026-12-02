@@ -82,13 +82,13 @@
             <span class="theme-to-light items-center">{{ icon("sun") }}<span class="sr-only">Cambiar a modo claro</span></span>
         </button>
         {% if nickname %}
+        <a href="{{ url_for('profile') }}" class="bar-button bar-button--outline" {% if google_email %}title="{{ google_email }}"{% endif %}>
+            {% if google_email %}{{ icon("lock", "icon--s") }}<span class="sr-only">Vinculado a Google:</span>{% endif %}
+            <span class="bar-button__name">{{ nickname }}</span>
+        </a>
         <form method="post" action="{{ url_for('logout') }}" class="flex">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="bar-button bar-button--outline" {% if google_email %}title="{{ google_email }}"{% endif %}>
-                {% if google_email %}{{ icon("lock", "icon--s") }}{% endif %}
-                <span class="bar-button__name">{{ nickname }}</span>
-                {{ icon("logout", "icon--s") }}<span class="sr-only">— salir</span>
-            </button>
+            <button class="bar-button" title="Salir">{{ icon("logout") }}<span class="sr-only">Salir</span></button>
         </form>
         {% else %}
         <a href="{{ url_for('profile') }}#entrar" class="bar-button bar-button--outline">Entrar</a>

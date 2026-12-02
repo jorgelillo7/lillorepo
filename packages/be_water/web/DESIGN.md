@@ -150,7 +150,8 @@ One `<nav aria-label="Principal">` with one list (Modern Web Guidance,
   opens `/perfil#entrar`: the nickname form and Google's button. The bar holds
   no form, because a field and Google's iframe beside the navigation did not
   fit a phone. Signed in, the bar shows the nickname (with a lock when linked
-  to Google) as the sign-out button.
+  to Google) as a link to the profile, and signing out is its own icon button
+  beside it, so tapping your name never signs you out.
 - Administration and "De dónde salen los datos" are in the footer.
 
 ## Icons
@@ -181,6 +182,9 @@ All in `tailwind.input.css`, `@layer components`.
   swatch. A script only flips the attribute.
 - **Segmented** (`.segmented`): two links that change how one list is read
   (Histórico / Este mes, Según mi perfil / Todas).
+- **Breadcrumbs** (`.breadcrumb`): an `<ol>` in `<nav aria-label="Migas de pan">`,
+  separators drawn by CSS with empty alt text, the current page a link with
+  `aria-current="page"`.
 - **Card** (`.card`), **rows** (`.rows` + `.row`), **table** (`.table` in a
   focusable, named `.table-wrap`), **stats** (`.stats` + `.stat`), **meter**,
   **chip** (`data-tone`, `--brand`, `--fav`, `--warn`, `--danger`), **rank**,

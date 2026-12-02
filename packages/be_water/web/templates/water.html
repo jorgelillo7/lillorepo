@@ -10,17 +10,16 @@
 {% block content %}
 {% set tone = water.mineralization | tone %}
 
-<nav class="breadcrumb" aria-label="Ruta">
-    <a href="{{ url_for('index') }}">Catálogo</a>
-    {{ icon('chevron-right') }}
-    {% if water.province and water.is_spanish %}
-    <a href="{{ url_for('recommend', lugar=water.province) }}">{{ water.province }}</a>
-    {{ icon('chevron-right') }}
-    {% elif not water.is_spanish %}
-    <span>{{ water.country_name }}</span>
-    {{ icon('chevron-right') }}
-    {% endif %}
-    <span aria-current="page" class="text-ink-2">{{ water.name }}</span>
+<nav class="breadcrumb" aria-label="Migas de pan">
+    <ol>
+        <li><a href="{{ url_for('index') }}">Catálogo</a></li>
+        {% if water.province and water.is_spanish %}
+        <li><a href="{{ url_for('recommend', lugar=water.province) }}">{{ water.province }}</a></li>
+        {% elif not water.is_spanish %}
+        <li><span>{{ water.country_name }}</span></li>
+        {% endif %}
+        <li><a href="{{ url_for('water_detail', water_id=water.id) }}" aria-current="page">{{ water.name }}</a></li>
+    </ol>
 </nav>
 
 <article class="grid gap-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start">
@@ -40,7 +39,7 @@
             <div class="min-w-0">
                 <h1 id="water-name" class="page-title">{{ water.name }}</h1>
                 {% if water.spring %}<p class="text-ink-2 mt-1">Manantial {{ water.spring }}</p>{% endif %}
-                <p class="mt-1 flex items-center gap-1.5 text-ink-2">
+                <p class="mt-1 text-ink-2">
                     {% if water.is_spanish %}{{ icon('pin', 'icon--s') }} {{ water.province }}, {{ water.community }}
                     {% else %}{{ icon('globe', 'icon--s') }} {{ water.province ~ ', ' if water.province }}{{ water.country_name }}{% endif %}
                 </p>
