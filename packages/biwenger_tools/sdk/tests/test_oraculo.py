@@ -1,4 +1,4 @@
-"""Unit tests for `core/sdk/oraculo.py`.
+"""Unit tests for `packages/biwenger_tools/sdk/oraculo.py`.
 
 Every payload comes from `tests/data/`; nothing here touches the network. The
 two fixtures are hand-built in the shape the real sources serve — a JSON body
@@ -12,7 +12,7 @@ import pytest
 import requests
 import requests_mock
 
-from core.sdk import oraculo
+from packages.biwenger_tools.sdk import oraculo
 
 
 @pytest.fixture(autouse=True)

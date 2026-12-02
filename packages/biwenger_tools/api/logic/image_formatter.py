@@ -21,7 +21,6 @@ from matplotlib.offsetbox import (  # noqa: E402
 from matplotlib.transforms import Bbox  # noqa: E402
 
 from core.constants import MADRID_TZ  # noqa: E402
-from core.sdk.jp import get_predict_rate  # noqa: E402
 from packages.biwenger_tools.api.logic import custom_prediction as cp  # noqa: E402
 from packages.biwenger_tools.api.logic.rows import clausulable_str  # noqa: E402
 from packages.biwenger_tools.api.player_formatting import (  # noqa: E402
@@ -37,6 +36,7 @@ from packages.biwenger_tools.api.player_formatting import (  # noqa: E402
     shown_score,
     sort_key_sf_desc,
 )
+from packages.biwenger_tools.sdk.jp import get_predict_rate  # noqa: E402
 
 # Three colour jobs, and only three. Dark surface: the table is read on a
 # phone, in Telegram, which is dark for most of the day.

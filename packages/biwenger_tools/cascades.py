@@ -8,7 +8,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
-from core.domain.models import Clausulazo
+from packages.biwenger_tools.domain.models import Clausulazo
 
 # A cascade day runs from 06:00 to 05:59 the next morning: the nights run late,
 # and a midnight cut split 16/02/26 in two.

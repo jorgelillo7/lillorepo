@@ -19,11 +19,12 @@ python_service(
         package_srcs = [
             "//packages/biwenger_tools:cascades.py",
             "//packages/biwenger_tools:constants.py",
+            "//packages/biwenger_tools:domain/__init__.py",
+            "//packages/biwenger_tools:domain/models.py",
         ],
         secrets = [".env"],
         generated_static = ["static/tailwind.css"],
         core_deps = [
-            "//core:domain",
             "//core:firestore",
             "//core:gcp",
             "//core:http",
@@ -31,10 +32,11 @@ python_service(
             "//core:web",
         ],
         deps = [
-            "@pypi//bleach",
-            "@pypi//icalendar",
             "//packages/biwenger_tools:cascades",
             "//packages/biwenger_tools:constants",
+            "//packages/biwenger_tools:domain",
+            "@pypi//bleach",
+            "@pypi//icalendar",
         ],
     ),
     image = image(

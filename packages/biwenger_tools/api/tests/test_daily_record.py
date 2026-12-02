@@ -5,8 +5,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from core.sdk.biwenger import board_entry_key
 from packages.biwenger_tools.api.logic import auction_calibration, daily_record
+from packages.biwenger_tools.sdk.biwenger import board_entry_key
 
 _ME = 7
 _NOW = 1_796_000_000.0  # a December morning

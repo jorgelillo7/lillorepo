@@ -25,7 +25,7 @@ Python rules load from `.claude/rules/python.md` when a Python file is opened.
 ## Structure
 
 ```
-/core           Shared libraries (Biwenger SDK, JP SDK, GCP, Telegram; domain models; utils)
+/core           Shared libraries: what two or more packages import (GCP, Firestore, Telegram, web helpers, serving, utils), plus the generic HTTP retry and Gemini clients
 /packages       Self-contained projects (the table in README.md is the inventory)
   biwenger_tools/   Fantasy-league platform: api, bot, scraper_job, web
   be_water/         Bottled-water catalog (own GCP project be-water-app): web, scripts

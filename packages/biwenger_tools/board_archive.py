@@ -9,7 +9,7 @@ import json
 from datetime import datetime
 
 from core.constants import MADRID_TZ
-from core.sdk.biwenger import (
+from packages.biwenger_tools.sdk.biwenger import (
     BOARD_FOLD_WINDOW_SECONDS,
     MONEY_ENTRY_TYPES,
     board_entry_key,

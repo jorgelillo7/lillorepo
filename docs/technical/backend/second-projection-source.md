@@ -7,7 +7,7 @@ can. Nothing here is built.
 ## Why
 
 Every lineup, captain and clausulazo decision this project makes rides on one
-number: Jornada Perfecta's `SCORE_SF`, read through `core/sdk/jp.py` and
+number: Jornada Perfecta's `SCORE_SF`, read through `packages/biwenger_tools/sdk/jp.py` and
 maximised by `lineup.py`. One gameweek made the cost of that visible.
 
 | | projection | real |

@@ -14,11 +14,11 @@ this needs, so a Firestore failure can never reach here.
 import json
 from datetime import datetime, timedelta
 
-from core.sdk.jp import get_predict_rate
 from packages.biwenger_tools.api.logic import round_context
 from packages.biwenger_tools.api.logic.lineup import solve_lineup
 from packages.biwenger_tools.api.logic.player_matching import find_player_match
 from packages.biwenger_tools.api.player_formatting import SCORE_SF
+from packages.biwenger_tools.sdk.jp import get_predict_rate
 
 
 def target_round(round_data: dict, now: datetime) -> int | None:

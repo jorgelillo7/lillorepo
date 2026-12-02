@@ -13,11 +13,11 @@ with cash-justo / no margin). Kept here so both flows agree on:
 import time
 from typing import TYPE_CHECKING
 
-from core.sdk.biwenger import BiwengerClient
 from core.utils import get_logger
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic.rows import build_squad_rows
 from packages.biwenger_tools.api.player_formatting import shown_score
+from packages.biwenger_tools.sdk.biwenger import BiwengerClient
 
 if TYPE_CHECKING:
     from packages.biwenger_tools.api.logic.custom_prediction import ProjectionScale

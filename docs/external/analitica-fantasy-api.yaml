@@ -9,9 +9,9 @@ info:
     Discovered by reading the site's Next.js bundles and sending real requests
     on 8–9 November 2026. It can change without notice. Public, no
     authentication; be gentle — sequential reads, cached for an hour
-    (`core/sdk/oraculo.py`).
+    (`packages/biwenger_tools/sdk/oraculo.py`).
 
-    Source of truth in this repo: `core/sdk/oraculo.py`. Where a response
+    Source of truth in this repo: `packages/biwenger_tools/sdk/oraculo.py`. Where a response
     disagrees with this file, the SDK wins — update the file.
 
     **Terms of use: the owner's decision (recorded 2 December 2026).** The
@@ -70,7 +70,7 @@ paths:
         Each system carries its own `generatedAt` (SofaScore and Diario AS
         were an hour apart on 8/11), so compare reads taken together.
       x-verified-at: "2026-11-09"
-      x-used-by: "core/sdk/oraculo.py: fetch_picks"
+      x-used-by: "packages/biwenger_tools/sdk/oraculo.py: fetch_picks"
       parameters:
         - name: leagueId
           in: path
@@ -162,7 +162,7 @@ paths:
         a third of the rows carry 0 points before the round too: players it
         expects not to play.
       x-verified-at: "2026-12-02"
-      x-used-by: "core/sdk/oraculo.py: fetch_fantasy_points — every player's number for the blend (ORACULO_POINTS=all), read as a ranking through the percentile map; and the ledger's league_oraculo"
+      x-used-by: "packages/biwenger_tools/sdk/oraculo.py: fetch_fantasy_points — every player's number for the blend (ORACULO_POINTS=all), read as a ranking through the percentile map; and the ledger's league_oraculo"
       parameters:
         - {name: leagueId, in: query, schema: {type: integer, example: 140}}
         - {name: season, in: query, schema: {type: integer, example: 2026}}
@@ -251,7 +251,7 @@ paths:
         a day behind the API. `/biwenger/predicciones/sofascore` redirects
         here; `?sistema=` and `?modo=` are ignored.
       x-verified-at: "2026-11-09"
-      x-used-by: "core/sdk/oraculo.py: fetch_predictions — identity and chance only; its points are replaced by in_sofascore. The projection ledger keeps the page's own points for every player (league_oraculo), for grading only"
+      x-used-by: "packages/biwenger_tools/sdk/oraculo.py: fetch_predictions — identity and chance only; its points are replaced by in_sofascore. The projection ledger keeps the page's own points for every player (league_oraculo), for grading only"
       responses:
         "200":
           description: HTML; rows are objects opening with `playerId`.
@@ -275,7 +275,7 @@ paths:
         round (`"round": "Regular Season - 15"`, `updatedAt`) and lists
         `availableRounds`.
       x-verified-at: "2026-12-02"
-      x-used-by: "core/sdk/oraculo.py: fetch_round_predictions — identity, chance and fixture for the matchday Jornada Perfecta projects and for the round the lineup lands on; completed by with_missing_from, points from fetch_fantasy_points"
+      x-used-by: "packages/biwenger_tools/sdk/oraculo.py: fetch_round_predictions — identity, chance and fixture for the matchday Jornada Perfecta projects and for the round the lineup lands on; completed by with_missing_from, points from fetch_fantasy_points"
       parameters:
         - {name: season, in: path, required: true, schema: {type: integer}}
         - {name: number, in: path, required: true, schema: {type: integer}}
@@ -301,7 +301,7 @@ paths:
         `exp(-opponentLambda)` (0.458 against the page's 0.4605). Played
         fixtures carry `isFinal: true`.
       x-verified-at: "2026-11-08"
-      x-used-by: "core/sdk/oraculo.py: fetch_team_outlook (projection ledger, team_outlook)"
+      x-used-by: "packages/biwenger_tools/sdk/oraculo.py: fetch_team_outlook (projection ledger, team_outlook)"
       responses:
         "200":
           description: HTML with the flight payload.

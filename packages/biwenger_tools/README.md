@@ -147,7 +147,7 @@ again around Jornada 21, and the stand-in weight after the first split round
 has paid.
 
 Behaviour is specified in
-[`oraculo-reader`](../../openspec/specs/core/oraculo-reader/spec.md),
+[`oraculo-reader`](../../openspec/specs/biwenger_tools/oraculo-reader/spec.md),
 [`team-analysis`](../../openspec/specs/biwenger_tools/team-analysis/spec.md),
 [`projection-ledger`](../../openspec/specs/biwenger_tools/projection-ledger/spec.md) and
 [`auto-pick-lineup`](../../openspec/specs/biwenger_tools/auto-pick-lineup/spec.md).

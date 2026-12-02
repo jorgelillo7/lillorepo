@@ -71,7 +71,7 @@ def test_scripts_and_tests_may_bootstrap_sys_path():
     ):
         assert paths.may_touch_sys_path(allowed), allowed
     assert not paths.may_touch_sys_path("packages/biwenger_tools/api/app.py")
-    assert not paths.may_touch_sys_path("core/sdk/jp.py")
+    assert not paths.may_touch_sys_path("packages/biwenger_tools/sdk/jp.py")
 
 
 def test_an_imports_entry_escaping_its_package_is_reported():

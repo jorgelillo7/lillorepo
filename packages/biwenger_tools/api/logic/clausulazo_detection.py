@@ -19,9 +19,9 @@ Public surface:
 - `is_multi_position(bw_player)` — `altPositions` non-empty.
 """
 
-from core.sdk.biwenger import BiwengerClient
 from core.utils import get_logger
 from packages.biwenger_tools.api import config
+from packages.biwenger_tools.sdk.biwenger import BiwengerClient
 
 logger = get_logger(__name__)
 

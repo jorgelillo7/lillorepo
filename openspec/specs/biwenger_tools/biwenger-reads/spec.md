@@ -4,8 +4,8 @@ Read league and competition state out of Biwenger: cash and maximum bid, the
 member list, standings and reports, board feeds, squads, the market, the
 received-offers inbox, the saved lineup, and the public player/team catalogue.
 
-- **Source:** `core/sdk/biwenger.py` (the URL builders and every `get_*` method)
-- **Verified by:** `core/tests/test_biwenger_client.py`
+- **Source:** `packages/biwenger_tools/sdk/biwenger.py` (the URL builders and every `get_*` method)
+- **Verified by:** `packages/biwenger_tools/sdk/tests/test_biwenger_client.py`
 
 ---
 

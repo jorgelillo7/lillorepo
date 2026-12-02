@@ -9,7 +9,6 @@ import time
 from datetime import datetime
 
 from core.constants import MADRID_TZ
-from core.sdk import oraculo
 from core.utils import get_logger
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import (
@@ -27,6 +26,7 @@ from packages.biwenger_tools.api.logic.rows import (
     build_oraculo_index,
     build_squad_rows,
 )
+from packages.biwenger_tools.sdk import oraculo
 
 logger = get_logger(__name__)
 

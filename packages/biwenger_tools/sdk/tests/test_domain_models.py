@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from core.constants import MADRID_TZ
-from core.domain.models import (
+from packages.biwenger_tools.domain.models import (
     Clausulazo,
     JusticeEntry,
     LeagueMessage,
@@ -273,7 +273,7 @@ def _clause():
 
 
 def _undo(**over):
-    from core.domain.models import Anulacion
+    from packages.biwenger_tools.domain.models import Anulacion
 
     fields = dict(
         fecha="22-10-2026 21:23",
@@ -288,14 +288,14 @@ def _undo(**over):
 
 
 def test_the_same_player_sent_back_by_the_admin_cancels_the_clausulazo():
-    from core.domain.models import mark_cancelled
+    from packages.biwenger_tools.domain.models import mark_cancelled
 
     (c,) = mark_cancelled([_clause()], [_undo()])
     assert c.anulado == "clausulazo a único portero - cancelamos"
 
 
 def test_only_a_transfer_after_it_back_to_the_seller_cancels():
-    from core.domain.models import mark_cancelled
+    from packages.biwenger_tools.domain.models import mark_cancelled
 
     for undo in (
         _undo(fecha="20-10-2026 10:00"),
@@ -307,7 +307,7 @@ def test_only_a_transfer_after_it_back_to_the_seller_cancels():
 
 
 def test_an_anulacion_round_trips_through_firestore():
-    from core.domain.models import Anulacion
+    from packages.biwenger_tools.domain.models import Anulacion
 
     a = _undo()
     assert Anulacion.from_firestore("id", a.to_firestore()) == a

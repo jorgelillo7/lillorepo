@@ -66,7 +66,7 @@ gcp.get_google_service = lambda *a, **k: MagicMock()
 
 from flask import request, send_file  # noqa: E402
 
-from core.domain.models import (  # noqa: E402
+from packages.biwenger_tools.domain.models import (  # noqa: E402
     Clausulazo,
     JusticeEntry,
     LeagueMessage,

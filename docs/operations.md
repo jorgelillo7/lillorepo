@@ -201,7 +201,7 @@ packages that link that slice:
 
 | Target | When to add here |
 |---|---|
-| `//core:biwenger` · `:domain` · `:firestore` · `:gcp` · `:gemini` · `:http` · `:jp` · `:oraculo` · `:serving` · `:telegram` · `:web` | Library used by the matching `sdk/`, `domain/`, `serving/` or `web/` module |
+| `//packages/biwenger_tools:biwenger_sdk` · `:domain` · `:firestore` · `:gcp` · `:gemini` · `:http` · `:jp` · `:oraculo` · `:serving` · `:telegram` · `:web` | Library used by the matching `sdk/`, `domain/`, `serving/` or `web/` module |
 | `//core:_init` (private) | Library used by `utils.py` or `constants.py` — **every** slice deps on it, so a dependency added here reaches every package |
 | `//core` (umbrella) | Never add here: it holds no sources, only the other targets |
 

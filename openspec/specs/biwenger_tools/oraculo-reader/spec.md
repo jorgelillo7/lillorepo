@@ -4,8 +4,8 @@ Reads Analítica Fantasy's Oráculo, the second opinion next to Jornada
 Perfecta: its recommendation lists and its per-player projections. It reports
 what Oráculo says and decides nothing itself.
 
-- **Source:** `core/sdk/oraculo.py`
-- **Verified by:** `core/tests/test_oraculo.py` (fixtures in `core/tests/data/`),
+- **Source:** `packages/biwenger_tools/sdk/oraculo.py`
+- **Verified by:** `packages/biwenger_tools/sdk/tests/test_oraculo.py` (fixtures in `packages/biwenger_tools/sdk/tests/data/`),
   `packages/biwenger_tools/api/tests/test_orchestration.py`
 
 ---

@@ -152,8 +152,11 @@ precisely to avoid pulling in `google-cloud-storage` for two calls.
 | Bot | `bot/app.py` | **zero business logic**: formats and forwards; the api answers with a ready-to-send `message` |
 
 A client that more than one package needs lives in `core/sdk/` and carries
-no business logic: it speaks a protocol. A client only one package needs may
-live in that package, and the same rule applies to it.
+no business logic: it speaks a protocol. A client only one package needs lives
+in that package (`packages/biwenger_tools/sdk/` holds the Biwenger, Jornada
+Perfecta and Oráculo clients), and the same rule applies to it. The exception
+is a generic client the next package is likely to need: `core/sdk/http.py` and
+`core/sdk/gemini.py` have one consumer each and stay in `core`.
 
 **Why.** Pure logic is tested with no mocks, the service with small fakes, and
 the route only pins the wiring. A bot that decides something duplicates a rule
@@ -216,8 +219,8 @@ status code.
 
 **Why.** JP answers an invalid token with HTTP 200 and `{"error": "auth"}`.
 That parsed as an empty list, and the digest would have run on no data
-(`core/sdk/jp.py::_raise_if_unhealthy`). "Nobody matched" and "the read broke"
-call for opposite responses and must not look alike (`core/sdk/oraculo.py`).
+(`packages/biwenger_tools/sdk/jp.py::_raise_if_unhealthy`). "Nobody matched" and "the read broke"
+call for opposite responses and must not look alike (`packages/biwenger_tools/sdk/oraculo.py`).
 
 **Checked by:** review, plus a test per SDK that pins the raise.
 

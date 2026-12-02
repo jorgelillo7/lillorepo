@@ -58,12 +58,6 @@ from datetime import date
 
 import requests
 
-from core.sdk import oraculo
-from core.sdk.biwenger import (
-    ALL_PLAYERS_DATA_URL,
-    BIWENGER_CF_BASE,
-    BiwengerClient,
-)
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import opponent_effect as oe
 from packages.biwenger_tools.api.logic import (
@@ -76,6 +70,12 @@ from packages.biwenger_tools.api.logic import (
 )
 from packages.biwenger_tools.api.logic.player_matching import find_player_match
 from packages.biwenger_tools.api.logic.rows import build_oraculo_index
+from packages.biwenger_tools.sdk import oraculo
+from packages.biwenger_tools.sdk.biwenger import (
+    ALL_PLAYERS_DATA_URL,
+    BIWENGER_CF_BASE,
+    BiwengerClient,
+)
 
 ROUND_URL = BIWENGER_CF_BASE + "/rounds/la-liga"
 HEADERS = {"User-Agent": "Mozilla/5.0"}

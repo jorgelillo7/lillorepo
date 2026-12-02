@@ -13,13 +13,13 @@ import math
 import time
 from typing import TYPE_CHECKING
 
-from core.sdk.jp import get_predict_rate
 from packages.biwenger_tools.api.logic.player_matching import (
     build_jp_index,
     find_jp_player,
     find_player_match,
 )
 from packages.biwenger_tools.api.player_formatting import SCORE_SF
+from packages.biwenger_tools.sdk.jp import get_predict_rate
 
 if TYPE_CHECKING:
     # `custom_prediction` already imports `oraculo_coverage` from this module

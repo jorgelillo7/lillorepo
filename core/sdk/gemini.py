@@ -2,8 +2,8 @@
 
 Deliberate: the google-genai SDK would add a dependency (and a python-base
 image rebuild) for what is a single POST. Same philosophy as
-`core/sdk/biwenger.py`. Structured output via `responseSchema` guarantees
-parseable JSON back.
+`packages/biwenger_tools/sdk/biwenger.py`. Structured output via
+`responseSchema` guarantees parseable JSON back.
 """
 
 import base64

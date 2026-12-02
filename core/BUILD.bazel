@@ -18,25 +18,20 @@ py_library(
     visibility = ["//visibility:private"],
 )
 
+# The base on its own, for code outside `core` that needs only the logger,
+# the secret readers or `MADRID_TZ`.
+py_library(
+    name = "base",
+    deps = [":_init"],
+    visibility = ["//visibility:public"],
+)
+
 # ------------------------------------------------------------------
 # Granular public targets. Reachable through `core_deps` on `service(…)` /
 # `job(…)`; they scope the build graph, not the image, while
 # Dockerfile.base installs every dependency anyway.
 # ------------------------------------------------------------------
 
-# `domain` is a slice like any other, not part of `_init`. Every slice deps on
-# `_init`, so anything living there reaches every package: while these models
-# sat inside it, a `Clausulazo` edit rebuilt and re-tested the Chuck Norris
-# bot. The same reason the league constants left `core.constants`.
-py_library(
-    name = "domain",
-    srcs = [
-        "domain/__init__.py",
-        "domain/models.py",
-    ],
-    deps = [":_init"],
-    visibility = ["//visibility:public"],
-)
 
 py_library(
     name = "gcp",
@@ -70,36 +65,8 @@ py_library(
     visibility = ["//visibility:public"],
 )
 
-py_library(
-    name = "biwenger",
-    srcs = ["sdk/biwenger.py"],
-    deps = [
-        ":_init",
-        ":http",
-        "@pypi//requests",
-    ],
-    visibility = ["//visibility:public"],
-)
 
-py_library(
-    name = "jp",
-    srcs = ["sdk/jp.py"],
-    deps = [
-        ":_init",
-        "@pypi//requests",
-    ],
-    visibility = ["//visibility:public"],
-)
 
-py_library(
-    name = "oraculo",
-    srcs = ["sdk/oraculo.py"],
-    deps = [
-        ":_init",
-        "@pypi//requests",
-    ],
-    visibility = ["//visibility:public"],
-)
 
 py_library(
     name = "firestore",
@@ -161,14 +128,10 @@ py_library(
 py_library(
     name = "core",
     deps = [
-        ":biwenger",
-        ":domain",
         ":firestore",
         ":gcp",
         ":gemini",
         ":http",
-        ":jp",
-        ":oraculo",
         ":serving",
         ":telegram",
         ":web",
@@ -195,7 +158,6 @@ py_test(
     timeout = "short",
     main = "tests/main.py",
     srcs = glob(["tests/**/*.py"]),
-    data = glob(["tests/data/*"]),
     deps = [
         ":core",
         "@pypi//pytest",
