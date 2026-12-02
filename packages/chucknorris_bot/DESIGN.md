@@ -1,119 +1,91 @@
 ---
 name: ChuckBot
-description: Chuck Norris Telegram bot landing page — bold, tactical, no-nonsense
+description: Landing page of a Telegram bot that answers with Chuck Norris facts
 colors:
-  background: "#0d0d0d"
-  surface: "#1a1a1a"
-  border: "#2a2a2a"
-  text: "#f5f5f5"
-  muted: "#888888"
-  accent: "#dc2626"
-  accent-text: "#ef4444"
-  accent-hover: "#b91c1c"
-  gold: "#f59e0b"
+  brick: "#8f231b"
+  brick-deep: "#5e140f"
+  brick-card: "#74190f"
+  line: "#a5463c"
+  cream: "#fbf1e4"
+  cream-2: "#f1cdb6"
+  leather: "#e2ad72"
+  ink: "#2a1410"
+  ink-2: "#6b3a2c"
 typography:
-  heading:
-    fontFamily: Black Ops One
-    fontWeight: "400"
-    letterSpacing: -0.02em
-    usage: Hero H1 and origin card heading only
-  body:
-    fontFamily: Inter
-    fontWeight: "400"
-    fontSize: 1rem
-    lineHeight: 1.6
-  code:
-    fontFamily: Courier New, monospace
-    color: "{colors.gold}"
-    usage: Command names (/random, /science, etc.)
-rounded:
-  sm: 4px
-  md: 8px
-  pill: 999px
-components:
-  hero-badge:
-    background: "rgba(220,38,38,.12)"
-    borderColor: "rgba(220,38,38,.3)"
-    textColor: "{colors.text}"
-    borderRadius: "{rounded.pill}"
-  cta-button:
-    backgroundColor: "{colors.accent}"
-    textColor: "#ffffff"
-    hoverBackgroundColor: "{colors.accent-hover}"
-    borderRadius: "{rounded.md}"
-    fontWeight: "700"
-  cmd-card:
-    backgroundColor: "{colors.surface}"
-    borderColor: "{colors.border}"
-    hoverBorderColor: "{colors.accent}"
-    hoverTranslateY: -3px
-    borderRadius: "{rounded.md}"
-  origin-card:
-    backgroundColor: "{colors.surface}"
-    borderColor: "{colors.border}"
-    borderRadius: "{rounded.md}"
-  year-badge:
-    background: "rgba(245,158,11,.12)"
-    borderColor: "rgba(245,158,11,.3)"
-    textColor: "{colors.gold}"
-    borderRadius: "{rounded.sm}"
+  display:
+    fontFamily: Bevan
+    use: the wordmark and the section titles
+  text:
+    fontFamily: Archivo
+    fontWeight: "400–700"
+    use: everything else, command names included
 ---
 
 ## Overview
 
-Single-page landing for a Telegram bot that serves Chuck Norris facts. The design leans hard into the Chuck Norris brand: brutal, dark, no-nonsense. Near-black background, tactical red accent, amber-gold for vintage touches. One CTA. No images. No frameworks.
+One page for one action: open the bot in Telegram. The most characteristic
+thing in the bot's world is the exchange itself (you send `/random`, he
+answers), so the hero shows it: a drawn Telegram chat with two questions, two
+facts and the bot's own keyboard under them.
 
-Not a product page — more like a dojo entrance. Come for the button, leave with a fact about roundhouse kicks.
+The look comes from the icon: a cowboy boot mid-kick on a brick-red tile, with a
+cream speech bubble. Brick for the page, leather for the accents, cream for the
+text and the chat. It is a poster, not a product page: one slab face, big.
 
-## Colors
+## Colours
 
-Aggressive and intentional. Red on near-black is maximum contrast; gold is the warmth that stops it from feeling hostile.
+| Token | Value | Role |
+|---|---|---|
+| `--brick` | `#8f231b` | The hero, `theme-color`, the manifest's colours |
+| `--brick-deep` | `#5e140f` | The rest of the page |
+| `--brick-card` | `#74190f` | Command cards |
+| `--line` | `#a5463c` | Hairlines and card edges (decorative, not control edges) |
+| `--cream` | `#fbf1e4` | Titles and the chat's paper; the button's fill |
+| `--cream-2` | `#f1cdb6` | Running text on brick |
+| `--leather` | `#e2ad72` | Command names, dates, the focus ring, your own messages |
+| `--ink` / `--ink-2` | `#2a1410` / `#6b3a2c` | Text and times inside the chat |
 
-- **Background (#0d0d0d):** Near-black. Sets the tone immediately — this isn't a corporate SaaS landing.
-- **Surface (#1a1a1a):** Slightly lighter — cards and panels lift off the background without going grey.
-- **Border (#2a2a2a):** Barely-visible structural separation. Not decorative.
-- **Text (#f5f5f5):** Off-white. Easier on the eyes than pure white on a dark background.
-- **Muted (#888888):** Secondary text — taglines, command descriptions, footer, origin body copy.
-- **Accent (#dc2626):** Chuck Norris red. The only warm color in the UI. Hero glow, CTA button, card hover borders.
-- **Accent text (#ef4444):** the same red, one step lighter, for red text (section labels): 5.2:1 on the background, where #dc2626 gives 4.0:1. The badge text is `--text`: on the hero glow even this red falls under 4.5:1. One active element per visual zone — don't stack multiple red things.
-- **Gold (#f59e0b):** Reserved for two things: monospace command names and the "2015 → 2026" year badge. Adds warmth without competing with red.
+Checked pairs: cream on brick 7.8:1, cream-2 on brick 5.8:1 and on the deep
+brick 8.9:1, leather on a card 5.5:1, ink-2 on leather 4.6:1, the button's
+deep brick on cream 11.9:1. The page has one scheme (`color-scheme: dark`):
+it is red in both, like the icon.
 
 ## Typography
 
-Two fonts. Strict roles.
+Two families, latin subsets served from `bot/static/fonts/` with their OFL:
 
-- **Black Ops One** — military stencil cut. Used only for the `CHUCKBOT` hero title and the origin card heading. Never body copy. The CSS `clamp(3rem, 16.5vw, 10rem)` fits `CHUCKBOT` (about 5.4× its font size wide) inside 320 px with margins and keeps 160 px on desktop. Its max/min ratio (3.3) is above the 2.5 that Modern Web Guidance asks for zoom; that is accepted for this one wordmark, since any floor that fits a phone would otherwise shrink the desktop title.
-- **Inter** — clean, modern, legible at any density. Everything else: tagline, descriptions, footer, origin text, section labels.
-- **Courier New** (fallback monospace) — command names only, in `--gold`. Makes it immediately obvious these are bot commands, not prose.
+- **Bevan**, a heavy slab, for the wordmark (`clamp(3rem, 1.6rem + 7vw,
+  6.5rem)`) and the section titles. Never in running text.
+- **Archivo** at 400–700 (the width axis pinned to normal when subsetting) for
+  everything else, command names included: they are the names of keys, not code.
+
+Neither has a Reserved Font Name, which is why Bevan and not Alfa Slab One: a
+subset is a modified font under the OFL, and a reserved name may not travel
+with it.
 
 ## Layout
 
-Single centered column, `max-width: 800px`. Sections separated by 1px `--border` dividers. No cards between sections — just padding and labels.
+- `.wrap`, 66rem, 1.25rem gutters.
+- **Hero** on `--brick`: the boot, the wordmark, the tagline and the one button
+  on the left; the chat on the right from 56rem, under them on a phone.
+- **Commands**: one card per command, an auto-fill grid of 14rem.
+- **The history** is a two-stop timeline, 2015 and 2026: it really is a
+  sequence.
+- **Footer**: two plain sentences, no separators.
 
-Hero is full-bleed with a CSS-only radial gradient glow behind the title (`::before` pseudo-element, `rgba(220,38,38,.18)`). No images, no SVG backgrounds.
+## Icons
 
-The commands grid uses `auto-fill` with a `130px` minimum — 5 cards land in one row on desktop (150px gave 4 + 1), two columns at 390px, one at 320px.
+An inline sprite at the top of `<body>` (dice, flask, burger, paw, code), drawn
+in `currentColor` and hidden from assistive technology. No emoji: the bot's
+keyboard in Telegram has them, the page draws the same keys with icons.
 
-## Components
+## Rules
 
-### Hero Badge
-Pill chip above the H1. Semi-transparent red background + border. Labels the context ("Telegram Bot"). Used once, in the hero only.
-
-### CTA Button
-The primary action. Red fill, white text, Telegram SVG icon inline. Hover darkens to `--accent-hover` and lifts 2px; keyboard focus draws a 3px `--text` outline with a 3px offset. The only filled button on the page.
-
-### Command Card
-5-card responsive grid. Each card: emoji → monospace command in gold → short description in muted. Hover lifts 3px and switches border to `--accent`. No click action — these are informational.
-
-### Origin Card
-Dark surface card. Contains: gold year-badge → Black Ops One heading → two paragraphs in muted. The one section where the tone softens. `em` text inside uses `--text` (near-white) to make quoted strings pop.
-
-## Do's and Don'ts
-
-- **Do:** Keep Black Ops One to H1 and the origin heading. Nowhere else.
-- **Do:** Use `clamp()` on the hero — don't hardcode a pixel size for H1.
-- **Do:** One red focal point per section. The glow, the CTA, the section labels, and the card hover share the accent — they don't compete because they're in different zones.
-- **Don't:** Add images. The page is intentionally CSS and text only.
-- **Don't:** Lighten the background. The contrast of `--text` on `#0d0d0d` is load-bearing.
-- **Don't:** Use Black Ops One below 1rem or in a paragraph context.
-- **Don't:** Add a second CTA or a nav bar. One exit: the Telegram button.
+- **One exit.** The Telegram button is the only action; no nav bar.
+- **No script.** `script-src 'none'` stays; the page needs none.
+- **No style attributes.** The one `<style>` carries the request's nonce; a
+  `style="…"` would be blocked.
+- **Nothing from elsewhere.** Fonts and icons are the site's own; `font-src
+  'self'`.
+- Copy is in English, like the bot.
+- No hover lifts, no glows, no entrance animations.

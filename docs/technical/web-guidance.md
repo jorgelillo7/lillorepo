@@ -125,7 +125,12 @@ Ordered by impact per unit of work. S = small, M = medium, L = large.
   catalogue, and `aria-pressed` on the filters. Tailwind is compiled at build
   time and the site follows the system's dark mode (`DESIGN.md` § Dark mode).
   Styles run by nonce, without `'unsafe-inline'`.
-- **chucknorris_bot:** no `<main>` or real headings; `100vh`; a global reset.
+- **chucknorris_bot:** redesigned in 2026-12 (`packages/chucknorris_bot/DESIGN.md`):
+  `<main>` and real headings, `100dvh`, no global reset, an inline SVG sprite
+  instead of emoji (`ui-atoms/icons.md`), both faces self-hosted with
+  `font-src 'self'`, text pairs at 4.5:1 or more (`visual-design/color.md`),
+  a `clamp()` wordmark and `rem` sizes (`visual-design/typography.md`). Still
+  script-free.
 - **wishlist:** closest to the guidance. Fixed: the first photos load eagerly and
   the first with `fetchpriority="high"`; `--muted` is 4.9:1 on the page; the grid is
   no longer a live region (a hidden status line reads the count); the admin photo
