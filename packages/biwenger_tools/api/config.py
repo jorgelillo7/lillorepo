@@ -215,12 +215,12 @@ ORACULO_MAX_MOVE = float(os.getenv("ORACULO_MAX_MOVE", "0.25"))
 # not a verdict.
 ORACULO_LIST_BONUS = float(os.getenv("ORACULO_LIST_BONUS", "0.03"))
 
-# Minimum share of a table's rows Oráculo must have points for before the
-# blend runs at all, all-or-nothing per read. A partial blend is worse than
-# none: whoever Oráculo happened to have looked at first jumps the queue for
-# no reason anyone can see. Oráculo publishes SofaScore points only for the
-# players on its lists, so a full table stays under this floor and reads
-# Jornada Perfecta alone; 0 blends whoever has points.
+# Minimum share of the players Jornada Perfecta projects that Oráculo must
+# have points for before the blend runs at all, decided once per request so
+# every table reads the same projection. A partial blend is worse than none:
+# whoever Oráculo happened to have looked at first jumps the queue for no
+# reason anyone can see. With `ORACULO_POINTS=lists` the league stays under
+# this floor and reads Jornada Perfecta alone; 0 blends whoever has points.
 ORACULO_MIN_COVERAGE = float(os.getenv("ORACULO_MIN_COVERAGE", "0.60"))
 
 # Below this starting-XI probability (%), damp Oráculo's contribution to

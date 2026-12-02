@@ -105,6 +105,10 @@ def _read_oraculo(
             predictions, lists=lists, shortlist_entries=shortlist_entries
         )
         scale = global_scale(biwenger_players, jp_index, oraculo_index)
+        if scale is None:
+            logger.warning(
+                "Oráculo blend off for this request: too few players with points."
+            )
         return oraculo_index, scale, True
     except Exception:
         logger.warning("Oráculo read failed — falling back to JP alone.", exc_info=True)

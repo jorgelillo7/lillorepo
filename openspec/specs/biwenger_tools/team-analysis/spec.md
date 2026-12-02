@@ -150,7 +150,7 @@ starred Yamal is the table saying what his clause costs.
   `test_build_squad_rows_forwards_the_oraculo_index`,
   `test_build_market_rows_forwards_the_oraculo_index`
 
-### Requirement: The conversion is a percentile map, global, coverage per table
+### Requirement: The conversion is a percentile map, global, and so is the decision to blend
 
 The JP/Oráculo conversion SHALL be a percentile map
 (`custom_prediction.ProjectionScale`, built by `build_scale`), not a single
@@ -172,28 +172,44 @@ deriving it per table let the same player render a different projection
 depending on who else was in the photo — 24% apart on a real squad split in
 half.
 
-Coverage stays per table: whether *these exact rows* have enough Oráculo
-opinions to blend genuinely differs between a squad and the market, and
-`should_blend` keeps asking that question of the row-set in front of it.
-`logic/rows.py` computes `custom_prediction` at build time from the global
-scale; `logic/image_formatter.py` never recomputes it — it reads the row's
-own value and determines only the header mark, with the same `should_blend`
-call over the same rows the builder used, so the mark can never drift from
-the numbers.
+Whether to blend SHALL be decided once per request, over every player Jornada
+Perfecta projects: when Oráculo has points for less than
+`ORACULO_MIN_COVERAGE` of them, `global_scale` returns no scale and nobody is
+blended. Every table the request builds, squads and market alike, then reads
+the same projection. Deciding it per table left a squad on Jornada Perfecta
+alone beside a blended market or rival whenever some clubs' next fixture was
+outside Oráculo's round (an advanced game, or a round in play), and those
+tables are compared with each other by auto-bid, `/comparar`, `/recomendar`
+and the clause candidates.
 
-Coverage counts rows with Oráculo points. With `ORACULO_POINTS=all` nearly
-every row has them; with `lists` only the ~40 listed players do. A row matched
-by name with no points does not count: only points can move a projection,
-and counting names kept the blend on while it reached one player in twelve.
-Coverage alone is still not enough to declare the blend ran: `should_blend`
-does not know whether a scale existed to blend with. The header mark SHALL require both: at least one
-row carrying the key, and coverage over the floor.
+Coverage counts players with Oráculo points. With `ORACULO_POINTS=all` nearly
+every player has them; with `lists` only the ~40 listed players do. A player
+matched by name with no points does not count: only points can move a
+projection, and counting names kept the blend on while it reached one player
+in twelve. One Jornada Perfecta does not project is not in the share at all.
+
+`logic/rows.py` computes `custom_prediction` at build time from the request's
+scale and leaves the key off when there is none; `logic/image_formatter.py`
+never recomputes or re-decides it. The header mark SHALL follow the rows: the
+blend ran when they carry the key.
 
 #### Scenario: the same player, two tables, one number
 - **WHEN** the same player appears in two different row-sets built with the
   same scale
 - **THEN** his `custom_prediction` is identical in both
+- **WHEN** one squad has points for two of its five players and another for
+  all five, seven in ten league-wide **THEN** both are blended
+- **WHEN** the league is under the floor **THEN** neither is, although one of
+  them has points for every player
+- **WHEN** a player Jornada Perfecta does not project has no points **THEN**
+  he does not lower the share
 - *Verifies:* `test_the_same_player_gets_the_same_projection_in_two_different_tables`,
+  `test_two_tables_of_one_request_blend_together_above_the_league_floor`,
+  `test_two_tables_of_one_request_stay_on_jp_together_below_the_league_floor`,
+  `test_the_request_blends_when_enough_projected_players_have_points`,
+  `test_the_request_does_not_blend_below_the_floor`,
+  `test_a_player_jp_does_not_project_does_not_count_against_coverage`,
+  `test_a_league_under_the_coverage_floor_keeps_the_index_and_drops_the_scale`,
   `test_global_scale_matches_build_scale_over_the_same_population`
 
 #### Scenario: the top of the range is never blended below its own JP number
@@ -236,32 +252,30 @@ row carrying the key, and coverage over the floor.
 
 ### Requirement: The photo says when it is running on Jornada Perfecta alone
 
-The blend SHALL be all-or-nothing across a table. Below `ORACULO_MIN_COVERAGE`
-every row SHALL fall back to its raw JP rate, and the image SHALL declare it —
-the `Proyección` header is marked and the title takes a suffix.
+The blend SHALL be all-or-nothing across a request. When Oráculo covers less
+than `ORACULO_MIN_COVERAGE` of the league every row SHALL fall back to its raw
+JP rate, and the image SHALL declare it — the `Proyección` header is marked
+and the title takes a suffix.
 
-Coverage is the share of the table's rows with Oráculo points. Half a blend is worse than none. Midweek the second opinion covers a handful of
-players, and blending only those pushes three names above the rest for no reason
-beyond Oráculo having looked at their fixture first — invisible to a reader who
-has only the photo.
+Half a blend is worse than none. Blending only the players Oráculo has
+reached pushes those names above the rest for no reason beyond Oráculo having
+looked at their fixture first — invisible to a reader who has only the photo.
 
-#### Scenario: thin coverage, and the reader is told
-- **WHEN** coverage is below the floor **THEN** every row shows its JP rate, the
+#### Scenario: no blend, and the reader is told
+- **WHEN** the request did not blend **THEN** every row shows its JP rate, the
   header is marked and the title takes its suffix
-- **WHEN** coverage is sufficient **THEN** neither mark appears
+- **WHEN** it did **THEN** neither mark appears, also on a table where few
+  rows have points
 - **WHEN** a row Oráculo rated has no JP reading at all **THEN** the fallback
   still renders instead of raising
-- **WHEN** a scale is available but coverage on these exact rows is still below
-  the floor **THEN** the blend does not run despite the scale being present
-- *Verifies:* `test_blended_rows_falls_back_to_jp_when_coverage_is_thin`,
+- *Verifies:* `test_blended_rows_falls_back_to_jp_when_the_request_did_not_blend`,
+  `test_a_thin_table_of_a_blending_request_is_still_marked_as_blended`,
   `test_projection_header_marks_only_when_the_blend_did_not_run`,
   `test_title_takes_a_suffix_only_when_the_blend_did_not_run`,
   `test_blended_rows_never_crashes_on_a_matched_row_with_no_jp_player`,
   `test_coverage_counts_rows_with_an_opinion`,
   `test_coverage_ignores_a_row_matched_by_name_without_points`,
-  `test_should_blend_does_not_count_a_name_match_without_points`,
-  `test_coverage_of_nothing_is_zero_not_a_crash`,
-  `test_low_coverage_still_skips_the_blend_even_with_a_scale`
+  `test_coverage_of_nothing_is_zero_not_a_crash`
 
 ### Requirement: Order and colour follow the number on screen
 

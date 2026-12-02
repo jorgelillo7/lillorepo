@@ -356,28 +356,52 @@ def _jp_with_sf(sf: int) -> dict:
     return {"predict": [{"type": SCORE_SF, "rate": sf}]}
 
 
-def test_blended_rows_falls_back_to_jp_when_coverage_is_thin():
-    """Level 2 of the design's fallback: below `ORACULO_MIN_COVERAGE`, the
-    blend must not run for anybody in the read, even a fully-matched row."""
+def test_blended_rows_falls_back_to_jp_when_the_request_did_not_blend():
+    """The request decides once whether it blends. When it does not, rows
+    arrive without `custom_prediction`: every number is JP's and the header
+    says so, even for a row Oráculo has points for."""
     from packages.biwenger_tools.api.logic import image_formatter as imf
 
     rows = [
         _row(oraculo_matched=True, oraculo_points=4.0, jp_player=_jp_with_sf(892)),
         _row(oraculo_matched=False, jp_player=_jp_with_sf(300)),
-        _row(oraculo_matched=False, jp_player=_jp_with_sf(300)),
-        _row(oraculo_matched=False, jp_player=_jp_with_sf(300)),
     ]
+    for row in rows:
+        del row["custom_prediction"]
     enriched, blend_ran = imf._blended_rows(rows)
     assert blend_ran is False
-    assert enriched[0]["custom_prediction"] == 892  # unchanged: JP's own SF
+    assert enriched[0]["custom_prediction"] == 892
+
+
+def test_a_thin_table_of_a_blending_request_is_still_marked_as_blended():
+    """One row in four with points: the table is not re-judged on its own."""
+    from packages.biwenger_tools.api.logic import image_formatter as imf
+
+    rows = [
+        {
+            **_row(
+                oraculo_matched=True, oraculo_points=4.0, jp_player=_jp_with_sf(500)
+            ),
+            "custom_prediction": 540,
+        },
+        *[
+            {
+                **_row(oraculo_matched=False, jp_player=_jp_with_sf(300)),
+                "custom_prediction": 300,
+            }
+            for _ in range(3)
+        ],
+    ]
+    enriched, blend_ran = imf._blended_rows(rows)
+    assert blend_ran is True
+    assert [row["custom_prediction"] for row in enriched] == [540, 300, 300, 300]
 
 
 def test_blended_rows_marks_solo_jp_when_coverage_is_high_but_scale_never_arrived():
     """A real production shape: Oráculo has matched every player (coverage
     1.0) but has not scored their fixture yet, so the scale — which needs
     positive points, not just a match — came back `None` and the builder
-    added no `custom_prediction` key at all. `should_blend` alone cannot see
-    that: it only counts matches. Every number shown here is the raw JP
+    added no `custom_prediction` key at all. Every number shown here is the raw JP
     rate, so the header must say so, or it drifts from what the column
     actually displays."""
     from packages.biwenger_tools.api.logic import image_formatter as imf

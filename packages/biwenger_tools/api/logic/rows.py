@@ -14,7 +14,6 @@ import time
 from typing import TYPE_CHECKING
 
 from core.sdk.jp import get_predict_rate
-from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic.player_matching import (
     build_jp_index,
     find_jp_player,
@@ -98,11 +97,12 @@ def build_oraculo_index(
 def oraculo_coverage(rows: list) -> float:
     """Share of rows Oráculo has points for, 0.0 for an empty list.
 
-    What `ORACULO_MIN_COVERAGE` is compared against: below it the blend is
-    switched off for the whole read, because a partial blend promotes whoever
-    Oráculo happened to look at first. A row matched by name with no points
-    does not count: only points can move a projection, and counting names
-    kept the blend on while it reached one player in twelve.
+    What `ORACULO_MIN_COVERAGE` is compared against, over every player
+    Jornada Perfecta projects (`custom_prediction.global_scale`): below it the
+    blend is off for the whole request, because a partial blend promotes
+    whoever Oráculo happened to look at first. A row matched by name with no
+    points does not count: only points can move a projection, and counting
+    names kept the blend on while it reached one player in twelve.
     """
     if not rows:
         return 0.0
@@ -179,14 +179,13 @@ def enrich_with_custom_prediction(
     those candidates against squad rows, so a second blending path would
     price one side differently from the other.
 
-    `oraculo_scale` is a percentile map between two providers, not a
-    property of this row-set (see
-    `logic/custom_prediction.py::global_scale`); only `should_blend`'s
-    coverage check is legitimately per-table, since coverage genuinely asks
-    "does Oráculo know these exact players". No `oraculo_index` or no
-    `oraculo_scale` means the caller has nothing to blend with — rows come
-    out exactly as they do without this step, so every call site that has
-    not been threaded yet keeps working unchanged.
+    `oraculo_scale` is a percentile map between two providers, built once
+    per request over the whole competition, and it is also the request's one
+    decision to blend: `None` when Oráculo covers too few players (see
+    `logic/custom_prediction.py::global_scale`). Every table of a request
+    therefore reads the same projection. No `oraculo_index` or no
+    `oraculo_scale` means there is nothing to blend with, and rows come out
+    exactly as they do without this step.
 
     Imports `custom_prediction` locally: that module already imports
     `oraculo_coverage` from here, and a module-level import back would make
@@ -196,11 +195,10 @@ def enrich_with_custom_prediction(
         return
     from packages.biwenger_tools.api.logic import custom_prediction as cp
 
-    blend_on = cp.should_blend(rows, config.ORACULO_MIN_COVERAGE)
     for row in rows:
         jp_sf = get_predict_rate(row.get("jp_player"), SCORE_SF)
         row["custom_prediction"] = (
-            cp.custom_prediction(row, jp_sf, oraculo_scale, blend_on=blend_on)
+            cp.custom_prediction(row, jp_sf, oraculo_scale, blend_on=True)
             if jp_sf is not None
             else None
         )

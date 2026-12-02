@@ -199,8 +199,13 @@ def test_low_points_coverage_is_logged_as_a_warning():
         warning = stack.enter_context(patch.object(orchestration.logger, "warning"))
         orchestration.build_context()
 
-    assert warning.call_args.kwargs["extra"]["with_points"] == 1
-    assert warning.call_args.kwargs["extra"]["players"] == len(page)
+    extras = [call.kwargs.get("extra") for call in warning.call_args_list]
+    assert {
+        "players": len(page),
+        "with_points": 1,
+        "share": round(1 / len(page), 3),
+        "floor": orchestration.config.ORACULO_MIN_COVERAGE,
+    } in extras
 
 
 EVERYONE = [
@@ -254,3 +259,19 @@ def test_a_failed_all_player_read_falls_back_to_the_lists():
         find_player_match("Medio", ctx.oraculo_index)["_oraculo"]["predictedPoints"]
         is None
     )
+
+
+def test_a_league_under_the_coverage_floor_keeps_the_index_and_drops_the_scale():
+    """Too few players with points: the request does not blend (no scale),
+    while lists and chances stay readable from the index."""
+    with ExitStack() as stack:
+        _base_patches(stack)
+        stack.enter_context(patch(_patch("fetch_picks"), return_value=PICKS_RESULT))
+        stack.enter_context(
+            patch(_patch("fetch_predictions"), return_value=PREDICTIONS)
+        )
+        ctx = orchestration.build_context()
+
+    assert ctx.oraculo_ok is True
+    assert ctx.oraculo_scale is None
+    assert ctx.oraculo_index["lists_by_slug"]["punta-2"] == ["delanteros"]

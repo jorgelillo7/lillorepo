@@ -72,10 +72,11 @@ error), which the blend reads as a ranking through its percentile map.
 The context (`orchestration._read_oraculo`, the draft's ranking included)
 SHALL take every row's points from one source: the all-player route when
 `ORACULO_POINTS` is `all` (the default), the lists otherwise or when that read
-fails. With the lists the blend reads Oráculo for the ~40 listed players only. Coverage counts rows with points, not rows
-matched by name (`rows.oraculo_coverage`): a full table, where the listed
-players are about one in twelve, stays under `ORACULO_MIN_COVERAGE` and reads
-Jornada Perfecta alone.
+fails. With the lists the blend reads Oráculo for the ~40 listed players only. Coverage counts players with points, not players
+matched by name, and is judged once per request over the league
+(`custom_prediction.global_scale`): with the lists, about one player in twelve
+has points, the request stays under `ORACULO_MIN_COVERAGE` and reads Jornada
+Perfecta alone.
 
 #### Scenario: only SofaScore points reach the blend
 - **WHEN** a page row's player and fixture are on the SofaScore lists **THEN**

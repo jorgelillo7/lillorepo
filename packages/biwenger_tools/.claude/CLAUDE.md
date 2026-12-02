@@ -27,11 +27,11 @@ Oráculo answers it 403, and the code silently falls back to JP alone, so a
 ranking looks right and is not. Use a `bazel run` target (the draft skill's
 scripts have one each), or a venv built from `requirements_lock.txt` on
 Python 3.14 for one-off scripts. And read `oraculo_coverage` before blaming
-the read: it counts rows with Oráculo points, per table. Under
-`ORACULO_MIN_COVERAGE` (60 %) the blend is off by design for that table, in
-production too: always on a full table with `ORACULO_POINTS=lists` (~40 listed
-players), and with `all` when many of its players have a fixture off the
-current matchday (an advanced or postponed game).
+the read: the blend is decided once per request, over every player JP
+projects. Under `ORACULO_MIN_COVERAGE` (60 % of them with Oráculo points) it
+is off by design for every table, in production too: always with
+`ORACULO_POINTS=lists` (~40 listed players), and with `all` while a round is
+in play (clubs still to play have no points for their next fixture).
 
 ## Two directories called `draft`, opposite powers
 
