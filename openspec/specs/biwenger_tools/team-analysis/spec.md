@@ -426,11 +426,15 @@ manager's block never divided.
 - **WHEN** the free list is built **THEN** owned players, players with fewer
   than six games and non-field positions are left out
 - **WHEN** the season view is built **THEN** each manager's squad is read once
+- **WHEN** the weakest line is named **THEN** it is an outfield line; the keeper is never one
+- **WHEN** the chat shows a status or a payer count **THEN** it reads in Spanish, in the right number
 - *Verifies:*
   `test_the_eleven_is_the_legal_formation_with_the_most_points_per_game`,
   `test_a_player_without_a_points_per_game_figure_counts_as_zero`,
   `test_a_squad_that_cannot_field_an_eleven_has_none`,
   `test_the_weakest_line_is_the_one_with_the_lowest_average_not_the_lowest_sum`,
+  `test_the_keeper_is_never_the_weakest_line`,
+  `test_the_chat_reads_statuses_and_payers_in_spanish`,
   `test_a_rival_pays_from_cash_plus_what_lowering_his_clauses_returns`,
   `test_a_player_without_a_clause_or_a_price_has_no_ratio_and_no_payers`,
   `test_without_cash_nobody_is_counted_as_able_to_pay`,

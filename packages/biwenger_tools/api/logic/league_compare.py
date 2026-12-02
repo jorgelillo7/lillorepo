@@ -170,6 +170,15 @@ MIN_GAMES_FOR_FREE_LIST = 6
 
 MESSAGE_LIMIT = TELEGRAM_MAX_MESSAGE_LENGTH
 
+# Biwenger's catalogue status, as the owner's chat reads it.
+_STATUS_ES = {
+    "injured": "lesionado",
+    "doubt": "duda",
+    "sanctioned": "sancionado",
+    "warned": "apercibido",
+    "discarded": "descartado",
+}
+
 
 def _ppg(row: dict) -> float:
     return row.get("points_per_game") or 0.0
@@ -191,11 +200,14 @@ def season_eleven(rows: list) -> dict | None:
 
 
 def weakest_line(players: list) -> tuple[int, float]:
-    """`(position id, mean points per game)` of the line of `players` whose
-    starters average the lowest. The mean, not the sum: a formation with one
-    forward would otherwise always call the attack its weakest."""
+    """`(position id, mean points per game)` of the outfield line of `players`
+    whose starters average the lowest. The mean, not the sum: a formation with
+    one forward would otherwise always call the attack its weakest. The keeper
+    is left out: one player is not a line, and he cannot be compared with one."""
     by_line: dict[int, list[float]] = {}
     for row in players:
+        if row["position_id"] == GK:
+            continue
         by_line.setdefault(row["position_id"], []).append(_ppg(row))
     means = {line: sum(v) / len(v) for line, v in by_line.items()}
     line = min(means, key=lambda k: means[k])
@@ -328,6 +340,12 @@ def _num(value: float, digits: int = 1) -> str:
     return f"{value:.{digits}f}".replace(".", ",")
 
 
+def _payers_text(count: int) -> str:
+    if count == 0:
+        return "nadie la paga"
+    return "1 la paga" if count == 1 else f"{count} la pagan"
+
+
 def _manager_block(entry: dict, with_payers: bool) -> str:
     weakest = entry["weakest"]
     lines = [
@@ -341,7 +359,7 @@ def _manager_block(entry: dict, with_payers: bool) -> str:
         if s["ratio"] is not None:
             text += f" · cláusula {_num(s['ratio'])}×"
             if with_payers and s["payers"] is not None:
-                text += f" · {s['payers']} pagan"
+                text += f" · {_payers_text(s['payers'])}"
         lines.append(text)
     return "\n".join(lines)
 
@@ -351,7 +369,11 @@ def _free_block(free: list) -> str:
         f"{_LINE_LABELS[p['position']]} {escape(p['name'])} · "
         f"{_num(p['price'] / 1_000_000)}M · {_num(p['ppg'])} pts/partido "
         f"({p['games']} pj)"
-        + (f" · {escape(str(p['status']))}" if p["status"] not in (None, "ok") else "")
+        + (
+            f" · {escape(_STATUS_ES.get(p['status'], str(p['status'])))}"
+            if p["status"] not in (None, "ok")
+            else ""
+        )
         for p in free
     ]
     return "🆓 <b>Libres con mejor media</b>\n" + "\n".join(rows)
