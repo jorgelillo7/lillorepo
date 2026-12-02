@@ -20,8 +20,8 @@ The root SHALL redirect to the current season, and a `before_request` hook
 SHALL resolve the active season from the URL, ignoring malformed season
 segments rather than erroring. A first path segment that is not shaped like a
 season (`NN-NN`) SHALL be a 404 with the site's own page, and SHALL read no
-data: `/<season>/` matches any word, and a mistyped address drew an empty
-tablón.
+data: `/<season>/` matches any word, and a mistyped address must not show an
+empty tablón for a season nobody played.
 
 #### Scenario: redirect and resolution
 - **WHEN** `/` is requested **THEN** it redirects to the current season
@@ -37,8 +37,8 @@ tablón.
 Every page SHALL carry one navigation with the eight sections, the current one
 marked with `aria-current="page"`. On a phone it is a tab bar whose last four
 links, and the list of seasons, open as native popovers, so no section depends
-on JavaScript to be reached; the earlier menu opened from a script, and with
-scripts off a phone could not leave the page it landed on. The links SHALL tell
+on JavaScript to be reached: a menu that opens from a script leaves a phone
+with scripts off on the page it landed on. The links SHALL tell
 the season's pages from the league-wide ones. The section once called Salseo is
 Prensa, at `/{season}/prensa`; `/{season}/salseo` SHALL redirect to it
 permanently, query string included, because links to it are out and installed

@@ -1717,6 +1717,21 @@ def _template_source(name: str) -> str:
     return source
 
 
+@patch("packages.biwenger_tools.web.routes.season.repository.get_messages_page")
+@patch(
+    "packages.biwenger_tools.web.routes.season.repository.count_messages_by_category",
+    return_value=1,
+)
+def test_a_message_without_an_author_still_renders(mock_count, mock_page, client):
+    """The card draws the author's initial; a stored null must not break it."""
+    message = _msg("h1", "Sin firma", "comunicado")
+    message.autor = None
+    mock_page.return_value = [message]
+    response = client.get("/24-25/")
+    assert response.status_code == 200
+    assert "Sin firma" in response.get_data(as_text=True)
+
+
 def test_league_values_reach_innerHTML_only_escaped():
     """Titles, authors and dates are written by league members. The one card
     built in the browser, `messageCard` in base.html, escapes each of them; the

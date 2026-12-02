@@ -45,8 +45,8 @@ Done since the review: Biwenger's escaping, contrast (`text-gray-500`, white tex
 Ordered by impact per unit of work. S = small, M = medium, L = large.
 
 1. **Biwenger: escape `innerHTML`** (S).
-   - `templates/salseo.html:150-158` and `templates/mercado.html:159-263`
-     interpolate league members' titles and team names unescaped.
+   - `templates/salseo.html` (now `prensa.html`) and `templates/mercado.html`
+     interpolated league members' titles and team names unescaped.
    - The nonce CSP stops scripts, so this is markup injection. It was not
      tested with a payload.
    - Reuse `escapeHtml` from `index.html:108-114`, moved to `base.html`.
@@ -180,6 +180,9 @@ What each guide decided:
 
 Open after it:
 
+- `scripts/web_fit_check.py` measures a header's links against the screen edge,
+  which a bottom tab bar reaches by design; `scripts/biwenger_web_shots.py --check`
+  covers this site instead.
 - The section buttons of Prensa and Competiciones are toggle buttons, not the
   `tablist` the tabs guide describes: `focusgroup` is not Baseline, and a
   hand-written roving tabindex was left out.

@@ -14,7 +14,10 @@ Production URL: <https://biwenger-summary-pjpqofuevq-no.a.run.app/>
 | [![Competiciones](docs/03-competiciones.png)](docs/03-competiciones.png) | [![Palmarés](docs/02-palmares.png)](docs/02-palmares.png) |
 
 <sub>The site running locally on invented data: no manager, team or figure
-here belongs to the league. Retake them the same way after a visible change.</sub>
+here belongs to the league. Retake them after a visible change with
+`scripts/biwenger_web_fixture.py` (the site on fixtures) and
+`scripts/biwenger_web_shots.py --readme`; `--check` on the same script looks
+for sideways scroll and console errors at nine widths.</sub>
 
 ## Entry point
 
@@ -22,7 +25,7 @@ here belongs to the league. Retake them the same way after a visible change.</su
 and mounts three blueprints:
 
 - [`routes/main.py`](routes/main.py) — `/version`, `/favicon.ico`, `/manifest.webmanifest`, `/sw.js`, `/`, `/palmares`, `/reglamento`
-- [`routes/season.py`](routes/season.py) — `/<season>/`, `/<season>/prensa` (`/<season>/salseo` redirects to it), `/<season>/mercado`, `/<season>/participacion`, `/<season>/lloros-awards` plus the `/api/lloros-awards/*` JSON endpoints
+- [`routes/season.py`](routes/season.py) — `/<season>/`, `/<season>/prensa` (`/<season>/salseo` redirects to it), `/<season>/mercado`, `/<season>/participacion`, `/<season>/competiciones` (`/<season>/h2h` opens it on the H2H; `/<season>/lloros-awards` redirects to it), `/<season>/comunicados/search-data` (the search's JSON)
 - [`routes/admin.py`](routes/admin.py) — `/admin` (login + dashboard), `/admin/run-scraper`, `/logout`
 
 Data access lives in `repository.py` — typed Firestore queries (server-side

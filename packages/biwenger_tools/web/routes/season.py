@@ -51,11 +51,8 @@ _SEASON_RE = re.compile(r"^\d{2}-\d{2}$")
 
 @bp.url_value_preprocessor
 def only_real_seasons(endpoint: str | None, values: dict | None) -> None:
-    """A first path segment that is not a season is a page that does not exist.
-
-    `/<season>/` matches any word, so a mistyped address used to read Firestore
-    for a season nobody played and draw an empty tablón under it.
-    """
+    """404 for a first path segment that is not a season, before any read:
+    `/<season>/` matches any word."""
     if values and "season" in values and not _SEASON_RE.match(values["season"]):
         abort(404)
 

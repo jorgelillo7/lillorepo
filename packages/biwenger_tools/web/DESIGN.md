@@ -204,7 +204,8 @@ hairline.
   it can scroll): sentence-case headers, tabular figures, `.is-num` for
   right-aligned numeric columns, `.is-key` for the column the table is sorted
   by, `tr.is-leader` for a gold edge on first place. `.table--tight` for
-  seven columns on a phone.
+  seven columns on a phone; `.table--pin-last` keeps the last column (the
+  points) in view while a wider table scrolls under it.
 - `.rank` is the position badge: `.rank--1` gold, `.rank--out` for a manager
   who left.
 - `.score`: home, result box, away; the winner is `.is-winner` (bold). An

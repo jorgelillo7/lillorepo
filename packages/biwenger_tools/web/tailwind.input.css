@@ -52,7 +52,7 @@
     padding: 0.25rem 0.625rem; border-radius: 999px; color: var(--on-bar);
     font-size: 0.875rem; font-weight: 600; white-space: nowrap; flex: none; }
   .bar-button:hover { background: rgb(255 255 255 / 0.12); }
-  .bar-button--outline { border: 1px solid rgb(255 255 255 / 0.4); }
+  .bar-button--outline { border: 1px solid rgb(255 255 255 / 0.4); anchor-name: --season-button; }
 
   .site-nav { position: fixed; inset-inline: 0; bottom: 0; z-index: 30; background: var(--surface);
     border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
@@ -95,8 +95,10 @@
   .season-menu { margin: 0; padding: 0.375rem; min-width: 9rem; border: 1px solid var(--line);
     border-radius: var(--radius-m); background: var(--surface); color: var(--ink);
     box-shadow: var(--overlay-shadow); position: fixed; inset: 3.5rem 1rem auto auto;
-    /* Under its button where anchor positioning exists; the line above serves elsewhere. */
-    inset-block-start: calc(anchor(bottom) + 0.375rem); inset-inline-end: anchor(right); }
+    position-anchor: --season-button;
+    /* Under its button where anchor positioning exists; elsewhere the line
+       above, or the fallback inside anchor() when the button is no anchor. */
+    inset-block-start: calc(anchor(bottom, 3.125rem) + 0.375rem); inset-inline-end: anchor(right, 1rem); }
   .season-menu a { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
     padding: 0.5rem 0.75rem; border-radius: var(--radius-s); font-weight: 600; }
   .season-menu a:hover { background: var(--surface-2); }
@@ -229,6 +231,9 @@
   .table--tight th:first-child, .table--tight td:first-child { padding-inline-start: 0; }
   .table--tight th:last-child, .table--tight td:last-child { padding-inline-end: 0; }
   .table tr.is-leader > :first-child { box-shadow: inset 3px 0 0 var(--gold); }
+  /* The column a table is read for stays in view while the rest scroll under it. */
+  .table--pin-last :is(th, td):last-child { position: sticky; inset-inline-end: 0; background: var(--surface);
+    padding-inline-start: 0.625rem; }
 
   .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   @media (min-width: 40rem) { .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }

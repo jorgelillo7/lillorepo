@@ -6,7 +6,7 @@
 <article class="card card--pad message">
     <h2 class="message__title">{{ message.titulo }}</h2>
     <p class="message__meta">
-        <span class="avatar" aria-hidden="true">{{ message.autor[:1] | upper }}</span>
+        <span class="avatar" aria-hidden="true">{{ (message.autor or '')[:1] | upper }}</span>
         <span class="font-semibold text-ink-2">{{ message.autor }}</span>
         <time datetime="{{ message.fecha | fecha_iso }}">{{ message.fecha | fecha_corta }}</time>
     </p>
