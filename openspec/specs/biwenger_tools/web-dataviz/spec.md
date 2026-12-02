@@ -56,6 +56,33 @@ apps may open on it.
   `test_nav_names_the_rulebook_by_its_name`,
   `test_the_old_salseo_address_redirects_to_prensa_for_good`
 
+### Requirement: Sections of one page are tabs
+
+Where a page shows one of several sections (Crónicas and Datos on Prensa, one
+competition on Competiciones), the switcher SHALL be a tab interface: a named
+`role="tablist"` of `role="tab"` buttons with `aria-selected`, and one
+`role="tabpanel"` per tab, named by its tab with `aria-labelledby`. The
+selected tab and the `hidden` attribute of every other panel SHALL be in the
+HTML the server sends. The tablist SHALL be one stop in the Tab order, the
+selected tab: the script gives the others `tabindex="-1"`, the Left and Right
+arrows, Home and End move focus between tabs, and the focused tab is selected.
+Tabs carry no `aria-controls` (Modern Web Guidance, `tabs`: no screen reader
+uses it). With scripts off the page SHALL show every panel, each under its
+heading, and no tab strip.
+
+#### Scenario: tabs
+- **WHEN** Prensa renders **THEN** Crónicas is the selected tab, its panel is
+  shown and the Datos panel carries `hidden`
+- **WHEN** Competiciones renders **THEN** the first competition is the
+  selected tab and every other panel carries `hidden`
+- **WHEN** either page renders **THEN** no tab carries a `tabindex` from the
+  server, so each one stays reachable where the script does not run
+- **WHEN** a tab has focus and an arrow key, Home or End is pressed **THEN**
+  the script moves focus to that tab, selects it and shows its panel
+- *Verifies:* `test_prensa_sections_are_tabs_with_their_state_in_the_html`,
+  `test_competiciones_sections_are_tabs_with_their_state_in_the_html`,
+  `test_the_tab_script_moves_between_tabs_with_the_keyboard`
+
 ### Requirement: Content views degrade, never 500 blindly
 
 Content pages (comunicados, prensa, participación, mercado) SHALL render from

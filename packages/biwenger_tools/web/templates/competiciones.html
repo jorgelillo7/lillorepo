@@ -39,10 +39,10 @@
     {# Tabs are the workbook's own tabs: a competition exists on the site
        because it exists in the sheet. Scrollable so labels never wrap. #}
     {% if tabs %}
-    <div class="tabs" role="group" aria-label="Competición">
+    <div id="competicion-tabs" class="tabs" role="tablist" aria-label="Competición">
         {% for t in tabs %}
-        <button id="btn-{{ t.key }}" type="button" aria-pressed="{{ 'true' if t.key == active_tab else 'false' }}"
-                data-on-click="loadSection" data-args='["{{ t.key }}"]' class="tab-btn">{{ t.label }}</button>
+        <button id="btn-{{ t.key }}" type="button" role="tab" aria-selected="{{ 'true' if t.key == active_tab else 'false' }}"
+                data-panel="{{ t.key }}-container" class="tab-btn">{{ t.label }}</button>
         {% endfor %}
     </div>
     {% elif not error %}
@@ -51,7 +51,9 @@
 
     {# Liga H2H — server-rendered, it is what people open this page for #}
     {% if h2h_rounds %}
-    <div id="h2h-container" class="space-y-6">
+    <div id="h2h-container" role="tabpanel" aria-labelledby="btn-h2h" class="tab-panel" {% if active_tab != 'h2h' %}hidden{% endif %}>
+        <h2 class="section-title without-script mb-3">Liga H2H</h2>
+        <div class="space-y-6">
         <section class="card card--pad" aria-labelledby="h2h-clasificacion">
             <div class="section-head">
                 <h2 id="h2h-clasificacion" class="section-title">Clasificación</h2>
@@ -119,11 +121,12 @@
                 {% endfor %}
             </div>
         </section>
+        </div>
     </div>
     {% endif %}
 
     {% for c in competitions %}
-    <div id="{{ c.key }}-container" class="{% if c.key != active_tab %}hidden{% endif %} space-y-5">
+    <div id="{{ c.key }}-container" role="tabpanel" aria-labelledby="btn-{{ c.key }}" class="tab-panel space-y-5" {% if c.key != active_tab %}hidden{% endif %}>
         <div>
             <h2 class="section-title">{{ c.nombre }}</h2>
             {% if c.descripcion %}
@@ -223,15 +226,9 @@
 </div>
 
 <script nonce="{{ csp_nonce() }}">
-const SECTIONS = {{ tabs | map(attribute='key') | list | tojson }};
-
-// Every tab is already in the DOM, rendered from one cached read. Switching
-// is a class toggle — no fetch, no spinner, works offline once loaded.
-function loadSection(section) {
-    SECTIONS.forEach(s => {
-        document.getElementById('btn-' + s)?.setAttribute('aria-pressed', String(s === section));
-        document.getElementById(s + '-container')?.classList.toggle('hidden', s !== section);
-    });
-}
+// Every panel is already in the DOM, rendered from one cached read. Switching
+// shows another one: no fetch, no spinner, works offline once loaded.
+const competitionTabs = document.getElementById('competicion-tabs');
+if (competitionTabs) setupTabs(competitionTabs);
 </script>
 {% endblock %}

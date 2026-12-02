@@ -220,10 +220,17 @@ hairline.
 - `.btn` (secondary by default), `.btn--primary` (one per view), `.btn--quiet`.
 - `.field` for inputs and selects (edge at 3:1); `.search` wraps a field with
   its icon and clear button.
-- `.tabs` + `.tab-btn`: underlined buttons that change which section of the
-  page shows. They are toggle buttons in a named group (`aria-pressed`,
-  rendered in the HTML and kept in step by the script), and the style reads
-  that attribute; the hidden sections carry `hidden` from the server.
+- `.tabs` + `.tab-btn`: underlined tabs that change which section of the page
+  shows (Modern Web Guidance, `tabs`). The strip is a named `role="tablist"`
+  of `role="tab"` buttons, each with `data-panel`, the id of its
+  `role="tabpanel"` (class `.tab-panel`, `aria-labelledby` its tab). The
+  server writes `aria-selected` and `hidden`; the style reads `aria-selected`.
+  `setupTabs(list, onSelect)` in `base.html` does the rest: a roving tabindex,
+  Left, Right, Home and End, selection following focus. No `aria-controls`,
+  and no `tabindex` in the template. With scripts off
+  (`@media (scripting: none)`) the strip is left out and every panel shows
+  under a `.without-script` heading; `.needs-script` hides a control that
+  does nothing there.
 - `.segmented`: two or three buttons with `aria-pressed` that change how one
   table is read.
 - `.chip` (`--brand`, `--gold`, `--warn`, `--danger`): a state or a count.

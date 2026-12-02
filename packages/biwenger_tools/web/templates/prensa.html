@@ -30,25 +30,33 @@
 </section>
 {% endif %}
 
-<div class="tabs mb-5" role="group" aria-label="Sección de Prensa">
-    <button id="btn-cronicas" type="button" aria-pressed="true" data-on-click="setTab" data-args='["cronicas"]'
+{# The selected tab and the hidden panel are in the HTML; the script only
+   moves them. Without script every panel shows under its own heading. #}
+<div id="prensa-tabs" class="tabs mb-5" role="tablist" aria-label="Sección de Prensa">
+    <button id="btn-cronicas" type="button" role="tab" aria-selected="true" data-panel="cronicas-container"
             class="tab-btn">Crónicas <span class="num">{{ cronicas | length }}</span></button>
-    <button id="btn-datos" type="button" aria-pressed="false" data-on-click="setTab" data-args='["datos"]'
+    <button id="btn-datos" type="button" role="tab" aria-selected="false" data-panel="datos-container"
             class="tab-btn">Datos de Mr. Lucen <span class="num">{{ datos | length }}</span></button>
 </div>
 
-<div class="mb-5 feed">{{ search("search-input", "Buscar en la sección actual", "Buscar en esta sección") }}</div>
+<div class="mb-5 feed needs-script">{{ search("search-input", "Buscar en la sección actual", "Buscar en esta sección") }}</div>
 
-<div id="cronicas-container" class="space-y-4 feed">
+<div id="cronicas-container" role="tabpanel" aria-labelledby="btn-cronicas" class="tab-panel feed">
+    <h2 class="section-title without-script mb-3">Crónicas</h2>
+    <div data-list class="space-y-4">
     {% for message in cronicas %}{{ message_card(message) }}
     {% else %}{{ empty("newspaper", "No hay crónicas esta temporada", "Aquí se guardan las crónicas de cada jornada cuando el cronista las publica.") }}
     {% endfor %}
+    </div>
 </div>
 
-<div id="datos-container" class="space-y-4 feed hidden">
+<div id="datos-container" role="tabpanel" aria-labelledby="btn-datos" class="tab-panel feed" hidden>
+    <h2 class="section-title without-script mb-3">Datos de Mr. Lucen</h2>
+    <div data-list class="space-y-4">
     {% for message in datos %}{{ message_card(message) }}
     {% else %}{{ empty("bars", "No hay datos curiosos esta temporada", "Los datos de Mr. Lucen aparecen aquí según se publican en el tablón.") }}
     {% endfor %}
+    </div>
 </div>
 
 <div id="no-results" class="hidden">
@@ -63,37 +71,34 @@ const allData = {
 let currentTab = 'cronicas';
 const originalHtml = {};
 
+const list = tab => document.querySelector('#' + tab + '-container [data-list]');
+
 document.addEventListener('DOMContentLoaded', () => {
-    originalHtml.cronicas = document.getElementById('cronicas-container').innerHTML;
-    originalHtml.datos = document.getElementById('datos-container').innerHTML;
+    originalHtml.cronicas = list('cronicas').innerHTML;
+    originalHtml.datos = list('datos').innerHTML;
 
-    const tabParam = new URLSearchParams(window.location.search).get('tab');
-    if (tabParam === 'datos') setTab('datos');
-});
-
-function setTab(tab) {
-    currentTab = tab;
-    ['cronicas', 'datos'].forEach(t => {
-        document.getElementById('btn-' + t).setAttribute('aria-pressed', String(t === tab));
-        document.getElementById(t + '-container').classList.toggle('hidden', t !== tab);
+    // A search belongs to the section it was typed in: changing tab clears it.
+    const select = setupTabs(document.getElementById('prensa-tabs'), tab => {
+        clearSearch();
+        currentTab = tab.id.replace('btn-', '');
     });
-    clearSearch();
-}
+    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    if (tabParam === 'datos') select(document.getElementById('btn-datos'));
+});
 
 function clearSearch() {
     const input = document.getElementById('search-input');
     input.value = '';
     document.getElementById('clear-btn').classList.add('hidden');
     document.getElementById('no-results').classList.add('hidden');
-    const container = document.getElementById(currentTab + '-container');
-    if (originalHtml[currentTab] !== undefined) container.innerHTML = originalHtml[currentTab];
+    if (originalHtml[currentTab] !== undefined) list(currentTab).innerHTML = originalHtml[currentTab];
 }
 
 document.getElementById('search-input').addEventListener('input', function() {
     const q = this.value.toLowerCase().trim();
     document.getElementById('clear-btn').classList.toggle('hidden', !q);
     document.getElementById('no-results').classList.add('hidden');
-    const container = document.getElementById(currentTab + '-container');
+    const container = list(currentTab);
 
     if (!q) {
         container.innerHTML = originalHtml[currentTab] || '';
