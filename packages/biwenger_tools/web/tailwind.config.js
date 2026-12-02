@@ -1,5 +1,4 @@
 /** Tailwind v3 config for the Biwenger web; compiled by //tools/bazel:tailwind.bzl. */
-const plugin = require("tailwindcss/plugin");
 const { darkPalette } = require("../../../tools/bazel/tailwind_dark_palette.js");
 
 // The site's tokens, light and dark (DESIGN.md § Tokens). Components in
@@ -37,16 +36,11 @@ const tokens = {
   },
 };
 
-// Dark mode follows the system; see DESIGN.md § Dark mode.
+// Dark mode follows the system; see DESIGN.md § Dark mode. The templates use
+// tokens only, so no Tailwind palette family is themed: `white` and the
+// tokens are all that changes between schemes.
 const palette = darkPalette({
-  families: ["gray", "green", "red", "amber", "purple", "blue", "yellow", "orange"],
-  neutral: "gray",
-  // Cards sit on `white`; 50/100 stay distinguishable for hovers and chips.
-  darkNeutral: {
-    50: "#18221c", 100: "#1e2a23", 200: "#2c3a32", 300: "#435248", 400: "#66766c",
-    500: "#93a399", 600: "#c3cfc7", 700: "#dde5df", 800: "#edf2ee", 900: "#f6f9f7",
-    950: "#ffffff",
-  },
+  families: [],
   darkWhite: "#131c17",
   tokens,
   darkRules: {
@@ -73,22 +67,6 @@ const palette = darkPalette({
   },
 });
 
-// The light grey ramp, tinted towards the pitch green so a `gray-*` utility
-// sits on the same neutrals as the tokens. After the palette plugin, so it
-// wins on `:root`; the dark ramp is `darkNeutral`.
-const LIGHT_NEUTRAL = {
-  50: "246 248 246", 100: "238 242 238", 200: "223 229 224", 300: "201 210 203",
-  400: "148 161 153", 500: "93 106 98", 600: "76 88 80", 700: "56 67 60",
-  800: "35 44 38", 900: "21 28 24", 950: "11 16 13",
-};
-const lightNeutral = plugin(({ addBase }) => {
-  addBase({
-    ":root": Object.fromEntries(
-      Object.entries(LIGHT_NEUTRAL).map(([shade, rgb]) => [`--c-gray-${shade}`, rgb]),
-    ),
-  });
-});
-
 const token = (name) => `var(--${name})`;
 
 module.exports = {
@@ -112,11 +90,13 @@ module.exports = {
         danger: { DEFAULT: token("danger-ink"), soft: token("danger-soft") },
         warn: { DEFAULT: token("warn-ink"), soft: token("warn-soft") },
       },
+      // The edge of a bare `border` utility, which would otherwise be a fixed grey.
+      borderColor: { DEFAULT: token("line") },
       fontFamily: {
         sans: ["Figtree", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
         display: ["Oswald", "Arial Narrow", "system-ui", "sans-serif"],
       },
     },
   },
-  plugins: [require("@tailwindcss/typography"), palette.plugin, lightNeutral],
+  plugins: [require("@tailwindcss/typography"), palette.plugin],
 };

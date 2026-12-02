@@ -23,6 +23,7 @@
   }
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   ::selection { background: var(--brand-soft); color: var(--ink); }
+  input::placeholder, textarea::placeholder { color: var(--ink-3); }
   h1, h2, h3 { text-wrap: balance; }
   @media (prefers-reduced-motion: no-preference) {
     @view-transition { navigation: auto; }
@@ -220,7 +221,7 @@
      other and each under its own heading, and the tab strip is left out. */
   @media (scripting: none) {
     .tabs[role="tablist"], .needs-script { display: none; }
-    .tab-panel[hidden], .without-script { display: block; }
+    .tab-panel[hidden], .without-script { display: block; content-visibility: visible; }
     .tab-panel + .tab-panel { margin-top: 2rem; }
   }
   .segmented { display: inline-flex; padding: 0.1875rem; border-radius: var(--radius-m); background: var(--surface-2);

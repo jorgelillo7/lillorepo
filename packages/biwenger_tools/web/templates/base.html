@@ -59,7 +59,9 @@
         };
         // A tablist (Modern Web Guidance, tabs): one tab stop, the arrow keys,
         // Home and End move between tabs, and selection follows focus. Each
-        // tab names its panel in data-panel. Returns select(tab).
+        // tab names its panel in data-panel. A panel that is not shown is
+        // hidden="until-found": the browser's find-in-page still reaches its
+        // text, and its tab is selected when a match is in it. Returns select(tab).
         window.setupTabs = function (list, onSelect) {
             var tabs = [].slice.call(list.querySelectorAll('[role="tab"]'));
             var FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]';
@@ -69,7 +71,7 @@
                     var panel = document.getElementById(t.dataset.panel);
                     t.setAttribute('aria-selected', String(on));
                     t.tabIndex = on ? 0 : -1;
-                    panel.hidden = !on;
+                    panel.hidden = on ? false : 'until-found';
                     panel.removeAttribute('tabindex');
                     // A panel with nothing to focus is itself the next tab stop.
                     if (on && !panel.querySelector(FOCUSABLE)) panel.tabIndex = 0;
@@ -93,6 +95,9 @@
                 var tab = tabs[(to + tabs.length) % tabs.length];
                 tab.focus();
                 select(tab, true);
+            });
+            tabs.forEach(function (t) {
+                document.getElementById(t.dataset.panel).addEventListener('beforematch', function () { select(t); });
             });
             show(tabs.filter(function (t) { return t.getAttribute('aria-selected') === 'true'; })[0] || tabs[0]);
             return select;
