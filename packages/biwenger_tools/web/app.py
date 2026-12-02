@@ -3,14 +3,14 @@
 import os
 import re
 
-from flask import Flask, g, request, session
+from flask import Flask, g, render_template, request, session
 
 from core.web.compress import compress_responses
 from core.web.csrf import get_csrf_token
 from core.web.headers import add_security_headers, harden_session_cookie, style_hashes
 from core.web.logs import use_json_logging
 from core.web.static import version_static_urls
-from packages.biwenger_tools.web import config, services
+from packages.biwenger_tools.web import config, formats, services
 from packages.biwenger_tools.web.routes.admin import bp as admin_bp
 from packages.biwenger_tools.web.routes.main import bp as main_bp
 from packages.biwenger_tools.web.routes.season import bp as season_bp
@@ -65,6 +65,9 @@ services.init_services()
 # Register the sanitize filter so templates can do `{{ msg.contenido | safe_html }}`
 # instead of the unsafe `| safe`.
 app.jinja_env.filters["safe_html"] = safe_html
+app.jinja_env.filters["fecha_corta"] = formats.fecha_corta
+app.jinja_env.filters["fecha_hora"] = formats.fecha_hora
+app.jinja_env.filters["fecha_iso"] = formats.fecha_iso
 
 app.register_blueprint(main_bp)
 app.register_blueprint(season_bp)
@@ -82,6 +85,12 @@ def inject_globals() -> dict:
         "deploy_time": config.DEPLOY_TIME,
         "csrf_token": get_csrf_token,
     }
+
+
+@app.errorhandler(404)
+def not_found(_error: Exception) -> tuple[str, int]:
+    """The site's own page for an address that leads nowhere."""
+    return render_template("not_found.html", active_page=""), 404
 
 
 @app.before_request

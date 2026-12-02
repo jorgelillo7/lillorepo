@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     {# Event wiring for the CSP: handlers live in data-on-<event>="fn" (+ data-args
        as JSON, "@this" for the element) instead of onclick= attributes, which a
        nonce-based policy blocks. The innermost element with the attribute wins,
@@ -39,21 +39,41 @@
             d.textContent = s == null ? '' : String(s);
             return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         };
+        // `dd-mm-YYYY HH:MM[:SS]` as `1 dic 2026`, the form the `fecha_corta`
+        // filter prints on the server.
+        var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+        window.fmtFecha = function (s) {
+            var m = /^(\d{2})-(\d{2})-(\d{4})/.exec(s || '');
+            return m ? Number(m[1]) + ' ' + MESES[Number(m[2]) - 1] + ' ' + m[3] : (s || '');
+        };
+        // The message card of _macros.html, for search results. `bodyHtml` is
+        // already safe: escaped text, or HTML cleaned by `safe_html` on the server.
+        window.messageCard = function (m, bodyHtml, bodyClass) {
+            return '<article class="card card--pad message">' +
+                '<h2 class="message__title">' + escapeHtml(m.titulo) + '</h2>' +
+                '<p class="message__meta"><span class="avatar" aria-hidden="true">' +
+                escapeHtml((m.autor || '').slice(0, 1).toUpperCase()) + '</span>' +
+                '<span class="font-semibold text-ink-2">' + escapeHtml(m.autor) + '</span>' +
+                '<time>' + escapeHtml(fmtFecha(m.fecha)) + '</time></p>' +
+                '<div class="prose max-w-none message__body ' + (bodyClass || '') + '">' + bodyHtml + '</div></article>';
+        };
+        window.icon = function (name, cls) {
+            return '<svg class="icon ' + (cls || '') + '" aria-hidden="true" focusable="false"><use href="#i-' + name + '"/></svg>';
+        };
     })();
     </script>
-    <title>{% block title %}Tablón Biwenger{% endblock %}</title>
+    <title>{% block title %}Tablón{% endblock %} · Lloros League</title>
     {# A private league's noticeboard: reachable by link, never listed by a search engine. #}
     <meta name="robots" content="noindex">
 
     <!-- iOS home-screen integration. Without these, iOS uses a screenshot
-         of the page and the first letter of the current page title — so
-         /comunicados landed as a "C" instead of "Lloros League Web". -->
+         of the page and the first letter of the current page title. -->
     <link rel="apple-touch-icon" sizes="180x180"
           href="{{ url_for('static', filename='apple-touch-icon.png') }}">
     <link rel="icon" type="image/png" sizes="180x180"
           href="{{ url_for('static', filename='apple-touch-icon.png') }}">
     <!-- Title kept under ~12 chars; iOS strips spaces when a longer string
-         doesn't fit under the icon ("Lloros League Web" → "LlorosLeagueWeb"). -->
+         doesn't fit under the icon. -->
     <meta name="apple-mobile-web-app-title" content="Lloros League">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -63,19 +83,20 @@
     // Before first paint, so a pinned scheme never flashes the other one.
     try { document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem('color-scheme') || 'light dark'; } catch (e) {}
     </script>
-    <meta name="theme-color" content="#38a169" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+    {# The app bar's colour in each scheme (--bar), so the browser's own bar continues it. #}
+    <meta name="theme-color" content="#14532f" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0f2a1b" media="(prefers-color-scheme: dark)">
     <link rel="manifest" href="/manifest.webmanifest">
-    <link rel="preload" href="{{ url_for('static', filename='fonts/roboto-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{{ url_for('static', filename='fonts/figtree-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{{ url_for('static', filename='fonts/oswald-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
     <style nonce="{{ csp_nonce() }}">
         /* Latin subsets, served from here (static/fonts, OFL). */
         @font-face {
-            font-family: "Roboto";
+            font-family: "Figtree";
             font-style: normal;
-            font-weight: 100 900;
+            font-weight: 300 900;
             font-display: swap;
-            src: url("{{ url_for('static', filename='fonts/roboto-latin.woff2') }}") format("woff2");
+            src: url("{{ url_for('static', filename='fonts/figtree-latin.woff2') }}") format("woff2");
         }
         @font-face {
             font-family: "Oswald";
@@ -84,194 +105,87 @@
             font-display: swap;
             src: url("{{ url_for('static', filename='fonts/oswald-latin.woff2') }}") format("woff2");
         }
-        /* Colour tokens (--page-bg, --card-bg…) and their dark values live in
-           tailwind.config.js, with the palette. */
-        :root { accent-color: var(--accent); }
-        body {
-            font-family: 'Roboto', sans-serif;
-            background-color: var(--page-bg);
-            color: var(--page-text);
-        }
-        .font-header { font-family: 'Oswald', sans-serif; }
-        .card {
-            background-color: var(--card-bg);
-            border: 1px solid var(--card-border);
-        }
-        .nav-link {
-            color: var(--nav-text);
-            display: flex;
-            align-items: center;
-            height: 100%;
-            padding: 0 0.75rem;
-            font-size: 0.875rem;
-            white-space: nowrap;
-            border-bottom: 2px solid transparent;
-            transition: color 0.15s;
-        }
-        .nav-link:hover { color: var(--nav-text-strong); }
-        /* One visible focus ring for every control reached by keyboard. */
-        :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-        .nav-link.active { color: var(--page-text); font-weight: 600; border-bottom-color: var(--accent-bright); }
-        .prose { color: var(--nav-text); }
-        .prose h1, .prose h2, .prose h3, .prose strong { color: var(--nav-text-strong); }
-        .prose p { margin-top: 0.5em; margin-bottom: 0.5em; }
     </style>
-    <!-- Last in <head> so Tailwind utilities win over the rules above at equal
-         specificity. -->
     <link rel="stylesheet" href="{{ url_for('static', filename='tailwind.css') }}">
 </head>
+{% from "_icons.html" import icon, sprite %}
+{% set primary_nav = [
+    ("comunicados", "Tablón", "megaphone", url_for('season.comunicados', season=season)),
+    ("prensa", "Prensa", "newspaper", url_for('season.prensa', season=season)),
+    ("mercado", "Mercado", "transfer", url_for('season.mercado', season=season)),
+    ("competiciones", "Competiciones", "trophy", url_for('season.competiciones', season=season)),
+] %}
+{% set more_nav = [
+    ("participacion", "Participación", "bars", url_for('season.participacion', season=season)),
+    ("palmares", "Palmarés", "medal", url_for('main.palmares')),
+    ("reglamento", "Reglamento", "book", url_for('main.reglamento')),
+    ("calendario", "Calendario", "calendar", url_for('main.calendario')),
+] %}
 <body class="min-h-screen flex flex-col">
+    {{ sprite() }}
 
-    <!-- Sticky header -->
-    <header class="sticky top-0 z-20 bg-white border-b border-gray-200 shadow-sm">
-
-        <!-- Mobile bar: title + hamburger -->
-        <div class="xl:hidden flex items-center justify-between px-4 py-3">
-            <a href="{{ url_for('season.comunicados', season=season) }}"
-               class="font-header text-2xl font-bold text-gray-900 tracking-wider">LLOROS LEAGUE</a>
-            <div class="flex items-center gap-1">
-            <button type="button" data-theme-toggle class="text-gray-500 hover:text-gray-900 p-1 rounded flex items-center">
-                <span class="theme-to-dark items-center">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-                    <span class="sr-only">Cambiar a modo oscuro</span>
-                </span>
-                <span class="theme-to-light items-center">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-                    <span class="sr-only">Cambiar a modo claro</span>
-                </span>
-            </button>
-            <button id="hamburger-btn" type="button" aria-label="Menú" aria-expanded="false" aria-controls="mobile-menu"
-                    class="text-gray-500 hover:text-gray-900 p-1 rounded">
-                <svg id="icon-menu" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-                </svg>
-                <svg id="icon-close" class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
-            </div>
-        </div>
-
-        <!-- Mobile menu panel -->
-        <nav id="mobile-menu" class="hidden xl:hidden border-t border-gray-100 bg-white divide-y divide-gray-100">
-            <div class="px-2 py-2 space-y-0.5">
-                <p class="px-3 pt-1 pb-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">Temporada {{ season }}</p>
-                <a href="{{ url_for('season.comunicados', season=season) }}"
-                   class="block px-3 py-2 rounded-lg text-sm font-medium {% if active_page == 'comunicados' %}bg-green-50 text-green-700{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
-                    Comunicados</a>
-                <a href="{{ url_for('season.salseo', season=season) }}"
-                   class="block px-3 py-2 rounded-lg text-sm font-medium {% if active_page == 'salseo' %}bg-green-50 text-green-700{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
-                    Salseo</a>
-                <a href="{{ url_for('season.mercado', season=season) }}"
-                   class="block px-3 py-2 rounded-lg text-sm font-medium {% if active_page == 'mercado' %}bg-green-50 text-green-700{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
-                    Mercado</a>
-                <a href="{{ url_for('season.competiciones', season=season) }}"
-                   class="block px-3 py-2 rounded-lg text-sm font-medium {% if active_page == 'competiciones' %}bg-green-50 text-green-700{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
-                    Competiciones</a>
-                <a href="{{ url_for('season.participacion', season=season) }}"
-                   class="block px-3 py-2 rounded-lg text-sm font-medium {% if active_page == 'participacion' %}bg-green-50 text-green-700{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
-                    Participación</a>
-                <p class="px-3 pt-3 pb-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">La liga</p>
-                <a href="{{ url_for('main.palmares') }}"
-                   class="block px-3 py-2 rounded-lg text-sm font-medium {% if active_page == 'palmares' %}bg-green-50 text-green-700{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
-                    Palmarés</a>
-                <a href="{{ url_for('main.reglamento') }}"
-                   class="block px-3 py-2 rounded-lg text-sm font-medium {% if active_page == 'reglamento' %}bg-green-50 text-green-700{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
-                    Reglamento</a>
-                <a href="{{ url_for('main.calendario') }}"
-                   class="block px-3 py-2 rounded-lg text-sm font-medium {% if active_page == 'calendario' %}bg-green-50 text-green-700{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
-                    Calendario</a>
-            </div>
-            <!-- Season selector in mobile panel -->
-            <div class="px-4 py-3">
-                <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Temporada</p>
-                <div class="flex flex-wrap gap-2">
-                    {% for s in temporadas_disponibles %}
-                    <a href="{{ url_for('season.comunicados', season=s) }}"
-                       class="px-3 py-1 rounded-full text-sm font-medium border
-                              {% if s == season %}bg-green-700 text-white border-green-700
-                              {% elif s == temporada_actual %}border-green-300 text-green-700 hover:bg-green-50
-                              {% else %}border-gray-200 text-gray-600 hover:bg-gray-50{% endif %}">
-                        {{ s }}
-                    </a>
+    {# One <nav> at every size (Modern Web Guidance, navbar): a tab bar along the
+       bottom of a phone, with the last four links in a native popover that
+       needs no script, and one inline row in the app bar on a wide screen. #}
+    <header class="app-bar">
+        <div class="shell app-bar__row">
+            <a href="{{ url_for('season.comunicados', season=season) }}" class="brand">
+                <img src="{{ url_for('static', filename='icon-192.png') }}" alt="" width="30" height="30" class="brand__mark">
+                Lloros League
+            </a>
+            <nav class="site-nav" aria-label="Principal">
+                <ul class="site-nav__list">
+                    {% for key, label, glyph, href in primary_nav %}
+                    <li><a href="{{ href }}" class="nav-item" {% if active_page == key %}aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ label }}</span></a></li>
                     {% endfor %}
-                </div>
-            </div>
-        </nav>
-
-        <!-- Desktop nav: its eight links, the theme button and the season pill
-             need ~1070 px, so it starts at xl with room to 1152 px; below
-             that the mobile bar serves. -->
-        <div class="hidden xl:flex items-center px-6 max-w-6xl mx-auto w-full h-12">
-            <a href="{{ url_for('season.comunicados', season=season) }}"
-               class="font-header text-lg font-bold text-gray-900 tracking-wider mr-4 flex-shrink-0">LLOROS LEAGUE</a>
-            <nav class="flex items-stretch flex-1 h-full">
-                <a href="{{ url_for('season.comunicados', season=season) }}"
-                   class="nav-link {% if active_page == 'comunicados' %}active{% endif %}">Comunicados</a>
-                <a href="{{ url_for('season.salseo', season=season) }}"
-                   class="nav-link {% if active_page == 'salseo' %}active{% endif %}">Salseo</a>
-                <a href="{{ url_for('season.mercado', season=season) }}"
-                   class="nav-link {% if active_page == 'mercado' %}active{% endif %}">Mercado</a>
-                <a href="{{ url_for('season.competiciones', season=season) }}"
-                   class="nav-link {% if active_page == 'competiciones' %}active{% endif %}">Competiciones</a>
-                <a href="{{ url_for('season.participacion', season=season) }}"
-                   class="nav-link {% if active_page == 'participacion' %}active{% endif %}">Participación</a>
-                <span class="self-center h-4 w-px bg-gray-200 mx-2 flex-shrink-0" aria-hidden="true"></span>
-                <a href="{{ url_for('main.palmares') }}"
-                   class="nav-link {% if active_page == 'palmares' %}active{% endif %}">Palmarés</a>
-                <a href="{{ url_for('main.reglamento') }}"
-                   class="nav-link {% if active_page == 'reglamento' %}active{% endif %}">Reglamento</a>
-                <a href="{{ url_for('main.calendario') }}"
-                   class="nav-link {% if active_page == 'calendario' %}active{% endif %}">Calendario</a>
+                    <li class="site-nav__more">
+                        <button type="button" class="nav-item {% if active_page in more_nav | map(attribute=0) %}is-current{% endif %}"
+                                popovertarget="nav-more" aria-controls="nav-more">{{ icon("more") }}<span>Más</span></button>
+                        <ul id="nav-more" class="nav-more" popover>
+                            {# Season pages and league-wide pages are told apart: a label
+                               each in the sheet, a hairline in the wide bar. #}
+                            {% for key, label, glyph, href in more_nav %}
+                            {% if loop.first %}<li class="nav-group">Temporada {{ season }}</li>{% endif %}
+                            {% if loop.index == 2 %}<li class="nav-group nav-group--league">La liga</li>{% endif %}
+                            <li><a href="{{ href }}" class="nav-item" {% if active_page == key %}aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ label }}</span></a></li>
+                            {% endfor %}
+                        </ul>
+                    </li>
+                </ul>
             </nav>
-            <button type="button" data-theme-toggle class="ml-2 flex-shrink-0 p-1.5 rounded-full text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition flex items-center">
-                <span class="theme-to-dark items-center">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-                    <span class="sr-only">Cambiar a modo oscuro</span>
-                </span>
-                <span class="theme-to-light items-center">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-                    <span class="sr-only">Cambiar a modo claro</span>
-                </span>
+            <button type="button" class="bar-button bar-button--outline" popovertarget="season-menu" aria-controls="season-menu">
+                <span class="sr-only">Temporada</span>{{ season }}{{ icon("chevron-down", "icon--s") }}
             </button>
-            <!-- Season pill -->
-            <div class="relative ml-3 flex-shrink-0">
-                <button id="season-menu-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="season-menu"
-                        class="flex items-center gap-1.5 px-3 py-1 bg-gray-100 hover:bg-gray-200 rounded-full text-sm font-medium text-gray-700 transition">
-                    {{ season }}
-                    <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                    </svg>
-                </button>
-                <div id="season-menu" class="origin-top-right absolute right-0 mt-1 w-36 rounded-lg shadow-lg bg-white ring-1 ring-black ring-opacity-5 hidden z-30 py-1">
-                    {% for s in temporadas_disponibles %}
-                    <a href="{{ url_for('season.comunicados', season=s) }}"
-                       class="block px-4 py-2 text-sm
-                              {% if s == season %}bg-gray-100 font-semibold text-gray-900
-                              {% elif s == temporada_actual %}text-green-700 font-medium hover:bg-gray-50
-                              {% else %}text-gray-700 hover:bg-gray-50{% endif %}">
-                        {{ s }}
-                    </a>
-                    {% endfor %}
-                </div>
-            </div>
+            <ul id="season-menu" class="season-menu" popover>
+                {% for s in temporadas_disponibles | reverse %}
+                <li><a href="{{ url_for('season.comunicados', season=s) }}" {% if s == season %}aria-current="true"{% endif %}>
+                    {{ s }}{% if s == temporada_actual %}<small>en juego</small>{% endif %}</a></li>
+                {% endfor %}
+            </ul>
+            <button type="button" data-theme-toggle class="bar-button">
+                <span class="theme-to-dark items-center">{{ icon("moon") }}<span class="sr-only">Cambiar a modo oscuro</span></span>
+                <span class="theme-to-light items-center">{{ icon("sun") }}<span class="sr-only">Cambiar a modo claro</span></span>
+            </button>
         </div>
     </header>
 
-    <div class="container mx-auto p-4 md:p-8 max-w-4xl flex-grow">
+    <div class="shell page flex-grow">
         <main>
-            {% block page_heading %}<h1 class="sr-only">{{ self.title() }}</h1>{% endblock %}
+            {% block page_heading %}
+            <header class="page-head">
+                <div>
+                    {% block kicker %}{% endblock %}
+                    <h1 class="page-title">{% block heading %}{{ self.title() }}{% endblock %}</h1>
+                </div>
+                {% block page_actions %}{% endblock %}
+            </header>
+            {% endblock %}
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
-                    <div class="mb-8 space-y-4">
+                    <div class="mb-6 space-y-3">
                     {% for category, message in messages %}
-                        {% set bg_color = 'bg-blue-100 border-blue-500 text-blue-700' %}
-                        {% if category == 'success' %}
-                            {% set bg_color = 'bg-green-100 border-green-500 text-green-700' %}
-                        {% elif category == 'error' %}
-                            {% set bg_color = 'bg-red-100 border-red-500 text-red-700' %}
-                        {% endif %}
-                        <div class="{{ bg_color }} border-l-4 p-4 rounded-md" role="alert">
+                        <div class="alert {% if category == 'success' %}alert--ok{% elif category == 'error' %}alert--error{% endif %}" role="alert">
+                            {{ icon('check' if category == 'success' else 'alert' if category == 'error' else 'info') }}
                             <p>{{ message }}</p>
                         </div>
                     {% endfor %}
@@ -283,47 +197,13 @@
         </main>
     </div>
 
-    <footer class="text-center p-4 text-gray-500 text-sm">
-        <div>Desarrollado con cocacola zero y amor de Farolillo Oracle United ⭐️</div>
-        <div class="text-gray-500 text-xs font-mono mt-1">{{ git_commit }}{% if deploy_time %} · {{ deploy_time }}{% endif %} · <a href="{{ url_for('admin.admin') }}" class="hover:text-gray-600">VAR</a></div>
+    <footer class="site-footer">
+        <p>Hecho con Coca-Cola Zero y amor por Farolillo Oracle United.</p>
+        <p class="num mt-1">{{ git_commit }}{% if deploy_time %}, {{ deploy_time }}{% endif %}
+            <a href="{{ url_for('admin.admin') }}" class="link ml-2">VAR</a></p>
     </footer>
 
     <script nonce="{{ csp_nonce() }}">
-        // Hamburger
-        const hamburgerBtn = document.getElementById('hamburger-btn');
-        const mobileMenu = document.getElementById('mobile-menu');
-        const iconMenu = document.getElementById('icon-menu');
-        const iconClose = document.getElementById('icon-close');
-
-        hamburgerBtn.addEventListener('click', () => {
-            const isOpen = !mobileMenu.classList.contains('hidden');
-            mobileMenu.classList.toggle('hidden', isOpen);
-            iconMenu.classList.toggle('hidden', !isOpen);
-            iconClose.classList.toggle('hidden', isOpen);
-            hamburgerBtn.setAttribute('aria-expanded', String(!isOpen));
-        });
-
-        // Season dropdown (desktop)
-        const seasonBtn = document.getElementById('season-menu-button');
-        const seasonMenu = document.getElementById('season-menu');
-
-        seasonBtn.addEventListener('click', e => {
-            e.stopPropagation();
-            const open = seasonMenu.classList.toggle('hidden') === false;
-            seasonBtn.setAttribute('aria-expanded', String(open));
-        });
-
-        document.addEventListener('click', () => {
-            seasonMenu.classList.add('hidden');
-            seasonBtn.setAttribute('aria-expanded', 'false');
-        });
-        document.addEventListener('keydown', e => {
-            if (e.key !== 'Escape' || seasonMenu.classList.contains('hidden')) return;
-            seasonMenu.classList.add('hidden');
-            seasonBtn.setAttribute('aria-expanded', 'false');
-            seasonBtn.focus();
-        });
-
         // Click outside a dialog[closedby="any"] closes it where the browser lacks
         // closedby (Safari); Esc and the back gesture already work everywhere.
         if (!('closedBy' in HTMLDialogElement.prototype)) {

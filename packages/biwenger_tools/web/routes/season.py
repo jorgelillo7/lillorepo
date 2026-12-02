@@ -1,4 +1,4 @@
-"""Season-scoped routes: comunicados, salseo, participacion, mercado and
+"""Season-scoped routes: comunicados, prensa, participacion, mercado and
 competiciones.
 
 Data flow:
@@ -10,12 +10,14 @@ Data flow:
   One cached read per season covers every tab.
 """
 
+import re
 import time
 from dataclasses import asdict
 
 import requests
 from flask import (
     Blueprint,
+    abort,
     g,
     jsonify,
     redirect,
@@ -43,6 +45,16 @@ from packages.biwenger_tools.web.sanitize import safe_html, to_text
 
 logger = get_logger(__name__)
 bp = Blueprint("season", __name__)
+
+_SEASON_RE = re.compile(r"^\d{2}-\d{2}$")
+
+
+@bp.url_value_preprocessor
+def only_real_seasons(endpoint: str | None, values: dict | None) -> None:
+    """404 for a first path segment that is not a season, before any read:
+    `/<season>/` matches any word."""
+    if values and "season" in values and not _SEASON_RE.match(values["season"]):
+        abort(404)
 
 
 def _sanitize_contenido(messages: list) -> list:
@@ -218,8 +230,8 @@ def _fetch_portadas(season: str) -> list:
     return portadas
 
 
-@bp.route("/<season>/salseo")
-def salseo(season: str) -> str:
+@bp.route("/<season>/prensa")
+def prensa(season: str) -> str:
     """Display datos curiosos + crónicas.
 
     One Firestore query per content type — no full-collection scan.
@@ -242,16 +254,25 @@ def salseo(season: str) -> str:
     except Exception:
         error = f"Ocurrió un error al cargar los datos de la temporada {season}."
         logger.exception(
-            "Error loading salseo from Firestore.", extra={"season": season}
+            "Error loading prensa from Firestore.", extra={"season": season}
         )
     return render_template(
-        "salseo.html",
+        "prensa.html",
         datos=datos_curiosos,
         cronicas=cronicas,
         portadas=_fetch_portadas(season),
         error=error,
-        active_page="salseo",
+        active_page="prensa",
     )
+
+
+@bp.route("/<season>/salseo")
+def salseo(season: str) -> ResponseReturnValue:
+    """The section's old name, kept because links to it are already out and
+    installed apps may open on it. The query (`?tab=datos`) travels along."""
+    target = url_for("season.prensa", season=season)
+    query = request.query_string.decode()
+    return redirect(f"{target}?{query}" if query else target, code=301)
 
 
 @bp.route("/<season>/participacion")
@@ -373,7 +394,7 @@ def _render_competiciones(season: str, tab: str) -> str:
 
     tabs: list[dict] = []
     if data["rounds"]:
-        tabs.append({"key": "h2h", "label": "🤝 Liga H2H"})
+        tabs.append({"key": "h2h", "label": "Liga H2H"})
     tabs += [{"key": c.key, "label": c.label} for c in data["competitions"]]
 
     keys = [t["key"] for t in tabs]

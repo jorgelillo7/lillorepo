@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% from "_macros.html" import message_card, empty, error as error_box, search %}
+
+{% block title %}Prensa{% endblock %}
+{% block kicker %}<p class="page-kicker">Temporada {{ season }}</p>{% endblock %}
+
+{% block content %}
+{% if error %}<div class="mb-5">{{ error_box(error) }}</div>{% endif %}
+
+{% if portadas %}
+{# A scroll strip on a phone and a grid on a wide screen: the covers are
+   portrait and tall, so stacking them full-width would push the tabs below
+   the fold on every visit. No JS — they are links to the full image. #}
+<section class="mb-6" aria-labelledby="portadas-heading">
+    <h2 id="portadas-heading" class="section-title mb-3">Portadas</h2>
+    <div class="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4
+                md:mx-0 md:px-0 md:overflow-visible md:grid md:grid-cols-5 md:gap-4">
+        {% for portada in portadas %}
+        <a href="{{ portada.url }}" target="_blank" rel="noopener"
+           class="card overflow-hidden flex-shrink-0 w-36 md:w-auto">
+            <img src="{{ portada.url }}" alt="Portada del {{ portada.fecha }}"
+                 loading="lazy" class="w-full aspect-[3/4] object-cover object-top bg-surface-2">
+            <span class="block p-2.5">
+                <span class="block text-sm font-semibold text-ink leading-tight">{{ portada.titulo }}</span>
+                <span class="block text-xs text-ink-3 mt-0.5 num">{{ portada.fecha | fecha_corta }}</span>
+            </span>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<div class="tabs mb-5" role="group" aria-label="Sección de Prensa">
+    <button id="btn-cronicas" type="button" aria-pressed="true" data-on-click="setTab" data-args='["cronicas"]'
+            class="tab-btn">Crónicas <span class="num">{{ cronicas | length }}</span></button>
+    <button id="btn-datos" type="button" aria-pressed="false" data-on-click="setTab" data-args='["datos"]'
+            class="tab-btn">Datos de Mr. Lucen <span class="num">{{ datos | length }}</span></button>
+</div>
+
+<div class="mb-5 feed">{{ search("search-input", "Buscar en la sección actual", "Buscar en esta sección") }}</div>
+
+<div id="cronicas-container" class="space-y-4 feed">
+    {% for message in cronicas %}{{ message_card(message) }}
+    {% else %}{{ empty("newspaper", "No hay crónicas esta temporada", "Aquí se guardan las crónicas de cada jornada cuando el cronista las publica.") }}
+    {% endfor %}
+</div>
+
+<div id="datos-container" class="space-y-4 feed hidden">
+    {% for message in datos %}{{ message_card(message) }}
+    {% else %}{{ empty("bars", "No hay datos curiosos esta temporada", "Los datos de Mr. Lucen aparecen aquí según se publican en el tablón.") }}
+    {% endfor %}
+</div>
+
+<div id="no-results" class="hidden">
+    {{ empty("search", "Sin resultados", "Nada en esta sección contiene ese texto.") }}
+</div>
+
+<script nonce="{{ csp_nonce() }}">
+const allData = {
+    cronicas: {{ cronicas | tojson }},
+    datos: {{ datos | tojson }}
+};
+let currentTab = 'cronicas';
+const originalHtml = {};
+
+document.addEventListener('DOMContentLoaded', () => {
+    originalHtml.cronicas = document.getElementById('cronicas-container').innerHTML;
+    originalHtml.datos = document.getElementById('datos-container').innerHTML;
+
+    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    if (tabParam === 'datos') setTab('datos');
+});
+
+function setTab(tab) {
+    currentTab = tab;
+    ['cronicas', 'datos'].forEach(t => {
+        document.getElementById('btn-' + t).setAttribute('aria-pressed', String(t === tab));
+        document.getElementById(t + '-container').classList.toggle('hidden', t !== tab);
+    });
+    clearSearch();
+}
+
+function clearSearch() {
+    const input = document.getElementById('search-input');
+    input.value = '';
+    document.getElementById('clear-btn').classList.add('hidden');
+    document.getElementById('no-results').classList.add('hidden');
+    const container = document.getElementById(currentTab + '-container');
+    if (originalHtml[currentTab] !== undefined) container.innerHTML = originalHtml[currentTab];
+}
+
+document.getElementById('search-input').addEventListener('input', function() {
+    const q = this.value.toLowerCase().trim();
+    document.getElementById('clear-btn').classList.toggle('hidden', !q);
+    document.getElementById('no-results').classList.add('hidden');
+    const container = document.getElementById(currentTab + '-container');
+
+    if (!q) {
+        container.innerHTML = originalHtml[currentTab] || '';
+        return;
+    }
+
+    const filtered = allData[currentTab].filter(m => {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = m.contenido;
+        return (m.titulo + m.autor + (tmp.textContent || '')).toLowerCase().includes(q);
+    });
+
+    document.getElementById('no-results').classList.toggle('hidden', filtered.length > 0);
+    container.innerHTML = filtered.map(m => messageCard(m, m.contenido /* cleaned on the server by safe_html */)).join('');
+});
+</script>
+{% endblock %}

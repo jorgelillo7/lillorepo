@@ -1,191 +1,277 @@
 ---
 name: Lloros League
-description: Fantasy football league dashboard — casual but opinionated
+description: Fantasy football league companion — a matchday app for one private league
 colors:
-  primary: "#2d3748"
-  secondary: "#4a5568"
-  muted: "#718096"
-  background: "#f7fafc"
+  bg: "#f3f6f3"
   surface: "#ffffff"
-  border: "#e2e8f0"
-  accent: "#38a169"
-  accent-hover: "#276749"
-  accent-fill: "#2f855a"
-  accent-light: "#c6f6d5"
-  danger: "#e53e3e"
-  warning: "#d69e2e"
-  calendar-liga: "#38a169"
-  calendar-copa: "#d69e2e"
-  calendar-h2h: "#3182ce"
-  calendar-mercado: "#e53e3e"
-  calendar-draft: "#805ad5"
-  calendar-otros: "#718096"
+  surface-2: "#eef2ee"
+  line: "#dfe5e0"
+  line-strong: "#7f8c84"
+  ink: "#151c18"
+  ink-2: "#3f4b44"
+  ink-3: "#5d6a62"
+  bar: "#14532f"
+  brand-fill: "#17603a"
+  brand-ink: "#17603a"
+  brand-soft: "#e2f1e6"
+  gold: "#f6c033"
+  gold-ink: "#7a5200"
+  gold-soft: "#fcf1cf"
+  danger-ink: "#b42318"
+  warn-ink: "#8a4b00"
+  calendar-liga: green
+  calendar-copa: amber
+  calendar-h2h: blue
+  calendar-mercado: red
+  calendar-draft: purple
+  calendar-otros: gray
 typography:
-  heading:
+  display:
     fontFamily: Oswald
-    fontWeight: "700"
-    fontSize: 3rem
-    letterSpacing: 0.05em
-  subheading:
-    fontFamily: Oswald
-    fontWeight: "500"
-    fontSize: 1.5rem
-  body:
-    fontFamily: Roboto
-    fontWeight: "400"
-    fontSize: 1rem
-    lineHeight: 1.6
-  label:
-    fontFamily: Roboto
-    fontWeight: "500"
-    fontSize: 0.875rem
+    fontWeight: "600–700"
+    use: wordmark, page and section titles, scores and big figures
+  text:
+    fontFamily: Figtree
+    fontWeight: "400 / 600 / 700"
+    use: everything else
 rounded:
-  sm: 4px
-  md: 8px
-  lg: 12px
-spacing:
-  xs: 4px
-  sm: 8px
-  md: 16px
-  lg: 32px
-  xl: 48px
-components:
-  card:
-    backgroundColor: "{colors.surface}"
-    borderColor: "{colors.border}"
-    borderRadius: "{rounded.lg}"
-    padding: "24px (p-6)"
-  nav-link:
-    color: "{colors.secondary}"
-    activeColor: "{colors.primary}"
-    activeBorderColor: "{colors.accent}"
-    activeFontWeight: "700"
-  button-primary:
-    backgroundColor: "{colors.accent}"
-    textColor: "#ffffff"
-    hoverBackgroundColor: "{colors.accent-hover}"
-    borderRadius: "{rounded.md}"
-  pagination-active:
-    backgroundColor: "{colors.accent}"
-    textColor: "#ffffff"
-    borderColor: "{colors.accent}"
-  search-input:
-    focusRingColor: "{colors.accent}"
-    borderRadius: "{rounded.lg}"
+  s: 0.375rem
+  m: 0.625rem
+  l: 0.875rem
 ---
 
 ## Overview
 
-Sport dashboard with personality — part football scoreboard, part private league noticeboard. Tone is informal but the layout is clean. The green accent references the pitch; dark greys give readability without feeling corporate.
+A matchday companion for one private league, read mostly on a phone and often
+from the home screen. It should feel like the league's own app, in the family
+of its icon: the pitch green of the icon's tile, the gold of its trophy, a
+condensed scoreboard face for titles and figures. Data comes first: a page
+opens on its title and its numbers, never on a control.
 
-This is not a commercial product — it's a private league intranet. The design can be dense and direct; there's nothing to sell.
+It is still an intranet: dense, direct, nothing to sell. Polish means
+consistency (one scale, one set of components, one icon set), not decoration.
 
-## Colors
+## Tokens
 
-`#38a169` is the only "live" colour in the palette and must be used sparingly:
+Every colour is a CSS custom property with a light and a dark value, defined in
+`tailwind.config.js` (`tokens`). Components (`tailwind.input.css`) and Tailwind
+utilities of the same name (`text-ink-3`, `bg-surface-2`, `border-line`,
+`text-brand`, `bg-brand-fill`, `text-gold-ink`…) read them. A hex colour in a
+template or a `<style>` block stays light in dark mode: use a token.
 
-- **Primary (#2d3748):** Main text, content headings, UI icons.
-- **Secondary (#4a5568):** Secondary text, labels, metadata.
-- **Muted (#718096):** Dates, footnotes, lower-hierarchy content.
-- **Accent (#38a169):** Active nav indicator, author highlights. The only live colour — don't use it as decoration. White on it is 3.25:1, so it never sits behind text.
-- **Accent fill (#2f855a, Tailwind `green-700` in classes):** Any green fill that carries white text — active tabs, active page numbers, confirmed-action buttons, the current season (4.5:1 and up). Also the keyboard focus ring.
-- **Background (#f7fafc):** Page base, slightly off-white to reduce eye fatigue vs. pure white.
-- **Surface (#ffffff):** Cards and panels elevated above the background.
-- **Border (#e2e8f0):** Dividers and card borders — subtle, not prominent.
+| Token | Light | Dark | Role |
+|---|---|---|---|
+| `--bg` | `#f3f6f3` | `#0b120e` | Page |
+| `--surface` | `#ffffff` | `#131c17` | Cards, sheets, the phone's tab bar |
+| `--surface-2` | `#eef2ee` | `#1a2620` | Sunk areas: score boxes, tracks, hovers |
+| `--line` | `#dfe5e0` | `#26332b` | Hairlines between rows and around cards |
+| `--line-strong` | `#7f8c84` | `#6b7d72` | The edge of a control (3:1 on its surface) |
+| `--ink` | `#151c18` | `#edf2ee` | Titles, names, figures |
+| `--ink-2` | `#3f4b44` | `#c3cfc7` | Running text, table cells |
+| `--ink-3` | `#5d6a62` | `#93a399` | Labels, dates, metadata: the lightest text may be |
+| `--bar` / `--on-bar` | `#14532f` / `#fff` | `#0f2a1b` / `#fff` | App bar, `theme-color`, the installed app's splash |
+| `--brand-fill` / `--on-brand` | `#17603a` / `#fff` | `#4fcb86` / `#06200f` | Primary button, active marks, meters |
+| `--brand-ink` | `#17603a` | `#6fdc9c` | Green text and icons on a surface |
+| `--brand-soft` | `#e2f1e6` | `#143222` | Selected rows, the current tab's pill |
+| `--gold` / `--on-gold` | `#f6c033` / `#2b1d00` | same | First place only: rank 1, the champion, the current page in the wide bar |
+| `--gold-ink` / `--gold-soft` | `#7a5200` / `#fcf1cf` | `#f8d067` / `#3a2e0b` | Gold as text and as a tint |
+| `--danger-ink` / `--danger-soft` | `#b42318` / `#fdecea` | `#ff9d92` / `#3a1613` | Errors, cancelled moves, last place |
+| `--warn-ink` / `--warn-soft` | `#8a4b00` / `#fdf0d5` | `#f5c069` / `#3a2a0a` | Stale data, rounds in play |
+
+Rules:
+
+- **Green is the brand, gold is first place.** Gold never decorates: it marks a
+  winner or a leader, and the current page in the wide bar.
+- **Text pairs are checked.** `--ink-3` on `--bg` is 5.1:1; white on `--bar`
+  and on `--brand-fill` is over 7:1; `--gold-ink` on `--gold-soft` is 6:1.
+  The dark values keep every pair above 4.5:1.
+- **State is never colour alone**: a winner is also bold, a cancelled move is
+  struck through and labelled, the current page has a pill or an underline.
+- The `gray-*` utilities still used by the rulebook map to the same
+  green-tinted neutrals (`LIGHT_NEUTRAL` and `darkNeutral` in the config).
 
 ### Dark mode
 
 The web follows the system setting (`prefers-color-scheme`) until the reader
-pins the other scheme with the sun/moon button in the header (mobile bar and
-desktop nav). The button has two states, as Modern Web Guidance's
-`dark-mode-toggle` recommends: the system's scheme and its opposite. Pinning
-writes `light` or `dark` to `localStorage` and to `<meta name="color-scheme">`
-(read back before first paint by a script right after that meta); choosing the
-system's own scheme unpins. Without JS the site follows the system. Two layers
-carry the colours, and a new colour must go through one of them:
+pins the other scheme with the sun/moon button in the app bar. The button has
+two states, as Modern Web Guidance's `dark-mode-toggle` recommends: the
+system's scheme and its opposite. Pinning writes `light` or `dark` to
+`localStorage` and to `<meta name="color-scheme">` (read back before first
+paint by a script right after that meta); choosing the system's own scheme
+unpins. Without JS the site follows the system. Two layers carry the colours:
 
-- **Tailwind classes** read CSS variables (`tools/bazel/tailwind_dark_palette.js`,
-  configured in `tailwind.config.js`): each palette
-  shade swaps to the shade that plays its role on a dark page — tinted
-  backgrounds go deep, text goes light. Grey has its own ramp, and `white`
-  becomes the card surface (#111827), so `bg-green-700 text-white` turns into
-  a light green fill with dark text. Write plain classes; no `dark:` variants.
-- **Page tokens** (`--page-bg`, `--card-bg`, `--nav-text`, `--accent`,
-  `--focus`, `--tab-bg`, `--yes`/`--no`, `--lift`/`--sink` for Reglamento's
-  chapter colours…), defined with both values in `tailwind.config.js` beside the
-  palette, for the hand-written CSS. A hex colour in a template's `<style>`
-  stays light in dark mode, and a `@media (prefers-color-scheme: dark)` block
-  ignores the button; use a token, or `darkRules` in the config.
+- **Tokens**, above, for everything written since the redesign.
+- **Tailwind palette classes** read CSS variables
+  (`tools/bazel/tailwind_dark_palette.js`): each shade swaps to the shade that
+  plays its role on a dark page, and `white` becomes the card surface. Write
+  plain classes; no `dark:` variants. Because `white` is remapped,
+  `text-white` on a coloured fill goes dark in dark mode: use `--on-brand`,
+  `--on-bar` or `--on-gold` for text on a fill.
 
-Dark values: page #0b1220, card #111827, border #1f2937, body text #e5e7eb,
-accent and focus ring #4ade80. Photos are dimmed slightly (`brightness(.92)`).
+A `@media (prefers-color-scheme: dark)` block ignores the button; use a token,
+or `darkRules` in the config. Photos are dimmed slightly (`brightness(.92)`).
 
 ## Typography
 
-Two families, clearly separated roles:
+Two families, served from `static/fonts/` (latin subsets, variable weight, OFL
+beside them), declared in `base.html`:
 
-- **Oswald** for the `LLOROS LEAGUE` logotype and high-impact section headings. Always weight 500 or 700, never lighter. Wide tracking (0.05em) on the main heading reinforces the sport character.
-- **Roboto** for all body text: messages, tables, forms, metadata. Readable at high information density.
-- Both are served from `static/fonts/` (latin subsets, variable weight, OFL beside them) and declared in `base.html`; a glyph outside the latin subset falls back to the system font.
+- **Oswald** (`font-display`, `.font-header`): the wordmark, page and section
+  titles, scores and big figures. Weight 600 or 700, never lighter.
+- **Figtree** (`font-sans`, the body default): everything else. It is the
+  display face of the Android apps, so the web and the apps share a voice.
 
-Never mix both families in the same text block.
+| Step | Class | Size | Face |
+|---|---|---|---|
+| Page title | `.page-title` | `clamp(1.75rem, 1.45rem + 1.4vw, 2.5rem)` | Oswald 700 |
+| Section title | `.section-title` | 1.375rem | Oswald 600 |
+| Big figure | `.stat__value`, `.score__result` | 1.75rem / 1.0625rem | Oswald 600, tabular |
+| Item title | `.message__title`, `.row__title` | 1.1875rem / 1rem | Figtree 700 / 600 |
+| Body | — | 1rem, line-height 1.5 | Figtree 400 |
+| Table, controls | `.table`, `.btn` | 0.9375rem | Figtree |
+| Label, metadata | `.stat__label`, `.row__meta` | 0.8125rem | Figtree 600 / 400 |
+| Tab bar label | `.nav-item` | 0.6875rem | Figtree 600 |
+
+- Sizes are in `rem`; nothing that holds text has a fixed height.
+- **Numbers are tabular** wherever they stack: `.table`, `.num`, scores, stats.
+- Labels are sentence case. No all-caps labels, no letter-spaced eyebrows.
+- Running text is capped near 70 characters (`.message__body`).
+- Dates read `1 dic 2026` (`fecha_corta`; `fmtFecha` in the browser), inside a
+  `<time datetime>`; never the stored `01-12-2026 18:30:00`.
 
 ## Layout
 
-- **Max-width:** `max-w-4xl` (56rem) centred — enough for data tables without becoming too wide on desktop.
-- **Page padding:** `p-4` on mobile, `p-8` on desktop.
-- Cards use `shadow-md` at rest and `shadow-lg` on hover for depth without excess.
+- A list of messages sits in `.feed` (46rem), so a line of text stays
+  readable on a wide screen.
+- One column, `.shell`: 66rem wide, 1rem gutters on a phone, 1.5rem from
+  48rem. The app bar and the page share it, so their edges line up.
+- A page starts with `.page-head`: an optional kicker (the season), the
+  `<h1 class="page-title">`, and page actions on the right. `base.html` draws
+  it from `{% block title %}`; a page overrides `heading` for a different
+  wording or `page_heading` to draw its own (the rulebook).
+- Sections are `.section` with a `.section-head` (title, then controls).
+- Spacing steps: 0.25, 0.5, 0.75, 1, 1.5, 2rem. Sections are 2rem apart, a
+  title 0.75rem above its content.
+
+## Icons
+
+One set, in `templates/_icons.html`: an inline sprite (`sprite()`, once per
+page in `base.html`) and `{{ icon("name") }}`, which writes
+`<svg class="icon"><use href="#i-name"/></svg>`; `icon(name)` does the same in
+browser-built markup. 24 px grid, 2 px stroke, `currentColor`, sized in `em`.
+They are decorative (`aria-hidden`): the text beside them, or the control's
+`sr-only` label, carries the name. **No emoji as icons**: they change per
+device and cannot take the theme. A new icon is a new `<symbol>` there.
 
 ## Components
 
+All in `tailwind.input.css`, `@layer components`.
+
+### App bar and navigation
+
+One `<nav aria-label="Principal">` with one list, at every size (Modern Web
+Guidance, `navbar`):
+
+- **Phone and tablet (under 76rem):** the app bar holds the mark and wordmark,
+  the season button and the theme button. The nav is a tab bar fixed to the
+  bottom (`env(safe-area-inset-bottom)` kept clear): Tablón, Prensa, Mercado,
+  Competiciones and "Más", which opens the remaining links in a native
+  `popover`, grouped "Temporada NN-NN" and "La liga". No script: with JS off
+  every page is still one or two taps away. A browser without the Popover API
+  gets all eight links in one scrolling row.
+- **Wide (76rem and up):** the same list sits inline in the app bar; the
+  popover list is laid out as part of the row (`display: contents`) and the
+  "La liga" label becomes a hairline.
+- The current page carries `aria-current="page"`: a soft pill behind the icon
+  and bold text in the tab bar, a gold underline and bold text in the wide bar.
+- The season button opens a `popover` list of seasons; the season on screen is
+  always visible in the bar.
+
 ### Card
 
-The basic content unit. White background, subtle `#e2e8f0` border, `rounded-xl` radius (12px), `p-6` padding. All content pages use cards as their main container.
+`.card` is a surface with a hairline and `--radius-l`; `.card--pad` adds the
+standard padding. Cards have **no shadow and no hover effect**: only overlays
+(sheets, menus, dialogs) cast `--overlay-shadow`. A card groups one thing: a
+message, a table, a list. Do not put a card inside a card; use `.rows` or a
+hairline.
 
-### Sticky Nav (UI 2.0)
+### Lists and tables
 
-`base.html` implements a sticky bar (`position: sticky; top: 0; z-index: 20`) with two layers:
+- `.rows` + `.row`: a list of records inside a card (`.row__main` with
+  `.row__title` / `.row__meta`, and `.row__value` right-aligned). Clausulazos,
+  rankings on a phone, rounds.
+- `.table` in a `.table-wrap` (`tabindex="0" role="region"` with a name when
+  it can scroll): sentence-case headers, tabular figures, `.is-num` for
+  right-aligned numeric columns, `.is-key` for the column the table is sorted
+  by, `tr.is-leader` for a gold edge on first place. `.table--tight` for
+  seven columns on a phone; `.table--pin-last` keeps the last column (the
+  points) in view while a wider table scrolls under it.
+- `.rank` is the position badge: `.rank--1` gold, `.rank--out` for a manager
+  who left.
+- `.score`: home, result box, away; the winner is `.is-winner` (bold). An
+  unplayed duel shows `.score__result--pending`.
+- `.stats` + `.stat`: figures side by side inside one card, split by
+  hairlines (`.stat__label`, `.stat__value`, `.stat__note`). Not one card per
+  figure.
+- `.meter`: a thin bar for a share of a maximum (width from `data-pct`).
 
-- **Mobile bar** (`xl:hidden`, phones and anything narrower than 1280 px): logo + hamburger button with two SVGs (menu / close) toggled via `classList.toggle('hidden')`. When open, shows a vertical link panel with season pills below.
-- **Desktop nav** (`hidden xl:flex`, 48px tall, `max-w-6xl`: its eight links, theme button and season pill need ~1070 px, more than the 56rem content column): logo + `.nav-link` items + season pill dropdown. The active link uses `border-bottom: 2px solid #38a169`; inactive links use `border-bottom: 2px solid transparent` to prevent layout shift.
+### Controls
 
-Don't use background colour on the active item — the underline is the indicator. The season selector on desktop is a dropdown with `stopPropagation` and click-outside close.
+- `.btn` (secondary by default), `.btn--primary` (one per view), `.btn--quiet`.
+- `.field` for inputs and selects (edge at 3:1); `.search` wraps a field with
+  its icon and clear button.
+- `.tabs` + `.tab-btn`: underlined buttons that change which section of the
+  page shows. They are toggle buttons in a named group (`aria-pressed`,
+  rendered in the HTML and kept in step by the script), and the style reads
+  that attribute; the hidden sections carry `hidden` from the server.
+- `.segmented`: two or three buttons with `aria-pressed` that change how one
+  table is read.
+- `.chip` (`--brand`, `--gold`, `--warn`, `--danger`): a state or a count.
+- `.fold`: a `<details>` whose summary carries a `.chevron` icon.
 
-On **mobile**, the active link uses `bg-green-50 text-green-700` (no underline — the background fill replaces it in the vertical panel context).
+### States
 
-### Search Input
-
-Full-width input with `focus:ring-2 focus:ring-green-500`. The focus ring must be clearly visible.
-
-### Pagination
-
-Bordered buttons, `rounded-md` radius. The active page inverts colours: `#38a169` background, white text.
+- `.empty`: icon, `.empty__title`, `.empty__text` saying what is missing and
+  when it will appear. Never a lone grey sentence.
+- `.alert` (`--error`, `--warn`, `--ok`): icon plus text; errors say what
+  failed and that the rest of the page still works.
 
 ### Calendar category colours (`/calendario` only)
 
-Scoped exception to the "one live colour" rule: the calendar page categorises
-events by keyword match on their title (`liga`, `copa`, `h2h`, `mercado`,
-`draft`, else `otros`) and colour-codes them as light `bg-{color}-100
-text-{color}-800` chips so events are scannable at a glance — `calendar-liga`
-(green), `calendar-copa` (amber), `calendar-h2h` (blue), `calendar-mercado`
-(red), `calendar-draft` (purple), `calendar-otros` (grey, catch-all). These
-colours are **only** used for event chips and the category filter pills on
-this one page — do not reuse them as decoration elsewhere in the site.
+Scoped exception to the palette: the calendar page categorises events by
+keyword match on their title (`liga`, `copa`, `h2h`, `mercado`, `draft`, else
+`otros`) and colour-codes them as light `bg-{color}-100 text-{color}-800`
+chips so events are scannable at a glance. These colours are **only** used for
+event chips and the category filter pills on this one page.
 
 ### Chapter accents (`/reglamento` only)
 
 The rulebook is split into five chapters, each with an accent colour exposed as
 the `--ch` / `--ch-soft` CSS variables on the chapter root. The accent tints the
 roman numeral badge, the article badges and the left border of the chapter
-header — nothing else. Values reuse the existing calendar tokens rather than
-introducing new ones: I El Draft `calendar-draft` (purple), II Lloros League
-`accent` (green), III Liga H2H `calendar-h2h` (blue), IV Copa Santa Claus
-`calendar-copa` (amber), V Copa Castolo `calendar-mercado` (red).
+header — nothing else. Values reuse the calendar colours: I El Draft purple,
+II Lloros League green, III Liga H2H blue, IV Copa Santa Claus amber, V Copa
+Castolo red.
 
 Body copy inside an article stays in the neutral scale; the accent identifies
 the chapter, it does not highlight content. Red/green callout boxes inside an
 article are reserved for sanctions and prohibitions (`rule-no`) versus
 permissions (`rule-yes`).
+
+## Motion
+
+- Page changes cross-fade (`@view-transition { navigation: auto }`, 160 ms),
+  only when the reader has not asked for reduced motion.
+- A chevron turns when its row opens. Nothing else moves: no hover lifts, no
+  entrance animations.
+
+## Installed app
+
+`theme-color` is `--bar` in each scheme, so the browser bar continues the app
+bar; the manifest's `theme_color` and `background_color` are the light `--bar`,
+so the splash is the icon on its own green. `static/offline.html` carries the
+same bar and tokens by hand (it is a static file with hashed styles): change
+it when the bar changes.
 
 ## JS Template Conventions
 
@@ -246,11 +332,16 @@ Button with `data-target="section-id"` + collapsible div. First item open by def
 
 ## Do's and Don'ts
 
-- **Do:** Use `accent` for a single active interactive element per context.
+- **Do:** Open a page with its title and its figures.
 - **Do:** Keep information density high — this app needs it.
-- **Don't:** Use Oswald at weight < 500.
-- **Don't:** Add new colours without updating this file first.
-- **Don't:** Use `text-gray-400` for text: 2.5:1 on white. `text-gray-500` (4.6:1 on the page) is the lightest grey text may be.
-- **Don't:** Remove the focus outline (`focus:outline-none`); `:focus-visible` in `base.html` draws one ring for every control.
-- **Don't:** Put a league value (a title, an author, a team name) into an `innerHTML` template without `escapeHtml()` from `base.html`.
-- **Don't:** Use shadows heavier than `shadow-lg` — the design is flat with functional shadow.
+- **Do:** Use a component class before a string of utilities; add a component
+  when a pattern appears twice.
+- **Don't:** Add a colour without a token here first.
+- **Don't:** Use emoji as icons, or all-caps labels.
+- **Don't:** Use `text-gray-400` or lighter for text; `--ink-3` is the floor.
+- **Don't:** Put `text-white` on a coloured fill (see Dark mode).
+- **Don't:** Remove the focus outline; `:focus-visible` draws one ring for
+  every control.
+- **Don't:** Put a league value (a title, an author, a team name) into an
+  `innerHTML` template without `escapeHtml()` from `base.html`.
+- **Don't:** Add shadows or hover effects to cards.

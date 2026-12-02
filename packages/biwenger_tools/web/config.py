@@ -112,7 +112,7 @@ ADMIN_PASSWORD = _FLASK_CFG.get("admin_password") or os.getenv("ADMIN_PASSWORD")
 GIT_COMMIT = os.getenv("GIT_COMMIT", "local")
 DEPLOY_TIME = os.getenv("DEPLOY_TIME", "")
 
-# --- League newspaper covers (Salseo) ---
+# --- League newspaper covers (Prensa) ---
 # The league publishes an occasional front page. They live in the same public
 # bucket as the cup graphics, named by the date printed on the masthead —
 # the edition numbers the generator prints are not consistent (it went from

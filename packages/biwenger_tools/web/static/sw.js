@@ -1,6 +1,6 @@
 // Offline fallback for page navigations. Every other request goes straight to
 // the network: nothing else is cached, so a deploy is visible on the next load.
-const CACHE = "offline-v1";
+const CACHE = "offline-v2";
 const OFFLINE_URL = "/static/offline.html";
 
 self.addEventListener("install", (event) => {

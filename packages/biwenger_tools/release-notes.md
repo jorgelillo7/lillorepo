@@ -2,7 +2,7 @@
 
 The incredible, and sometimes chaotic, evolution of our little big project.
 
-### **v12.4 - Hands Off (December 2026)**
+### **v13.1 - Hands Off (December 2026)**
 
 * **©️ A captain every round**: the lineup counts the captain's double when it picks the eleven, prefers the one most likely to start, passes over a captain who scores less per game than the squad's median, and never goes out without one when the squad has somebody who can wear the armband.
 * **🧤 The second keeper can go**: once the starting keeper's clause lock is over, the trader sells the one left out (`TRADER_KEEPER_SALE`, starts in simulation: the report says "Vendería el portero").
@@ -17,6 +17,16 @@ The incredible, and sometimes chaotic, evolution of our little big project.
 * **💾 Prices kept for 400 days**, not 60: the season's first prices were due to be deleted from Christmas on. The days already stored are re-stamped on the next morning.
 * **📏 The Barcelona and Madrid measurement, redone**: it read points from a route whose numbers are not scores. On real results (rounds 10 to 14) defenders still sink against both: 4.8 and 2.1 points under their own mean.
 * **🚨 An alarm** when the morning digest has not finished by 07:30 or the kick-off tick fails: a Telegram line, and an email once the Terraform is applied.
+||||||| 0ab367f2
+
+### **v13.0 - The League's Own App (2 December 2026)**
+
+* **🏟️ A new look for the web**: the league's green and its trophy gold, the icon in the bar, a clear title on every page with the season beside it, and one set of drawn icons instead of emoji.
+* **📱 A tab bar on the phone**: Tablón, Prensa, Mercado and Competiciones are one tap away at the bottom of the screen, the rest under "Más"; the season is always visible at the top. It works with JavaScript off.
+* **📰 Salseo is now Prensa**: covers, chronicles and Mr. Lucen's facts live at `/prensa`; old links to `/salseo` still arrive.
+* **📊 Tables that read like tables**: the H2H standings are one table on a phone, every column a swipe away and the points always in view, clausulazos are a ledger with aligned prices instead of a wall of cards, and the Tabla de Justicia shows clausulazos made and received side by side.
+* **🗓️ A calendar that fits a phone**: an agenda of the days with something on, instead of a grid of clipped labels.
+* **🧭 Honest dead ends**: a mistyped address gets a proper "this page does not exist", and an empty season says what will appear there.
 
 ### **v12.3 - Keepers Are Your Call (26 November 2026)**
 

@@ -1,109 +1,52 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
-{% block title %}VAR — Panel de Administración{% endblock %}
+{% block title %}VAR{% endblock %}
+{% block kicker %}<p class="page-kicker">Panel de administración de la liga</p>{% endblock %}
+{% block page_actions %}<a href="{{ url_for('admin.logout') }}" class="btn btn--quiet">Cerrar sesión</a>{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-4">
 
-    <!-- Header del panel -->
-    <div class="card p-6 rounded-xl shadow-md flex justify-between items-center">
-        <div>
-            <h2 class="font-header text-3xl font-bold text-gray-900">VAR</h2>
-            <p class="text-gray-500 text-sm mt-1">Panel de administración de la liga</p>
-        </div>
-        <a href="{{ url_for('admin.logout') }}" class="text-sm text-red-500 hover:text-red-700 hover:underline">
-            Cerrar sesión
-        </a>
-    </div>
-
-    <!-- Scraper Job -->
-    <div class="card p-6 rounded-xl shadow-md">
-        <h3 class="font-header text-xl font-bold text-gray-800 mb-4">Scraper Job</h3>
-        <p class="text-sm text-gray-500 mb-5">
-            Fuerza una ejecución inmediata del scraper (<code class="bg-gray-100 px-1 rounded text-xs">{{ job_name }}</code>).
+    <section class="card card--pad">
+        <h2 class="section-title">Scraper Job</h2>
+        <p class="section-note mt-1 mb-4">
+            Fuerza una ejecución inmediata del scraper (<code class="bg-surface-2 px-1 rounded text-sm">{{ job_name }}</code>).
             Útil cuando hay datos nuevos que no pueden esperar al cron semanal.
         </p>
-
         <div class="flex flex-wrap gap-3 items-center">
-            <!-- Botón de forzar ejecución -->
             <form method="POST" action="{{ url_for('admin.run_scraper') }}"
                   data-confirm="¿Lanzar el scraper ahora? La ejecución tarda ~2 min.">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit"
-                        class="inline-flex items-center gap-2 px-5 py-2.5 bg-green-700 hover:bg-green-800
-                               text-white text-sm font-semibold rounded-lg shadow transition-colors">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
-                         viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 3l14 9-14 9V3z"/>
-                    </svg>
-                    Forzar ejecución
-                </button>
+                <button type="submit" class="btn btn--primary">{{ icon("play") }}Forzar ejecución</button>
             </form>
-
-            <!-- Ver logs -->
-            <a href="{{ log_url }}" target="_blank" rel="noopener noreferrer"
-               class="inline-flex items-center gap-2 px-5 py-2.5 border border-gray-300 hover:border-gray-400
-                      bg-white text-gray-700 text-sm font-medium rounded-lg shadow-sm transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
-                     viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                          d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4
-                             M14 4h6m0 0v6m0-6L10 14"/>
-                </svg>
-                Ver logs en Cloud Run
-            </a>
+            <a href="{{ log_url }}" target="_blank" rel="noopener noreferrer" class="btn">{{ icon("external") }}Ver logs en Cloud Run</a>
         </div>
-    </div>
+    </section>
 
-    <!-- Competiciones -->
-    <div class="card p-6 rounded-xl shadow-md">
-        <h3 class="font-header text-xl font-bold text-gray-800 mb-4">Competiciones</h3>
-        <p class="text-sm text-gray-500 mb-5">
+    <section class="card card--pad">
+        <h2 class="section-title">Competiciones</h2>
+        <p class="section-note mt-1 mb-4">
             La web lee las hojas de competiciones y las cachea 5 minutos. Si acabáis de
             meter una puntuación y queréis verla ya, vaciad la caché.
         </p>
         <form method="POST" action="{{ url_for('admin.refresh_competiciones') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit"
-                    class="inline-flex items-center gap-2 px-5 py-2.5 border border-gray-300 hover:border-gray-400
-                           bg-white text-gray-700 text-sm font-medium rounded-lg shadow-sm transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
-                     viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                          d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581
-                             m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                </svg>
-                Refrescar resultados
-            </button>
+            <button type="submit" class="btn">{{ icon("refresh") }}Refrescar resultados</button>
         </form>
-    </div>
+    </section>
 
-    <!-- Sistema -->
-    <div class="card p-6 rounded-xl shadow-md">
-        <h3 class="font-header text-xl font-bold text-gray-800 mb-4">Sistema</h3>
-        <dl class="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-3 text-sm">
-            <div>
-                <dt class="text-gray-500 text-xs uppercase tracking-wide">Versión</dt>
-                <dd class="font-mono font-medium text-gray-800 mt-0.5">{{ git_commit }}</dd>
+    <section class="card">
+        <h2 class="section-title px-4 pt-4 md:px-6 md:pt-6">Sistema</h2>
+        <dl class="stats mt-2" data-stats="5">
+            {% for label, value in (("Versión", git_commit), ("Desplegado", deploy_time or "—"), ("Proyecto GCP", gcp_project or "—"), ("Región", cloud_run_region), ("Temporada activa", temporada_actual)) %}
+            <div class="stat">
+                <dt class="stat__label">{{ label }}</dt>
+                <dd class="font-semibold text-ink num break-words">{{ value }}</dd>
             </div>
-            <div>
-                <dt class="text-gray-500 text-xs uppercase tracking-wide">Desplegado</dt>
-                <dd class="font-medium text-gray-800 mt-0.5">{{ deploy_time or '—' }}</dd>
-            </div>
-            <div>
-                <dt class="text-gray-500 text-xs uppercase tracking-wide">Proyecto GCP</dt>
-                <dd class="font-mono font-medium text-gray-800 mt-0.5">{{ gcp_project }}</dd>
-            </div>
-            <div>
-                <dt class="text-gray-500 text-xs uppercase tracking-wide">Región</dt>
-                <dd class="font-mono font-medium text-gray-800 mt-0.5">{{ cloud_run_region }}</dd>
-            </div>
-            <div>
-                <dt class="text-gray-500 text-xs uppercase tracking-wide">Temporada activa</dt>
-                <dd class="font-medium text-gray-800 mt-0.5">{{ temporada_actual }}</dd>
-            </div>
+            {% endfor %}
         </dl>
-    </div>
+    </section>
 
 </div>
 {% endblock %}

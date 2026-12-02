@@ -1,64 +1,51 @@
 {% extends "base.html" %}
+{% from "_macros.html" import error as error_box %}
+{% from "_icons.html" import icon %}
 
 {% block title %}Calendario{% endblock %}
+{% block kicker %}<p class="page-kicker">La liga</p>{% endblock %}
+{% block heading %}{{ month_label }}{% endblock %}
+{% block page_actions %}
+<div class="flex items-center gap-2">
+    {% if not is_current_month %}<a href="{{ url_for('main.calendario') }}" class="btn btn--quiet">Hoy</a>{% endif %}
+    <a href="{{ url_for('main.calendario', year=prev_year, month=prev_month) }}" class="btn" aria-label="Mes anterior">{{ icon("chevron-left") }}</a>
+    <a href="{{ url_for('main.calendario', year=next_year, month=next_month) }}" class="btn" aria-label="Mes siguiente">{{ icon("chevron-right") }}</a>
+</div>
+{% endblock %}
 
 {% block content %}
-<div class="card p-6 rounded-xl shadow-lg">
-    <div class="flex items-center justify-between mb-6">
-        <a href="{{ url_for('main.calendario', year=prev_year, month=prev_month) }}"
-           class="p-2 rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-900" aria-label="Mes anterior">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-            </svg>
-        </a>
-        <div class="text-center">
-            <h2 class="font-header text-3xl font-bold text-gray-900">{{ month_label }}</h2>
-            {% if not is_current_month %}
-            <a href="{{ url_for('main.calendario') }}" class="text-xs text-green-700 hover:underline">Volver a hoy</a>
-            {% endif %}
-        </div>
-        <a href="{{ url_for('main.calendario', year=next_year, month=next_month) }}"
-           class="p-2 rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-900" aria-label="Mes siguiente">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-            </svg>
-        </a>
-    </div>
+{% if error %}<div class="mb-4">{{ error_box(error) }}</div>{% endif %}
 
-    {% if error %}
-        <div class="text-center text-red-500 mb-4">{{ error }}</div>
-    {% endif %}
+{% if categories|length > 1 %}
+<div class="flex flex-wrap gap-2 mb-4" id="category-filters" role="group" aria-label="Categorías visibles">
+    {% for cat in categories %}
+    <button type="button" data-category="{{ cat.key }}" aria-pressed="true" data-on-click="toggleCategory" data-args='["{{ cat.key }}", "@this"]'
+            class="px-3 py-1 rounded-full text-sm font-semibold border {{ cat.chip }}">
+        {{ cat.label }}
+    </button>
+    {% endfor %}
+</div>
+{% endif %}
 
-    {% if categories|length > 1 %}
-    <div class="flex flex-wrap gap-2 mb-4" id="category-filters">
-        {% for cat in categories %}
-        <button type="button" data-category="{{ cat.key }}" data-on-click="toggleCategory" data-args='["{{ cat.key }}", "@this"]'
-                class="px-2.5 py-1 rounded-full text-xs font-medium border {{ cat.chip }}">
-            {{ cat.label }}
-        </button>
-        {% endfor %}
-    </div>
-    {% endif %}
-
-    <div class="grid grid-cols-7 gap-px bg-gray-200 border border-gray-200 rounded-lg overflow-hidden text-xs sm:text-sm">
+{# A month grid from 40rem up; on a phone, where a cell cannot hold a title,
+   the same days as an agenda that lists only the days with something on. #}
+<div class="card overflow-hidden hidden sm:block">
+    <div class="grid grid-cols-7 gap-px bg-line text-sm">
         {% for label in weekday_labels %}
-        <div class="bg-gray-50 text-gray-500 font-medium text-center py-2">{{ label }}</div>
+        <div class="bg-surface-2 text-ink-3 font-semibold text-center py-2">{{ label }}</div>
         {% endfor %}
 
         {% for week in weeks %}
             {% for day in week %}
-            <div class="bg-white min-h-[4.5rem] sm:min-h-[6rem] p-1.5 sm:p-2
-                        {% if not day.in_month %}bg-gray-50{% endif %}
-                        {% if day.is_today %}ring-2 ring-inset ring-green-600{% endif %}">
-                <div class="font-medium
-                            {% if day.is_today %}text-green-700{% elif not day.in_month %}text-gray-300{% else %}text-gray-700{% endif %}">
-                    {{ day.date.day }}
+            <div class="min-h-[6.5rem] p-2 {% if day.in_month %}bg-surface{% else %}bg-surface-2{% endif %}">
+                <div class="num font-semibold {% if day.is_today %}inline-flex items-center justify-center min-w-[1.75rem] h-7 px-1 rounded-full bg-brand-fill text-brand-on{% elif not day.in_month %}text-ink-3{% else %}text-ink-2{% endif %}">
+                    {{ day.date.day }}{% if day.is_today %}<span class="sr-only"> (hoy)</span>{% endif %}
                 </div>
                 {% for event in day.events %}
                 <button type="button"
                         data-category="{{ event.category }}"
                         data-on-click="showEventDetail" data-args='["{{ day.date.isoformat() }}", {{ loop.index0 }}]'
-                        class="event-chip block w-full text-left mt-0.5 truncate rounded px-1 border text-[0.65rem] sm:text-xs leading-tight {{ category_styles[event.category].chip }}">
+                        class="event-chip block w-full text-left mt-1 truncate rounded px-1.5 py-0.5 border text-xs font-semibold leading-tight {{ category_styles[event.category].chip }}">
                     {{ event.title }}
                 </button>
                 {% endfor %}
@@ -68,25 +55,51 @@
     </div>
 </div>
 
-<!-- Event detail modal -->
-<dialog id="event-modal" closedby="any" aria-labelledby="event-modal-title"
-        class="card rounded-xl shadow-lg p-6 max-w-sm w-[calc(100%-2rem)] backdrop:bg-black/40">
-    <div>
-        <div class="flex items-start justify-between mb-2">
-            <div>
-                <span id="event-modal-category" class="inline-block mb-1 px-2 py-0.5 rounded-full text-[0.65rem] font-medium border"></span>
-                <h3 id="event-modal-title" class="font-header text-lg font-bold text-gray-900"></h3>
+<div class="sm:hidden">
+    {% set ns = namespace(any=false) %}
+    <ul class="card rows">
+        {% for week in weeks %}{% for day in week %}{% if day.in_month and day.events %}
+        {% set ns.any = true %}
+        <li class="row items-start">
+            <div class="w-11 text-center flex-none">
+                <p class="text-xs font-semibold text-ink-3">{{ weekday_labels[day.date.weekday()] }}</p>
+                <p class="font-display font-semibold text-xl leading-tight num {% if day.is_today %}text-brand{% else %}text-ink{% endif %}">{{ day.date.day }}</p>
+                {% if day.is_today %}<p class="text-xs font-semibold text-brand">Hoy</p>{% endif %}
             </div>
-            <button type="button" data-on-click="closeEventModal" class="text-gray-500 hover:text-gray-700 flex-shrink-0" aria-label="Cerrar">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
-        </div>
-        <p id="event-modal-date" class="text-sm text-gray-500 mb-2"></p>
-        <p id="event-modal-location" class="text-sm text-gray-500 mb-2 hidden"></p>
-        <p id="event-modal-description" class="text-sm text-gray-700 whitespace-pre-line"></p>
+            <div class="row__main space-y-1.5">
+                {% for event in day.events %}
+                <button type="button"
+                        data-category="{{ event.category }}"
+                        data-on-click="showEventDetail" data-args='["{{ day.date.isoformat() }}", {{ loop.index0 }}]'
+                        class="event-chip block w-full text-left rounded-md px-2.5 py-1.5 border text-sm font-semibold {{ category_styles[event.category].chip }}">
+                    {{ event.title }}
+                </button>
+                {% endfor %}
+            </div>
+        </li>
+        {% endif %}{% endfor %}{% endfor %}
+    </ul>
+    {% if not ns.any %}
+    <div class="card empty">
+        {{ icon("calendar") }}
+        <p class="empty__title">Nada en {{ month_label }}</p>
+        <p class="empty__text">No hay jornadas, copas ni cierres de mercado anotados este mes.</p>
     </div>
+    {% endif %}
+</div>
+
+<dialog id="event-modal" closedby="any" aria-labelledby="event-modal-title"
+        class="card p-5 max-w-sm w-[calc(100%-2rem)] text-ink backdrop:bg-black/50">
+    <div class="flex items-start justify-between gap-3 mb-2">
+        <div>
+            <span id="event-modal-category" class="inline-block mb-1.5 px-2 py-0.5 rounded-full text-xs font-semibold border"></span>
+            <h2 id="event-modal-title" class="section-title"></h2>
+        </div>
+        <button type="button" data-on-click="closeEventModal" class="btn btn--quiet !p-2 !min-h-0" aria-label="Cerrar">{{ icon("close") }}</button>
+    </div>
+    <p id="event-modal-date" class="text-sm text-ink-3 mb-2"></p>
+    <p id="event-modal-location" class="text-sm text-ink-3 mb-2 hidden"></p>
+    <p id="event-modal-description" class="text-sm text-ink-2 whitespace-pre-line"></p>
 </dialog>
 
 <script nonce="{{ csp_nonce() }}">
@@ -101,9 +114,11 @@ function toggleCategory(key, btn) {
     if (activeCategories.has(key)) {
         activeCategories.delete(key);
         btn.classList.add('opacity-40');
+        btn.setAttribute('aria-pressed', 'false');
     } else {
         activeCategories.add(key);
         btn.classList.remove('opacity-40');
+        btn.setAttribute('aria-pressed', 'true');
     }
     document.querySelectorAll(`.event-chip[data-category="${key}"]`).forEach(el => {
         el.classList.toggle('hidden', !activeCategories.has(key));
@@ -122,7 +137,7 @@ function showEventDetail(dateIso, index) {
     const style = CATEGORY_STYLES[evt.category] || CATEGORY_STYLES.otros;
     const categoryEl = document.getElementById('event-modal-category');
     categoryEl.textContent = style.label;
-    categoryEl.className = `inline-block mb-1 px-2 py-0.5 rounded-full text-[0.65rem] font-medium border ${style.chip}`;
+    categoryEl.className = `inline-block mb-1.5 px-2 py-0.5 rounded-full text-xs font-semibold border ${style.chip}`;
 
     document.getElementById('event-modal-title').textContent = evt.title;
     document.getElementById('event-modal-date').textContent = evt.time ? `${dateLabel} · ${evt.time}` : dateLabel;
