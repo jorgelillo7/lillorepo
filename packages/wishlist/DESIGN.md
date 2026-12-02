@@ -49,7 +49,8 @@ No all-caps labels anywhere, the admin table's headers included.
   occasion's icon, the title, the subtitle and one sentence of instructions. It is kept
   short so the first gifts show on the first screen of a phone.
 - **The filters** are a search field and up to three short rows (Para, Tipo, Estado),
-  each a row of chips that scrolls sideways on a phone instead of stacking. The
+  each a row of chips that scrolls sideways on a phone instead of stacking; the
+  thin scrollbar stays, and the row fades at an end with more chips beyond it. The
   recipient row is a solid switch in the accent; kind and state are lighter chips, the
   state's with their colour dot. A row with one option hides itself.
 - **The grid** is two columns on a phone and an auto-fill of 14rem above 40rem. With one
