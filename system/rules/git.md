@@ -2,7 +2,8 @@
 
 - **Every change goes through a branch and a PR**, squash-merged: one commit
   per PR, the PR title as its subject. No direct commits to the default
-  branch.
+  branch. The one exception is `ai-notes` (the owner's private notes repo):
+  commits go straight to `main`, with no branch or PR.
 - **Nothing is committed or pushed before the owner has seen the result**, or
   has asked for the whole branch → PR → merge flow in the current
   conversation. A merge is its own approval: an earlier "go" for one PR does
