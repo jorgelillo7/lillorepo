@@ -1839,3 +1839,93 @@ def test_every_page_carries_the_theme_toggle_and_applies_a_pinned_scheme_early(c
     assert meta < early < body.index("</head>")
     assert body.count("data-theme-toggle class=") == 1
     assert "Cambiar a modo oscuro" in body and "Cambiar a modo claro" in body
+
+
+def _tablist(body: str) -> tuple[list[tuple[str, str, str]], dict[str, bool]]:
+    """The tabs of a page as (id, aria-selected, panel id), and each panel's
+    `hidden` state by the tab that labels it."""
+    strip = body[
+        body.index('role="tablist"') : body.index(
+            "</div>", body.index('role="tablist"')
+        )
+    ]
+    tabs = re.findall(
+        r'<button id="([^"]+)" type="button" role="tab" aria-selected="(true|false)"\s+'
+        r'data-panel="([^"]+)"',
+        strip,
+    )
+    panels = {
+        labelled: bool(hidden)
+        for _id, labelled, hidden in re.findall(
+            r'<div id="([^"]+)" role="tabpanel" aria-labelledby="([^"]+)" '
+            r'class="[^"]*"( hidden)?',
+            body,
+        )
+    }
+    return tabs, panels
+
+
+def _assert_one_selected_tab(body: str, selected: str, count: int) -> None:
+    tabs, panels = _tablist(body)
+    assert len(tabs) == count
+    assert [t for t, on, _ in tabs if on == "true"] == [selected]
+    for tab, on, panel in tabs:
+        assert f'id="{panel}" role="tabpanel" aria-labelledby="{tab}"' in body
+        assert panels[tab] is (on == "false"), tab
+    # The script hands out the roving tabindex: with scripts off every tab
+    # must stay reachable, and the page says nothing a toggle button would.
+    assert "tabindex" not in body[body.index('role="tablist"') :].split("</div>")[0]
+    assert "aria-pressed" not in body and 'aria-controls="btn-' not in body
+
+
+@patch(
+    "packages.biwenger_tools.web.routes.season.repository.get_messages_by_category",
+    return_value=[],
+)
+def test_prensa_sections_are_tabs_with_their_state_in_the_html(mock_get, client):
+    """Crónicas and Datos are a tablist: the selected tab and the hidden panel
+    come from the server, so nothing shows twice before the script runs."""
+    body = client.get("/24-25/prensa").get_data(as_text=True)
+
+    assert '<div id="prensa-tabs" class="tabs mb-5" role="tablist" aria-label=' in body
+    _assert_one_selected_tab(body, "btn-cronicas", 2)
+    assert "setupTabs(document.getElementById('prensa-tabs')" in body
+
+
+def test_competiciones_sections_are_tabs_with_their_state_in_the_html(client):
+    from packages.biwenger_tools.web.routes import season as season_routes
+
+    season_routes.invalidate_competiciones_cache()
+    home, away = H2H_ROUNDS[0]["p1"]
+    workbook = _workbook(
+        _h2h_tab(("1", "1", home, "78", "43", away)),
+        _table_tab("Copa Castolo", "Copa Castolo", ["Equipo", "J1"], ["Kairat", "60"]),
+    )
+    with (
+        patch.multiple(
+            "packages.biwenger_tools.web.routes.season.config",
+            COMPETICIONES_SHEETS={"26-27": ["book-id"]},
+        ),
+        patch(
+            "packages.biwenger_tools.web.routes.season.get_workbook",
+            return_value=workbook,
+        ),
+    ):
+        body = client.get("/26-27/competiciones").get_data(as_text=True)
+
+    assert 'role="tablist" aria-label="Competición"' in body
+    _assert_one_selected_tab(body, "btn-h2h", 2)
+    season_routes.invalidate_competiciones_cache()
+
+
+def test_the_tab_script_moves_between_tabs_with_the_keyboard():
+    """One helper for every tablist: a roving tabindex with the arrow keys,
+    Home and End, and the panel shown from the selected tab."""
+    source, _, _ = app.jinja_loader.get_source(app.jinja_env, "base.html")
+    helper = source[source.index("window.setupTabs") : source.index("window.icon")]
+
+    for key in ("ArrowRight", "ArrowLeft", "Home", "End"):
+        assert key in helper
+    assert "t.tabIndex = on ? 0 : -1" in helper
+    assert "panel.hidden = !on" in helper
+    assert "aria-selected" in helper

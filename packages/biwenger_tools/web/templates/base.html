@@ -57,6 +57,46 @@
                 '<time>' + escapeHtml(fmtFecha(m.fecha)) + '</time></p>' +
                 '<div class="prose max-w-none message__body ' + (bodyClass || '') + '">' + bodyHtml + '</div></article>';
         };
+        // A tablist (Modern Web Guidance, tabs): one tab stop, the arrow keys,
+        // Home and End move between tabs, and selection follows focus. Each
+        // tab names its panel in data-panel. Returns select(tab).
+        window.setupTabs = function (list, onSelect) {
+            var tabs = [].slice.call(list.querySelectorAll('[role="tab"]'));
+            var FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]';
+            function show(tab) {
+                tabs.forEach(function (t) {
+                    var on = t === tab;
+                    var panel = document.getElementById(t.dataset.panel);
+                    t.setAttribute('aria-selected', String(on));
+                    t.tabIndex = on ? 0 : -1;
+                    panel.hidden = !on;
+                    panel.removeAttribute('tabindex');
+                    // A panel with nothing to focus is itself the next tab stop.
+                    if (on && !panel.querySelector(FOCUSABLE)) panel.tabIndex = 0;
+                });
+            }
+            function select(tab, byUser) {
+                if (!tab || tab.getAttribute('aria-selected') === 'true') return;
+                show(tab);
+                if (byUser) tab.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
+                if (onSelect) onSelect(tab);
+            }
+            list.addEventListener('click', function (ev) {
+                var tab = ev.target.closest('[role="tab"]');
+                if (tab) select(tab, true);
+            });
+            list.addEventListener('keydown', function (ev) {
+                var at = tabs.indexOf(ev.target.closest('[role="tab"]'));
+                var to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[ev.key];
+                if (at === -1 || to === undefined) return;
+                ev.preventDefault();
+                var tab = tabs[(to + tabs.length) % tabs.length];
+                tab.focus();
+                select(tab, true);
+            });
+            show(tabs.filter(function (t) { return t.getAttribute('aria-selected') === 'true'; })[0] || tabs[0]);
+            return select;
+        };
         window.icon = function (name, cls) {
             return '<svg class="icon ' + (cls || '') + '" aria-hidden="true" focusable="false"><use href="#i-' + name + '"/></svg>';
         };
