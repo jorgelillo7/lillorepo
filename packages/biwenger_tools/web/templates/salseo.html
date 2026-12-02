@@ -1,100 +1,59 @@
 {% extends "base.html" %}
+{% from "_macros.html" import message_card, empty, error as error_box, search %}
 
-{% block title %}Salseo — Crónicas y Datos{% endblock %}
+{% block title %}Salseo{% endblock %}
+{% block kicker %}<p class="page-kicker">Temporada {{ season }}</p>{% endblock %}
 
 {% block content %}
-{% if error %}
-    <div class="card p-6 text-center text-red-500 rounded-xl mb-6">{{ error }}</div>
-{% endif %}
+{% if error %}<div class="mb-5">{{ error_box(error) }}</div>{% endif %}
 
 {% if portadas %}
-<!-- Portadas del periódico de la liga.
-     A scroll strip on mobile and a grid on desktop: the covers are portrait
-     and tall, so stacking them full-width would push the tabs below the fold
-     on every visit. No JS — they are links to the full image. -->
-<section class="mb-6">
-    <h2 class="font-header text-lg font-bold text-gray-900 tracking-wide mb-3">🗞️ Portadas</h2>
+{# A scroll strip on a phone and a grid on a wide screen: the covers are
+   portrait and tall, so stacking them full-width would push the tabs below
+   the fold on every visit. No JS — they are links to the full image. #}
+<section class="mb-6" aria-labelledby="portadas-heading">
+    <h2 id="portadas-heading" class="section-title mb-3">Portadas</h2>
     <div class="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4
-                md:mx-0 md:px-0 md:overflow-visible md:grid md:grid-cols-4 md:gap-4">
+                md:mx-0 md:px-0 md:overflow-visible md:grid md:grid-cols-5 md:gap-4">
         {% for portada in portadas %}
         <a href="{{ portada.url }}" target="_blank" rel="noopener"
-           class="card rounded-xl overflow-hidden flex-shrink-0 w-36 md:w-auto transition hover:shadow-md">
+           class="card overflow-hidden flex-shrink-0 w-36 md:w-auto">
             <img src="{{ portada.url }}" alt="Portada del {{ portada.fecha }}"
-                 loading="lazy" class="w-full aspect-[3/4] object-cover object-top bg-gray-100">
-            <div class="p-2">
-                <p class="text-xs font-semibold text-gray-900 leading-tight">{{ portada.titulo }}</p>
-                <p class="text-xs text-gray-500 mt-0.5">{{ portada.fecha }}</p>
-            </div>
+                 loading="lazy" class="w-full aspect-[3/4] object-cover object-top bg-surface-2">
+            <span class="block p-2.5">
+                <span class="block text-sm font-semibold text-ink leading-tight">{{ portada.titulo }}</span>
+                <span class="block text-xs text-ink-3 mt-0.5 num">{{ portada.fecha | fecha_corta }}</span>
+            </span>
         </a>
         {% endfor %}
     </div>
 </section>
 {% endif %}
 
-<!-- Tabs -->
-<div class="flex gap-2 mb-6">
-    <button id="btn-cronicas" data-on-click="setTab" data-args='["cronicas"]'
-            class="tab-btn active-tab px-5 py-2 rounded-lg font-semibold text-sm transition">📰 Crónicas</button>
-    <button id="btn-datos" data-on-click="setTab" data-args='["datos"]'
-            class="tab-btn px-5 py-2 rounded-lg font-semibold text-sm transition">📊 Mr. Lucen (Datos)</button>
+<div class="tabs mb-5">
+    <button id="btn-cronicas" type="button" data-on-click="setTab" data-args='["cronicas"]'
+            class="tab-btn active-tab">Crónicas <span class="num">{{ cronicas | length }}</span></button>
+    <button id="btn-datos" type="button" data-on-click="setTab" data-args='["datos"]'
+            class="tab-btn">Datos de Mr. Lucen <span class="num">{{ datos | length }}</span></button>
 </div>
 
-<!-- Barra de búsqueda -->
-<div class="mb-6">
-    <div class="relative">
-        <label for="search-input" class="sr-only">Buscar en la sección actual</label>
-        <input type="text" id="search-input" placeholder="Buscar en la sección actual..."
-               class="w-full p-3 pr-10 bg-white border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 transition text-gray-800">
-        <button id="clear-btn" data-on-click="clearSearch"
-                class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600 hidden text-xl leading-none">×</button>
-    </div>
-</div>
+<div class="mb-5">{{ search("search-input", "Buscar en la sección actual", "Buscar en esta sección") }}</div>
 
-<!-- Crónicas container -->
-<div id="cronicas-container" class="space-y-6">
-    {% for message in cronicas %}
-    <article class="card p-6 rounded-xl shadow-md">
-        <div class="flex justify-between items-start mb-4">
-            <div>
-                <h2 class="text-xl font-bold text-gray-900">{{ message.titulo }}</h2>
-                <p class="text-sm font-medium text-green-700 mt-1">por {{ message.autor }}</p>
-            </div>
-            <span class="text-sm text-gray-500 text-right flex-shrink-0 ml-4">{{ message.fecha }}</span>
-        </div>
-        <div class="prose max-w-none leading-relaxed">{{ message.contenido | safe_html }}</div>
-    </article>
-    {% else %}
-    <div class="card p-8 text-center text-gray-500 rounded-xl">No hay crónicas esta temporada.</div>
+<div id="cronicas-container" class="space-y-4">
+    {% for message in cronicas %}{{ message_card(message) }}
+    {% else %}{{ empty("newspaper", "No hay crónicas esta temporada", "Aquí se guardan las crónicas de cada jornada cuando el cronista las publica.") }}
     {% endfor %}
 </div>
 
-<!-- Datos container -->
-<div id="datos-container" class="space-y-6 hidden">
-    {% for message in datos %}
-    <article class="card p-6 rounded-xl shadow-md">
-        <div class="flex justify-between items-start mb-4">
-            <div>
-                <h2 class="text-xl font-bold text-gray-900">{{ message.titulo }}</h2>
-                <p class="text-sm font-medium text-green-700 mt-1">por {{ message.autor }}</p>
-            </div>
-            <span class="text-sm text-gray-500 text-right flex-shrink-0 ml-4">{{ message.fecha }}</span>
-        </div>
-        <div class="prose max-w-none leading-relaxed">{{ message.contenido | safe_html }}</div>
-    </article>
-    {% else %}
-    <div class="card p-8 text-center text-gray-500 rounded-xl">No hay datos curiosos esta temporada.</div>
+<div id="datos-container" class="space-y-4 hidden">
+    {% for message in datos %}{{ message_card(message) }}
+    {% else %}{{ empty("bars", "No hay datos curiosos esta temporada", "Los datos de Mr. Lucen aparecen aquí según se publican en el tablón.") }}
     {% endfor %}
 </div>
 
-<!-- No results -->
-<div id="no-results" class="hidden card p-6 text-center text-gray-500 rounded-xl">
-    No se encontraron resultados.
+<div id="no-results" class="hidden">
+    {{ empty("search", "Sin resultados", "Nada en esta sección contiene ese texto.") }}
 </div>
-
-<style nonce="{{ csp_nonce() }}">
-    .tab-btn { background-color: var(--tab-bg); color: var(--tab-text); }
-    .tab-btn.active-tab { background-color: var(--accent); color: white; }
-</style>
 
 <script nonce="{{ csp_nonce() }}">
 const allData = {
@@ -148,18 +107,7 @@ document.getElementById('search-input').addEventListener('input', function() {
     });
 
     document.getElementById('no-results').classList.toggle('hidden', filtered.length > 0);
-    container.innerHTML = filtered.map(m => `
-        <article class="card p-6 rounded-xl shadow-md">
-            <div class="flex justify-between items-start mb-4">
-                <div>
-                    <h2 class="text-xl font-bold text-gray-900">${escapeHtml(m.titulo)}</h2>
-                    <p class="text-sm font-medium text-green-700 mt-1">por ${escapeHtml(m.autor)}</p>
-                </div>
-                <span class="text-sm text-gray-500 text-right flex-shrink-0 ml-4">${escapeHtml(m.fecha)}</span>
-            </div>
-            <div class="prose max-w-none leading-relaxed">${m.contenido /* sanitized server-side by safe_html */}</div>
-        </article>
-    `).join('');
+    container.innerHTML = filtered.map(m => messageCard(m, m.contenido /* cleaned on the server by safe_html */)).join('');
 });
 </script>
 {% endblock %}

@@ -391,17 +391,25 @@ visible on the next load.
 
 ### Requirement: League text reaches the page as text
 
-Titles, authors, dates and team names are written by league members. Every template
-that builds markup in the browser SHALL pass each of them through the one `escapeHtml`
-defined in `base.html` before it reaches `innerHTML`. A message's body is the exception:
-it SHALL arrive already cleaned on the server by `safe_html` (bleach, a fixed tag list),
-and is inserted as that cleaned HTML.
+Titles, authors, dates and team names are written by league members. Markup built in
+the browser SHALL pass each of them through the one `escapeHtml` defined in `base.html`
+before it reaches `innerHTML`. The only such markup is the message card of the search
+results, built by `messageCard` in `base.html`; a page SHALL NOT interpolate a league
+value into a template of its own. A message's body is the exception: it SHALL arrive
+already cleaned on the server by `safe_html` (bleach, a fixed tag list), and is inserted
+as that cleaned HTML. The Tabla de Justicia SHALL be rendered on the server, where
+Jinja escapes it, and only re-sorted in the browser, so `/mercado` reads the same with
+JavaScript off.
 
 #### Scenario: client-side templates
-- **WHEN** the search results of `/comunicados` and `/salseo` or the Tabla de Justicia on `/mercado` are built in the browser
-- **THEN** every league value in them is interpolated as `escapeHtml(value)`, never bare
+- **WHEN** the search results of `/comunicados` and `/salseo` are built in the browser
+- **THEN** every league value in them goes through `escapeHtml`, never bare
+- **WHEN** `/mercado` is served **THEN** the justice table's rows are in the HTML, and
+  the page builds no markup in the browser
 - *Verifies:* `test_web_app.py: test_league_values_reach_innerHTML_only_escaped`,
-  `test_web_app.py: test_escape_html_is_defined_once_for_every_page`
+  `test_web_app.py: test_escape_html_is_defined_once_for_every_page`,
+  `test_web_app.py: test_mercado_builds_no_markup_in_the_browser`,
+  `test_web_app.py: test_mercado_success`
 
 ### Requirement: The site is not listed by search engines
 

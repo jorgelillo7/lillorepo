@@ -1,6 +1,7 @@
 """How the pages print dates: template filters, registered in `app.py`.
 
-The stores keep `dd-mm-YYYY HH:MM[:SS]` strings (Madrid time). A value that is
+The stores keep `dd-mm-YYYY HH:MM[:SS]` strings (Madrid time); the front-page
+manifest keeps `YYYY-MM-DD`. A value that is
 not one comes back unchanged: a page shows what it has before it shows nothing.
 `fmtFecha` in `base.html` prints the same short form for cards built in the
 browser.
@@ -9,7 +10,7 @@ browser.
 from datetime import datetime
 
 _MESES = "ene feb mar abr may jun jul ago sep oct nov dic".split()
-_FORMATS = ("%d-%m-%Y %H:%M:%S", "%d-%m-%Y %H:%M", "%d-%m-%Y")
+_FORMATS = ("%d-%m-%Y %H:%M:%S", "%d-%m-%Y %H:%M", "%d-%m-%Y", "%Y-%m-%d")
 
 
 def _parse(value: str) -> datetime | None:

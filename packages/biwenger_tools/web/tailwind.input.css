@@ -149,6 +149,11 @@
   .card--pad { padding: 1rem; }
   @media (min-width: 48rem) { .card--pad { padding: 1.5rem; } }
 
+  .palmares-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    gap: 0.25rem 1rem; padding: 0.75rem 1rem; background: var(--bar); color: var(--on-bar); }
+  .palmares-head p { color: var(--on-bar-2); }
+  @media (min-width: 48rem) { .palmares-head { padding-inline: 1.5rem; } }
+
   /* ---- Controls ---- */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
     min-height: 2.5rem; padding: 0.5rem 1rem; border-radius: var(--radius-m);
@@ -163,7 +168,8 @@
     border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: 1rem; }
   .field::placeholder { color: var(--ink-3); opacity: 1; }
   .field:focus { border-color: var(--brand-fill); outline: 2px solid var(--focus); outline-offset: 1px; }
-  .field--search { padding-inline-start: 2.5rem; }
+  .field--search { padding-inline: 2.5rem; }
+  .field--search::-webkit-search-cancel-button { display: none; }
   .search { position: relative; }
   .search > .icon { position: absolute; inset-inline-start: 0.75rem; top: 50%; translate: 0 -50%;
     color: var(--ink-3); pointer-events: none; }
@@ -178,6 +184,7 @@
   @media (min-width: 48rem) { .tabs { margin-inline: 0; padding-inline: 0; } }
   .tab-btn { flex: none; padding: 0.625rem 0.75rem; border-bottom: 3px solid transparent;
     margin-bottom: -1px; color: var(--ink-3); font-size: 0.9375rem; font-weight: 600; white-space: nowrap; }
+  .tab-btn .num { margin-inline-start: 0.25rem; font-weight: 400; color: var(--ink-3); }
   .tab-btn:hover { color: var(--ink); }
   .tab-btn.active-tab, .tab-btn[aria-current="true"] { color: var(--brand-ink); border-bottom-color: var(--brand-fill); }
   .segmented { display: inline-flex; padding: 0.1875rem; border-radius: var(--radius-m); background: var(--surface-2);
@@ -208,6 +215,7 @@
   .table th, .table td { padding: 0.625rem 0.75rem; text-align: start; vertical-align: middle; }
   .table thead th { font-size: 0.8125rem; font-weight: 600; color: var(--ink-3);
     border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .table thead th.th-wrap { white-space: normal; vertical-align: bottom; }
   .table tbody tr + tr > * { border-top: 1px solid var(--line); }
   .table tbody th { font-weight: 600; color: var(--ink); }
   .table td { color: var(--ink-2); }
@@ -219,7 +227,9 @@
   .table tr.is-leader > :first-child { box-shadow: inset 3px 0 0 var(--gold); }
 
   .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  @media (min-width: 40rem) { .stats { grid-template-columns: repeat(var(--stats, 4), minmax(0, 1fr)); } }
+  @media (min-width: 40rem) { .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .stats[data-stats="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .stats[data-stats="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
   .stat { padding: 0.875rem 1rem; border-color: var(--line); border-style: solid; border-width: 0 0 1px 0; }
   .stat:nth-child(odd) { border-inline-end-width: 1px; }
   .stat:nth-last-child(-n + 2) { border-bottom-width: 0; }
@@ -240,9 +250,18 @@
   .row__value { text-align: end; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums;
     white-space: nowrap; }
 
+  .justicia-fig { display: flex; flex-direction: column; align-items: flex-end; min-width: 3.25rem; }
+  .justicia-fig__n { font-family: theme("fontFamily.display"); font-weight: 600; font-size: 1.25rem;
+    line-height: 1.1; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  [data-key="hechos"] [data-fig="hechos"] .justicia-fig__n,
+  [data-key="recibidos"] [data-fig="recibidos"] .justicia-fig__n { color: var(--ink); }
+  [data-key="hechos"] [data-fig-note="recibidos"], [data-key="recibidos"] [data-fig-note="hechos"] { display: none; }
+  .row[hidden] { display: none; }
+
   .score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
     gap: 0.625rem; padding: 0.5rem 0; font-size: 0.9375rem; }
   .score__home { text-align: end; }
+  .score__home .chip { margin-inline-end: 0.5rem; }
   .score__home, .score__away { color: var(--ink-2); overflow-wrap: anywhere; }
   .score .is-winner { color: var(--ink); font-weight: 700; }
   .score__result { min-width: 4.75rem; padding: 0.125rem 0.5rem; border-radius: var(--radius-s);

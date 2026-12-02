@@ -1,126 +1,118 @@
 {% extends "base.html" %}
+{% from "_macros.html" import empty, error as error_box %}
+{% from "_icons.html" import icon %}
 
-{% block title %}Palmarés Histórico{% endblock %}
+{% block title %}Palmarés{% endblock %}
+{% block kicker %}<p class="page-kicker">La liga, temporada a temporada</p>{% endblock %}
 
 {% block content %}
-<div class="space-y-8">
+<div class="space-y-6">
     {% if error %}
-        <div class="card p-6 text-center text-red-500 rounded-xl">{{ error }}</div>
+        {{ error_box(error) }}
     {% elif seasons %}
         {% for season, data in seasons %}
-        <div class="card p-6 rounded-xl shadow-lg">
-            <h2 class="font-header text-3xl font-bold text-gray-900 mb-6 border-b border-gray-200 pb-3">{{ data.display_season or season }}</h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <!-- Podio -->
-                <div class="space-y-4">
-                    <div class="flex items-center">
-                        <span class="text-4xl mr-4">🥇</span>
-                        <div>
-                            <span class="font-bold text-xl bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded">{{ data.campeon }}</span>
-                            <p class="text-sm text-gray-500 mt-1">Campeón</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center">
-                        <span class="text-4xl mr-4">🥈</span>
-                        <div>
-                            <p class="font-bold text-xl text-gray-800">{{ data.subcampeon }}</p>
-                            <p class="text-sm text-gray-500">Subcampeón</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center">
-                        <span class="text-4xl mr-4">🥉</span>
-                        <div>
-                            <p class="font-bold text-xl text-gray-800">{{ data.tercero }}</p>
-                            <p class="text-sm text-gray-500">Tercer Puesto</p>
-                        </div>
-                    </div>
+        <article class="card overflow-hidden">
+            <header class="palmares-head">
+                <h2 class="font-display font-bold text-2xl">{{ data.display_season or season }}</h2>
+                {% if data.puntuacion %}<p class="text-sm">Puntuación {{ data.puntuacion }}</p>{% endif %}
+            </header>
+
+            <div class="card--pad grid gap-6 md:grid-cols-2">
+                <div>
+                    <h3 class="sr-only">Podio</h3>
+                    <ol class="space-y-3">
+                        <li class="flex items-center gap-3">
+                            <span class="rank rank--1 !h-10 !min-w-[2.5rem]">{{ icon("trophy") }}</span>
+                            <span><span class="block font-display font-bold text-2xl leading-tight text-ink">{{ data.campeon }}</span>
+                                <span class="row__meta block">Campeón</span></span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <span class="rank !h-10 !min-w-[2.5rem] text-base">2</span>
+                            <span><span class="block font-semibold text-lg leading-tight text-ink">{{ data.subcampeon }}</span>
+                                <span class="row__meta block">Subcampeón</span></span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <span class="rank !h-10 !min-w-[2.5rem] text-base">3</span>
+                            <span><span class="block font-semibold text-lg leading-tight text-ink">{{ data.tercero }}</span>
+                                <span class="row__meta block">Tercer puesto</span></span>
+                        </li>
+                    </ol>
                 </div>
-                <!-- Datos de temporada -->
-                <div class="space-y-4">
-                    <h3 class="font-header text-xl font-bold text-green-700">Datos de la Temporada</h3>
 
-                    <div class="grid grid-cols-2 {% if data.clausulazos_total %}sm:grid-cols-3{% endif %} gap-2">
-                        {% if data.record.valor %}
-                        <div class="rounded-lg border border-gray-200 bg-white px-3 py-3 text-center">
-                            <p class="font-header text-3xl font-bold text-gray-900 leading-none">{{ data.record.valor }}</p>
-                            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1.5">Récord en una jornada</p>
-                            {% if data.record.quien %}<p class="text-xs text-gray-700 font-semibold mt-0.5">{{ data.record.quien }}</p>{% endif %}
-                        </div>
-                        {% endif %}
-                        {% if data.jornadas.valor %}
-                        <div class="rounded-lg border border-gray-200 bg-white px-3 py-3 text-center">
-                            <p class="font-header text-3xl font-bold text-gray-900 leading-none">{{ data.jornadas.valor }}</p>
-                            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1.5">Jornadas ganadas</p>
-                            {% if data.jornadas.quien %}<p class="text-xs text-gray-700 font-semibold mt-0.5">{{ data.jornadas.quien }}</p>{% endif %}
-                        </div>
-                        {% endif %}
-                        {% if data.clausulazos_total %}
-                        <div class="rounded-lg border border-gray-200 bg-white px-3 py-3 text-center">
-                            <p class="font-header text-3xl font-bold text-gray-900 leading-none">{{ data.clausulazos_total }}</p>
-                            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mt-1.5">Clausulazos</p>
-                            <p class="text-xs text-gray-500 mt-0.5">en toda la liga</p>
-                        </div>
-                        {% endif %}
-                    </div>
-
-                    {% if data.puntuacion %}
-                    <p class="text-xs text-gray-500">Sistema de puntuación: <span class="font-semibold text-gray-700">{{ data.puntuacion }}</span></p>
-                    {% endif %}
-
+                <div>
                     {% if data.comidas %}
-                    <h3 class="font-header text-xl font-bold text-gray-800 mt-6">🍽️ La comida</h3>
-                    <p class="text-xs text-gray-500 -mt-2">Quien acaba abajo invita a quien acaba arriba.</p>
-                    <ul class="list-none space-y-2 mt-2">
+                    <h3 class="font-semibold text-ink flex items-center gap-2">{{ icon("fork") }}La comida</h3>
+                    <p class="row__meta mb-2">Quien acaba abajo invita a quien acaba arriba.</p>
+                    <ul class="space-y-2 text-sm">
                         {% for c in data.comidas %}
-                        <li class="flex items-center gap-2 text-sm">
-                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-red-50 text-red-700 text-xs font-bold flex-shrink-0">{{ c.invita.position }}</span>
-                            <span class="font-semibold text-gray-800">{{ c.invita.real_name }}</span>
-                            {% if c.invita.note %}<span class="text-xs text-red-600 font-semibold">({{ c.invita.note }})</span>{% endif %}
-                            <span class="text-gray-500">invita a</span>
-                            <span class="font-semibold text-gray-800">{{ c.invitado.real_name }}</span>
-                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-green-50 text-green-700 text-xs font-bold flex-shrink-0">{{ c.invitado.position }}</span>
+                        <li class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span class="rank {% if c.invita.note %}rank--out{% endif %}">{{ c.invita.position }}</span>
+                            <span class="font-semibold text-ink">{{ c.invita.real_name }}</span>
+                            {% if c.invita.note %}<span class="chip chip--danger">{{ c.invita.note }}</span>{% endif %}
+                            <span class="text-ink-3">invita a</span>
+                            <span class="font-semibold text-ink">{{ c.invitado.real_name }}</span>
+                            <span class="rank {% if c.invitado.position == 1 %}rank--1{% endif %}">{{ c.invitado.position }}</span>
                         </li>
                         {% endfor %}
                         {% if data.paga_lo_suyo %}
-                        <li class="flex items-center gap-2 text-sm pt-1">
-                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-gray-100 text-gray-600 text-xs font-bold flex-shrink-0">{{ data.paga_lo_suyo.position }}</span>
-                            <span class="font-semibold text-gray-800">{{ data.paga_lo_suyo.real_name }}</span>
-                            <span class="text-gray-500">paga lo suyo</span>
+                        <li class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span class="rank">{{ data.paga_lo_suyo.position }}</span>
+                            <span class="font-semibold text-ink">{{ data.paga_lo_suyo.real_name }}</span>
+                            <span class="text-ink-3">paga lo suyo</span>
                         </li>
                         {% endif %}
                     </ul>
 
                     {% elif data.multas %}
-                    <h3 class="font-header text-xl font-bold text-red-600 mt-6">Pierden:</h3>
-                    <ul class="list-none space-y-2">
+                    <h3 class="font-semibold text-ink flex items-center gap-2">{{ icon("fork") }}Pierden:</h3>
+                    <ul class="mt-2 space-y-1.5 text-sm">
                         {% for name in data.multas %}
-                        <li class="flex items-center gap-2">
-                            <span>{% if loop.last %}🔴{% else %}💸{% endif %}</span>
-                            <span>
-                                {{ name }}
-                                {% if loop.last %}
-                                    <span class="text-xs text-red-600 font-semibold">— farolillo{% if data.farolillo_note %} ({{ data.farolillo_note }}){% endif %}</span>
-                                {% endif %}
-                            </span>
+                        <li class="flex flex-wrap items-center gap-2">
+                            <span class="font-semibold text-ink">{{ name }}</span>
+                            {% if loop.last %}<span class="chip chip--danger">farolillo{% if data.farolillo_note %} ({{ data.farolillo_note }}){% endif %}</span>{% endif %}
                         </li>
                         {% endfor %}
                     </ul>
                     {% if data.neutros %}
-                    <h3 class="font-header text-xl font-bold text-gray-600 mt-6">Neutros:</h3>
-                    <ul class="list-none space-y-2">
-                        {% for n in data.neutros %}
-                        <li class="flex items-center gap-2"><span>•</span><span class="text-gray-700">{{ n }}</span></li>
-                        {% endfor %}
+                    <h3 class="font-semibold text-ink mt-4">Neutros:</h3>
+                    <ul class="mt-1 space-y-1 text-sm text-ink-2">
+                        {% for n in data.neutros %}<li>{{ n }}</li>{% endfor %}
                     </ul>
                     {% endif %}
                     {% endif %}
                 </div>
             </div>
 
+            {% if data.record.valor or data.jornadas.valor or data.clausulazos_total %}
+            <div class="stats border-t border-line" data-stats="3">
+                {% if data.record.valor %}
+                <div class="stat">
+                    <p class="stat__label">Récord en una jornada</p>
+                    <p class="stat__value">{{ data.record.valor }}</p>
+                    {% if data.record.quien %}<p class="stat__note">{{ data.record.quien }}</p>{% endif %}
+                </div>
+                {% endif %}
+                {% if data.jornadas.valor %}
+                <div class="stat">
+                    <p class="stat__label">Jornadas ganadas</p>
+                    <p class="stat__value">{{ data.jornadas.valor }}</p>
+                    {% if data.jornadas.quien %}<p class="stat__note">{{ data.jornadas.quien }}</p>{% endif %}
+                </div>
+                {% endif %}
+                {% if data.clausulazos_total %}
+                <div class="stat">
+                    <p class="stat__label">Clausulazos</p>
+                    <p class="stat__value">{{ data.clausulazos_total }}</p>
+                    <p class="stat__note">en toda la liga</p>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
             {% if special_tournaments and data.show_special_cups %}
-            <div class="special-tournaments mt-8 pt-6 border-t border-gray-200">
-                <h3 class="font-header text-xl font-bold text-gray-800 mb-4">🏆 Copas especiales</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="special-tournaments card--pad border-t border-line">
+                <h3 class="section-title mb-3">Copas especiales</h3>
+                <div class="grid grid-cols-2 lg:grid-cols-3 gap-4">
                     {% for t in data.tournaments or special_tournaments %}
                     {% set win = (data.copas or {}).get(t.slug) %}
                     <figure class="special-cup">
@@ -128,16 +120,14 @@
                         <img src="{{ special_base }}/{{ t.slug }}/{{ season }}.png"
                              alt="{{ t.label }} — {{ data.display_season or season }}{% if win %}: {{ win.ganador }}{% endif %}"
                              loading="lazy"
-                             class="w-full rounded-lg shadow-md ring-1 ring-gray-200 cursor-pointer hover:ring-green-400 transition"
+                             class="w-full rounded-lg border border-line cursor-zoom-in"
                              data-on-error="cupImgFallback" data-args='["@this"]'>
                         </button>
-                        <figcaption class="mt-2 text-center">
-                            <span class="block text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.label }}</span>
+                        <figcaption class="mt-2">
+                            <span class="row__meta block">{{ t.label }}</span>
                             {% if win %}
-                            <span class="block font-header text-base font-bold text-gray-800 mt-0.5">🏆 {{ win.ganador }}</span>
-                            {% if win.equipo %}
-                            <span class="block text-xs text-gray-500">{{ win.equipo }}</span>
-                            {% endif %}
+                            <span class="block font-semibold text-ink">{{ win.ganador }}</span>
+                            {% if win.equipo %}<span class="row__meta block">{{ win.equipo }}</span>{% endif %}
                             {% endif %}
                         </figcaption>
                     </figure>
@@ -147,48 +137,38 @@
             {% endif %}
 
             {% if data.standings_table %}
-            <div class="mt-8 pt-6 border-t border-gray-200">
-                <h3 class="font-header text-xl font-bold text-gray-800 mb-4">Clasificación final</h3>
-                <div class="overflow-x-auto">
-                    <table class="min-w-full text-sm">
+            <div class="card--pad border-t border-line">
+                <h3 id="final-{{ season }}" class="section-title mb-2">Clasificación final</h3>
+                <div class="table-wrap" tabindex="0" role="region" aria-labelledby="final-{{ season }}">
+                    <table class="table table--tight min-w-[40rem]">
                         <thead>
-                            <tr class="text-left text-gray-600 border-b border-gray-200">
-                                <th scope="col" class="py-2 pr-3">#</th>
-                                <th scope="col" class="py-2 pr-3">Manager</th>
-                                <th scope="col" class="py-2 pr-3">Equipo</th>
-                                <th scope="col" class="py-2 pr-3 text-right">Puntos</th>
-                                <th scope="col" class="py-2 pr-3 text-right">Mejor J.</th>
-                                <th scope="col" class="py-2 pr-3 text-right">Peor J.</th>
-                                <th scope="col" class="py-2 pr-3 text-right">J. ganadas</th>
-                                <th scope="col" class="py-2 pr-3 text-right">Pos. media</th>
-                                <th scope="col" class="py-2 pr-3">Notas</th>
+                            <tr>
+                                <th scope="col"><span class="sr-only">Posición</span></th>
+                                <th scope="col">Presidente</th>
+                                <th scope="col">Equipo</th>
+                                <th scope="col" class="is-num">Puntos</th>
+                                <th scope="col" class="is-num">Mejor jornada</th>
+                                <th scope="col" class="is-num">Peor jornada</th>
+                                <th scope="col" class="is-num">Jornadas ganadas</th>
+                                <th scope="col" class="is-num">Posición media</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for row in data.standings_table %}
-                            <tr class="border-b last:border-b-0 border-gray-100
-                                {%- if row.note %} bg-red-50 hover:bg-red-100 text-gray-500 line-through decoration-red-400/60
-                                {%- elif row.tier == 'winner' %} bg-green-50 hover:bg-green-100
-                                {%- elif row.tier == 'loser' %} bg-red-50 hover:bg-red-100
-                                {%- else %} hover:bg-gray-50
-                                {%- endif %}">
-                                <td class="py-2 pr-3 font-semibold {% if row.note %}no-underline{% endif %}">
-                                    {% if row.note %}🚪
-                                    {% elif row.position == 1 %}🥇
-                                    {% elif row.position == 2 %}🥈
-                                    {% elif row.position == 3 %}🥉
-                                    {% else %}{{ row.position }}{% endif %}
-                                </td>
-                                <td class="py-2 pr-3 font-medium {% if not row.note %}text-gray-900{% endif %}">{{ row.real_name or '—' }}</td>
-                                <td class="py-2 pr-3 {% if not row.note %}text-gray-600{% endif %}">{{ row.team_name or '—' }}</td>
-                                <td class="py-2 pr-3 text-right">{{ row.points or '—' }}</td>
-                                <td class="py-2 pr-3 text-right">{{ row.best_round or '—' }}</td>
-                                <td class="py-2 pr-3 text-right">{{ row.worst_round or '—' }}</td>
-                                <td class="py-2 pr-3 text-right">{{ row.rounds_won or '—' }}</td>
-                                <td class="py-2 pr-3 text-right">{{ '%.1f'|format(row.avg_position) if row.avg_position else '—' }}</td>
-                                <td class="py-2 pr-3 no-underline {% if row.note %}text-red-700 font-semibold uppercase tracking-wide text-xs{% else %}text-gray-500 italic{% endif %}">
-                                    {% if row.note %}⚠️ {{ row.note }}{% endif %}
-                                </td>
+                            <tr class="{% if row.position == 1 and not row.note %}is-leader{% endif %}">
+                                <td><span class="rank {% if row.note %}rank--out{% elif row.position == 1 %}rank--1{% endif %}">{{ row.position }}</span></td>
+                                <th scope="row">
+                                    <span class="{% if row.note %}line-through text-ink-3{% endif %}">{{ row.real_name or '—' }}</span>
+                                    {% if row.note %}<span class="chip chip--danger ml-1">{{ row.note }}</span>
+                                    {% elif row.tier == 'winner' %}<span class="sr-only"> (le invitan)</span>
+                                    {% elif row.tier == 'loser' %}<span class="sr-only"> (invita)</span>{% endif %}
+                                </th>
+                                <td>{{ row.team_name or '—' }}</td>
+                                <td class="is-num is-key">{{ row.points or '—' }}</td>
+                                <td class="is-num">{{ row.best_round or '—' }}</td>
+                                <td class="is-num">{{ row.worst_round or '—' }}</td>
+                                <td class="is-num">{{ row.rounds_won or '—' }}</td>
+                                <td class="is-num">{{ '%.1f'|format(row.avg_position) if row.avg_position else '—' }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -196,10 +176,10 @@
                 </div>
             </div>
             {% endif %}
-        </div>
+        </article>
         {% endfor %}
     {% else %}
-        <p class="text-center card p-6 rounded-xl text-gray-500">No hay datos del palmarés disponibles.</p>
+        {{ empty("medal", "No hay datos del palmarés", "El palmarés de una temporada se guarda al cerrarla.") }}
     {% endif %}
 </div>
 
@@ -207,7 +187,7 @@
 <dialog id="cup-modal" closedby="any" aria-label="Copa ampliada"
         class="bg-transparent p-0 max-w-5xl overflow-visible backdrop:bg-black/80">
     <img id="cup-modal-image" src="" alt="" class="w-auto h-auto max-w-full max-h-[90vh] rounded-lg">
-    <button id="cup-modal-close" type="button" class="absolute -top-4 -right-4 h-10 w-10 bg-white rounded-full text-gray-800 flex items-center justify-center text-2xl font-bold" aria-label="Cerrar">&times;</button>
+    <button id="cup-modal-close" type="button" class="absolute -top-4 -right-4 h-10 w-10 bg-surface border border-line-strong rounded-full text-ink flex items-center justify-center" aria-label="Cerrar">{{ icon("close") }}</button>
 </dialog>
 
 <script nonce="{{ csp_nonce() }}">

@@ -373,7 +373,7 @@ def _render_competiciones(season: str, tab: str) -> str:
 
     tabs: list[dict] = []
     if data["rounds"]:
-        tabs.append({"key": "h2h", "label": "🤝 Liga H2H"})
+        tabs.append({"key": "h2h", "label": "Liga H2H"})
     tabs += [{"key": c.key, "label": c.label} for c in data["competitions"]]
 
     keys = [t["key"] for t in tabs]

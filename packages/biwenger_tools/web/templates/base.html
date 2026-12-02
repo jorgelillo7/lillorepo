@@ -46,6 +46,17 @@
             var m = /^(\d{2})-(\d{2})-(\d{4})/.exec(s || '');
             return m ? Number(m[1]) + ' ' + MESES[Number(m[2]) - 1] + ' ' + m[3] : (s || '');
         };
+        // The message card of _macros.html, for search results. `bodyHtml` is
+        // already safe: escaped text, or HTML cleaned by `safe_html` on the server.
+        window.messageCard = function (m, bodyHtml, bodyClass) {
+            return '<article class="card card--pad message">' +
+                '<h2 class="message__title">' + escapeHtml(m.titulo) + '</h2>' +
+                '<p class="message__meta"><span class="avatar" aria-hidden="true">' +
+                escapeHtml((m.autor || '').slice(0, 1).toUpperCase()) + '</span>' +
+                '<span class="font-semibold text-ink-2">' + escapeHtml(m.autor) + '</span>' +
+                '<time>' + escapeHtml(fmtFecha(m.fecha)) + '</time></p>' +
+                '<div class="prose max-w-none message__body ' + (bodyClass || '') + '">' + bodyHtml + '</div></article>';
+        };
         window.icon = function (name, cls) {
             return '<svg class="icon ' + (cls || '') + '" aria-hidden="true" focusable="false"><use href="#i-' + name + '"/></svg>';
         };

@@ -1,0 +1,41 @@
+{# Pieces more than one page draws. `messageCard` in base.html builds the same
+   message card in the browser for search results: change both together. #}
+{% from "_icons.html" import icon %}
+
+{% macro message_card(message) %}
+<article class="card card--pad message">
+    <h2 class="message__title">{{ message.titulo }}</h2>
+    <p class="message__meta">
+        <span class="avatar" aria-hidden="true">{{ message.autor[:1] | upper }}</span>
+        <span class="font-semibold text-ink-2">{{ message.autor }}</span>
+        <time datetime="{{ message.fecha | fecha_iso }}">{{ message.fecha | fecha_corta }}</time>
+    </p>
+    <div class="prose max-w-none message__body">{{ message.contenido | safe_html }}</div>
+</article>
+{% endmacro %}
+
+{% macro empty(glyph, title, text="") %}
+<div class="card empty">
+    {{ icon(glyph) }}
+    <p class="empty__title">{{ title }}</p>
+    {% if text %}<p class="empty__text">{{ text }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro error(text) %}
+<div class="alert alert--error" role="alert">
+    {{ icon("alert") }}
+    <p>{{ text }}</p>
+</div>
+{% endmacro %}
+
+{% macro search(id, label, placeholder) %}
+<div class="search">
+    <label for="{{ id }}" class="sr-only">{{ label }}</label>
+    {{ icon("search") }}
+    <input type="search" id="{{ id }}" placeholder="{{ placeholder }}" autocomplete="off" class="field field--search">
+    <button type="button" id="clear-btn" data-on-click="clearSearch" class="search__clear hidden">
+        {{ icon("close") }}<span class="sr-only">Borrar la búsqueda</span>
+    </button>
+</div>
+{% endmacro %}

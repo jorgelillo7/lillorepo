@@ -756,6 +756,8 @@ def test_mercado_success(mock_tabla, mock_clausulazos, client):
     body = response.data.decode("utf-8")
     assert "Mbappé" in body
     assert "Real Madrid" in body
+    # The justice table is in the HTML itself: it reads with JavaScript off.
+    assert 'data-hechos="3" data-recibidos="1"' in body
 
 
 @patch("packages.biwenger_tools.web.routes.season.repository.get_clausulazos")
@@ -1686,23 +1688,37 @@ def test_pages_link_the_manifest_and_register_the_worker(client):
 # --- Client-side rendering ---
 
 
-@pytest.mark.parametrize(
-    "template, fields",
-    [
-        ("salseo.html", ["m.titulo", "m.autor", "m.fecha"]),
-        ("mercado.html", ["row.equipo", "objetivo", "n", "c"]),
-        ("index.html", ["msg.titulo", "msg.autor", "msg.fecha", "msg.contenido"]),
-    ],
-)
-def test_league_values_reach_innerHTML_only_escaped(template, fields):
-    """Titles, authors and team names are written by league members, so every
-    template literal that interpolates one wraps it in the shared escapeHtml."""
-    source, _, _ = app.jinja_loader.get_source(app.jinja_env, template)
-    for field in fields:
-        assert "${" + field + "}" not in source, f"{template}: ${{{field}}} unescaped"
-        assert "${escapeHtml(" + field + ")}" in source, (
-            f"{template}: {field} never escaped"
+def _template_source(name: str) -> str:
+    source, _, _ = app.jinja_loader.get_source(app.jinja_env, name)
+    return source
+
+
+def test_league_values_reach_innerHTML_only_escaped():
+    """Titles, authors and dates are written by league members. The one card
+    built in the browser, `messageCard` in base.html, escapes each of them; the
+    pages that call it pass a body that is escaped text (comunicados) or HTML
+    already cleaned on the server (salseo), and interpolate nothing themselves."""
+    base = _template_source("base.html")
+    card = base[
+        base.index("window.messageCard = function") : base.index(
+            "window.icon = function"
         )
+    ]
+    for value in ("m.titulo", "m.autor", "fmtFecha(m.fecha)"):
+        assert f"escapeHtml({value})" in card, f"messageCard: {value} never escaped"
+    assert "messageCard(msg, escapeHtml(msg.contenido)" in _template_source(
+        "index.html"
+    )
+    for template in ("index.html", "salseo.html"):
+        source = _template_source(template)
+        for field in ("titulo", "autor", "fecha", "contenido"):
+            assert f".{field}}}" not in source, f"{template}: {field} interpolated"
+
+
+def test_mercado_builds_no_markup_in_the_browser():
+    """The Tabla de Justicia is rendered on the server and only re-sorted in
+    the browser, so no team name ever passes through innerHTML."""
+    assert "innerHTML" not in _template_source("mercado.html")
 
 
 def test_escape_html_is_defined_once_for_every_page():

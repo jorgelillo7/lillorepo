@@ -1,63 +1,40 @@
 {% extends "base.html" %}
+{% from "_macros.html" import message_card, empty, error as error_box, search %}
+{% from "_icons.html" import icon %}
 
-{% block title %}Comunicados Oficiales{% endblock %}
+{% block title %}Comunicados{% endblock %}
+{% block kicker %}<p class="page-kicker">Temporada {{ season }}</p>{% endblock %}
 
 {% block content %}
-    <!-- Barra de búsqueda -->
-    <div class="mb-6">
-        <div class="relative">
-            <label for="search-input" class="sr-only">Buscar en los comunicados</label>
-            <input type="text" id="search-input" placeholder="Buscar en todos los comunicados..."
-                   class="w-full p-3 pr-10 bg-white border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 transition text-gray-800">
-            <button id="clear-btn" data-on-click="clearSearch"
-                    class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600 hidden text-xl leading-none">×</button>
-        </div>
-        <p id="search-counter" class="hidden text-sm text-gray-500 mt-2 px-1"></p>
+    <div class="mb-5">
+        {{ search("search-input", "Buscar en los comunicados", "Buscar en todos los comunicados") }}
+        <p id="search-counter" class="hidden text-sm text-ink-3 mt-2" role="status"></p>
     </div>
 
-    <!-- Mensajes -->
-    <div id="messages-container" class="space-y-6">
+    <div id="messages-container" class="space-y-4">
         {% if error %}
-            <div class="card p-6 text-center text-red-500">{{ error }}</div>
+            {{ error_box(error) }}
         {% elif messages %}
-            {% for message in messages %}
-            <article class="message-card card p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow">
-                <div class="flex justify-between items-start mb-4">
-                    <div>
-                        <h2 class="text-2xl font-bold text-gray-900">{{ message.titulo }}</h2>
-                        <p class="text-sm font-medium text-green-700 mt-1">por {{ message.autor }}</p>
-                    </div>
-                    <span class="text-sm text-gray-500 text-right flex-shrink-0 ml-4">{{ message.fecha }}</span>
-                </div>
-                <div class="prose max-w-none leading-relaxed">{{ message.contenido | safe_html }}</div>
-            </article>
-            {% endfor %}
+            {% for message in messages %}{{ message_card(message) }}{% endfor %}
         {% else %}
-            <div class="card p-6 text-center">
-                <h3 class="text-xl font-medium">No hay comunicados que mostrar.</h3>
-            </div>
+            {{ empty("megaphone", "Todavía no hay comunicados", "Los comunicados de la temporada " ~ season ~ " aparecerán aquí en cuanto la organización publique el primero.") }}
         {% endif %}
     </div>
 
-    <!-- Paginación (server-side o client-side en búsqueda) -->
-    <div id="pagination-container" class="mt-10 flex justify-center items-center gap-2 flex-wrap">
+    <nav id="pagination-container" class="mt-8 flex justify-center items-center gap-3 flex-wrap" aria-label="Páginas de comunicados">
         {% if total_pages > 1 %}
-            <a href="{{ newer_url or '#' }}"
-               class="px-4 py-2 border border-gray-300 rounded-md text-gray-600 hover:bg-gray-100 {% if not newer_url %}pointer-events-none opacity-40{% endif %}">
-                ← Más recientes
+            <a href="{{ newer_url or '#' }}" class="btn" {% if not newer_url %}aria-disabled="true" tabindex="-1"{% endif %}>
+                {{ icon("chevron-left") }}Más recientes
             </a>
-            <span class="px-4 py-2 text-gray-600">Página {{ current_page }} de {{ total_pages }}</span>
-            <a href="{{ older_url or '#' }}"
-               class="px-4 py-2 border border-gray-300 rounded-md text-gray-600 hover:bg-gray-100 {% if not older_url %}pointer-events-none opacity-40{% endif %}">
-                Más antiguos →
+            <span class="text-sm text-ink-3 num">Página {{ current_page }} de {{ total_pages }}</span>
+            <a href="{{ older_url or '#' }}" class="btn" {% if not older_url %}aria-disabled="true" tabindex="-1"{% endif %}>
+                Más antiguos{{ icon("chevron-right") }}
             </a>
         {% endif %}
-    </div>
+    </nav>
 
-    <!-- No results -->
-    <div id="no-results" class="hidden card p-6 text-center mt-6">
-        <h3 class="text-xl font-medium text-gray-700">No se encontraron resultados.</h3>
-        <p class="text-gray-500 mt-1 text-sm">Prueba con otros términos.</p>
+    <div id="no-results" class="hidden">
+        {{ empty("search", "Sin resultados", "Ningún comunicado contiene ese texto. Prueba con otra palabra o con el nombre del autor.") }}
     </div>
 
     <script nonce="{{ csp_nonce() }}">
@@ -107,17 +84,7 @@
         // `msg.contenido` arrives as plain text (server-side strip in
         // /comunicados/search-data); `whitespace-pre-wrap` keeps its line breaks.
         function createCardHtml(msg) {
-            return `
-            <article class="message-card card p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow">
-                <div class="flex justify-between items-start mb-4">
-                    <div>
-                        <h2 class="text-2xl font-bold text-gray-900">${escapeHtml(msg.titulo)}</h2>
-                        <p class="text-sm font-medium text-green-700 mt-1">por ${escapeHtml(msg.autor)}</p>
-                    </div>
-                    <span class="text-sm text-gray-500 text-right flex-shrink-0 ml-4">${escapeHtml(msg.fecha)}</span>
-                </div>
-                <div class="prose max-w-none leading-relaxed whitespace-pre-wrap">${escapeHtml(msg.contenido)}</div>
-            </article>`;
+            return messageCard(msg, escapeHtml(msg.contenido), 'whitespace-pre-wrap');
         }
 
         function renderSearchPage(page) {
@@ -132,12 +99,10 @@
                 return;
             }
             let btns = '';
-            if (page > 1) btns += `<button data-on-click="renderSearchPage" data-args='[${page - 1}]' class="px-4 py-2 border border-gray-300 rounded-md text-gray-600 hover:bg-gray-100">Anterior</button>`;
-            for (let i = 1; i <= totalPages; i++) {
-                btns += `<button data-on-click="renderSearchPage" data-args='[${i}]' class="px-4 py-2 border rounded-md hover:bg-gray-100 ${i === page ? 'bg-green-700 text-white border-green-700 hover:bg-green-700' : 'border-gray-300 text-gray-600'}">${i}</button>`;
-            }
-            if (page < totalPages) btns += `<button data-on-click="renderSearchPage" data-args='[${page + 1}]' class="px-4 py-2 border border-gray-300 rounded-md text-gray-600 hover:bg-gray-100">Siguiente</button>`;
-            paginationContainer.innerHTML = `<div class="flex justify-center gap-2 flex-wrap">${btns}</div>`;
+            if (page > 1) btns += `<button type="button" data-on-click="renderSearchPage" data-args='[${page - 1}]' class="btn">${icon('chevron-left')}Anterior</button>`;
+            btns += `<span class="text-sm text-ink-3 num">Página ${page} de ${totalPages}</span>`;
+            if (page < totalPages) btns += `<button type="button" data-on-click="renderSearchPage" data-args='[${page + 1}]' class="btn">Siguiente${icon('chevron-right')}</button>`;
+            paginationContainer.innerHTML = btns;
         }
 
         function clearSearch() {
