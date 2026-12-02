@@ -13,82 +13,83 @@ scale is now roughly 150 waters × N analyses rather than 150 full stop.
 from packages.be_water.web import aesan
 from packages.be_water.web.domain import Water
 
-# (emoji, name, description, predicate over a stats dict)
+# (icon, name, description, predicate over a stats dict); the icon names a
+# symbol in templates/_icons.html.
 ACHIEVEMENTS = [
     (
-        "💧",
+        "drop",
         "Primera gota",
         "Añadió su primera agua al catálogo",
         lambda s: s["waters_added"] >= 1,
     ),
     (
-        "🦅",
+        "search",
         "Ojo de halcón",
         "50+ valores confirmados de etiqueta",
         lambda s: s["fields_verified"] >= 50,
     ),
     (
-        "🗺️",
+        "map",
         "Cartógrafo",
         "Aguas de 6+ provincias distintas",
         lambda s: len(s["provinces"]) >= 6,
     ),
     (
-        "📸",
+        "camera",
         "Paparazzi",
         "12+ botellas fotografiadas",
         lambda s: s["waters_with_photo"] >= 12,
     ),
     (
-        "🚰",
+        "bottle",
         "Manantial andante",
         "20+ aguas añadidas",
         lambda s: s["waters_added"] >= 20,
     ),
     (
-        "🌊",
+        "trophy",
         "Fuente inagotable",
         "50+ aguas añadidas",
         lambda s: s["waters_added"] >= 50,
     ),
     (
-        "🫧",
+        "bubbles",
         "Con gas",
         "Añadió su primera agua con gas",
         lambda s: s["sparkling_added"] >= 1,
     ),
     (
-        "🔥",
+        "sparkle",
         "Racha del mes",
         "5+ contribuciones este mes",
         lambda s: s["month_waters"] + s["month_past_analyses"] >= 5,
     ),
     (
-        "🌍",
+        "globe",
         "Trotamundos",
         "Añadió un agua embotellada fuera de España",
         lambda s: s["foreign_added"] >= 1,
     ),
     (
-        "🧭",
+        "pin",
         "Explorador",
         "Añadió un agua fuera del registro oficial AESAN",
         lambda s: s["off_registry_added"] >= 1,
     ),
     (
-        "🕰️",
+        "clock",
         "Segunda opinión",
         "Dio a un agua un análisis que no tenía",
         lambda s: s["past_analyses"] >= 1,
     ),
     (
-        "📚",
+        "label",
         "Archivero",
         "Convirtió 5 aguas en una serie de mediciones",
         lambda s: s["histories_deepened"] >= 5,
     ),
     (
-        "🏺",
+        "flask",
         "Arqueólogo",
         "15+ análisis rescatados de años que nadie había documentado",
         lambda s: s["past_analyses"] >= 15,
@@ -204,8 +205,8 @@ def build_community_stats(
             + stats["month_fields"]
         )
         stats["badges"] = [
-            {"emoji": emoji, "name": name, "description": description}
-            for emoji, name, description, predicate in ACHIEVEMENTS
+            {"icon": icon, "name": name, "description": description}
+            for icon, name, description, predicate in ACHIEVEMENTS
             if predicate(stats)
         ]
         ranking.append(stats)

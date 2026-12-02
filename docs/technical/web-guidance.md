@@ -190,3 +190,27 @@ Open after it:
 - The rulebook page keeps its own layout; it only took the new tokens and faces.
 - The calendar's category chips in dark mode are heavier than the rest of the page.
 
+## be_water redesign, 2026-12
+
+be_water was redesigned in the same frame as Biwenger
+(`packages/be_water/web/DESIGN.md`). The guides read for it, and what each one
+decided:
+
+| Guide | What it shaped |
+|---|---|
+| `ui-components/navbar.md` | One `<nav>` and one list at every size, `aria-current="page"` as the styling hook, the current page marked by more than colour (a pill and bold on the phone, an underline and bold in the bar), an outline under `forced-colors`. It recommends a popover menu for the narrow layout; the site keeps a bottom tab bar instead, as Biwenger does, because five destinations fit one row of a phone. |
+| `ui-atoms/icons.md` | An inline sprite referenced with `<use>` on the same page, so no request and no cross-origin limit; icons `aria-hidden`, the control or the text beside it carrying the name. No emoji, achievements included. |
+| `ui-components/breadcrumbs.md` | The ficha's trail as `<nav aria-label="Migas de pan">` with an `<ol>`, the separator generated in CSS with empty alt text, and the current page a link with `aria-current="page"` and a weight change. |
+| `ui-components/card.md` | A water tile is a single-destination card: one link round it and no other control inside. |
+| `forms/forms.md` | Every field with a `<label>` before it, `<fieldset>` with a `<legend>` as its first child for the groups of the add form, `<search>` round the catalogue's filters, sign-in hints as visible text. |
+| `visual-design/color.md` | Token pairs checked for 4.5:1 in both schemes (3:1 for control edges); state never by colour alone (every class has its name beside its colour); `forced-colors` rules for the scale, whose segments are backgrounds. |
+| `visual-design/typography.md` | `rem` sizes, unitless line-height, `clamp()` titles with a maximum under 2.5× the minimum, lines capped near 68 characters, no all-caps. |
+| `ui-components/dark-mode-toggle.md` | It advises against a persistent toggle for most sites. The button predates the redesign (#795) and was kept as it was: two states, the `<meta name="color-scheme">` override read before first paint. |
+
+Open after it:
+
+- The phone tab bar makes `scripts/web_fit_check.py` report the bottom edge; use
+  `scripts/web_shots.py --check` against `scripts/be_water_web_fixture.py` instead.
+- Google's sign-in button is an iframe that keeps its own light look in dark mode.
+- Whether the sun/moon button should move to the profile, as `dark-mode-toggle.md`
+  suggests, is the owner's call.

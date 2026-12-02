@@ -1,191 +1,179 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
 {% block title %}Añadir agua · Be Water{% endblock %}
 
 {% block content %}
-<header class="text-center mb-8">
-    <h1 class="text-3xl font-extrabold tracking-tight text-slate-900">＋ Añadir agua</h1>
-    <p class="mt-2 text-slate-500 text-sm max-w-md mx-auto">
-        Foto a la composición y la IA rellena los datos — tú solo revisas.
-    </p>
+<header class="page-head">
+    <div>
+        <h1 class="page-title">Añadir agua</h1>
+        <p class="page-lede">Haz una foto a la composición y la IA rellena los datos. Tú solo los revisas.</p>
+    </div>
 </header>
 
-<div id="processing" class="hidden fixed inset-0 z-50 bg-white/85 backdrop-blur-sm flex flex-col items-center justify-center gap-3 text-center px-6">
-    <p class="text-5xl motion-safe:animate-bounce" aria-hidden="true">🔮</p>
-    <p class="font-bold text-slate-800">Leyendo la etiqueta…</p>
-    <p class="text-xs text-slate-500">la IA está rellenando la ficha y preparando la foto — unos segundos</p>
+<div id="processing" class="overlay" role="status" hidden>
+    {{ icon('label') }}
+    <p class="font-bold text-lg">Leyendo la etiqueta…</p>
+    <p class="text-sm text-ink-3">La IA está rellenando la ficha y preparando la foto. Son unos segundos.</p>
 </div>
 
+<div class="narrow">
 {% if error %}
-<div class="max-w-xl mx-auto mb-4 px-4 py-3 rounded-2xl bg-rose-50 ring-1 ring-rose-200 text-rose-700 text-sm font-medium">⚠️ {{ error }}</div>
+<p class="alert alert--error mb-4" role="alert">{{ icon('alert') }}<span>{{ error }}</span></p>
 {% endif %}
 {% if notice %}
-<div class="max-w-xl mx-auto mb-4 px-4 py-3 rounded-2xl bg-teal-50 ring-1 ring-teal-200 text-teal-700 text-sm font-medium">✨ {{ notice }}</div>
+<p class="alert alert--ok mb-4" role="status">{{ icon('check') }}<span>{{ notice }}</span></p>
 {% endif %}
 
 {% if not photo_tmp %}
-<!-- Paso 1: fotos. La de composición alimenta el OCR y queda como prueba de
-     verificación; la frontal (opcional) es la que luce en la ficha. -->
+<!-- Step 1: photos. The composition one feeds the OCR and stays as proof of
+     verification; the front one (optional) is the one the ficha shows. -->
 <form id="photo-form" method="post" action="{{ url_for('add_water_photo') }}" enctype="multipart/form-data"
-      class="max-w-xl mx-auto mb-6 bg-gradient-to-br from-sky-50 to-cyan-50 rounded-3xl ring-1 ring-sky-200/60 p-6 text-center">
+      class="card card--pad mb-4 space-y-4">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <p class="text-4xl mb-2">📸</p>
-    <label for="photo" class="block font-bold text-slate-800 mb-1">Foto de la composición *</label>
-    <p class="text-xs text-slate-500 mb-3">Que se lea la tabla de minerales (suele estar en el lateral o detrás) — la IA hace el resto</p>
-    <!-- No `capture`: it forces the camera on mobile and hides the gallery. -->
-    <input id="photo" name="photo" type="file" accept="image/*" required
-           class="block w-full text-sm text-slate-500 file:mr-3 file:px-4 file:py-2 file:rounded-full file:border-0 file:bg-sky-700 file:text-white file:font-semibold hover:file:bg-sky-600 file:transition mb-4">
-    <label for="beauty" class="block font-bold text-slate-800 mb-1">✨ Foto para la ficha <span class="font-normal text-slate-500">(opcional)</span></label>
-    <p class="text-xs text-slate-500 mb-3">El frontal bonito de la botella — si no la subes, usamos la de la composición</p>
-    <input id="beauty" name="beauty" type="file" accept="image/*"
-           class="block w-full text-sm text-slate-500 file:mr-3 file:px-4 file:py-2 file:rounded-full file:border-0 file:bg-white file:ring-1 file:ring-sky-300 file:text-sky-600 file:font-semibold hover:file:bg-sky-50 file:transition mb-4">
-    <button class="w-full py-3 rounded-2xl bg-sky-700 hover:bg-sky-800 text-white font-bold transition">
-        Leer etiqueta con IA
-    </button>
+    <div class="flex items-center gap-3">
+        <span class="water__photo w-12 h-12 shrink-0" data-tone="1">{{ icon('camera') }}</span>
+        <h2 class="section-title">Con la cámara</h2>
+    </div>
+    <div>
+        <label for="photo" class="label">Foto de la composición</label>
+        <!-- No `capture`: it forces the camera on mobile and hides the gallery. -->
+        <input id="photo" name="photo" type="file" accept="image/*" required class="field">
+        <p class="hint">Que se lea la tabla de minerales; suele estar en el lateral o detrás.</p>
+    </div>
+    <div>
+        <label for="beauty" class="label">Foto para la ficha <small>(opcional)</small></label>
+        <input id="beauty" name="beauty" type="file" accept="image/*" class="field">
+        <p class="hint">El frontal de la botella. Si no la subes, se usa la de la composición.</p>
+    </div>
+    <button class="btn btn--primary btn--block">Leer la etiqueta con IA</button>
 </form>
 <script nonce="{{ csp_nonce() }}">
     document.getElementById('photo-form').addEventListener('submit', function () {
-        document.getElementById('processing').classList.remove('hidden');
+        document.getElementById('processing').hidden = false;
         this.querySelector('button').disabled = true;
     });
 </script>
-<p class="text-center text-xs text-slate-500 mb-6">— o rellena la ficha a mano 👇 —</p>
+<p class="text-center text-sm text-ink-3 mb-4">O rellena la ficha a mano:</p>
 {% else %}
-<div class="max-w-xl mx-auto mb-6 text-center">
-    <img src="{{ photo_tmp_url }}" alt="Etiqueta subida" class="inline-block h-40 rounded-2xl shadow-md ring-1 ring-slate-200">
+<div class="mb-4">
+    <img src="{{ photo_tmp_url }}" alt="Etiqueta subida" class="h-40 w-auto rounded-[var(--radius-m)] border border-line">
 </div>
 {% endif %}
 
-<form method="post" action="{{ url_for('add_water') }}" class="max-w-xl mx-auto bg-white rounded-3xl ring-1 ring-slate-200 p-6 sm:p-8 space-y-5">
+<form method="post" action="{{ url_for('add_water') }}" class="card card--pad">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if photo_tmp %}<input type="hidden" name="photo_tmp" value="{{ photo_tmp }}">{% endif %}
     {% if label_tmp %}<input type="hidden" name="label_tmp" value="{{ label_tmp }}">{% endif %}
     {% if ocr_fields %}<input type="hidden" name="ocr_fields" value="{{ ocr_fields }}">{% endif %}
     {% if photo_tmp and not (prefill.get('spring') and prefill.get('province')) %}
-    <div class="rounded-2xl bg-amber-50 ring-1 ring-amber-200/70 p-4">
-        <p class="font-bold text-amber-900 text-sm">🗺️ Falta el origen</p>
-        <p class="text-xs text-amber-800/80 mt-1 mb-3">
-            El manantial y la provincia suelen ir en otra cara, en la letra pequeña junto a
-            la dirección del envasador. Si la fotografías, la leo — esa foto no se guarda.
-        </p>
-        <input id="origin" name="origin" type="file" accept="image/*"
-               class="block w-full text-sm text-slate-500 file:mr-3 file:px-4 file:py-2 file:rounded-full file:border-0 file:bg-amber-500 file:text-white file:font-semibold hover:file:bg-amber-600 file:transition mb-3">
-        <button type="submit" formaction="{{ url_for('add_water_origin') }}" formnovalidate
-                class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm transition">
-            Leer esta cara
-        </button>
+    <div class="alert alert--warn mb-6 items-start">
+        {{ icon('map') }}
+        <div class="flex-1 min-w-0">
+            <p class="alert__title">Falta el origen</p>
+            <p class="mt-1 mb-3">
+                El manantial y la provincia suelen ir en otra cara, en la letra pequeña junto a
+                la dirección del envasador. Si la fotografías, la leo; esa foto no se guarda.
+            </p>
+            <label for="origin" class="sr-only">Foto del origen</label>
+            <input id="origin" name="origin" type="file" accept="image/*" class="field mb-3">
+            <button type="submit" formaction="{{ url_for('add_water_origin') }}" formnovalidate
+                    class="btn btn--warn btn--block">Leer esta cara</button>
+        </div>
     </div>
     {% endif %}
-    <fieldset class="space-y-4">
-        <legend class="font-bold text-slate-800">🪪 Identidad</legend>
+    <fieldset class="fieldset">
+        <legend class="legend">Identidad</legend>
         <div class="grid sm:grid-cols-2 gap-4">
             <div class="sm:col-span-2">
-                <label class="block text-sm font-semibold text-slate-700 mb-1" for="name">Nombre *</label>
-                <input id="name" name="name" required placeholder="Agua de Benassal" value="{{ prefill.get('name', '') }}"
-                       class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                <label class="label" for="name">Nombre</label>
+                <input id="name" name="name" required placeholder="Agua de Benassal" value="{{ prefill.get('name', '') }}" class="field">
             </div>
             <div>
-                <label class="block text-sm font-semibold text-slate-700 mb-1" for="spring">Manantial</label>
-                <input id="spring" name="spring" placeholder="Font d'en Segures" value="{{ prefill.get('spring', '') }}"
-                       class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                <label class="label" for="spring">Manantial</label>
+                <input id="spring" name="spring" placeholder="Font d'en Segures" value="{{ prefill.get('spring', '') }}" class="field">
             </div>
             <div>
-                <label class="block text-sm font-semibold text-slate-700 mb-1" for="brand">Marca</label>
-                <input id="brand" name="brand" placeholder="(si difiere del nombre)" value="{{ prefill.get('brand', '') }}"
-                       class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                <label class="label" for="brand">Marca <small>(si difiere del nombre)</small></label>
+                <input id="brand" name="brand" value="{{ prefill.get('brand', '') }}" class="field">
             </div>
             <div>
-                <label class="block text-sm font-semibold text-slate-700 mb-1" for="country">País</label>
-                <select id="country" name="country"
-                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                <label class="label" for="country">País</label>
+                <select id="country" name="country" class="field">
                     {% for code, label in country_choices %}
                     <option value="{{ code }}" {% if prefill.get('country', 'ES') == code %}selected{% endif %}>{{ label }}</option>
                     {% endfor %}
                 </select>
-                <p class="text-[11px] text-slate-500 mt-1">Fuera de España no se pide comunidad.</p>
+                <p class="hint">Fuera de España no se pide comunidad.</p>
             </div>
             <div>
-                <label class="block text-sm font-semibold text-slate-700 mb-1" for="province">Provincia <span class="font-normal text-slate-500">(o región)</span></label>
-                <input id="province" name="province" placeholder="Castellón" value="{{ prefill.get('province', '') }}"
-                       class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                <label class="label" for="province">Provincia <small>(o región)</small></label>
+                <input id="province" name="province" placeholder="Castellón" value="{{ prefill.get('province', '') }}" class="field">
             </div>
-            <div>
-                <label class="block text-sm font-semibold text-slate-700 mb-1" for="community">Comunidad</label>
-                <input id="community" name="community" placeholder="Comunidad Valenciana" value="{{ prefill.get('community', '') }}"
-                       class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+            <div class="sm:col-span-2">
+                <label class="label" for="community">Comunidad</label>
+                <input id="community" name="community" placeholder="Comunidad Valenciana" value="{{ prefill.get('community', '') }}" class="field">
             </div>
         </div>
-        <label class="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-sky-50 ring-1 ring-sky-200/70 text-sm font-semibold text-slate-700 cursor-pointer">
-            <input type="checkbox" name="sparkling" {% if prefill.get('sparkling') %}checked{% endif %}
-                   class="rounded text-sky-500 focus:ring-sky-400 h-4 w-4">
-            🫧 Es agua con gas
+        <label class="check">
+            <input type="checkbox" name="sparkling" {% if prefill.get('sparkling') %}checked{% endif %}>
+            Es agua con gas
         </label>
     </fieldset>
 
-    <fieldset class="pt-2 border-t border-slate-100">
-        <legend class="font-bold text-slate-800 pt-4">🧪 Composición de la etiqueta <span class="text-slate-500 font-normal text-sm">(mg/L)</span></legend>
-        <p class="text-xs text-slate-500 mt-1 mb-3">Los que declara casi toda etiqueta. Deja en blanco lo que la tuya no traiga — la verificación cuenta solo lo declarado.</p>
+    <fieldset class="fieldset">
+        <legend class="legend">Composición de la etiqueta <small class="text-sm font-normal text-ink-3">(mg/L)</small></legend>
+        <p class="hint">Los que declara casi toda etiqueta. Deja en blanco lo que la tuya no traiga: la verificación cuenta solo lo declarado.</p>
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {% for field in mineral_fields_main %}
             <div>
-                <label class="block text-xs text-slate-500 mb-1" for="{{ field }}">{{ mineral_labels[field] }}</label>
+                <label class="label" for="{{ field }}">{{ mineral_labels[field] }}</label>
                 <input id="{{ field }}" name="{{ field }}" inputmode="decimal" placeholder="—"
-                       value="{{ prefill.get(field, '') }}"
-                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-400">
+                       value="{{ prefill.get(field, '') }}" class="field num">
             </div>
             {% endfor %}
         </div>
     </fieldset>
 
-    <fieldset class="pt-2 border-t border-slate-100">
-        <legend class="font-bold text-slate-800 pt-4">➕ Otros valores <span class="text-slate-500 font-normal text-sm">(opcional)</span></legend>
-        <p class="text-xs text-slate-500 mt-1 mb-3">Solo algunas etiquetas los traen — en blanco no pasa nada.</p>
+    <fieldset class="fieldset">
+        <legend class="legend">Otros valores <small class="text-sm font-normal text-ink-3">(opcional)</small></legend>
+        <p class="hint">Solo algunas etiquetas los traen; en blanco no pasa nada.</p>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {% for field in mineral_fields_extra %}
             <div>
-                <label class="block text-xs text-slate-500 mb-1" for="{{ field }}">{{ mineral_labels[field] }}</label>
+                <label class="label" for="{{ field }}">{{ mineral_labels[field] }}</label>
                 <input id="{{ field }}" name="{{ field }}" inputmode="decimal" placeholder="—"
-                       value="{{ prefill.get(field, '') }}"
-                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-400">
+                       value="{{ prefill.get(field, '') }}" class="field num">
             </div>
             {% endfor %}
         </div>
-        <div class="mt-3">
-            <label class="block text-xs text-slate-500 mb-1" for="analysis_date">Fecha del análisis <span class="text-slate-500">(«CNTA, Febrero 2025» → 2025-02)</span></label>
+        <div>
+            <label class="label" for="analysis_date">Fecha del análisis <small>(«CNTA, Febrero 2025» → 2025-02)</small></label>
             <input id="analysis_date" name="analysis_date" placeholder="2025-02"
-                   value="{{ prefill.get('analysis_date', '') }}"
-                   class="w-full sm:w-48 px-3 py-2 rounded-xl border border-slate-300 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-400">
-            <p class="text-xs text-slate-500 mt-1">Sirve para saber qué etiqueta manda cuando dos no coinciden. No todas la imprimen.</p>
+                   value="{{ prefill.get('analysis_date', '') }}" class="field num sm:w-48">
+            <p class="hint">Sirve para saber qué etiqueta manda cuando dos no coinciden. No todas la imprimen.</p>
         </div>
     </fieldset>
 
+    <div class="mt-6 space-y-3">
     {% if stale_warning %}
-    <div class="rounded-2xl bg-amber-50 ring-1 ring-amber-200 p-4 text-sm text-amber-800">
-        ⏳ {{ stale_warning }}
-    </div>
+    <p class="alert alert--warn">{{ icon('clock') }}<span>{{ stale_warning }}</span></p>
     {% if merge_into %}<input type="hidden" name="merge_into" value="{{ merge_into }}">{% endif %}
-    <button name="confirm_stale" value="1"
-            class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold transition">
-        Guardar igualmente
-    </button>
+    <button name="confirm_stale" value="1" class="btn btn--warn btn--block">Guardar igualmente</button>
     {% elif similar %}
-    <div class="rounded-2xl bg-amber-50 ring-1 ring-amber-200 p-4 text-sm text-amber-800">
-        🤔 Se parece a <strong>{{ similar.name }}</strong> ({{ similar.province }}), que ya está en el catálogo.
-        Ojo: las marcas de súper embotellan desde varios manantiales — si el manantial de tu etiqueta
+    <p class="alert alert--warn">{{ icon('info') }}<span>
+        Se parece a <strong>{{ similar.name }}</strong> ({{ similar.province }}), que ya está en el catálogo.
+        Ojo: las marcas de súper embotellan desde varios manantiales; si el manantial de tu etiqueta
         es otro, es un agua distinta.
-    </div>
+    </span></p>
     <div class="grid sm:grid-cols-2 gap-3">
-        <button name="merge_into" value="{{ similar.id }}"
-                class="w-full py-3 rounded-2xl bg-sky-700 hover:bg-sky-800 text-white font-bold transition">
-            Es la misma — actualizarla
-        </button>
-        <button name="force_new" value="1"
-                class="w-full py-3 rounded-2xl bg-white ring-1 ring-sky-300 text-sky-600 hover:bg-sky-50 font-bold transition">
-            Es otra — crear nueva
-        </button>
+        <button name="merge_into" value="{{ similar.id }}" class="btn btn--primary">Es la misma — actualizarla</button>
+        <button name="force_new" value="1" class="btn">Es otra — crear nueva</button>
     </div>
     {% else %}
-    <button class="w-full py-3 rounded-2xl bg-sky-700 hover:bg-sky-800 text-white font-bold transition">Guardar agua</button>
+    <button class="btn btn--primary btn--block">Guardar agua</button>
     {% endif %}
+    </div>
 </form>
+</div>
 {% endblock %}
