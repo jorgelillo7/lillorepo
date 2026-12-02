@@ -25,6 +25,9 @@ in `STATUS.md` — neither belongs here.
 | | What is missing | Waiting on |
 |---|---|---|
 | ⏳ | Monthly review of the open measurements (squad floor, absence sales, captain upgrade, Oráculo blend, squad composition, captain by win chance, defenders against Barcelona or Madrid) — **next: late December** | The questions, their data so far and how to read each: [measurements.md § Monthly review](docs/technical/backend/measurements.md#monthly-review) |
+| 👤 | Hands-off switches start in `dry_run` (`TRADER_KEEPER_SALE`, `OFFERS_AUTO_ACCEPT`): watch two rounds of reports, then set each repository variable to `live` · apply `infra/` (tick from 07:00, alert policy, TTL) with `TF_ALERT_EMAIL` set | You · [OPERATIONS § Hands-off switches](packages/biwenger_tools/OPERATIONS.md) |
+| 👤 | Clause raise and lower are not in the SDK: one browser capture with DevTools before a narrow clause defence can be built | You · the request shape, then `core/sdk/biwenger.py` and the API spec |
+| 🔨 | Next hands-off steps: rivals' squads with clause, cost and lock in `league_snapshots` (one read per manager); trend-aware selling and declining refused offers; bid premium from the daily rise; buy on events; break and season-phase dials; squad target 17–18; the monthly review as a job | The stored bid outcomes and league snapshots for the first ones |
 | ⏳ | Should the starts penalty be the draft's default? | Next pre-season, with both fifteens side by side · `--starts-penalty` exists and is off; on the Aspas case it drops him from 1st to 3rd (143 → 75) |
 
 ## my_photos

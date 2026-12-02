@@ -2,6 +2,17 @@
 
 The incredible, and sometimes chaotic, evolution of our little big project.
 
+### **v12.4 - Hands Off (December 2026)**
+
+* **©️ A captain every round**: the lineup counts the captain's double when it picks the eleven, prefers the one most likely to start, passes over a captain who scores less per game than the squad's median, and never goes out without one when the squad has somebody who can wear the armband.
+* **🧤 The second keeper can go**: once the starting keeper's clause lock is over, the trader sells the one left out (`TRADER_KEEPER_SALE`, starts in simulation: the report says "Vendería el portero").
+* **📥 Offers accepted without the tap**: an offer already scored ACEPTAR for a bench outfielder, with the squad keeping its floor, an eleven and a reserve per line (`OFFERS_AUTO_ACCEPT`, starts in simulation).
+* **🎯 Clauses only when they are worth it**: `/recomendar`, `/emergencia` and a new proposal ninety minutes before each clause freeze only suggest a clause close to the player's value that puts a starter in your eleven; `/emergencia` names the best free agents first. Nothing is paid without your tap.
+* **🔎 Real points as a check**: the morning flags squad players whose projection is far from what they have scored.
+* **🌙 Evening bid review** at 23:30: bids on players ruled out since the morning, and cash still free (report only).
+* **🗄️ The morning keeps what it reads**: every manager's lineup per round, the board archived daily, each bid's result, every manager's cash, and the digest's own decisions.
+* **🚨 An alarm** when the morning digest has not finished by 07:30 or the kick-off tick fails: a Telegram line, and an email once the Terraform is applied.
+
 ### **v12.3 - Keepers Are Your Call (26 November 2026)**
 
 * **🧤 The trader never sells a goalkeeper**: when a rule would sell one — the second keeper out of the eleven, a falling price, a low projection or a long absence — the morning report says "Te aconsejo vender (portero: lo vendes tú)" with his price and the reason, and no offer for him is accepted. He still counts in the squad; you sell him from the offers buttons or the app when you agree.
