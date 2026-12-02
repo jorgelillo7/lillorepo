@@ -45,7 +45,7 @@ def _value(rows: list[dict]) -> tuple[int, set]:
     if not result:
         return 0, set()
     return (
-        result["total_sf"] + (result.get("captain_sf") or 0),
+        result["value"],
         {r["bw_id"] for r, _ in result["starters"]},
     )
 

@@ -1,8 +1,8 @@
 """The last evening tick looks at today's waiting bids again.
 
 Bids are sealed until the 07:00 close, so the only thing that changes after the
-morning is news: a bid on a player who has since been ruled out, or dropped
-from the predicted eleven, is better withdrawn, and cash that arrived since can
+morning is news: a bid on a player who is ruled out, or out of the predicted
+eleven, at the evening's read is better withdrawn, and cash that arrived since can
 back a higher bid. Biwenger's withdraw call is not captured in the SDK yet, so
 this only reports (`BID_RECHECK`: `off` or `dry_run`); the owner acts in the
 app. Spec: `openspec/specs/biwenger_tools/auto-bid/spec.md`.
@@ -39,9 +39,9 @@ def hit_by_news(row: dict) -> str | None:
     Perfecta no longer has him in its eleven."""
     jp = row.get("jp_player")
     if availability(jp) == "out":
-        return "ya no puede jugar"
+        return "no puede jugar"
     if ((jp or {}).get("nextMatch") or {}).get("playerInLineup") is False:
-        return "JP ya no lo pone de titular"
+        return "JP no lo pone de titular"
     return None
 
 

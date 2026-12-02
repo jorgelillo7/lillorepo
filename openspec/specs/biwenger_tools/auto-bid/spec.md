@@ -517,8 +517,9 @@ is not written again.
 
 At the kick-off job's last tick of the evening (23:30–23:45), `BID_RECHECK`
 (`off` / `dry_run`, default `dry_run`) SHALL review the waiting bids once a day:
-a bid on a player Jornada Perfecta now rules out, or no longer has in its
-eleven, is named for withdrawal, and cash not committed to a bid is reported.
+a bid on a player Jornada Perfecta rules out, or does not have in its eleven,
+at that read is named for withdrawal (whatever he was at bid time, which the
+log does not keep), and cash not committed to a bid is reported.
 It never acts on Biwenger: the withdraw call is not in the SDK, so there is no
 `live` yet, and the owner acts in the app.
 

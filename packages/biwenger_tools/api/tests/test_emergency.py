@@ -1607,7 +1607,7 @@ def test_the_market_is_named_before_any_clause(preview_env):
     )
     result = emergency.preview_clausulazo()
     text = mock_send.call_args.args[0]
-    assert "Primero el mercado" in text and "Libre" in text and "06:59" in text
+    assert "Primero el mercado" in text and "Libre" in text and "cierre" in text
     assert result["market"] == [70]
 
 

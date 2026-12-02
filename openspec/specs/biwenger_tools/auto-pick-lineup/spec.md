@@ -342,14 +342,19 @@ forced into the eleven to captain it. Captain candidates come from the whole
 squad, not from the per-line pool the search trims.
 
 A captain's worth is `_captain_score`: his projection scaled by Oráculo's chance
-of starting where Oráculo has one, because the double of a player who does not
-start is nothing. Captain candidates (`captain_pool`) leave out anyone whose
-points per game, over at least `output_check.MIN_GAMES` games, fall below the
-squad's median; when that floor leaves nobody it is dropped, never the captain.
+of starting, but only when Oráculo covers every candidate (scaling the covered
+ones alone would hand the armband to whoever it has not read). Among the
+captains an eleven holds, those not below the squad's median points per game
+(over at least `output_check.MIN_GAMES` games) are preferred (`Captaincy`): the
+floor ranks captains, it never decides whether the eleven has one, and never
+forces a player into the eleven.
 
-`total_sf` stays the plain sum of the eleven's projections, the unit the offers
-bands, the preview delta and the ledger read; the captain's projection is
-reported apart as `captain_sf`.
+`total_sf` stays the plain sum of the eleven's projections, for display and the
+ledger; `captain_sf` is the captain's projection, and `value` the sum plus the
+captain's worth. Two elevens are compared by `value`: the offers inbox's loss
+for selling a player, the preview's delta and the clause rails' gain. Selling
+the only captain costs his armband even when the eleven without him sums more;
+a saved eleven that sums more but has no captain is not reported as better.
 
 #### Scenario: captain in the objective
 - **WHEN** a cheap forward projects a little less than the dear one he would
@@ -369,9 +374,18 @@ reported apart as `captain_sf`.
   one can win on a lower projection
 - **WHEN** a candidate scores below the squad's median output **THEN** another
   is preferred; **WHEN** he is the only one **THEN** he still captains
+- **WHEN** a starter under the median and a bench player above it could
+  captain **THEN** the starter captains; the bench player is not forced in
+- **WHEN** Oráculo covers only some candidates **THEN** nobody is scaled
+- **WHEN** elevens are compared **THEN** `value` is subtracted, captain included
 - *Verifies:* `test_the_captain_is_weighed_by_his_chance_of_starting`,
   `test_a_captain_below_the_squad_s_median_output_is_passed_over`,
-  `test_the_output_floor_never_leaves_the_lineup_without_a_captain`
+  `test_the_output_floor_never_leaves_the_lineup_without_a_captain`,
+  `test_the_output_floor_prefers_a_captain_but_never_forces_a_weak_one_in`,
+  `test_the_chance_of_starting_weighs_only_when_every_candidate_has_one`,
+  `test_the_eleven_s_value_counts_its_captain`,
+  `test_selling_the_only_captain_costs_the_eleven_his_armband`,
+  `test_the_preview_delta_is_never_negative_against_a_captainless_eleven`
 
 ### Requirement: Message rendering
 

@@ -334,7 +334,7 @@ After every step that moves money, the digest SHALL keep what it read
 the digest: the board's newest page into `board_archive` (`league-scraper`); the
 last three days' bid outcomes (`auto-bid`); and `league_snapshots/{day}`, every
 manager's cash rebuilt from the board and its archive, kept 60 days. That costs
-one board read a morning and no other Biwenger call. Rivals' squads with clause,
+one extra board read a morning and no other Biwenger call. Rivals' squads with clause,
 cost and lock are not taken: they need one read per manager.
 
 The day's run SHALL store what it returned as `digest_runs/{day}.summary`,

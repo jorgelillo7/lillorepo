@@ -1144,3 +1144,25 @@ def test_keeper_sales_wait_for_the_starting_keepers_clause_lock():
 
 def test_keeper_sales_off_by_default_only_advise():
     assert RULES.sell_spare_keeper is False
+
+
+def test_at_the_squad_floor_the_spare_keeper_waits_for_a_signing():
+    """Sixteen players with two keepers and a floor of sixteen: the keeper
+    sale waits like any other until a signing lifts the squad above it."""
+    squad = (
+        _eleven()
+        + [_player(2, 350, GK)]
+        + [_player(40 + i, 380, MID) for i in range(4)]
+    )
+    assert len(squad) == 16
+    result = plan(
+        squad,
+        [],
+        _flat(),
+        cash=0,
+        round_eve=False,
+        negative_limit=0,
+        rules=_keeper_rules(min_squad=16),
+    )
+    assert result.sells == []
+    assert (2, "plantilla mínima") in {(r["bw_id"], why) for r, why in result.held}

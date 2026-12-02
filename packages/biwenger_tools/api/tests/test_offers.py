@@ -1138,3 +1138,22 @@ def test_a_failed_auto_accept_is_tried_once_and_falls_back_to_the_card():
     (call,) = mock_send.call_args_list
     assert call.kwargs.get("reply_markup") is not None
     assert result["auto_accepted"] == []
+
+
+def test_selling_the_only_captain_costs_the_eleven_his_armband():
+    """The loss is measured in the eleven's value, captain included: without
+    the cheap captain the eleven may sum more and still be worth less."""
+    from packages.biwenger_tools.api.logic import lineup
+
+    dear = [
+        {**_row(1, 500, GK), "price": 5_000_000},
+        *[{**_row(10 + i, 500, DEF), "price": 5_000_000} for i in range(4)],
+        *[{**_row(20 + i, 500, MID), "price": 5_000_000} for i in range(4)],
+        *[{**_row(30 + i, 500, FWD), "price": 5_000_000} for i in range(2)],
+        {**_row(34, 480, FWD), "price": 5_000_000},
+    ]
+    captain = {**_row(40, 470, FWD), "price": 2_000_000}
+    team = dear + [captain]
+    base = lineup.xi_snapshot(team)
+    impact = offers._xi_impact(team, 40, base)
+    assert impact["xi_loss"] > 0

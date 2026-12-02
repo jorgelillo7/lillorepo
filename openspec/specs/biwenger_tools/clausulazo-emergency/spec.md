@@ -64,8 +64,8 @@ candidates it SHALL return `None`.
 
 ### Requirement: The market first, and only a clause worth paying
 
-After a raid the market closes at 06:59 before the next kick-off, and a free
-agent costs his price, not a premium. The single-pick preview SHALL name first
+After a raid the daily market closes once more before the next kick-off, and
+a free agent costs his price, not a premium. The single-pick preview SHALL name first
 the best free agents for the line (up to two, affordable at their price, from
 one market read) with a pointer to bid before the close, and SHALL propose a
 clause only when it passes `clause_rails` (`clausulazo-recommendations`). When
@@ -74,7 +74,7 @@ the budget, stopped it, and carries no button. The rebuild plan is unchanged.
 
 #### Scenario: market first
 - **WHEN** the line has affordable free agents **THEN** they are named before
-  the clause, with the 06:59 close
+  the clause, with a pointer to bid before the market's morning close
 - **WHEN** no affordable clause passes the rails **THEN** none is proposed and
   the message says why
 - *Verifies:* `test_the_market_is_named_before_any_clause`,

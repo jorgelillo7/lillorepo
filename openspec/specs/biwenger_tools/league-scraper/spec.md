@@ -208,8 +208,9 @@ stored balance would freeze its bugs.
   `test_the_archive_skips_last_season_after_the_rollover`
 
 The morning digest SHALL archive by the same rule
-(`packages/biwenger_tools/board_archive.py`) the board's newest page, read once
-at the URL the prize check reads, paging back only until a page holds an
+(`packages/biwenger_tools/board_archive.py`) the board's newest page — one
+extra Biwenger read a morning, at the same URL the prize check uses (the
+digest's session does not keep board pages, so the two are not shared) — paging back only until a page holds an
 archived entry, runs short, or five pages are read. Both writers SHALL archive
 only entries older than Biwenger's fold window (15 minutes): Biwenger folds a
 move made minutes later into the same entry under a new date, and archiving it

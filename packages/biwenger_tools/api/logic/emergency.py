@@ -452,8 +452,8 @@ def _standings(biwenger) -> list:
 def _market_first(ctx, position: int, cash: int) -> list[dict]:
     """The best free agents for `position` the cash can pay at their price.
 
-    A raid's answer is the market before it is another clause: the market
-    closes at 06:59 every morning, so there is always a close between a raid
+    A raid's answer is the market before it is another clause: the daily
+    market closes every morning, so there is always a close between a raid
     and the next kick-off, and a free agent costs his price, not a premium.
     Never raises; an unreadable market names nobody."""
     try:
@@ -487,8 +487,8 @@ def _format_market_first(market: list[dict]) -> str:
     )
     return (
         f"\n\n🛒 <b>Primero el mercado</b>: {names}. "
-        "Puja antes del cierre de las 06:59 (o /pujar); cuestan su precio, "
-        "no una cláusula."
+        "Puja antes del cierre del mercado de la mañana (o /pujar); cuestan "
+        "su precio, no una cláusula."
     )
 
 

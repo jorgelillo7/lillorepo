@@ -681,7 +681,7 @@ def _xi_impact(
             (row for row in my_team if row.get("bw_id") in entrant_ids), None
         )
         return {
-            "xi_loss": max(0, base["total_sf"] - without["total_sf"]),
+            "xi_loss": max(0, _value(base) - _value(without)),
             "breaks_xi": False,
             "replacement_name": entrant.get("name") if entrant else None,
             "replacement_sf": (shown_score(entrant) or 0) if entrant else None,
@@ -689,6 +689,12 @@ def _xi_impact(
     except Exception:
         logger.exception("XI impact failed — scoring without the depth signal.")
         return blank
+
+
+def _value(snapshot: dict) -> int:
+    """An eleven's projection plus its captain's worth: selling the captain
+    costs his armband even when the eleven without him sums more."""
+    return snapshot.get("value", snapshot["total_sf"])
 
 
 def _score_offer(

@@ -110,7 +110,9 @@ claused, a second one exposes both. Auto-bid only signs a keeper who would start
 trader**, for any reason — falling price, low projection or long absence. The
 one exception is the **spare keeper**: with two or more keepers, the one the best
 eleven leaves out is sold once the starting keeper's clause lock has ended,
-behind `TRADER_KEEPER_SALE` (`off` / `dry_run` / `live`, default `dry_run`).
+behind `TRADER_KEEPER_SALE` (`off` / `dry_run` / `live`, default `dry_run`),
+and like any sale only above `TRADER_MIN_SQUAD`: at the floor he is held until
+a signing lifts the squad.
 Only the exact value `live` sells him, and only through a live trader: the
 accepted offer goes through the same `sale_offers` share as any other sale, and
 he then counts as gone for the offers step. In `dry_run` the report names him
@@ -240,7 +242,8 @@ most days, so it sold players still gaining value.
   `test_keeper_sales_off_by_default_only_advise`,
   `test_keeper_sale_live_accepts_the_spare_keepers_offer_once`,
   `test_keeper_sale_dry_run_reports_what_it_would_sell_and_sells_nothing`,
-  `test_keeper_sale_only_acts_on_exactly_live`
+  `test_keeper_sale_only_acts_on_exactly_live`,
+  `test_at_the_squad_floor_the_spare_keeper_waits_for_a_signing`
 - **WHEN** the squad holds two keepers **THEN** the one out of the eleven is
   advised on a flat price, never the one who starts, and never below the minimum
   squad; a new keeper who drops out of the eleven is held while the signing

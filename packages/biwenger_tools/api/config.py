@@ -146,9 +146,9 @@ LINEUP_SUB_STARTS_ABOVE = int(os.getenv("LINEUP_SUB_STARTS_ABOVE", "300"))
 EMERGENCY_CASH_FLOOR = int(os.getenv("EMERGENCY_CASH_FLOOR", "0"))
 
 # When a rival's clause is worth paying (`logic/clause_rails.py`), read by
-# `/recomendar`, `/emergencia` and the pre-freeze proposal. Buyers in this
-# kind of league pay 1.5-1.8 times value; the difference is a gift to the
-# seller on the day. Gain is the best eleven's projection plus its captain's.
+# `/recomendar`, `/emergencia` and the pre-freeze proposal. What is paid over
+# the player's value goes to the seller on the day. Gain is the best eleven's
+# projection plus its captain's.
 CLAUSE_MAX_VALUE_RATIO = float(os.getenv("CLAUSE_MAX_VALUE_RATIO", "1.25"))
 LEADER_MAX_VALUE_RATIO = float(os.getenv("LEADER_MAX_VALUE_RATIO", "1.10"))
 CLAUSE_MIN_GAIN_PER_M = float(os.getenv("CLAUSE_MIN_GAIN_PER_M", "25"))

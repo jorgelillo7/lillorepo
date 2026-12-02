@@ -8,6 +8,7 @@ example that motivated exhaustive backtracking), see the
 "How `/alinear` picks the lineup" section of `../README.md`.
 """
 
+from dataclasses import dataclass
 from html import escape
 from itertools import product
 
@@ -209,6 +210,7 @@ def xi_snapshot(squad_rows: list) -> dict | None:
         return None
     return {
         "total_sf": best["total_sf"],
+        "value": best["value"],
         "starter_ids": {row["bw_id"] for row, _ in best["starters"]},
     }
 
@@ -372,10 +374,10 @@ def _best_eleven(squad_rows: list) -> dict | None:
     available = _trim_pool_by_position(available)
     # From the whole squad, not the trimmed pool: a cheap captain can rank
     # below the per-line trim and still be worth his double.
-    pool = captain_pool(squad_rows)
+    captaincy = Captaincy.of(squad_rows)
     captains = sorted(
-        (r for r in squad_rows if r["bw_id"] in pool),
-        key=_captain_score,
+        (r for r in squad_rows if r["bw_id"] in captaincy.able),
+        key=captaincy.score,
         reverse=True,
     )
 
@@ -392,7 +394,7 @@ def _best_eleven(squad_rows: list) -> dict | None:
     for label, n_def, n_mid, n_fwd in FORMATIONS:
         slots = {GK: 1, DEF: n_def, MID: n_mid, FWD: n_fwd}
         try:
-            options = _captained_assignments(available, slots, captains, pool)
+            options = _captained_assignments(available, slots, captains, captaincy)
         except _SearchTooWide:
             # One formation of fourteen. The others are searched normally, and
             # the eleven that comes back is the best of those — worse than the
@@ -411,10 +413,10 @@ def _best_eleven(squad_rows: list) -> dict | None:
 
         for assignment in options:
             total_sf = sum(_sf(r) for r, _ in assignment)
-            captain_sf = _captain_value(assignment, pool)
+            worth = captaincy.value(assignment)
             score = (
-                captain_sf is not None,
-                total_sf + (captain_sf or 0),
+                worth is not None,
+                total_sf + (worth or 0),
                 _fallback_total(assignment),
                 _back_bias(assignment),
                 -_displacements(assignment),
@@ -424,7 +426,8 @@ def _best_eleven(squad_rows: list) -> dict | None:
 
             starter_ids = {r["bw_id"] for r, _ in assignment}
             reserves = _pick_reserves(squad_rows, starter_ids)
-            captain = _pick_captain([r for r, _ in assignment], pool)
+            starters = [r for r, _ in assignment]
+            captain = captaincy.chosen(starters) or _pick_captain(starters)
 
             best_score = score
             best = {
@@ -434,6 +437,9 @@ def _best_eleven(squad_rows: list) -> dict | None:
                 "captain": captain,
                 "captain_sf": _sf(captain) if captain else 0,
                 "total_sf": total_sf,
+                # Projection plus the captain's worth: the unit to subtract
+                # when comparing two elevens.
+                "value": total_sf + (worth or 0),
             }
 
     if best is None and abandoned == len(FORMATIONS):
@@ -452,21 +458,64 @@ def _can_captain(row: dict) -> bool:
     return captain_eligible(row) and plays(row)
 
 
-def _captain_score(row: dict) -> int:
+def _captain_score(row: dict, use_chance: bool = True) -> int:
     """What his armband is worth: his projection, scaled by Oráculo's chance
-    of starting where there is one. The double of a player who does not
-    start is nothing."""
+    of starting when `use_chance` and Oráculo has one. The double of a player
+    who does not start is nothing."""
     chance = row.get("oraculo_chance")
-    if chance is None:
+    if not use_chance or chance is None:
         return _sf(row)
     return round(_sf(row) * max(0, min(100, chance)) / 100)
 
 
+def _all_have_chance(rows: list) -> bool:
+    """Chance weighs only when Oráculo covers every candidate: scaling the
+    covered ones alone hands the armband to whoever it has not read."""
+    return bool(rows) and all(r.get("oraculo_chance") is not None for r in rows)
+
+
+@dataclass(frozen=True)
+class Captaincy:
+    """Who may captain this squad and what each armband is worth.
+
+    `able`: eligible and expected to play — the eleven never goes out without
+    one of them when it holds one. `preferred`: those not below the squad's
+    median points per game (players with enough games); the floor ranks
+    captains, it never decides whether the eleven has one.
+    """
+
+    able: frozenset
+    preferred: frozenset
+    use_chance: bool
+
+    @classmethod
+    def of(cls, squad_rows: list) -> "Captaincy":
+        able_rows = [r for r in squad_rows if _can_captain(r)]
+        return cls(
+            able=frozenset(r["bw_id"] for r in able_rows),
+            preferred=frozenset(captain_pool(squad_rows)),
+            use_chance=_all_have_chance(able_rows),
+        )
+
+    def score(self, row: dict) -> int:
+        return _captain_score(row, self.use_chance)
+
+    def chosen(self, rows: list) -> dict | None:
+        """The armband among `rows`: a preferred captain when one is there."""
+        able = [r for r in rows if r["bw_id"] in self.able]
+        best = [r for r in able if r["bw_id"] in self.preferred] or able
+        return max(best, key=self.score) if best else None
+
+    def value(self, assignment: list) -> int | None:
+        """The chosen captain's worth in an assignment, `None` without one."""
+        captain = self.chosen([r for r, _ in assignment])
+        return None if captain is None else self.score(captain)
+
+
 def captain_pool(squad_rows: list) -> set:
-    """Ids of the squad's captain candidates: eligible, expected to play, and
+    """Ids of the squad's preferred captains: eligible, expected to play, and
     not below the squad's median points per game among players with enough
-    games. When the output floor leaves nobody, it is dropped rather than
-    leave the lineup without a captain."""
+    games. When the output floor leaves nobody, every able player is in."""
     from packages.biwenger_tools.api.logic.output_check import MIN_GAMES
 
     able = [r for r in squad_rows if _can_captain(r)]
@@ -488,16 +537,8 @@ def captain_pool(squad_rows: list) -> set:
     return above or {r["bw_id"] for r in able}
 
 
-def _captain_value(assignment: list, pool: set) -> int | None:
-    """The best captain's worth in an assignment, or `None` without one."""
-    return max(
-        (_captain_score(r) for r, _ in assignment if r["bw_id"] in pool),
-        default=None,
-    )
-
-
 def _captained_assignments(
-    players: list, slots: dict, captains: list, pool: set
+    players: list, slots: dict, captains: list, captaincy: "Captaincy"
 ) -> list:
     """The candidate assignments for one formation: the plain best, plus the
     best one built around each captain who could beat it.
@@ -511,18 +552,18 @@ def _captained_assignments(
     options = [plain] if plain is not None else []
     plain_sum = sum(_sf(r) for r, _ in plain) if plain is not None else None
     in_plain = {r["bw_id"] for r, _ in plain or []}
-    plain_captain = _captain_value(plain, pool) if plain is not None else None
+    plain_captain = captaincy.value(plain) if plain is not None else None
     best_value = None if plain_captain is None else (plain_sum or 0) + plain_captain
 
     for captain in captains:
         if captain["bw_id"] in in_plain:
             continue
-        if plain_captain is not None and _captain_score(captain) <= plain_captain:
+        if plain_captain is not None and captaincy.score(captain) <= plain_captain:
             break
         if (
             best_value is not None
             and plain_sum is not None
-            and plain_sum + _captain_score(captain) <= best_value
+            and plain_sum + captaincy.score(captain) <= best_value
         ):
             break
         rest = [r for r in players if r["bw_id"] != captain["bw_id"]]
@@ -535,7 +576,9 @@ def _captained_assignments(
                 continue
             assignment = [*sub, (captain, pos)]
             options.append(assignment)
-            value = sum(_sf(r) for r, _ in assignment) + _captain_score(captain)
+            value = sum(_sf(r) for r, _ in assignment) + (
+                captaincy.value(assignment) or 0
+            )
             if best_value is None or value > best_value:
                 best_value = value
     return options
@@ -958,7 +1001,7 @@ def _pick_reserves(squad: list, starter_ids: set) -> list:
 _NO_SUBSTITUTE = (float("-inf"), float("-inf"), -1)
 
 
-def _pick_captain(starters: list, pool: set | None = None) -> dict | None:
+def _pick_captain(starters: list) -> dict | None:
     """Pick the starter whose armband is worth most strictly below the 3M MV
     cap, or `None`.
 
@@ -975,16 +1018,14 @@ def _pick_captain(starters: list, pool: set | None = None) -> dict | None:
     bet with the bench as insurance; captaining him doubles the bet and has
     none.
 
-    `pool` (`captain_pool`) narrows the choice to the squad's candidates when
-    any of them starts; the worth is `_captain_score`.
+    The worth is `_captain_score`, scaled by the chance of starting only when
+    every eligible starter has one.
     """
     eligible = [r for r in starters if captain_eligible(r)]
-    if pool:
-        preferred = [r for r in eligible if r["bw_id"] in pool]
-        eligible = preferred or eligible
     if not eligible:
         return None
-    return max(eligible, key=_captain_score)
+    use_chance = _all_have_chance(eligible)
+    return max(eligible, key=lambda r: _captain_score(r, use_chance))
 
 
 def captain_eligible(row: dict) -> bool:
@@ -1088,7 +1129,8 @@ def diff_against_current(result: dict, squad_rows: list, current: dict) -> dict:
         "current_formation": current.get("formation"),
         "current_captain_id": current.get("captain_id"),
         "current_sf": saved["total_sf"],
-        "delta": result["total_sf"] - saved["total_sf"],
+        "delta": result.get("value", result["total_sf"])
+        - saved.get("value", saved["total_sf"]),
     }
 
 

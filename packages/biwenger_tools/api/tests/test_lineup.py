@@ -1571,11 +1571,13 @@ def test_the_captain_is_weighed_by_his_chance_of_starting():
 def test_a_captain_below_the_squad_s_median_output_is_passed_over():
     squad = _dear_eleven() + [
         {**_player(40, 120, FWD, price=2_000_000), "points_per_game": 1.0, "games": 8},
-        {**_player(41, 95, FWD, price=2_000_000), "points_per_game": 7.0, "games": 8},
+        {**_player(41, 110, FWD, price=2_000_000), "points_per_game": 7.0, "games": 8},
     ]
     for r in squad[:11]:
         r.update(points_per_game=4.0, games=8)
     result = pick_lineup(squad)
+    starters = {r["bw_id"] for r, _ in result["starters"]}
+    assert {40, 41} <= starters
     assert result["captain"]["bw_id"] == 41
 
 
@@ -1586,3 +1588,49 @@ def test_the_output_floor_never_leaves_the_lineup_without_a_captain():
     for r in squad[:11]:
         r.update(points_per_game=4.0, games=8)
     assert pick_lineup(squad)["captain"]["bw_id"] == 40
+
+
+def test_the_output_floor_prefers_a_captain_but_never_forces_a_weak_one_in():
+    """A cheap starter under the squad's median output still captains rather
+    than a bench player the floor likes better: the floor ranks captains, it
+    does not decide whether the eleven has one."""
+    a = {**_player(40, 420, FWD, price=2_000_000), "points_per_game": 1.0, "games": 8}
+    b = {**_player(41, 90, FWD, price=2_000_000), "points_per_game": 7.0, "games": 8}
+    squad = _dear_eleven() + [a, b]
+    for r in squad[:11]:
+        r.update(points_per_game=4.0, games=8)
+    result = pick_lineup(squad)
+    starters = {r["bw_id"] for r, _ in result["starters"]}
+    assert 40 in starters and 41 not in starters
+    assert result["captain"]["bw_id"] == 40
+
+
+def test_the_chance_of_starting_weighs_only_when_every_candidate_has_one():
+    """At 07:15 Oráculo may cover some players and not others: scaling only
+    the covered ones would hand the armband to whoever it has not read."""
+    covered = {**_player(1, 400, MID), "oraculo_chance": 60}
+    unread = {**_player(2, 300, MID)}
+    assert _pick_captain([covered, unread])["bw_id"] == 1
+
+
+def test_the_eleven_s_value_counts_its_captain():
+    squad = _dear_eleven() + [_player(40, 95, FWD, price=2_000_000)]
+    result = pick_lineup(squad)
+    assert result["value"] == result["total_sf"] + 95
+    snap = lineup.xi_snapshot(squad)
+    assert snap["value"] == result["value"]
+
+
+def test_the_preview_delta_is_never_negative_against_a_captainless_eleven():
+    """A saved eleven that sums more but has nobody to captain is worth less:
+    the delta subtracts values, not sums."""
+    squad = _dear_eleven() + [_player(40, 95, FWD, price=2_000_000)]
+    result = pick_lineup(squad)
+    saved_ids = [r["bw_id"] for r in _dear_eleven()]
+    diff = lineup.diff_against_current(
+        result,
+        squad,
+        {"player_ids": saved_ids, "formation": "4-4-2", "captain_id": None},
+    )
+    assert diff["delta"] == result["value"] - sum(_sf(r) for r in _dear_eleven())
+    assert diff["delta"] > 0

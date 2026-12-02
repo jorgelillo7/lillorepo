@@ -2,9 +2,9 @@
 into the archive, the outcome of the last days' bids, every manager's cash, and
 the digest's own decisions.
 
-The board page is one read a morning (the URL `auto_bid._pending_prize` also
-reads); the cash and the bid outcomes come from it and the archive, with no
-other Biwenger call. Each step is guarded: a failure here never reaches the
+The board page is one extra read a morning (the URL `auto_bid._pending_prize`
+also reads, not shared: `ReadOnce` keeps no board pages); the cash and the
+bid outcomes come from it and the archive, with no other Biwenger call. Each step is guarded: a failure here never reaches the
 steps that move money, which have already run.
 """
 
