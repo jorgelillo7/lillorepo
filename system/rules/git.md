@@ -8,6 +8,11 @@
   has asked for the whole branch → PR → merge flow in the current
   conversation. A merge is its own approval: an earlier "go" for one PR does
   not cover the next.
+- **Never stack PRs on a squash-only repo** without care: merging a base
+  branch that is deleted on merge closes every PR built on it, and a closed
+  PR cannot be reopened. Branch new work from the default branch; if a PR is
+  stacked, retarget it (`gh pr edit <child> --base master`) before merging
+  its base.
 - **No `Co-Authored-By` line** in commit messages.
 - **The text states the change and why it matters to the reader**, and how it
   was verified. Never the story of our own process — no "first pushed to the

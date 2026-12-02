@@ -64,6 +64,12 @@ bazel test //<package path>:<suite> --test_output=errors
 python3 scripts/affected_tests.py origin/master       # what CI would run here
 ```
 
+**Run `biwenger_tools` tests through `bazel test` only, never plain
+`pytest`.** `api/config.py` calls `load_dotenv()` at import, so a plain run
+picks up the real Telegram token from the local `.env`, and tests that mock
+only Biwenger post to the league's chat: a full `api/tests` run once flooded
+it. Bazel's sandbox has no `.env`.
+
 ## Secrets
 
 - **Local:** `.env` files in each module (do not commit)
