@@ -99,10 +99,12 @@ levels.
 
 The site SHALL open on the title screen of the series a link names, else of
 its first: the series title over its first room (the title picture until the
-room is ready), the author, an optional content warning, and Continuar (the
-chapter read last) or Empezar standing out, with Nueva partida (which asks for
-a second tap before wiping chapter 1's progress, since embedded viewers block
-browser dialogs), Capítulos, Finales y logros, Ajustes and Créditos under it.
+room is ready, or for as long as the title shows when the series says so),
+the author, an optional content warning, and Continuar (the chapter read
+last) or Empezar standing out, with Nueva partida (which asks for a second tap
+before wiping chapter 1's progress, since embedded viewers block browser
+dialogs), Capítulos, Finales y logros, Ajustes and Créditos in a row along the
+bottom.
 The menu SHALL be reachable from a chapter at any time, the game being saved
 at every passage. Settings — volume, sound on or off, text size, effects —
 SHALL apply at once and be kept in one guarded browser key; settings the 2D
@@ -118,6 +120,72 @@ unsafe link under somebody's name.
 - **WHEN** a credit has no name or role, or a link that is not https
 - **THEN** the build names the credit and the problem
 - *Verifies:* `series.test.ts: every credit needs a name and a role, and every link an https URL`
+
+### Requirement: Every series dresses the same title screen, from its config alone
+
+The title screen SHALL be one frame for every series: the site's imprint
+("Historias"), the series' name as the page's one heading, its author, an
+optional tagline, the way in, the rest of the menu and an optional content
+warning. Everything that differs between two series SHALL come from the
+series' own files — its name and author from `series.json`, the rest from
+`title` in `game.json` — and a second series SHALL NOT need a change to the
+reader's code. Every key of `title` is optional, and a series that sets none
+(or has no `game.json`) SHALL get the reader's own look:
+
+- `image`: the cover picture; `tagline`: one line, 90 characters at most;
+  `warning`: the content warning.
+- `accent`: the series' one colour, `#rrggbb` — the way in on the title, and
+  the focus ring, the choices and the things to touch through the whole game.
+  Default: the reader's brass, `#c9a24a`.
+- `side`: `left` (default) or `right`, the side the title and the way in sit
+  on, so they stay clear of the picture's subject.
+- `backdrop`: `room` (default) shows the title over the first room once it has
+  loaded, the picture only until then; `picture` keeps the cover picture for
+  as long as the title shows, on arriving and on coming back from a chapter,
+  and the room appears on playing. A title with no image is shown over the
+  room whatever it asks for.
+
+The series' name SHALL be set smaller the longer it is, so a long one fits
+without a key. The build SHALL refuse an accent that is not `#rrggbb` or that
+falls under WCAG AA (4.5:1) against the shade the reader's text sits on, a
+side or a backdrop it does not know, a `picture` backdrop with no image, and a
+tagline longer than a line. The title screen, with a saved game, a tagline, a
+warning and the home-screen tip, SHALL fit a phone held in landscape (750×330)
+without scrolling.
+
+#### Scenario: a series that says nothing
+- **WHEN** a series has no `title` keys, or only some
+- **THEN** the missing ones take the reader's defaults: brass, on the left, over the room
+- *Verifies:* `game.test.ts: a series that says nothing gets the reader's own look, and one that chooses gets its choices`,
+  `game.test.ts: a title with no image is shown over the room, whatever backdrop it asks for`
+
+#### Scenario: a look the page could not show
+- **WHEN** the accent is not a `#rrggbb` colour or is too dark to read, the side or backdrop is unknown, the backdrop is `picture` with no image, or the tagline is longer than a line
+- **THEN** the build names each problem
+- *Verifies:* `game.test.ts: an accent that is not #rrggbb, or too dark to read on the page, is an error`,
+  `game.test.ts: an unknown side or backdrop, a picture backdrop with no image and a tagline longer than a line are errors`,
+  `game.test.ts: the reader's own accent, and a series' legible one, pass`
+
+#### Scenario: the frame
+- **WHEN** the page is read
+- **THEN** the title screen carries the imprint and a place for the name, the author, the tagline, the way in, the menu, the warning and the tip, and the name is the page's only top heading
+- *Verifies:* `page.test.ts: the title screen has the site's imprint and a place for each thing a series says`,
+  `page.test.ts: a longer series title is set smaller`
+
+### Requirement: On a home screen the site is Historias, whatever series it holds
+
+The page SHALL link one web app manifest and one touch icon of the site's own,
+not of a series: named "Historias", with a stable `id`, opening full screen in
+landscape, and listing a 192 px and a 512 px icon and a 512 px maskable one
+whose subject sits wholly inside the safe zone. The build SHALL NOT write a
+manifest or an icon per series.
+
+#### Scenario: the manifest and its icons
+- **WHEN** the page and its manifest are read
+- **THEN** the page links both, the manifest names the site, and every icon it lists exists at the size it says
+- *Verifies:* `page.test.ts: the page links the site's manifest and touch icon, whatever series it holds`,
+  `page.test.ts: the manifest names the site, has a stable id and opens full screen in landscape`,
+  `page.test.ts: the manifest lists a 192 and a 512 px icon and a maskable one, each the size it says`
 
 ### Requirement: What there is to discover, and what the reader found, without spoilers
 

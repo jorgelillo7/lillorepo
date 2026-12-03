@@ -213,8 +213,6 @@ writes what the page loads to `public/stories/<series>/`:
   is written and the address does nothing (`OPERATIONS.md`).
 - The page keeps the room on screen and the rooms one choice away, and frees
   every other.
-- `icon-*.png` and `manifest.webmanifest` from `3d/worlds/icon-1024.png`: added
-  to a phone's home screen, the game opens full screen, in landscape.
 
 **Where the world files are kept.** Every world — its full splats, the 500k
 and 100k the page shows, and its collider; or its mesh and light mesh — is
@@ -250,7 +248,14 @@ chapters, like the scenes:
 
 ```json
 {
-  "title": { "image": "scenes/key-art.jpg", "warning": "Content warning…" },
+  "title": {
+    "image": "scenes/key-art.jpg",
+    "tagline": "One line in the series' own voice.",
+    "warning": "Content warning…",
+    "accent": "#c9a24a",
+    "side": "left",
+    "backdrop": "room"
+  },
   "audio": {
     "default": "drone",
     "rooms": { "cell": "hum", "bathroom": "drip" },
@@ -274,6 +279,21 @@ chapters, like the scenes:
 A `variable` is a story variable (`sanity`) or a key inside its datamaps,
 written as the story writes it (`state's sanity`). A chapter that does not
 keep it shows no status and follows no Game Over rule.
+
+**The title screen is dressed from `title`**, and every key is optional, so a
+series with no `game.json` still gets a finished one:
+
+| Key | What it does | Without it |
+|---|---|---|
+| `image` | The series' cover picture: shown until the first room has loaded, and in link previews | The title waits on black |
+| `tagline` | One line under the author, 90 characters at most | No line |
+| `warning` | The content warning, under the menu | No line |
+| `accent` | The series' one colour, `#rrggbb`: the way in on the title, and the focus ring, the choices and the things to touch through the whole game. The build refuses one under 4.5:1 on the page | The reader's brass, `#c9a24a` |
+| `side` | `left` or `right`: where the title and the way in sit, to stay clear of the picture's subject | `left` |
+| `backdrop` | `room`: the title over the first room once it has loaded. `picture`: the cover picture stays for as long as the title shows, and the room appears on playing | `room` |
+
+The series' name comes from `series.json` (`title`), and the author under it
+is its first credit. A longer name is set smaller, so it never needs a key.
 
 What it gives the reader:
 
@@ -326,6 +346,15 @@ stylesheet, `src/app/styles/game.css`:
 - **Phones** play in landscape: held upright, a screen asks to turn it.
 - **Front matter:** the first entry of `credits` in `series.json` is the
   author: named under the title, and first in the credits.
+- **The title screen** is the same frame for every series: the site's imprint
+  ("Historias", with its lantern) in the corner, the series' name at poster
+  size, the author, the way in as a plate in the series' colour, and the rest
+  of the menu in a row along the bottom — a phone is held in landscape, wide
+  and short. What differs between series comes from `game.json` ("Game
+  layer"), never from code.
+- **On a home screen** the site is "Historias", whatever series it holds:
+  `public/manifest.webmanifest` (a stable `id`, full screen, landscape) with a
+  192 and a 512 px icon and a maskable one, and the 180 px touch icon.
 
 ## Art bible
 
@@ -408,7 +437,7 @@ The main files, not every one.
 | `src/app/` | The site: `main` (the session, the title, the keys), `room3d` (three.js + Spark, fetched only where WebGL2 runs), `rooms` (pure: how a scene is shown, what stays in memory, which file loads first), `panels` (the menu's dialogs), `progression` (pure: moving, undo, endings), `pacing` (the paragraph split), `hud`, `audio`, `settings`, `picture`, `contrast`, `save`/`storage` (localStorage, in the keys and shape the 2D reader wrote) |
 | `src/app/styles/game.css` | The one stylesheet |
 | `public/_headers` | The response headers every file is served with: a CSP that allows only this origin plus WebAssembly and the renderer's blob workers, no framing, nosniff, a referrer and permissions policy, HSTS, and a year's cache for hashed files. Cloudflare reads it from `dist/` |
-| `public/apple-touch-icon.png`, the favicon in `index.html` | The site's icon, a storybook with a lit lantern on its pages, written by `python3 scripts/generate_web_icons.py interactive-fiction` (repo root) from the Gemini master in `scripts/web_icons/`; the favicon is a `data:` URL so the CSP needs no more |
+| `public/manifest.webmanifest`, `public/apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, the favicon in `index.html` | The site on a home screen, and its icon: a storybook with a lit lantern on its pages, every size written by `python3 scripts/generate_web_icons.py interactive-fiction` (repo root) from the Gemini master in `scripts/web_icons/`. The maskable one keeps the whole subject inside the safe zone; the favicon is a `data:` URL so the CSP needs no more |
 | `src/contract.ts` | The shapes of `public/stories/`, shared by the build and the app |
 | `scripts/build-stories.ts` | Validates every series and writes `public/stories/` |
 | `scripts/explore.ts` | Plays every path; the report for the author |
