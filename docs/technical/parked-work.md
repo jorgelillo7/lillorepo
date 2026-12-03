@@ -103,28 +103,21 @@ Four outside projects were read against this package:
 [`jbujalance/biwenger-transfers`](https://github.com/jbujalance/biwenger-transfers),
 [`pablominue/pybiwenger`](https://github.com/pablominue/pybiwenger) and
 [alexmolas' fantasy knapsack](https://www.alexmolas.com/2024/07/15/fantasy-knapsack.html).
-Four ideas survived, each checked against the live API. Three shipped
-(`/saldos` with its clause warnings, see the
-[`league-cash` spec](../../openspec/specs/biwenger_tools/league-cash/spec.md),
-and the fixture calendar); what is still open about the calendar is below.
+Four ideas survived, each checked against the live API. `/saldos` with its
+clause warnings shipped (see the
+[`league-cash` spec](../../openspec/specs/biwenger_tools/league-cash/spec.md));
+the fixture calendar shipped and was later removed, below.
 
-### Fixture difficulty over the coming rounds
+### Fixture difficulty: shipped, then removed
 
-`cf.biwenger.com/api/v2/rounds/la-liga/{id}` — the host `ROUND_URL` already
-reads — carries `home/away.difficulty` on pending games: a `rating` 0–100 plus
-its `standings`, `homeAway`, `form` and `goalDiff` components. It is there for
-rounds several weeks out, not only the next one. The competition catalogue does
-**not** carry it, on either host, despite biwenger-agent reading it there.
-
-It adds little to `/alinear`, where JP already projects the next round. It
-matters for decisions that outlive one round: auto-bid, the clausulazo
-recommender and offer calls. How to weigh it against JP is the open question.
-
-**First step shipped as display only**: the market images carry a
-`Calendario (5)` column (see the `team-analysis` spec). Nothing decides on it
-until the owner picks where it should weigh — the options are in that PR.
-The owner picked two, both advisory: a line on every `/ofertas` message and a
-near-tie break in `/recomendar`. Auto-bid still does not read it.
+Biwenger's rounds used to carry `home/away.difficulty` on pending games (a
+`rating` 0–100 from standings, home/away, form and goal difference), and the
+tables showed a `Calendario (5)` column from it, with a line in `/ofertas` and a
+near-tie break in `/recomendar`. By December 2026 Biwenger no longer published
+the field on either host, and the column read `—` everywhere. The owner judged
+a difficulty of our own, computed from the league table, too relative to be
+worth it, so the feature was removed (#885). Revisit only if Biwenger publishes
+it again (`docs/external/biwenger-api.yaml` records the check).
 
 ### Read and rejected
 

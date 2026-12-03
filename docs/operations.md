@@ -433,7 +433,7 @@ secret or a critical advisory that is not allowlisted.
 
 ## 🌐 Checking the web pages in a browser
 
-Four Playwright scripts and an image-import check, for what tests cannot see (the `webapp-testing`
+Four Playwright scripts, an image-import check and a check of the bot's images, for what tests cannot see (the `webapp-testing`
 skill's approach). Playwright stays outside the lock: install it once with
 `pip3 install playwright pillow && python3 -m playwright install chromium`.
 
@@ -444,6 +444,7 @@ skill's approach). Playwright stays outside the lock: install it once with
 | `scripts/web_shots.py BASE OUT name=/path… [--check] [--auth USER:PASSWORD]` | Screenshots of a local site, or `--check`: every page at 320–1440 px in both schemes; `--auth` for Basic-auth pages (Wishlist `/admin`) | `--check`: a sideways scroll or a console error |
 | `scripts/check_image_imports.py packages/<pkg>/<module>…` | Whether every `core.*`/`packages.*` import resolves inside the module's built image (after moving code or editing `package_srcs`) | an import the image cannot resolve |
 | `scripts/biwenger_web_shots.py OUT_DIR [--check]` | Screenshots, or a layout and console check, of every Biwenger web page on invented data (start `scripts/biwenger_web_fixture.py` first) | `--check`: a sideways scroll, an app-bar control outside the screen or a console error |
+| `scripts/biwenger_images.py OUT_DIR` | Whether every image the Biwenger bot sends reads: all squads, the market, `/top` and `/saldos` drawn from live data, read-only, nothing sent; runs on the lock (its docstring) | a table below 8.5 pt or a cell whose text spills |
 | `scripts/web_visual_diff.py BEFORE AFTER PATH…` | Whether a CSS change moved any pixel, before vs after, per width | any page differs (lazy photos differ too: read the box) |
 
 ## ⚠️ Important Notes

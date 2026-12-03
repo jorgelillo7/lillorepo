@@ -2,6 +2,13 @@
 
 The incredible, and sometimes chaotic, evolution of our little big project.
 
+### **v13.3 - A Morning You Can Read (December 2026)**
+
+* **☀️ A shorter morning**: each message leads with what to do. A step with nothing to do is one line ("Pujas: ninguna", "hoy ni vendo ni pujo"), and the clauses message only says which stars to raise, or that you cannot afford to.
+* **🔎 Tables you can read**: squads, the market, `/top` and `/saldos` keep their full type size. One long Oráculo line used to shrink a whole squad to a third of its size. `/top` grows instead of squeezing its rows.
+* **🎨 The images match the web**: the pitch-green theme of the redesign, with the projection in blue so it never blurs with the red "no juega" for colour-blind readers.
+* **🗓️ The calendar column is gone**: Biwenger stopped publishing how hard each fixture is, so the column that read "—" everywhere, its line in `/ofertas` and its tie-break in `/recomendar` are removed.
+
 ### **v13.2 - The Web, Up to Date (December 2026)**
 
 * **📖 The rulebook looks like the rest of the web**: chapters that open and close, and a search that finds everything.
