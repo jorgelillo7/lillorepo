@@ -126,6 +126,7 @@ usually begins mid-afternoon. It only has to run once a day, so that is fine.
 | `COMPETICIONES_SHEET_IDS_25_26` | Competitions workbook ids for 25-26, **`;`-separated** (a comma breaks `gcloud run deploy`) |
 | `COMPETICIONES_SHEET_IDS_26_27` | Competitions workbook ids for 26-27, **`;`-separated** |
 | `TF_BILLING_ACCOUNT` | Billing account id for the Terraform plan in `infra.yml` |
+| `TF_ALERT_EMAIL` | The run alarm's address, so the weekly plan matches `alert_email` |
 
 Other credentials (Biwenger login, Telegram bot tokens, JP token, Flask
 `secret_key`/`admin_password`) live in Secret Manager — one secret per consumer:

@@ -57,7 +57,7 @@ repo so the CI cleanup job can delete old digests.
 |---|---|---|
 | Gemini API keys | free: `gen-lang-client-0434934257` · paid fallback: `gen-lang-client-0059905191` ("Be Water") | paid project: billing linked + €1 budget + a **daily cap** of 200 text / 50 image requests (`packages/be_water/OPERATIONS.md`) |
 | Telegram bots | `@be_water_app_bot` (catalog notifications) · biwenger league bot · Chuck Norris bot | tokens in Secret Manager |
-| GitHub secrets | 3 | `COMPETICIONES_SHEET_IDS_25_26`, `COMPETICIONES_SHEET_IDS_26_27` — one per season, `;`-separated ids — and `TF_BILLING_ACCOUNT` for `infra.yml` (+ WIF needs none) |
+| GitHub secrets | 4 | `COMPETICIONES_SHEET_IDS_25_26`, `COMPETICIONES_SHEET_IDS_26_27` — one per season, `;`-separated ids — and `TF_BILLING_ACCOUNT` and `TF_ALERT_EMAIL` for `infra.yml` (+ WIF needs none) |
 
 ## Cost guardrails
 
