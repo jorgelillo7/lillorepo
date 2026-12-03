@@ -17,6 +17,8 @@ on:
       - "packages/biwenger_tools/scraper_job/**"
       - "packages/biwenger_tools/bot/**"
       - "packages/biwenger_tools/api/**"
+      - "packages/biwenger_tools/sdk/**"
+      - "packages/biwenger_tools/domain/**"
       - "packages/biwenger_tools/*.py"
       - "packages/chucknorris_bot/**"
       - "packages/be_water/**"
