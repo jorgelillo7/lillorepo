@@ -5,8 +5,8 @@
   "folder": "Google Drive: Proyectos personales/backups/game-assets/interactive-fiction/chapter3-art/",
   "ledger": "ledger.csv",
   "model": "gemini-3.1-flash-image",
-  "calls": 22,
-  "usd": 2.64,
+  "calls": 24,
+  "usd": 2.88,
   "rooms": [
     {
       "room": "hall",
@@ -27,8 +27,10 @@
       "references": [
         "ch3-hall-b.jpg"
       ],
-      "alternates": [],
-      "takes": 3
+      "alternates": [
+        "hall/ch3-hall-d.jpg"
+      ],
+      "takes": 4
     },
     {
       "room": "recepcion",
@@ -132,7 +134,7 @@
         "consulta-empty.jpg"
       ],
       "alternates": [],
-      "takes": 1
+      "takes": 2
     },
     {
       "room": "patio",
