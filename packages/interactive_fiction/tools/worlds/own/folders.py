@@ -19,7 +19,9 @@ def worlds_dir() -> Path:
     """The worlds folder; exits when there is none."""
     if os.environ.get("IF_WORLDS_DIR"):
         return Path(os.environ["IF_WORLDS_DIR"])
-    drives = (Path.home() / "Library/CloudStorage").glob(f"GoogleDrive-*/{DRIVE_FOLDER}")
+    drives = (Path.home() / "Library/CloudStorage").glob(
+        f"GoogleDrive-*/{DRIVE_FOLDER}"
+    )
     found = sorted(d for d in drives if d.is_dir())
     if not found:
         raise SystemExit("Set IF_WORLDS_DIR: no synced Drive folder found.")

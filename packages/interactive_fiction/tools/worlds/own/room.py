@@ -45,10 +45,14 @@ from view import View
 HERE = Path(__file__).resolve().parent
 STORIES = HERE.parents[2] / "stories"
 TRIM = 0.035
-"""The fraction of the width trimmed from every edge of a picture with no fitted world."""
+"""The fraction of its width trimmed off each edge of a picture with no fitted world."""
 SIDE_TURN = 40.0
 UP_TILT = 30.0
-def scene_of(series: Path, scene_id: str, args: argparse.Namespace) -> tuple[dict, Path]:
+
+
+def scene_of(
+    series: Path, scene_id: str, args: argparse.Namespace
+) -> tuple[dict, Path]:
     """The scene as build.py wants it, and the picture its room grows from."""
     found = None
     for file in sorted(series.glob("*-scenes.json")):
@@ -66,9 +70,15 @@ def scene_of(series: Path, scene_id: str, args: argparse.Namespace) -> tuple[dic
     numbers = lambda text: [float(n) for n in text.split(",")]  # noqa: E731
     scene = {
         "aspect": found["aspect"],
-        "hotspots": [{"label": h["label"], "rect": h["rect"]} for h in found["hotspots"]],
+        "hotspots": [
+            {"label": h["label"], "rect": h["rect"]} for h in found["hotspots"]
+        ],
         "crop": fitted.get("crop", [TRIM, round(TRIM * width / height, 5)]),
-        **{key: fitted[key] for key in ("fovY", "pitch", "bounds", "dolly") if key in fitted},
+        **{
+            key: fitted[key]
+            for key in ("fovY", "pitch", "bounds", "dolly")
+            if key in fitted
+        },
     }
     if args.crop:
         scene["crop"] = numbers(args.crop)
@@ -158,11 +168,21 @@ def main() -> None:
         ("wide", {"sources": [front], "yaw": 0, "pitch": pitch, "fov_y": 90}),
         (
             "left",
-            {"sources": [front, file("wide")], "yaw": SIDE_TURN, "pitch": pitch, "fov_y": 90},
+            {
+                "sources": [front, file("wide")],
+                "yaw": SIDE_TURN,
+                "pitch": pitch,
+                "fov_y": 90,
+            },
         ),
         (
             "right",
-            {"sources": [front, file("wide")], "yaw": -SIDE_TURN, "pitch": pitch, "fov_y": 90},
+            {
+                "sources": [front, file("wide")],
+                "yaw": -SIDE_TURN,
+                "pitch": pitch,
+                "fov_y": 90,
+            },
         ),
         (
             "up",
@@ -209,7 +229,9 @@ def main() -> None:
     import depth
 
     depth.run(order)
-    entry = build.build(scene, args.scene, [View.read(p) for p in order], room, args.splats)
+    entry = build.build(
+        scene, args.scene, [View.read(p) for p in order], room, args.splats
+    )
     print(f"  recorded in {folders.record(args.scene, entry)}")
     if not args.keep_depth:
         for npz in views.glob("*.npz"):

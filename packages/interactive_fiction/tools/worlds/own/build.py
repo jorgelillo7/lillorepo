@@ -1,4 +1,4 @@
-"""Build a room from its views: a textured mesh, the hotspots' places, and splats if asked.
+"""Build a room from its views: a textured mesh, its hotspots, splats if asked.
 
     python3 build.py --scene SCENE.json --name NAME VIEW.json [VIEW.json ...]
                      [--out DIR] [--splats N] [--mesh-step DEGREES]
@@ -51,17 +51,17 @@ EDGE = 0.04
 OUTLINE_REACH = 1 / 500
 """How far from a jump in depth an outline is looked for, as a fraction of the width."""
 OUTLINE_CLEAR = 6.0
-"""How much closer (CIELAB) a pixel's colour must be to one surface to be given to it."""
+"""How much closer (CIELAB) a pixel's colour must be to a surface to be given to it."""
 MESH_EDGE = 0.07
-"""A triangle whose corners' depths differ by more than this fraction spans two surfaces."""
+"""A triangle whose corners differ in depth by more than this spans two surfaces."""
 BEHIND_REACH = 3.0
 """Degrees around an outline where the room behind the furniture is drawn too."""
 THING_REACH = 3.0
 """Degrees around a small thing within which the wall behind it is looked for."""
 BEHIND_DIRECT = 0.3
-"""The room behind is what a thing uncovers when it is no more than this fraction further."""
+"""The room behind is what a thing uncovers when no more than this fraction further."""
 NEAR_LIFT = 0.004
-"""The fraction an outline's triangle is drawn nearer, clear of the one stretched behind it."""
+"""The fraction an outline's triangle is drawn nearer than the one stretched behind."""
 GUTTER = 8
 """Pixels left between the two pictures of a mesh's texture."""
 SPLAT_SIGMA = 0.5

@@ -54,7 +54,7 @@ def run(
     max_side: int = 1400,
     force: bool = False,
 ) -> None:
-    """Compute and record the depth of each view that has none (or all, with `force`)."""
+    """Compute and record the depth of each view with none (or of all, with `force`)."""
     model = None
     for path in views:
         view = View.read(path)

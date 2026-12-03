@@ -225,7 +225,10 @@ def blurred(laid: np.ndarray, known: np.ndarray) -> np.ndarray:
 def review_sheet(path: Path, sent: np.ndarray, painted: np.ndarray) -> None:
     """What was sent beside what came back, small: one look shows what Gemini added."""
     side = 1024
-    small = [cv2.resize(p, (side, side), interpolation=cv2.INTER_AREA) for p in (sent, painted)]
+    small = [
+        cv2.resize(p, (side, side), interpolation=cv2.INTER_AREA)
+        for p in (sent, painted)
+    ]
     sheet = cv2.cvtColor(np.hstack(small), cv2.COLOR_RGB2BGR)
     cv2.imwrite(str(path), sheet, [cv2.IMWRITE_JPEG_QUALITY, 85])
 
@@ -244,7 +247,7 @@ def widen(
     pay: bool = False,
     max_usd: float = 2.0,
 ) -> bool:
-    """Paint the view `name` around the views in `sources`; False when nothing was spent.
+    """Paint the view `name` around the views in `sources`; False when nothing is spent.
 
     Writes NAME.png and NAME.json beside the first source, NAME-sent.png (what
     Gemini was given) and NAME-review.jpg (that beside the result). With
