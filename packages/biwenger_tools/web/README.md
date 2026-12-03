@@ -24,16 +24,17 @@ for sideways scroll and console errors at nine widths.</sub>
 `app.py` builds the Flask app, registers session cookie hardening + CSRF helpers,
 and mounts three blueprints:
 
-- [`routes/main.py`](routes/main.py) — `/version`, `/favicon.ico`, `/manifest.webmanifest`, `/sw.js`, `/`, `/palmares`, `/reglamento`
+- [`routes/main.py`](routes/main.py) — `/version`, `/favicon.ico`, `/manifest.webmanifest`, `/sw.js`, `/`, `/palmares`, `/reglamento`, `/calendario`, `/calendario/<year>/<month>`
 - [`routes/season.py`](routes/season.py) — `/<season>/`, `/<season>/prensa` (`/<season>/salseo` redirects to it), `/<season>/mercado`, `/<season>/participacion`, `/<season>/competiciones` (`/<season>/h2h` opens it on the H2H; `/<season>/lloros-awards` redirects to it), `/<season>/comunicados/search-data` (the search's JSON)
-- [`routes/admin.py`](routes/admin.py) — `/admin` (login + dashboard), `/admin/run-scraper`, `/logout`
+- [`routes/admin.py`](routes/admin.py) — `/admin` (login + dashboard), `/admin/run-scraper`, `/admin/refresh-competiciones`, `/logout`
 
 Data access lives in `repository.py` — typed Firestore queries (server-side
 where possible, including a composite index on `messages` by
-`categoria + fecha`). Sheets clients (for `ligas_especiales` / `trofeos`) are
-initialised once at boot in `services.py`, as the service's own identity — no
-key file: each workbook is shared, as Viewer, with the Cloud Run compute
-service account. HTML sanitisation (announcements
+`categoria + fecha`). Sheets clients (for the competitions page: Liga H2H, copas,
+trofeos) are initialised once at boot in `services.py`, as the service's own
+identity — no key file: each workbook (or the "Biwenger" Drive folder holding
+them) is shared, as Viewer, with the web's service account
+`run-biwenger-web@biwenger-tools.iam.gserviceaccount.com`. HTML sanitisation (announcements
 from Biwenger) lives in `sanitize.py` using `bleach` with a fixed allowlist;
 never use `|safe` directly on `contenido`.
 
@@ -84,7 +85,8 @@ once — the command is in [`docs/gcp.md`](../../../docs/gcp.md).
 ## 🚀 Deploy
 
 CI deploys on every push to `master` that touches `core/`, `tools/`, `docker/`,
-`MODULE.bazel` or `packages/biwenger_tools/web/`. Manual deploy:
+`MODULE.bazel`, `packages/biwenger_tools/web/`, `packages/biwenger_tools/domain/` or
+`packages/biwenger_tools/*.py`. Manual deploy:
 
 ```bash
 bazel run //packages/biwenger_tools/web:push_image_to_gcp --platforms=//platforms:linux_amd64

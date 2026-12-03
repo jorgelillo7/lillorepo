@@ -52,4 +52,4 @@ the author's machine.
 
 **Recording an endpoint is not permission to call it.** `robots.txt` disallows
 `/api/`; the repo reads it under the owner's decision recorded in
-[`docs/external/README.md`](../../external/README.md) (Terms of use).
+[`docs/external/README.md`](../../../external/README.md) (Terms of use).

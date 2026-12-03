@@ -31,7 +31,8 @@ This file is the operational how-to.
   * **☁️ Deploy to production (Cloud Run Service):**
 
     CI deploys on every push to `master` that touches
-    `packages/chucknorris_bot/**`, mounts `chucknorris-secrets` as
+    `packages/chucknorris_bot/**`, `core/**`, `tools/**`, `docker/**` or
+    `MODULE.bazel`, mounts `chucknorris-secrets` as
     `CHUCKNORRIS_BOT_CONFIG_JSON`, and then runs `setup_commands.py` to refresh
     the slash-command list. Manual redeploy of a locally built image:
 

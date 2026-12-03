@@ -22,6 +22,7 @@ chucknorris.io.</sub>
 | `/food` | Food fact |
 | `/animal` | Animal fact |
 | `/dev` | Developer fact |
+| `/version` | Deployed bot version (commit + deploy time) |
 
 ## Development & deployment
 

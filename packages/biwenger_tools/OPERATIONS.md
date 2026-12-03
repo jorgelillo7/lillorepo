@@ -47,8 +47,6 @@ single source of *what must be true*.
     ```
       bazel test //packages/biwenger_tools/web:web_tests --test_output=streamed --test_arg=-v
       bazel test //packages/biwenger_tools/web:web_tests --test_output=streamed --test_arg=-v --cache_test_results=no
-
-      pytest packages/biwenger_tools/web/tests/
     ```
 
   * **🐳 Run with Docker locally:**
@@ -159,7 +157,7 @@ single source of *what must be true*.
   * **🏆 Special-tournament winner images (Palmarés "Copas especiales"):**
 
     Public bucket `gs://biwenger` (project `biwenger-tools`, us-central1,
-    `allUsers:objectViewer`), under the `special-tournaments/` prefix. The
+    `allUsers` with `legacyObjectReader`), under the `special-tournaments/` prefix. The
     `/palmares` page builds an `<img>` per known cup from
     `special-tournaments/{slug}/{temporada}` and drops the ones that 404, so
     **adding a winner needs no redeploy** — just upload the file:
@@ -206,9 +204,6 @@ single source of *what must be true*.
 
       # Force test run ignoring cache
       bazel test //packages/biwenger_tools/scraper_job:scraper_job_tests --test_output=streamed --test_arg=-v --cache_test_results=no
-
-      # Run tests directly with pytest (requires venv activated)
-      pytest packages/biwenger_tools/scraper_job/tests/
     ```
 
   * **Run with Docker locally:**
@@ -269,7 +264,7 @@ single source of *what must be true*.
 ## 3. Biwenger API
 
 Cloud Run **Service** that owns the Biwenger business logic over HTTP. Called
-by the bot (every Telegram command) and by Cloud Scheduler (the daily digest).
+by the bot (every Telegram command) and by Cloud Scheduler (the 07:15 digest and the quarter-hour kick-off tick).
 Private (no `allUsers` invoker); invokers authenticate with an OIDC
 ID token whose service account has `roles/run.invoker` on `biwenger-api`.
 
@@ -287,7 +282,6 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
     ```bash
       bazel test //packages/biwenger_tools/api:api_tests --test_output=streamed --test_arg=-v
       bazel test //packages/biwenger_tools/api:api_tests --test_output=streamed --test_arg=-v --cache_test_results=no
-      pytest packages/biwenger_tools/api/tests/
     ```
 
   * **Endpoints:**
@@ -311,6 +305,8 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
     | `POST` | `/periodico/portada` | Publish a front page sent to the bot (see "League front pages") |
     | `POST` | `/digests/daily` | Cron (Scheduler only) — squad + market images, lineup, auto-bid, clause-protection alert, offers scored ACEPTAR |
     | `POST` | `/league/compare` | Every squad ranked by value and projection — bot's `/comparar`, owner's chat only |
+    | `POST` | `/league/top` | Every squad's best five — bot's `/top`, owner's chat only |
+    | `POST`/`GET` | `/public/*` (`league/cash`, `movements`, `teams`, `managers`, `top`, `check`, `members`) | The allowlisted mates' command set and its allowlist — see "Public league info" |
     | `POST` | `/league/cash` | Every manager's cash and max bid rebuilt from the board, plus the three players each rival can clause from us — bot's `/saldos`, owner's chat only |
     | `POST` | `/market/auto-bid` | Tiered auto-bid on the daily market — chained into `/digests/daily`; also the bot's `/pujar` |
 
@@ -513,7 +509,8 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
     ```
 
   * **Deploy:** CI on push to `master` when `packages/biwenger_tools/api/**`,
-    `core/**`, `tools/**`, `docker/**` or `MODULE.bazel` changes.
+    `packages/biwenger_tools/sdk/**`, `packages/biwenger_tools/*.py`, `core/**`,
+    `tools/**`, `docker/**` or `MODULE.bazel` changes.
 
 ## 4. Biwenger Bot
 
@@ -577,8 +574,9 @@ over HTTP with an ID token. Stateless orchestrator — no business logic.
 
   * **Deploy to production (Cloud Run Service):**
 
-    CI deploys automatically on push to `master` when `packages/biwenger_tools/bot/**`
-    changes. To redeploy a locally built image — only the image changes;
+    CI deploys automatically on push to `master` when `packages/biwenger_tools/bot/**`,
+    `packages/biwenger_tools/*.py`, `core/**`, `tools/**`, `docker/**` or
+    `MODULE.bazel` changes. To redeploy a locally built image — only the image changes;
     secrets, env and resources stay as CI left them:
 
     ```bash
@@ -646,17 +644,22 @@ and opens the PR; the manual pieces are here.
    ```
 
 2. **`packages/biwenger_tools/web/config.py`** — add the new season to
-   `TEMPORADAS_DISPONIBLES`, and its `COMPETICIONES_SHEET_IDS_<season>` entry
+   `TEMPORADAS_DISPONIBLES`, bump the `TEMPORADA_ACTUAL` default, and add its `COMPETICIONES_SHEET_IDS_<season>` entry
    (plus the GitHub secret and the `deploy.yml` line; the skill has them):
    ```python
    TEMPORADAS_DISPONIBLES = ["24-25", "25-26", "26-27"]
    ```
 
-3. **Local `.env` files** — update `TEMPORADA_ACTUAL` in `web/.env` and
+3. **`packages/biwenger_tools/scraper_job/config.py`** — bump the
+   `TEMPORADA_ACTUAL` default.
+
+4. **Local `.env` files** — update `TEMPORADA_ACTUAL` in `web/.env` and
    `scraper_job/.env`.
 
-4. **PR → green checks → merge** — CI redeploys the web, the api and the
-   scraper job with the new season.
+5. **PR → green checks → merge** — CI redeploys the web and the scraper job.
+   The api is not redeployed by this PR (its paths-filter matches none of the
+   files above): run Actions → Deploy with only `deploy_api`, or the
+   `gcloud run services update biwenger-api` line below.
 
 > To switch the season in production **without a redeploy** (the api reads the
 > same variable as `CURRENT_SEASON`):
@@ -814,8 +817,8 @@ PYTHONPATH=. python3 packages/biwenger_tools/scripts/draft/close.py --write
 
 It closes the draft, writes `{season}/historial.md`, `{season}/mi-draft.md`
 and `{season}/datos/historial.csv` into the skill and says goodbye to the
-group. Without `--write` it only shows what it
-would do. It refuses to close with picks pending unless given
+group, then posts the verdict (`postdraft.py`; `--skip-report` leaves it
+out). Without `--write` it only shows what it would do. It refuses to close with picks pending unless given
 `--force --reason "..."`.
 
 Two reasons it exists even though closing is automatic:
@@ -842,9 +845,11 @@ so next year's rehearsal cannot move a real player.
 Sell the reserve keeper: the plan buys him at the floor only to complete the
 squad, and with two keepers both can be claused all season.
 
+`close.py --write` already ran `postdraft.py`, which compares everyone's draft
+and posts the verdict to the group, one message per manager. Run
 `PYTHONPATH=. python3 packages/biwenger_tools/scripts/draft/postdraft.py --write`
-compares everyone's draft and posts the verdict to the group, one message per
-manager. Nothing prompts you to run it; without `--write` it is a rehearsal.
+on its own only if close ran with `--skip-report` or the post failed: it posts
+a second time otherwise. Without `--write` it is a rehearsal.
 
 ---
 
@@ -857,6 +862,11 @@ the scraper and reset scripts write with `--apply`, the draft scripts and
 `league_compare.py` (which post to Telegram) with `--write`. They use ADC
 (`gcloud auth application-default login` once) and respect
 `FIRESTORE_PROJECT` / `GOOGLE_CLOUD_PROJECT`.
+
+Scripts that read Jornada Perfecta or Oráculo (`league_compare.py`,
+`projections/oraculo_backtest.py`) run with a venv built from
+`requirements_lock.txt` on Python 3.14, never the Mac's `python3` (see
+[`.claude/CLAUDE.md`](.claude/CLAUDE.md)).
 
 - **`scraper/surgery.py`** — recovery toolkit for scraper mishaps (e.g. a `/scrapper` run against the wrong season). Three subcommands:
   - `list-messages <SEASON> [--author X] [--limit N]` — inspect `comunicados/{SEASON}/messages` and find a `doc-id`.
@@ -875,8 +885,9 @@ the scraper and reset scripts write with `--apply`, the draft scripts and
 - **`draft/backfill_timings.py`** — recover `applied_at` /
   `waited_seconds` from Cloud Logging for picks made before timings shipped,
   and hand the clock over to live tracking.
-- **`draft/postdraft.py`** — after closing, compare everyone's draft and post
-  the verdict to the group, one message per manager. See "After the draft".
+- **`draft/postdraft.py`** — compare everyone's draft and post the verdict to
+  the group, one message per manager. Run by `close.py`; standalone only to
+  re-send. See "After the draft".
 - **`league_compare.py`** — post the `/comparar` squad ranking to your own
   chat — never the draft group, which would hand every rival the projections.
   Followed by the season view (`--no-season` to skip it): each squad's best

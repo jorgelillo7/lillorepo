@@ -1,6 +1,6 @@
 # my_photos — plan
 
-> **State:** plan only, no code. The [open questions](#open-questions) are
+> **State:** a plan and one script (`scripts/inventory.sh`). The [open questions](#open-questions) are
 > settled by the first trial session, before anything is automated further.
 
 ## The problem
@@ -25,9 +25,10 @@ the junk — the part nobody sits down to do.
   GCP would need `icloudpd`, which is looking for a maintainer, gets
   datacenter IPs blocked, and still could not create a single album.
 - **The agent is Claude Code on the Mac, driving the `osxphotos` CLI.** No
-  LangGraph and no third-party MCP server: `osxphotos` is maintained (v0.78.1,
-  November 2026), reads the library directly and can add photos to albums.
-  The procedure lives in a skill in this package.
+  LangGraph and no third-party MCP server: `osxphotos` is actively maintained (new
+  releases through November 2026), reads the library directly and can add photos to albums.
+  The procedure will live in a skill in this package (`organize-photos`),
+  written after the trial session.
 - **No self-hosted photo server.** Immich on an always-on Mac mini would
   let a Telegram bot do everything, sharing included, because it has a full
   API. It was rejected as too much to run and maintain for a family archive.
@@ -189,7 +190,7 @@ photos uses a model; everything else is deterministic.
 
 | Script | Does | When |
 |---|---|---|
-| `scripts/inventory.sh` (exists) | Measures the library, iCloud and the mounted disks | Before any decision |
+| `scripts/inventory.sh` (exists) | Measures the library and the mounted disks; iCloud and Google Photos are constants updated by hand | Before any decision |
 | `copy_verify` | Copies the old disk and compares checksums of both trees | Once |
 | `import_history` | `osxphotos import --walk --album "{filepath.parent.name}" --skip-dups`, in batches | Once |
 | `propose_events` | Reads a date range, groups by time gaps and place, writes the groups and thumbnail paths as JSON | Every session |

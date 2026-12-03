@@ -60,7 +60,7 @@ measurement history — the one thing it held that the keeper cannot
 reconstruct.
 
 #### Scenario: re-source and merge semantics
-- **WHEN** a field's source is set to `manufacturer` then back to `label`
+- **WHEN** a field's source is set to `manual` then back to `label`
 - **THEN** it leaves and re-enters `verified_fields` accordingly
 - **WHEN** merging a duplicate into a keeper
 - **THEN** non-conflicting minerals and the label photo fold in, the keeper's
