@@ -156,7 +156,9 @@ async function main(): Promise<number> {
         for (const series of library) {
           const data = series.chapters.map((ch) => readDist<ChapterData>(chapterFile(series.id, ch.id)));
           const { worlds } = readDist<Served>(worldsFile(series.id));
-          console.log(`· ${series.id}: ${Object.keys(worlds).length} worlds, ${can3d ? "played in 3D" : "this Chrome has no WebGL2: played on the still pictures"}`);
+          const count = Object.keys(worlds).length;
+          const how = !count ? "no rooms to show: played on its pictures and text" : can3d ? "played in 3D" : "this Chrome has no WebGL2: played on the still pictures";
+          console.log(`· ${series.id}: ${count} worlds, ${how}`);
           const reports = exploreSeries(data, series.carry ?? undefined);
           for (const [i, ch] of series.chapters.entries()) {
             const d = data[i].discoveries;

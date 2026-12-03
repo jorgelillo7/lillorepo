@@ -181,8 +181,8 @@ jobs:
   # The interactive-fiction reader is a Node package outside Bazel. A required
   # check, so the job always runs and succeeds; its steps run only when the PR
   # touches the package. The story text and its 3D worlds are not in the repo,
-  # so CI tests the engine and the reader on a fixture story, and plays it on
-  # the still-picture path a device without 3D gets (the runner has no GPU).
+  # so CI tests the engine and the reader on a fixture story with no rooms: it
+  # plays the text path every device gets, never a room (the runner has no GPU).
   interactive-fiction:
     name: Interactive fiction
     runs-on: ubuntu-latest
