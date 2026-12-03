@@ -52,11 +52,13 @@ UP_TILT = 30.0
 
 def scene_of(
     series: Path, scene_id: str, args: argparse.Namespace
-) -> tuple[dict, Path]:
-    """The scene as build.py wants it, and the picture its room grows from."""
-    found = None
+) -> tuple[dict, Path, str]:
+    """The scene as build.py wants it, its picture, and the chapter it is in."""
+    found, chapter = None, ""
     for file in sorted(series.glob("*-scenes.json")):
-        found = found or json.loads(file.read_text())["scenes"].get(scene_id)
+        if not found:
+            found = json.loads(file.read_text())["scenes"].get(scene_id)
+            chapter = file.name.split("-")[0]
     if not found:
         raise SystemExit(f'No scene "{scene_id}" in {series}/*-scenes.json.')
     worlds = series / "3d/worlds.json"
@@ -94,7 +96,7 @@ def scene_of(
             " give --fov-y and --pitch (a room's picture is usually 44–47° tall,"
             " looking 9–10° down)."
         )
-    return scene, picture
+    return scene, picture, chapter
 
 
 def reviewed(views: Path) -> dict[str, str]:
@@ -149,12 +151,18 @@ def main() -> None:
     series = STORIES / args.series
     if not series.exists():
         raise SystemExit(f"No {series}: link the series first (the package README).")
-    scene, picture = scene_of(series, args.scene, args)
+    scene, picture, chapter = scene_of(series, args.scene, args)
     room = folders.room_dir(args.scene)
     views = room / "views"
     bible = series / "art-bible.json"
     style = paint.style_of(bible if bible.exists() else None)
-    paying = {"style": style, "pay": args.pay, "max_usd": args.max_usd}
+    paying = {
+        "style": style,
+        "pay": args.pay,
+        "max_usd": args.max_usd,
+        "story": args.series,
+        "chapter": chapter,
+    }
 
     front = views / "front.json"
     if not front.exists():

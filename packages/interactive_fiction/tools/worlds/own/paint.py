@@ -8,7 +8,7 @@ A view that looks elsewhere, or a view without its furniture:
                            [--note TEXT] [--style FILE] [--pay]
 
 Both print the request and its cost and stop there; add `--pay` to make the
-call. Needs GEMINI_API_KEY for a paid call (about US$0.12 each).
+call. Needs GEMINI_API_KEY for a paid call.
 
 `widen` lays the given views (view.py), in order of trust, into a new square
 view from the same spot looking along `--yaw`/`--pitch`, leaves the rest flat
@@ -27,8 +27,10 @@ Both also write `<name>-review.jpg`, what was sent beside what came back: look
 at it before building on the view. Gemini sometimes paints a corner, a door
 or a lamp the room does not have (room.py asks after each one).
 
-Every paid call is appended to `ledger.jsonl` beside the views, with Gemini's
-token counts; a call that would take the ledger past `--max-usd` is refused.
+Every paid call is appended to the package's cost ledger (`ledger.py`:
+`costs/ledger.jsonl` in the worlds folder) with Gemini's token counts, under
+`--story`, `--chapter` and the room the views' folder is in; a call that would
+take what the ledger holds for that room past `--max-usd` is refused.
 `--style` names a JSON file whose `style` text is added to the prompt (the
 series' art bible).
 """
@@ -42,12 +44,13 @@ import urllib.request
 from pathlib import Path
 
 import cv2
+import folders
+import ledger
 import numpy as np
 from scipy import ndimage
 from view import View, bilinear
 
 MODEL = "gemini-3.1-flash-image"
-USD_PER_CALL = 0.12
 GREEN = np.array([0, 255, 0], np.uint8)
 FEATHER = 24
 """Pixels over which the known part fades into the painted part."""
@@ -106,24 +109,26 @@ def lay(views: list[View], target: View, size: int) -> tuple[np.ndarray, np.ndar
     return (colour / np.maximum(covered, 1e-6)[..., None]).astype(np.uint8), covered
 
 
+def room_of(folder: Path, story: str, chapter: str | None) -> dict:
+    """What the ledger files a call under: the room is the one the views' folder is in."""
+    return {"story": story, "chapter": chapter, "scene": folder.resolve().parent.name}
+
+
 def ask(
     prompt: str,
     picture: np.ndarray,
     aspect: str,
-    ledger: Path,
+    room: dict,
     label: str,
     max_usd: float,
 ) -> np.ndarray:
     """One paid Gemini edit of `picture`; returns the answer and logs the call.
 
-    Both pictures are RGB bytes.
+    Both pictures are RGB bytes. `room` is the call's story, chapter and scene.
     """
-    spent = (
-        sum(json.loads(line)["usd"] for line in ledger.read_text().splitlines())
-        if ledger.exists()
-        else 0.0
-    )
-    if spent + USD_PER_CALL > max_usd:
+    log = ledger.path_in(folders.worlds_dir())
+    spent = ledger.spent(log, room["story"], room["scene"])
+    if spent + ledger.picture_usd(MODEL) > max_usd:
         raise SystemExit(
             f"Refused: US${spent:.2f} spent,"
             f" and this call would pass the US${max_usd:.2f} cap."
@@ -164,25 +169,19 @@ def ask(
     seconds = time.monotonic() - start
     parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
     image = next((p["inlineData"]["data"] for p in parts if "inlineData" in p), None)
-    with ledger.open("a") as log:
-        log.write(
-            json.dumps(
-                {
-                    "call": label,
-                    "model": MODEL,
-                    "usd": USD_PER_CALL,
-                    "seconds": round(seconds),
-                    "image": image is not None,
-                    "usage": data.get("usageMetadata"),
-                }
-            )
-            + "\n"
-        )
+    row = ledger.gemini_row(
+        MODEL,
+        data.get("usageMetadata") or {},
+        **room,
+        request_id=data.get("responseId"),
+        note=label,
+    )
+    ledger.append(log, row)
     if image is None:
         raise SystemExit(f"No image in the answer: {json.dumps(data)[:400]}")
     print(
-        f"  {label}: {seconds:.0f} s, about US${USD_PER_CALL:.2f};"
-        f" US${spent + USD_PER_CALL:.2f} spent in {ledger}"
+        f"  {label}: {seconds:.0f} s, US${row['usd']:.4f};"
+        f" US${spent + row['usd']:.2f} spent on this room, in {log}"
     )
     return cv2.cvtColor(
         cv2.imdecode(
@@ -246,6 +245,8 @@ def widen(
     style: str = "",
     pay: bool = False,
     max_usd: float = 2.0,
+    story: str = "samantha",
+    chapter: str | None = None,
 ) -> bool:
     """Paint the view `name` around the views in `sources`; False when nothing is spent.
 
@@ -266,14 +267,21 @@ def widen(
     prompt = "\n\n".join(filter(None, [CEILING if ceiling else WIDEN, note, style]))
     print(
         f"{name}: {known.mean():.0%} known, {MODEL},"
-        f" about US${USD_PER_CALL:.2f}\n\n{prompt}\n"
+        f" about US${ledger.picture_usd(MODEL):.2f}\n\n{prompt}\n"
     )
     if not pay:
         sent_file = folder / f"{name}-sent.png"
         print(f"Nothing spent: look at {sent_file} and add --pay.")
         return False
     answer = cv2.resize(
-        ask(prompt, sent, "1:1", folder / "ledger.jsonl", f"widen {name}", max_usd),
+        ask(
+            prompt,
+            sent,
+            "1:1",
+            room_of(folder, story, chapter),
+            f"widen {name}",
+            max_usd,
+        ),
         (size, size),
         interpolation=cv2.INTER_AREA,
     )
@@ -298,6 +306,8 @@ def empty(
     style: str = "",
     pay: bool = False,
     max_usd: float = 2.0,
+    story: str = "samantha",
+    chapter: str | None = None,
 ) -> bool:
     """Paint the view in `source` without `things`; False when nothing was spent.
 
@@ -309,7 +319,8 @@ def empty(
     h, w = picture.shape[:2]
     prompt = "\n\n".join(filter(None, [EMPTY.format(things=things), note, style]))
     out = view.picture.with_name(f"{view.picture.stem}-empty.png")
-    print(f"{out.name}: {MODEL}, about US${USD_PER_CALL:.2f}\n\n{prompt}\n")
+    about = ledger.picture_usd(MODEL)
+    print(f"{out.name}: {MODEL}, about US${about:.2f}\n\n{prompt}\n")
     if not pay:
         print("Nothing spent: add --pay.")
         return False
@@ -328,9 +339,9 @@ def empty(
     if aspect is None:
         sent = np.zeros((side, side, 3), np.uint8)
         sent[top : top + h, left : left + w] = picture
-    ledger = view.path.parent / "ledger.jsonl"
+    room = room_of(view.path.parent, story, chapter)
     label = f"empty {view.picture.stem}"
-    answer = ask(prompt, sent, aspect or "1:1", ledger, label, max_usd)
+    answer = ask(prompt, sent, aspect or "1:1", room, label, max_usd)
     answer = cv2.resize(
         answer, (sent.shape[1], sent.shape[0]), interpolation=cv2.INTER_AREA
     )
@@ -358,6 +369,8 @@ def main() -> None:
         command.add_argument("--max-usd", type=float, default=2.0)
         command.add_argument("--note", default="")
         command.add_argument("--style", type=Path)
+        command.add_argument("--story", default="samantha")
+        command.add_argument("--chapter")
         if name == "widen":
             command.add_argument("name")
             command.add_argument("views", type=Path, nargs="+")
@@ -375,6 +388,8 @@ def main() -> None:
         "style": style_of(args.style),
         "pay": args.pay,
         "max_usd": args.max_usd,
+        "story": args.story,
+        "chapter": args.chapter,
     }
     if args.command == "widen":
         widen(

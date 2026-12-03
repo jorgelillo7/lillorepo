@@ -11,7 +11,10 @@
  * Without ids, every planned image. The API has no free tier for image models:
  * every call is paid. GEMINI_API_KEY holds the key (never written anywhere);
  * `--max` (default 15) caps the calls of one run, `--dry-run` prints the
- * requests and their estimated cost without calling. Needs macOS `sips`.
+ * requests and their estimated cost without calling. Every answer that was
+ * charged is appended to the cost ledger (`scripts/ledger.ts`), under the
+ * chapter whose scene file shows the image, or `--chapter NN`. Needs macOS
+ * `sips`.
  */
 
 import { execFileSync } from "node:child_process";
@@ -19,11 +22,10 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { composePrompt, type ArtBible } from "./art-bible.ts";
+import { appendRows, chapterOf, geminiRow, type GeminiUsage, ledgerPath, pictureUsd, readPrices } from "./ledger.ts";
 import { STORIES_DIR } from "./series.ts";
 
 const DEFAULT_MODEL = "gemini-3.1-flash-image";
-/** Rough US$ per 2K image, to show what a run will cost before it runs. */
-const COST: Record<string, number> = { "gemini-3.1-flash-image": 0.12, "gemini-3-pro-image": 0.14 };
 
 /**
  * What to send for one image: the attached images, in order, as `read` turns
@@ -67,11 +69,11 @@ function option(name: string): string | undefined {
 
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
-  const valued = new Set(["--model", "--max", "--note"]);
+  const valued = new Set(["--model", "--max", "--note", "--chapter"]);
   const positional = args.filter((a, i) => !a.startsWith("--") && !valued.has(args[i - 1]));
   const [series, ...ids] = positional;
   if (!series) {
-    console.error('usage: npm run art -- <series> [image id ...] [--model M] [--max N] [--note "…"] [--dry-run]');
+    console.error('usage: npm run art -- <series> [image id ...] [--model M] [--max N] [--note "…"] [--chapter NN] [--dry-run]');
     return 2;
   }
   const model = option("--model") ?? DEFAULT_MODEL;
@@ -90,7 +92,9 @@ async function main(): Promise<number> {
   const wanted = ids.length ? ids : Object.keys(bible.images).filter((id) => bible.images[id].status === "planned");
   for (const id of wanted) if (!bible.images[id]) throw new Error(`No image "${id}" in the bible.`);
   const run = wanted.slice(0, max);
-  console.log(`${run.length} image(s) with ${model}, about US$${((COST[model] ?? 0.15) * run.length).toFixed(2)}${wanted.length > max ? ` (${wanted.length - max} left for another run: --max)` : ""}`);
+  const prices = readPrices();
+  const ledger = dryRun ? "" : ledgerPath();
+  console.log(`${run.length} image(s) with ${model}, about US$${(pictureUsd(prices, model) * run.length).toFixed(2)}${wanted.length > max ? ` (${wanted.length - max} left for another run: --max)` : ""}`);
 
   const tmp = mkdtempSync(join(tmpdir(), "if-art-"));
   const jpeg = (path: string, size: number, out: string, quality: number) =>
@@ -128,7 +132,10 @@ async function main(): Promise<number> {
         const data = (await res.json()) as {
           error?: { status?: string; message?: string };
           candidates?: { content?: { parts?: { inlineData?: { data: string } }[] }; finishReason?: string }[];
+          usageMetadata?: GeminiUsage;
+          responseId?: string;
         };
+        if (res.ok) appendRows([geminiRow(prices, model, { story: series, chapter: option("--chapter") ?? chapterOf(dir, id), scene: id, tool: "art.ts" }, data)], ledger);
         // 503 is the model overloaded; anything else is not worth a second paid call.
         if (res.status === 503 && attempt < 3) {
           await new Promise((r) => setTimeout(r, 5000 * attempt));

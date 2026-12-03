@@ -19,6 +19,7 @@
     "explore": "node scripts/explore.ts",
     "prompts": "node scripts/prompts.ts",
     "art": "node scripts/art.ts",
+    "costs": "node scripts/costs.ts",
     "scenes:draft": "node scripts/scene-draft.ts",
     "parity": "node scripts/parity.ts",
     "fit": "node tools/worlds/fit.ts",
