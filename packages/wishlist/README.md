@@ -82,8 +82,9 @@ wishlist/
 ├── src/jpeg.ts           # EXIF orientation, metadata stripping, the baseline rebuild; the
 │                         #   Worker and scripts/photo.ts share it
 ├── src/http.ts           # Responses, the same-site check, security headers
-├── migrations/           # D1 schema (0002, then 0004 category, 0005 featured) and the
-│                         #   one-time import of gifts.json (0003)
+├── migrations/           # D1 schema (0001 claims, 0002 gifts, then 0004 category,
+│                         #   0005 featured, 0006 occasion) and the one-time import
+│                         #   of gifts.json (0003)
 ├── scripts/build.ts      # Checks the seed and writes dist/ for the Worker
 ├── scripts/seed.ts       # Generates migrations/0003 from gifts.json
 ├── scripts/photo.ts      # Takes a photo into photos/: resize, upright, no metadata

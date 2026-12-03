@@ -3,8 +3,7 @@
 An experiment: the series' chapters with their rooms in 3D. The reader's own
 engine runs the passages; a scene listed in the author's `web/3d/worlds.json` is shown as a
 Gaussian-splat room (three.js + [Spark](https://sparkjs.dev)), and any other
-scene keeps its 2D picture — chapter 1's rooms are all 3D, chapter 2 plays
-with its 2D pictures except room 207.
+scene keeps its 2D picture — chapters 1 and 2 have every room in 3D.
 
 It plays full screen, in landscape (a phone held upright gets a screen asking to turn it): a title screen while the first room
 loads, laid out as the room's cover: the title and the author, one
@@ -23,7 +22,7 @@ vignette, grain, a flickering bulb and the reader's synthesized ambience and
 door sound. Moving between rooms fades to black (a thin loading line only if
 the next room is still downloading); after the first room, the others
 download in the background. Page zoom is off: a double tap used to throw the
-view off screen. It is outside the site's build and checks, and
+view off screen. It is outside the site's build; the package's tests cover its draft guard and publishing. It
 deploys to its own Worker:
 <https://interactive-fiction-draft3d.jorgelillo.workers.dev>.
 
@@ -39,7 +38,7 @@ deploys to its own Worker:
 4. **Fit** — the world's starting camera is usually the picture's camera. Add
    the scene to `web/3d/worlds.json` in the author's clone with the vertical field of view and downward
    pitch that reproduce the picture, as `npm run fit -- <scene>` finds them
-   (room 207: 47° and −9°; the Cheshire room: 46° and −9°); the
+   (room 207: 47° and −9°; the Cheshire room: 44° and −10°); the
    hotspots of the scene file are then cast from that camera onto the
    collider, so none is placed by hand. When the world did not grow from the
    picture's viewpoint, give it a `camera` position and place its hotspots by
@@ -60,7 +59,8 @@ deploys to its own Worker:
    skips. It also fails when the title, "Acerca de" or the "Capítulos" panel
    overflows a 750×330 phone; chapters start from that panel. `npm run fit -- <scene>` (step 4) finds the camera by rendering the
    world and scoring it against the picture.
-7. **Preview** — `npm run deploy`. It rebuilds the stories first as a public
+7. **Preview** — `npm run deploy`. It runs the package's `npm run verify` on the
+   published sources first (`predeploy`), rebuilds the stories as a public
    deploy does (`STORIES_PUBLISH=1`: published chapters only, from the
    author's default branch), and `prepare.ts` refuses a built library that
    holds a draft chapter, so what `npm run dev` or `build:drafts` left in
@@ -103,7 +103,7 @@ The whole procedure, with its traps, is the
   hotspots and cut-outs onto the colliders on disk (`bake.ts`,
   `room-geometry.ts`) and writes their places into the served `worlds.json`
   (`rooms`, keyed `chapter/scene`), beside each world's camera. The meshes —
-  61 MB for the fourteen worlds — stay in the author's repository, where
+  61 MB for the fifteen worlds — stay in the author's repository, where
   `fit.ts` and the bake read them. A room costs its splats (~7.2 MB), not
   splats plus mesh.
 - **World files are named by their content** (`room-500k.<digest>.spz`) and
@@ -153,17 +153,16 @@ The whole procedure, with its traps, is the
 
 ## Not there yet
 
-Chapter 1's three rooms are full-model World Labs worlds, each grown from one
+Chapter 1's four scenes, the ending included, are full-model World Labs worlds, each grown from one
 picture (coherent inside it), turning within bounds that stop short of what
 the world invented past the picture's edges. Cheshire is not part of her
 room's world: the world grew from the room painted without her, and she is a
 sharp cut-out from the original picture laid onto the bed (`figures`). Each
 room serves its 500k splats (~7 MiB): full resolution is over 25 MiB.
 
-The ending is a picture. The author's own components (the rules as a book
+The author's own components (the rules as a book
 page) keep his stylesheet and get a subtitle to themselves. Cheshire is still
-(a cut-out does not move). Chapter 2's rooms other than 207 are still their
-2D pictures. Saves, achievements and settings are the reader's; undo and the
+(a cut-out does not move). Saves, achievements and settings are the reader's; undo and the
 reader's full end panel are not wired in. A splat world carries the picture's own light,
 so the night look is a grade over it; real lights and close-ups of single
 objects would need those objects as meshes (the reference the owner liked,

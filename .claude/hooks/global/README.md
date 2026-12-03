@@ -48,4 +48,3 @@ Add the hook to `~/.claude/settings.json`:
 ## Notes
 
 - `.claude/hooks/` is the source of truth for Claude-specific hooks in this repository.
-- Project-specific hooks such as `kubectl-guard.py` and `oracle-audit-log.py` also live under `.claude/hooks/`.

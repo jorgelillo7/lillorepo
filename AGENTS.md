@@ -80,13 +80,12 @@ Firestore, no Telegram sends, no `--write` flags.
   formations, statuses, league limits, price bands.
 - `/comparar` shipped with a route, a menu entry, a help line and no dispatch
   branch: trace every bot command from the keyboard to the handler.
-- The lineup and auto-bid paths run unattended at 07:15; anything that writes
+- The lineup and auto-bid paths run unattended (the 07:15 digest and the quarter-hour kick-off tick, 07:00–23:45); anything that writes
   there needs a switch or a dry run.
 - A behaviour change without its `openspec/` delta; run `check_specs.py`.
 
 **`security`.** Public surfaces: the Cloud Run services (`api`, `bot` webhook,
-`web`), the two Cloudflare Workers (`interactive_fiction`, `wishlist`). Secrets live in Secret Manager, one per
-package; CI authenticates through Workload Identity Federation. A PR from a
+`web`, the `chucknorris_bot` webhook, `be_water/web`), the two Cloudflare Workers (`interactive_fiction`, `wishlist`). Secrets live in Secret Manager, split by the service that reads them (`infra/secrets.tf`); CI authenticates through Workload Identity Federation. A PR from a
 fork must never reach a job that holds either.
 
 **`spec`.** Specs live in `openspec/specs/{package}/{capability}/spec.md`;

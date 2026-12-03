@@ -37,8 +37,8 @@ another phone.
 ## Deploying
 
 `npm run deploy` builds `dist/`, applies the pending D1 migrations to the remote
-database (`0002` creates the tables, `0003` imports the first list and leaves the 18
-claims and their ids untouched) and uploads the Worker. It is still manual, run from
+database (`0001` and `0002` create the tables, `0003` imports the first list and leaves the 18
+claims and their ids untouched, `0004` to `0006` add category, favourite and occasion) and uploads the Worker. It is still manual, run from
 `master` after a merge; nothing in CI deploys it. Migrations run once each, so a deploy
 never reseeds over gifts added from the phone.
 

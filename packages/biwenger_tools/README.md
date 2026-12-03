@@ -17,7 +17,7 @@ Four modules working together to archive, visualise and analyse data from a Biwe
 | Package | Deployment | Detail |
 |---|---|---|
 | [`scraper_job/`](scraper_job/README.md) | Cloud Run Job (weekly cron) | Scrapes the league board and writes to Firestore (deterministic doc IDs, idempotent) |
-| [`web/`](web/README.md) | Cloud Run Service | Flask dashboard at https://biwenger-summary-pjpqofuevq-no.a.run.app/ — reads Firestore (server-side queries + composite index) plus Sheets for `ligas_especiales` / `trofeos` |
+| [`web/`](web/README.md) | Cloud Run Service | Flask dashboard at https://biwenger-summary-pjpqofuevq-no.a.run.app/ — reads Firestore (server-side queries + composite index) plus Sheets for the competitions page (Liga H2H, copas, trofeos) |
 | [`api/`](api/README.md) | Cloud Run Service | Biwenger business logic over HTTP — `/teams`, `/lineups/auto-pick`, `/budget/recommendations`, `/market/auto-bid`, `/digests/daily`, `/draft/*`, etc. Renders PNG + posts to Telegram |
 | [`bot/`](bot/README.md) | Cloud Run Service | Telegram webhook → calls `api` with an OIDC ID token. Also arbitrates the annual snake draft from a separate Telegram group, and answers allowlisted league mates a public command set |
 
@@ -50,11 +50,10 @@ Four modules working together to archive, visualise and analyse data from a Biwe
    Telegram ──webhook────▶│   bot     │       │  Telegram  │
                           │ (Service) │       │            │
                           └───────────┘       └────────────┘
-                              ▲
-                              │ HTTPS + OIDC
-                          ┌──────────────────┐
-                          │ Cloud Scheduler  │ 07:15 Madrid — digest, auto-bid, trader
-                          └──────────────────┘
+
+                          ┌──────────────────┐   HTTPS + OIDC, to `api` and the scraper job
+                          │ Cloud Scheduler  │ 07:15 digest (auto-pick, auto-bid, trader, offers)
+                          └──────────────────┘ every 15 min 07–23 kick-off lineup · Sun 22:00 scraper
 ```
 
 ## How the projection is built
@@ -168,8 +167,8 @@ the job) wherever IAM allows it.
 | `run-biwenger-bot` | `biwenger-bot` | read `biwenger-telegram` · call `biwenger-api` |
 | `run-biwenger-web` | `biwenger-summary` (web) | **read** Firestore · read `biwenger-web` · run the scraper job (admin button) · read the "Biwenger" Drive folder (Viewer, shared by hand) |
 | `run-biwenger-scraper` | job `biwenger-scraper-data` | read/write Firestore · read `biwenger-credentials` and `biwenger-telegram` |
-| `scheduler-invoker` | both Cloud Scheduler jobs | call `biwenger-api` (07:15 digest) · run the scraper job (Sunday 22:00) |
-| `biwenger-tools-sa` | CI (`deploy.yml`, keyless via Workload Identity, `master` only) | push images · deploy Cloud Run · act as the `run-*` accounts above · project Viewer |
+| `scheduler-invoker` | the three Cloud Scheduler jobs | call `biwenger-api` (07:15 digest, every-15-min kick-off lineup) · run the scraper job (Sunday 22:00) |
+| `biwenger-tools-sa` | CI (`deploy.yml`, keyless via Workload Identity, `master` only) | push images · deploy Cloud Run · act as the `run-*` accounts above · project Viewer · read `biwenger-telegram` and `chucknorris-secrets` (register the bot webhooks) |
 
 Public reach is separate from these: the web and the bot answer anyone
 (`allUsers` invoker), the api only its callers above. Two things to know when

@@ -57,7 +57,12 @@ first image, not a new one, so the room stays the same.
   never written to a file. Use a project with a daily cap on the image model,
   so a mistake is bounded in money. `be_water`'s paid key works, and has one
   (see its OPERATIONS, "Two Gemini keys"):
-  `export GEMINI_API_KEY=$(gcloud secrets versions access latest --secret=be-water-secrets --project be-water-app | python3 -c "import sys,json;print(json.load(sys.stdin)['gemini_api_key_paid'])")`
+  ```bash
+  gcloud secrets versions access latest --secret=be-water-secrets \
+    --project=be-water-app --out-file=/tmp/cfg.json
+  export GEMINI_API_KEY=$(python3 -c "import json; print(json.load(open('/tmp/cfg.json'))['gemini_api_key_paid'])")
+  rm /tmp/cfg.json
+  ```
 - **Before paying:** `--dry-run` prints each request and the estimated cost;
   `--max N` (default 15) caps the calls of one run.
 - **A detail that comes out wrong** is fixed with `--note "…"` on that image,
@@ -73,7 +78,7 @@ the same prompts for the Gemini app, by hand.
 
 The author's `scenes/*.jpg` and the PNGs his passages show stay as they are
 in his repository. `npm run stories` encodes each one as AVIF and WebP at
-640, 1024 and 1600 px (never wider than the original) into `public/stories/`,
+640, 1024, 1280 and 1600 px (never wider than the original) into `public/stories/`,
 with `sharp` (a dev dependency with prebuilt binaries, nothing to install on
 the system), and lists them in `library.json`; the reader offers AVIF, then
 WebP, then the original. Encoded files are cached by content in
@@ -163,5 +168,6 @@ it would pull `stories/` from the private bucket first. Not set up.
 
 The author's chapters and media are in his git repository, which is their copy
 of record. What is ours — scene files, the art bible, `game.json`, the
-generated art and its prompts — lives only in `stories/<series>/` on this Mac
-until it gets a backup of its own (see `PENDING.md`).
+generated art and its prompts — lives in that repository too, in `web/`,
+through PRs he reviews; `stories/<series>` is only a link to it, so his git is
+the copy of record for both.

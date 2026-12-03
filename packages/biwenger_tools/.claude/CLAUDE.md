@@ -22,8 +22,8 @@ point of them existing.
 ## Providers run on the lock
 
 **Anything that calls a provider runs on the lock, never on the Mac's Python.**
-The system `python3` carries stale packages (requests 2.28 / urllib3 1.26):
-Oráculo answers it 403, and the code silently falls back to JP alone, so a
+The Mac's `python3` carries its own unpinned packages, not the lock's:
+Oráculo has answered it 403, and the code silently falls back to JP alone, so a
 ranking looks right and is not. Use a `bazel run` target (the draft skill's
 scripts have one each), or a venv built from `requirements_lock.txt` on
 Python 3.14 for one-off scripts. And read `oraculo_coverage` before blaming
@@ -48,13 +48,13 @@ thing:
 |---|---|
 | `open.py` | Greets the league, uploads the frozen CSV and starts the clock |
 | `close.py` | Shuts the door and writes the season's history |
-| `postdraft.py` | **After closing**: compares everyone's draft and posts the verdict, one message per manager, to the group |
+| `postdraft.py` | Compares everyone's draft and posts the verdict, one message per manager, to the group; `close.py` runs it |
 | `reset.py` | Wipes the picks between a rehearsal and the real thing |
 | `backfill_timings.py` | Rewrites the per-pick timings from Cloud Logging |
 
-`postdraft.py` is the one you will forget exists: it runs once a year, days
-after the draft, and nothing prompts you to run it. It is here rather than in
-the skill for the reason above — it posts to the group.
+`close.py --write` also posts the verdict (`postdraft.py`) unless given
+`--skip-report`; run `postdraft.py` on its own only to re-send it. It is here
+rather than in the skill for the reason above — it posts to the group.
 
 The one crossing is deliberate and one-way: `close.py` shells out to the skill's
 `availability_report.py` for the history file, because Cloud Run cannot write to

@@ -2,7 +2,7 @@
 
 Reverse-engineered OpenAPI specs for the third-party APIs this monorepo
 consumes. Source of truth for behaviour is always the SDK code
-(`core/sdk/`); these specs are a human-readable map of what we've seen
+(`packages/biwenger_tools/sdk/`); these specs are a human-readable map of what we've seen
 in the wild.
 
 ## Files
@@ -12,6 +12,7 @@ in the wild.
 | `analitica-fantasy-api.yaml` | Analítica Fantasy ("Oráculo") routes read by `packages/biwenger_tools/sdk/oraculo.py` or evaluated: the lists API and its `sistema` values, the LaLiga-Fantasy-only `fantasy-points` API, the leaderboards, and the pages read out of their flight payload (predictions, which are always Diario AS; the calendar predictor; match, player and power-ranking pages). OpenAPI 3.1. |
 | `jornada-perfecta-api.yaml` | Jornada Perfecta routes read by `packages/biwenger_tools/sdk/jp.py` or evaluated: the app's `fitness-daily` API (the only source of projections, behind the app token) and its score ids, which are Biwenger's; the other app routes; and the website's pages (market mirror, probable lineups with starter percentages, player cards, injuries). The site's `robots.txt` disallows AI crawlers, so its pages are documented, not scraped. OpenAPI 3.1. |
 | `biwenger-api.yaml` | Biwenger backend used by `packages/biwenger_tools/sdk/biwenger.py`. Covers auth, account, market (incl. your pending bids), offers (inbox + decisions), squad, lineup, league settings and reports, the board's money movements (enough to rebuild hidden balances), per-player price history, fixture difficulty and the cf-base player DB. OpenAPI 3.1. |
+| `jp-api.md` | The Jornada Perfecta app API's request recipe (token, headers, a sample call); `jornada-perfecta-api.yaml` holds the full route map. |
 
 ## Terms of use: the owner's decision
 
@@ -63,7 +64,9 @@ tool other than the SDK.
 - **Only document what we've verified live.** Speculative endpoints we
   haven't called don't go here.
 - Every path entry carries `x-verified-at: YYYY-MM-DD` with the last
-  date a real capture matched the spec. If you change a request shape
+  date a real capture matched the spec. The exception is a page listed but
+  never fetched, which carries an `x-status` saying how it was seen
+  (`sitemap-only`, `seen-in-bundle`). If you change a request shape
   in the SDK, bump that date here too.
 - The `Owner.price` field is the **acquisition price** (what the user
   paid), NOT the live market value. See the spec description — this

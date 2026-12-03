@@ -8,7 +8,6 @@
 >   audit tooling): `OPERATIONS.md` (in this package).
 > - **Firestore data model**: `docs/firestore.md` (root) → `be-water-app` section;
 >   how it measures up to Google's best practices → "Good practices", same file.
-> - **Pending follow-ups**: `PENDING.md` (root) → `be_water` section.
 > - **Web design system**: `web/DESIGN.md`.
 
 ## La web
@@ -44,7 +43,7 @@ graph TD
     EU["EU Commission<br/>recognised-waters PDF"]
 
     subgraph GCP["GCP · be-water-app"]
-        RUN["be-water · Cloud Run service<br/>europe-southwest1 · min 0 / max 20"]
+        RUN["be-water · Cloud Run service<br/>europe-southwest1 · min 0 / max 3"]
         FS[("Firestore · europe-southwest1<br/>waters · water_analyses<br/>users · water_revisions")]
         GCS[("be-water-photos · us-central1<br/>id.jpg · originals/<br/>uploads/ 30-day TTL")]
         SEC["Secret Manager<br/>be-water-secrets"]
@@ -75,20 +74,17 @@ Two things the picture is meant to make obvious:
   `water_revisions` before it changes a composition
   (`scripts/revert_water.py` puts it back).
 
-`water_revisions` is listed above but does not exist in Firestore yet — the
-collection is created by the first contribution that changes an existing
-composition.
-
 ## Main pieces (under `web/`)
 
-- **App** (`app.py`) — catalog, water page, favorites, /comunidad (ranking +
+- **App** (`app.py` factory + `routes/`) — catalog, water page, favorites, /comunidad (ranking +
   achievements), recommender, photo + OCR add flow, /acerca, /admin (dormant).
 - **Data** — `domain.py` (`Water`, with **per-field provenance** in `sources`
-  and `verified_fields`), `repository.py` (Firestore), `aesan_snapshot.py`
-  (official AESAN registry), `notifications.py` (a Telegram notice per save).
+  and `verified_fields`), `repository.py` (Firestore), `aesan_snapshot.py` +
+  `eu_snapshot.py` (the EU list of recognised waters: Spain, and the rest),
+  `aesan.py` (lookups), `notifications.py` (a Telegram notice per save).
 - **Photos + AI** — `photos.py` (GCS + admin-gated *studio* treatment with
   Gemini), `label_ocr.py` (label OCR). Shared SDK in `core/sdk/gemini.py`.
-- **Reusable engines** (also reused by `/admin`): `provenance.py` (derives each
+- **Reusable engines** (`data_audit` is also reused by `/admin`): `provenance.py` (derives each
   value's source), `photo_audit.py` (photo diagnosis/repair), `data_audit.py`
   (verification sign-off, duplicates, suspicious values), `similarity.py`.
 - **Installable app** — `base.html` links `/manifest.webmanifest` and registers

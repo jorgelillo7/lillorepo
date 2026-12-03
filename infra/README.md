@@ -42,8 +42,8 @@ another existing resource takes a temporary `import` block, or
   are authoritative and would delete every member not listed.
 - **Firestore documents** — data, not infrastructure.
 
-Stateful resources (databases, indexes, buckets, secrets, registries, the WIF
-pool and provider, service accounts) carry `prevent_destroy`: a change that
+Stateful resources (databases, indexes, buckets, secrets, registries, the deploy WIF
+pool and provider, the runtime and CI service accounts) carry `prevent_destroy`: a change that
 would force a replacement fails the `plan` instead of proposing one.
 
 ## Using it

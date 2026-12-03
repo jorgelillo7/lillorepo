@@ -4,7 +4,7 @@ Cloud Run **Service** (`biwenger-api`) that exposes the Biwenger business
 logic over HTTP. Called by:
 
 * the Telegram bot, once per command (low-latency synchronous HTTP);
-* Cloud Scheduler, once per day (the digest cron).
+* Cloud Scheduler: the 07:15 digest, and the kick-off tick every quarter hour 07:00–23:45.
 
 Deployed with `--no-allow-unauthenticated`. Invokers authenticate with an
 OIDC ID token; the bot's and the Scheduler's service accounts both have
@@ -23,6 +23,12 @@ OIDC ID token; the bot's and the Scheduler's service accounts both have
 | `POST` | `/lineups/kickoff` | Scheduler tick: the same pick 30 min before the round's first kick-off, nothing otherwise |
 | `GET`  | `/budget/recommendations[?top=N]` | Top-N affordable clausulazo targets per position |
 | `POST` | `/digests/daily` | Cron only — squad, market, lineup, auto-bid, trader, offers |
+| `POST` | `/market/auto-bid` | Tiered auto-bid on the daily market — chained into `/digests/daily`; also the bot's `/pujar` |
+| `POST` | `/scraper/trigger` | Queue a scraper job execution — bot's `/scrapper` |
+| `POST` | `/emergency/clausulazo/preview`, `/emergency/clausulazo/execute` | Emergency clausulazo: plan, then buy on confirmation |
+| `POST` | `/emergency/rebuild/execute` | Execute a stored squad-rebuild plan |
+| `POST` | `/offers/inbox`, `/offers/decide` | Score the received offers — bot's `/ofertas` — and accept or reject one |
+| `POST` | `/periodico/portada` | Publish a front page sent to the bot |
 | `POST` | `/league/compare` | `/comparar`: value and best-eleven SF of every squad |
 | `POST` | `/league/cash` | `/saldos`: every manager's cash, money in clauses and max bid |
 | `POST` | `/league/top` | `/top`: every squad's five best, one image |
@@ -61,12 +67,16 @@ bazel test //packages/biwenger_tools/api:api_tests --test_output=streamed --test
 
 ## Deploy
 
-CI on push to `master` when `packages/biwenger_tools/api/**`, `core/**`,
+CI on push to `master` when `packages/biwenger_tools/api/**`,
+`packages/biwenger_tools/sdk/**`, `packages/biwenger_tools/*.py`, `core/**`,
 `tools/**`, `docker/**` or `MODULE.bazel` changes. Cloud Run resource name:
 `biwenger-api`. See [`OPERATIONS.md`](../OPERATIONS.md) §3 for local run,
 tests, smoke test and manual deploy.
 
 ## Code layout
+
+The main files; `logic/` holds one module per capability (see
+[`openspec/specs/biwenger_tools/`](../../../openspec/specs/biwenger_tools/)).
 
 ```
 api/
@@ -74,7 +84,7 @@ api/
 ├── config.py             # Secrets + URLs + JP token
 ├── player_formatting.py  # Status/position helpers (status_emoji, short_position)
 ├── logic/
-│   ├── actions.py        # run_all_teams, run_my_team, run_market, run_auto_pick_lineup
+│   ├── actions.py        # run_teams, run_market, run_auto_pick_lineup, run_league_*, run_public_*
 │   ├── digests.py        # run_daily — the cron
 │   ├── recommendations.py# run_recommendations — /budget/recommendations
 │   ├── lineup.py         # pick_lineup + format_lineup_message (backtracking + memoised)
@@ -82,12 +92,12 @@ api/
 │   ├── player_matching.py# Biwenger ↔ JP name matching
 │   ├── rows.py           # build_squad_rows, build_market_rows
 │   ├── draft.py          # pure snake-draft state machine (no I/O)
-│   └── draft_service.py  # /draft/* persistence + Biwenger orchestration
+│   └── draft_service/    # /draft/* persistence + Biwenger orchestration
 └── tests/
 ```
 
-Every handler reuses the same `_prepare_context()` helper (JP health check,
-JP index, Biwenger session) so each endpoint stays small. The PNG renderer
+Every handler builds the same context with `orchestration.build_context()` (JP
+health check, JP index, Biwenger session) so each endpoint stays small. The PNG renderer
 and the JSON recommendations endpoint share `build_squad_rows` — the row
 dict carries both formatted strings (`Clausulable`, `Cláusula`) and raw
 ints (`clause_value`, `clausulable_now`).

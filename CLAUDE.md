@@ -17,7 +17,7 @@ exist, working a list whole, comments without history, subagents that survive
 a usage-limit cut, web interfaces held to Chrome's Modern Web Guidance, the git and PR
 habits — are rules in `~/.claude/rules/`, versioned in
 [`system/rules/`](system/rules/) and installed by `scripts/install-system.sh`.
-The subagent roles (`dev`, `qa`, `reviewer`, `security`, `spec`) are shared
+The subagent roles (`designer`, `dev`, `qa`, `reviewer`, `security`, `spec`) are shared
 the same way, from [`system/agents/`](system/agents/) into `~/.claude/agents/`.
 A session that cannot read `~/.claude/` (a cloud session) reads them there.
 Python rules load from `.claude/rules/python.md` when a Python file is opened.
@@ -37,7 +37,7 @@ Python rules load from `.claude/rules/python.md` when a Python file is opened.
 /infra          Terraform for the static GCP layer of both projects (see infra/README.md)
 /docs           Documentation (operations.md = repo-wide runbook + index; per-package commands in packages/*/OPERATIONS.md; setup/linter.md = lint/format)
 /openspec       Behaviour specs — the canonical source of project decisions (see "Specs")
-/scripts        CI guards and lint (lint.sh, check_*.py, affected_tests.py, coverage_report.py), the security sweep, GCP cost and cleanup, system install and skill sync, browser checks of the web pages (web_*.py)
+/scripts        CI guards and lint (lint.sh, check_*.py, affected_tests.py, coverage_report.py), the security sweep, GCP cost and cleanup, system install and skill sync, browser checks of the web pages (web_*.py) and their fixtures, image generators (site_share_images.py, generate_web_icons.py), install-blender.sh
 /system         Personal skills, rules and subagent roles, installed into ~/.claude/ (see .claude/CLAUDE.md)
 /tools          Bazel extensions and tools
 /platforms      Platform definitions (linux_amd64, etc.)
@@ -49,7 +49,7 @@ Python rules load from `.claude/rules/python.md` when a Python file is opened.
 - **Language:** Python 3.14
 - **Cloud:** GCP — Cloud Run, Cloud Run Jobs, Secret Manager, Artifact Registry
 - **Other:** Flask, Docker
-- **CI:** GitHub Actions runs Ruff (format check + lint) before tests; tests gate the deploy.
+- **CI:** GitHub Actions runs `scripts/lint.sh` (Ruff, mypy and the repo's stdlib guards) before tests; tests gate the deploy.
 
 ## Key Commands
 
@@ -187,8 +187,8 @@ deleted; lines get pruned as items ship. For "what has shipped" read
 
 - This repo grows with new packages under `/packages/`. When adding one, replicate the `biwenger_tools` structure as a reference.
 - **Skills are scoped.** `/.claude/skills/` holds only what would make sense in a repo that had never heard of Biwenger; anything domain-specific lives in its package (`packages/biwenger_tools/.claude/skills/`), and Claude Code prefers the scoped one when you work inside that package. Each `.claude/CLAUDE.md` indexes its own.
-- **Subagent roles** are shared across repos in `system/agents/` (`dev`,
-  `qa`, `reviewer`, `security`, `spec`) — what each is for, what delegating
+- **Subagent roles** are shared across repos in `system/agents/` (`designer`,
+  `dev`, `qa`, `reviewer`, `security`, `spec`) — what each is for, what delegating
   to one does and does not buy, and what each needs to know about this repo
   are in `AGENTS.md`.
 - **Web UI design system:** see `packages/biwenger_tools/web/DESIGN.md` before touching templates — it defines the canonical color tokens, typography, and component rules.

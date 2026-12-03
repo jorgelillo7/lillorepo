@@ -6,8 +6,8 @@ format**. The author keeps writing in Twine; this package reads his Twee source
 series from one site: chapter list, autosave, undo, and the end-of-chapter code
 carried into the next chapter.
 
-It is a static site (Vite + TypeScript, no runtime dependencies) plus three
-Node scripts. It is outside Bazel: the first package in the repo that is not
+It is a static site (Vite + TypeScript, no runtime dependencies) plus Node
+scripts for the build, the checks and the art (see Layout). It is outside Bazel: the first package in the repo that is not
 Python.
 
 ## Two repositories, one workflow
@@ -276,6 +276,8 @@ Not supported: story JavaScript, `(either:)`/`(random:)`, named hooks,
 
 ## Layout
 
+The main files, not every one.
+
 | Path | What |
 |---|---|
 | `src/engine/` | Pure TypeScript, no DOM: `source` (Twee/HTML), `macros` (the supported list), `markup` and `expr` (parsers), `runtime`, `validate`, `explore`, `scenes`, `game`, `discoveries`, `text` |
@@ -291,9 +293,12 @@ Not supported: story JavaScript, `(either:)`/`(random:)`, named hooks,
 | `scripts/art-bible.ts`, `scripts/prompts.ts` | The art bible's checks, and the prompts composed from it |
 | `scripts/art.ts` | Generates planned images through the Gemini API and registers them in the bible |
 | `scripts/scene-draft.ts` | A chapter's first scene file from the art bible, hotspots still to place |
+| `scripts/verify.ts`, `scripts/check-live.ts` + `live.ts` | The deploy gate, and the live site checked against `dist/` |
+| `scripts/share-pages.ts` | The share pages under `leer/` |
+| `scripts/images.ts`, `scripts/source-guard.ts` | AVIF/WebP encoding; the refusal of an unpublished author clone |
 | `scripts/parity.ts`, `scripts/chrome.ts` | Every page compared with real Harlowe in headless Chrome; the Chrome driver it shares with `play` |
-| `tests/` | Vitest, on `tests/fixtures/mini.twee` — a story written for the tests |
-| `experiments/draft3d/` | The 3D draft: generated worlds with the scene hotspots projected onto them, its own preview Worker; outside the site's build and checks |
+| `tests/` | Vitest, on `tests/fixtures/mini.twee` — a story written for the tests — and the fixture series in `tests/fixtures/stories` that CI verifies |
+| `experiments/draft3d/` | The 3D draft: generated worlds with the scene hotspots projected onto them, its own preview Worker; outside the site's build, its draft guard and publishing covered by the package's tests |
 
 ## Commands
 

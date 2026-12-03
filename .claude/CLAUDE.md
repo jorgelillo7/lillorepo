@@ -13,7 +13,7 @@ Claude-specific notes for this repository.
 ## Claude-Specific Surface
 
 - Skills: `.claude/skills/` — **generic only** (see below)
-- Agents: none at repo level — the five subagent roles are shared from
+- Agents: none at repo level — the six subagent roles are shared from
   [`system/agents/`](../system/agents/), documented in
   [`../AGENTS.md`](../AGENTS.md). A role in `.claude/agents/` would replace
   the shared one of the same name, not extend it.
@@ -66,7 +66,7 @@ overwritten.
 Rules (`system/rules/`), loaded at the start of every session: `language`,
 `verify`, `lists`, `comments`, `git`, `working-style`, `machine`, `subagents`, `web`.
 
-Subagent roles (`system/agents/`): `dev`, `qa`, `reviewer`, `security`,
+Subagent roles (`system/agents/`): `designer`, `dev`, `qa`, `reviewer`, `security`,
 `spec` — table and this repo's notes for each in [`../AGENTS.md`](../AGENTS.md).
 
 Skills (`system/skills/`):

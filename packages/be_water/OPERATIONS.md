@@ -32,9 +32,9 @@ operational how-to; the specs are the single source of *what must be true*.
 
   * **🧹 Curation & audit tooling (local, ADC — read-only until you confirm a write):**
 
-    Interactive maintenance CLIs over the live catalog. Each shares the same
-    engine the future `/admin` page will reuse (`photo_audit`, `data_audit`,
-    `provenance`).
+    Interactive maintenance CLIs over the live catalog. Each shares its
+    engine with the app: `/admin` reuses `data_audit`; `photo_audit` and
+    `provenance` serve the CLIs and the add flow.
 
     ```bash
       # Photos — audit every uploaded shot; --fix repairs (studio regenerate /
@@ -77,7 +77,8 @@ operational how-to; the specs are the single source of *what must be true*.
     ```
 
     > Provenance model: each mineral's source is `label` (in `verified_fields`,
-    > shown as ✓), `manufacturer`, `manual` or (for identity) `aesan`. A ficha
+    > shown as ✓) or `manual`, and identity can be `aesan`; a value with no
+    > source shows none. A ficha
     > is `verified` either by auto-promotion (every value label-backed) or by an
     > admin sign-off via `audit_data`; verified fichas are frozen against
     > overwrite.
@@ -242,7 +243,8 @@ This model models/gemini-2.5-flash is no longer available to new users.
 Please update your code to use models/gemini-3.6-flash
 ```
 
-Swap it without a deploy, then bump the default in `core/sdk/gemini.py`:
+Swap it without a deploy, then bump the defaults in `core/sdk/gemini.py` and
+`packages/be_water/web/config.py`:
 
 ```bash
 gcloud run services update be-water --update-env-vars GEMINI_MODEL=<model> \
