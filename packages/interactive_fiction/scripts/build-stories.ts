@@ -15,7 +15,7 @@
  * STORIES_ALLOW_UNPUBLISHED=1 asks for a deliberate preview.
  */
 
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { chapterFile, LIBRARY_FILE, worldsFile, type ChapterData, type ChapterSummary, type SeriesEntry } from "../src/contract.ts";
@@ -26,15 +26,13 @@ import { validateScenes, type SceneFile } from "../src/engine/scenes.ts";
 import type { Story } from "../src/engine/source.ts";
 import { validate, variablesSet } from "../src/engine/validate.ts";
 import { validateBible, type ArtBible } from "./art-bible.ts";
-import { encodeImages } from "./images.ts";
+import { copyMedia, encodeImages } from "./images.ts";
 import { loadSeries, seriesIds, validateCredits, type Series } from "./series.ts";
 import { publishProblems } from "./source-guard.ts";
 import { publishWorlds, readLock } from "./worlds.ts";
 
 const OUT = new URL("../public/stories/", import.meta.url).pathname;
 const WITH_DRAFTS = process.env.STORIES_DRAFTS === "1";
-/** Only media is published from a series folder; prompts, scripts and notes beside the art stay local. */
-const MEDIA = /\.(png|jpe?g|webp|avif|gif|svg|mp3|ogg|webm|m4a)$/i;
 
 let failed = false;
 
@@ -107,15 +105,12 @@ function loadGame(series: Series, chapters: Record<string, Story>): GameConfig {
   return game;
 }
 
-function copyMedia(series: Series, outDir: string): void {
+function copySeriesMedia(series: Series, outDir: string): void {
   const copies: [string, string][] = [
     ...["resources", "scenes"].map((f): [string, string] => [join(series.dir, f), f]),
     ...series.manifest.chapters.flatMap((c): [string, string][] => (c.resources ? [[join(series.sourceDir, c.resources), "resources"]] : [])),
   ];
-  for (const [from, to] of copies) {
-    if (!existsSync(from)) continue;
-    cpSync(from, join(outDir, to), { recursive: true, filter: (src) => !/\.[^/]+$/.test(src) || MEDIA.test(src) });
-  }
+  for (const [from, to] of copies) copyMedia(from, join(outDir, to));
 }
 
 async function buildSeries(id: string): Promise<SeriesEntry> {
@@ -159,7 +154,7 @@ async function buildSeries(id: string): Promise<SeriesEntry> {
   report(`${id} [credits]`, validateCredits(series.manifest.credits ?? []));
   const game = loadGame(series, chapters);
   if (game.title?.image) game.title.image = served + game.title.image;
-  copyMedia(series, outDir);
+  copySeriesMedia(series, outDir);
   const images = await encodeImages(outDir, served);
   // After the encoding, so a cut-out is served as the one file its world's texture loads.
   const knownScenes = new Set(scenes.flatMap((f) => Object.keys(f?.scenes ?? {})));

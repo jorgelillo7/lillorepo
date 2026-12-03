@@ -6,7 +6,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import sharp from "sharp";
 import type { ImageSet } from "../src/contract.ts";
@@ -18,6 +18,19 @@ const FORMATS = { avif: { quality: 64, effort: 5 }, webp: { quality: 82, effort:
 const SETTINGS = `v1:${JSON.stringify(FORMATS)}`;
 const CACHE = join(import.meta.dirname, "../node_modules/.cache/if-images");
 const SOURCE = /\.(png|jpe?g)$/i;
+
+/** Only media is published from a series folder; prompts, scripts and notes beside the art stay local. */
+const MEDIA = /\.(png|jpe?g|webp|avif|gif|svg|mp3|ogg|webm|m4a)$/i;
+
+/**
+ * Copy a series' media folder into the build. A link in the source — the folder itself, or
+ * anything under it — is copied as what it points at, never as a link: the build encodes pictures
+ * beside the copies, and through a link it would write them into the story's own folder.
+ */
+export function copyMedia(from: string, to: string): void {
+  if (!existsSync(from)) return;
+  cpSync(from, to, { recursive: true, dereference: true, filter: (src) => !/\.[^/]+$/.test(src) || MEDIA.test(src) });
+}
 
 /** The widths to encode for a picture `width` pixels wide: those below it, and its own. Never enlarged. */
 export function widthsFor(width: number, offered: number[] = WIDTHS): number[] {
