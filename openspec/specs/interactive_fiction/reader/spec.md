@@ -138,10 +138,11 @@ previous one) is built from them:
   story over with nothing kept of its state; anywhere else it is refused. The
   explorer follows it back to the first passage.
 
-Known differences, each failing or printing rather than mis-rendering silently:
-a datamap name that is a number and the same name as a string are one name
-(Harlowe keeps them apart), and `_word` straight after a letter in printed text
-is text here and a temp variable in Harlowe.
+Two known differences from Harlowe remain. A datamap name that is a number and
+the same number as a string are one name here and two in Harlowe, so
+`(dm:"1", …) contains 1` is true here and false there, silently: a story must
+not rely on telling them apart. And `_word` straight after a letter in printed
+text is text here, where Harlowe reads a temp variable and fails.
 
 `npm run parity` SHALL compare the reader with a real Harlowe build page by
 page: every distinct page the explorer reaches is rendered by both in headless
