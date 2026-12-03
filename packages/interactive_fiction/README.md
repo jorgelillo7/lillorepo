@@ -258,18 +258,36 @@ A deliberate subset of Harlowe 3, the one the stories use. Anything else fails
 the build with the passage name, so nothing renders silently wrong.
 
 - **Macros:** `set`, `if`, `unless`, `else`, `else-if`, `cond`, `display`,
-  `goto`, `link`, `a`, `for: each _x, ...`, `print`, `str`, `uppercase`,
+  `goto` (`go-to`), `link`, `a`, `for: each _x, ...`, `print`, `str`, `uppercase`,
   `find: _x where …, ...`, `input: bind $v`, `text-colour`, `dm` (`datamap`).
+- **Numbers, arrays and strings:** `min`, `max`, `range`, `subarray`, `split`,
+  `joined`, `str-replaced` (with a string or `whitespace`), `folded: _x making
+  _total via …, ...`, `dm-names`, `dm-values`.
+- **The story itself:** `passages` (alone or `passages: where its tags
+  contains …`), `passage` (the one being visited, or one by name) — datamaps
+  of `name`, `source` and `tags`.
+- **Links and printing:** `link-goto`, `verbatim-print`, and `restart` inside
+  a `(link:)` hook.
+- **Lambdas:** `each _x`, `_x where …`, `where …` with `it` and `its name`,
+  `_x making _total via …`.
 - **Datamaps:** read with `$map's key` or `$map's (expression)` (in macros and
   in text), set with `(set: $map's key to …)`; `contains` asks about keys. As
   in Harlowe, a map is copied on assignment, so changing a key changes only
-  that variable.
+  that variable. A number and the same number as a string are one key here.
+- **Positions:** `'s 1st`, `'s 2ndlast`, `'s last`, `'s length` on arrays and
+  strings.
 - **Operators:** `is`, `is not`, `is in`, `contains`, `and`, `or`, `not`,
-  `< > <= >=`, `+ - * /` (`+` joins strings and arrays).
+  `< > <= >=`, `+ - * /` (`+` joins strings, arrays and datamaps), `is a` /
+  `is not a` with `datamap`, `array`, `string`, `number`, `boolean`.
+- **Temp variables:** scoped as in Harlowe — a hook or a displayed passage sees
+  and sets the ones around it, and the ones it creates end with it.
 - **Markup:** `[[label|target]]` (and `->`, `<-`), hooks, `{collapsed}`,
   `''bold''`, `//italic//`, raw HTML, `$variables` in text.
-- **Tags:** `startup` runs once, `header` renders above every passage; the
-  rest are passed to the author's CSS as `<tw-passage tags="…">`.
+- **Tags:** `startup` runs once, `header` renders above every passage and
+  `footer` below; the rest are passed to the author's CSS as
+  `<tw-passage tags="…">`.
+- **Shared code:** a passage that two chapters of a series both have is not
+  reported as unreachable in the one that does not use it.
 
 Not supported: story JavaScript, `(either:)`/`(random:)`, named hooks,
 `(history:)`, save macros, audio. Add them when a story needs them.

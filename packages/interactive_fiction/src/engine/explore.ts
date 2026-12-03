@@ -91,6 +91,10 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
       return;
     }
     const out = rt.reveal(vars, action);
+    if (out.restart) {
+      enqueue(story.start, clone(initial), here);
+      return;
+    }
     if (out.goto) {
       enqueue(out.goto, vars, here);
       return;
@@ -143,7 +147,7 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
   }
 
   const all = story.passages
-    .filter((p) => !p.tags.includes("startup") && !p.tags.includes("header"))
+    .filter((p) => !["startup", "header", "footer"].some((tag) => p.tags.includes(tag)))
     .map((p) => p.name);
   const reachedAll = new Set([...reached, ...displayed]);
   return {
@@ -161,15 +165,31 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
 }
 
 /**
+ * For each chapter, the passages another chapter of the series also has, name and text alike:
+ * code the author keeps in one place and compiles into several chapters.
+ */
+export function sharedPassages(stories: Story[]): Set<string>[] {
+  const chapters = new Map<string, Set<number>>();
+  stories.forEach((story, i) => {
+    for (const p of story.passages) {
+      const key = `${p.name}\u0000${p.text}`;
+      chapters.set(key, (chapters.get(key) ?? new Set()).add(i));
+    }
+  });
+  return stories.map((story) => new Set(story.passages.filter((p) => chapters.get(`${p.name}\u0000${p.text}`)!.size > 1).map((p) => p.name)));
+}
+
+/**
  * What must be fixed before a chapter ships, empty when it may: an exploration cut short, a runtime
  * error, a passage nobody can reach, no ending at all, or — in a chapter that ends with codes — a
- * page with nothing to click and no code, which a reader sees as a path not written yet.
+ * page with nothing to click and no code, which a reader sees as a path not written yet. A passage
+ * in `shared` may go unreached: it is another chapter's code too, and this one need not use it.
  */
-export function shipProblems(report: ExploreReport): string[] {
+export function shipProblems(report: ExploreReport, shared: ReadonlySet<string> = new Set()): string[] {
   const problems: string[] = [];
   if (report.truncated) problems.push(`exploration stopped at ${report.states} states: the results are incomplete`);
   for (const [passage, message] of Object.entries(report.errors)) problems.push(`runtime error in [${passage}]: ${message}`);
-  for (const passage of report.unreached) problems.push(`[${passage}] is unreachable`);
+  for (const passage of report.unreached) if (!shared.has(passage)) problems.push(`[${passage}] is unreachable`);
   const ends = Object.values(report.deadEnds).reduce((a, b) => a + b, 0);
   if (!ends) problems.push("no path reaches an ending");
   const coded = Object.values(report.endCodes).reduce((a, b) => a + b, 0);
