@@ -14,6 +14,11 @@ code they operate:
 | `interactive_fiction` (Node, outside Bazel) | [`packages/interactive_fiction/OPERATIONS.md`](../packages/interactive_fiction/OPERATIONS.md) |
 | `wishlist` (Node, outside Bazel) | [`packages/wishlist/OPERATIONS.md`](../packages/wishlist/OPERATIONS.md) |
 
+Every script is indexed beside it: [`scripts/README.md`](../scripts/README.md) for the
+repo-wide ones, and each package's `scripts/README.md` for its own (`lint.sh` fails when
+a script is missing from its index). This runbook explains how to use the ones that
+need more than a line.
+
 Season rollover and Firestore maintenance scripts (biwenger-specific) live in
 the `biwenger_tools` runbook above. For the Firestore data model itself, see
 [`firestore.md`](firestore.md).

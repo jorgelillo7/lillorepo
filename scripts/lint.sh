@@ -82,4 +82,8 @@ python3 "$REPO_ROOT/scripts/check_workflow_shell.py"
 echo "==> url secrets…"
 python3 "$REPO_ROOT/scripts/check_url_secrets.py"
 
+# Every scripts/ folder indexes its scripts in a README, so a script can be found.
+echo "==> scripts index…"
+python3 "$REPO_ROOT/scripts/check_scripts_index.py"
+
 echo "==> lint OK"

@@ -64,4 +64,4 @@ gcloud run services list --project biwenger-tools --region europe-southwest1 \
   --format="value(metadata.name,status.conditions[0].status,status.latestReadyRevisionName)"
 gcloud run services list --project be-water-app --region europe-southwest1 \
   --format="value(metadata.name,status.conditions[0].status)"
-bash scripts/lint.sh | tail -1
+bash scripts/lint.sh 2>&1 | tail -1
