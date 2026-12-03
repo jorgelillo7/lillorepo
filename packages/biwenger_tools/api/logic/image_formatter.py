@@ -19,7 +19,7 @@ from matplotlib.offsetbox import (  # noqa: E402
     VPacker,
 )
 from matplotlib.patches import Rectangle  # noqa: E402
-from matplotlib.transforms import Bbox  # noqa: E402
+from matplotlib.transforms import Bbox, ScaledTranslation  # noqa: E402
 
 from core.constants import MADRID_TZ  # noqa: E402
 from packages.biwenger_tools.api.logic import custom_prediction as cp  # noqa: E402
@@ -58,49 +58,48 @@ from packages.biwenger_tools.sdk.jp import get_predict_rate  # noqa: E402
 # used to be green/amber/grey, which is a rainbow for a quantity: three hues
 # imply three kinds, not three amounts.
 #
-# Violet, not the more obvious green: green sits ΔE 4.1 from the reserved red
-# under deuteranopia, and both appear in this same table — a reader with the
-# commonest colour blindness could not tell "projects well" from "does not
-# play". The ramp is monotone in lightness (relative luminance 0.12 → 0.19 →
-# 0.33 → 0.56), a single hue, and every step clears 3:1 on the surface. The
-# status trio clears the normal-vision floor as a set; the green↔red pair sits
-# in the CVD floor band, which is legal here precisely because neither ever
-# appears without its word beside it.
-_SURFACE = "#101317"
-_INK = "#eef0f6"
-_INK_SOFT = "#a8adbd"
-_INK_FAINT = "#7c8194"
+# The chrome is the web's dark theme (`web/DESIGN.md`): the pitch-green
+# surfaces, lines and inks, with amber and red from its warn and danger tokens.
+# The projection ramp is blue, not the web's green: green sits close to the
+# reserved red under deuteranopia, and both appear in this same table, so a
+# reader with the commonest colour blindness could not tell "projects well"
+# from "does not play". The ramp is one hue, monotone in lightness, every step
+# clears 3:1 on the row, and a test holds each step far from the red.
+_SURFACE = "#0b120e"
+_INK = "#edf2ee"
+_INK_SOFT = "#c3cfc7"
+_INK_FAINT = "#93a399"
 
 # Row tints are the faintest legible step off the surface: the row's job is to
 # group, and anything stronger competes with the data for the reader's eye.
 _ROW_BG = {
-    "plays": "#161a20",
-    "out": "#241519",
-    "unknown": "#15171c",
+    "plays": "#131c17",
+    "out": "#3a1613",
+    "unknown": "#111915",
 }
-_BENCH_BG = "#231d15"
-_CRITICAL = "#ff6b6b"
-_GOOD = "#3ddc84"
-_BENCH = "#f0a63a"
+_BENCH_BG = "#3a2a0a"
+_CRITICAL = "#ff9d92"
+_GOOD = "#4fcb86"
+_BENCH = "#f5c069"
 
 # Projected score, low -> high.
 _BAND_FG = {
-    "low": "#7b6ad2",
-    "mid": "#a08cf5",
-    "high": "#cbbcff",
-    "none": "#5f6070",
+    "low": "#5b8fd6",
+    "mid": "#86aef0",
+    "high": "#bcd3ff",
+    "none": "#6b7d72",
 }
 
 # Chrome stays neutral so a hue never means "header" and "high projection" at
 # once — a colour that labels furniture cannot also label data.
-_HEADER_BG = "#1e2430"
-_HEADER_FG = "#eef0f6"
-_TITLE_FG = "#cbbcff"
-_EDGE = "#252a33"
+_HEADER_BG = "#1a2620"
+_HEADER_FG = "#edf2ee"
+_TITLE_FG = "#edf2ee"
+_EDGE = "#26332b"
 # The marker for a player with nothing to report. Deliberately near the
 # surface: eleven of these in a column of fifteen, and anything more legible
 # competes with the three that are the reason the column exists.
-_MARK_QUIET = "#3c4354"
+_MARK_QUIET = "#3a4a40"
 # A row the reader may skip (`dim`): the "no projection" grey, far enough
 # below the body ink to read as set aside, still legible on the surface.
 _DIM_INK = _BAND_FG["none"]
@@ -140,6 +139,8 @@ _EXTRA_COL_WIDTHS = {"Clausulable": 0.14, "Cláusula": 0.10}
 _EXTRA_COL_WIDTH = 0.18
 # The least height a row needs for its type (8.5 pt plus its padding).
 _ROW_MIN_IN = 0.21
+# Where the legend starts, under the top of the canvas.
+_LEGEND_BELOW_TITLE_IN = 0.36
 
 
 def _extra_width(header: str) -> float:
@@ -375,8 +376,11 @@ def _draw_status_summary(ax, rows: list[dict], show_total_value: bool) -> None:
     box = AnchoredOffsetbox(
         loc="upper left",
         child=VPacker(children=lines, pad=0, sep=3, align="left"),
-        bbox_to_anchor=(0.0, 0.955),
-        bbox_transform=ax.transAxes,
+        # A fixed distance under the title, whatever the canvas height: as a
+        # fraction of the axes it sat right against the title on short tables.
+        bbox_to_anchor=(0.0, 1.0),
+        bbox_transform=ax.transAxes
+        + ScaledTranslation(0, -_LEGEND_BELOW_TITLE_IN, ax.figure.dpi_scale_trans),
         frameon=False,
         borderpad=0,
         pad=0,
@@ -512,11 +516,11 @@ def build_table_image(
     # The type is never shrunk (below), so the rows need room for it: past a
     # squad's worth of rows, as in `/top`'s seven blocks of five, the canvas
     # grows rather than letting the lines run into each other.
-    fig_h = max(fig_h, 1.05 + (n_rows + 1) * _ROW_MIN_IN)
+    fig_h = max(fig_h, 1.2 + (n_rows + 1) * _ROW_MIN_IN)
     # Title plus two legend lines need a fixed number of inches, not a fixed
     # fraction: the figure is 3.5in tall for three players and 6.5in for
     # thirty, so a constant fraction let the table climb into the legend.
-    _HEADROOM_IN = 1.05
+    _HEADROOM_IN = 1.2
     table_top = 1 - _HEADROOM_IN / fig_h
 
     fig, ax = plt.subplots(figsize=(fig_w, fig_h))

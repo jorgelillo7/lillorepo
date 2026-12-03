@@ -47,10 +47,12 @@ something untrue about a player:
 - **Can he be fielded?** (`availability`) — the reserved status hues. A player
   JP leaves out of its projected eleven is **available**, and SHALL keep
   counting toward "N juegan".
-- **How well is he projected?** (`band_for_score`) — a single violet hue
-  stepped dark→light, brightness rising with the projection. Violet rather
-  than green because green is ΔE 4.1 from the reserved red under deuteranopia
-  and both appear in this table. The band SHALL be read off the number on
+- **How well is he projected?** (`band_for_score`) — a single blue hue
+  stepped dark→light, brightness rising with the projection, on the web's
+  pitch-green chrome (`web/DESIGN.md`, dark theme). Blue rather than the web's
+  green because green sits within ΔE 12–28 of the reserved red under
+  deuteranopia and both appear in this table; every step SHALL stay at least
+  ΔE 40 from it. The band SHALL be read off the number on
   screen, not the source rate behind it (see "Order and colour").
 - **Can I count on him starting?** (`is_bench`) — amber, plus a marker glyph
   (`●` certain starter, `○` not certain, `✕` out) in its own leading column.
@@ -97,6 +99,7 @@ header row.
   `test_an_injured_substitute_reads_as_out_not_as_bench`,
   `test_bench_row_gets_its_own_tint`,
   `test_bench_amber_is_not_reused_by_any_other_channel`,
+  `test_the_projection_ramp_stays_apart_from_red_for_a_deuteranope`,
   `test_markers_survive_the_emoji_stripper`,
   `test_build_table_image_renders_a_squad_with_substitutes`,
   `test_a_doubt_is_not_marked_as_a_certain_starter`,
