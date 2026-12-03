@@ -7,7 +7,7 @@
  */
 
 import "./styles/game.css";
-import { chapterFile, LIBRARY_FILE, worldsFile, type BakedRoom, type ChapterData, type SeriesEntry, type Served } from "../contract.ts";
+import { chapterFile, LIBRARY_FILE, PREVIEW_ROOMS, worldsFile, type BakedRoom, type ChapterData, type SeriesEntry, type Served } from "../contract.ts";
 import { conditionFor, documentFor, inventoryOf, isSting, type Ambience, type ConditionState } from "../engine/game.ts";
 import { Runtime, type Action, type Vars } from "../engine/runtime.ts";
 import { hotspotsFor, type Scene, type SceneFile, type ShownHotspot } from "../engine/scenes.ts";
@@ -20,7 +20,7 @@ import { chapterLabel, chapterName, make, openAchievements, openChapters, openCr
 import { picture, upgradeImages } from "./picture.ts";
 import { advance, finish, freshStart, isStale, outcomeOf, undo, withCarriedCode, withNewVariables, type Outcome, type Progress } from "./progression.ts";
 import type { LoadedRoom, Placed, Room3d } from "./room3d.ts";
-import { isSlow, roomsToKeep, routeOf, showingFor, stageHotspots, type Connection, type Showing } from "./rooms.ts";
+import { isSlow, roomFile, roomsToKeep, routeOf, showingFor, stageHotspots, type Connection, type Showing } from "./rooms.ts";
 import { clear, lastPlayed, load, loadCodes, loadFound, recordFound, store, storeCode, storeLastPlayed } from "./save.ts";
 import { applySettings, settings, updateSettings } from "./settings.ts";
 
@@ -80,7 +80,7 @@ function hasWebgl2(): boolean {
 
 const NO_ROOM: BakedRoom = { anchors: {}, figures: [] };
 const effectsOn = () => settings().effects && !reducedMotion();
-/** The splat file whose download the title's line and the fade's line show, if any. */
+/** The room file whose download the title's line and the fade's line show, if any. */
 let awaited: string | null = null;
 const progress3d = new Map<string, number | null>();
 const loadingLine = $<HTMLElement>("title-loading");
@@ -150,7 +150,7 @@ async function loadRoom(c: Chapter, id: string): Promise<LoadedRoom | null> {
   return r.load(key, served.worlds[id], c.scenes.scenes[id], served.rooms[key] ?? NO_ROOM);
 }
 
-/** When each splat file's download last moved. */
+/** When each room file's download last moved. */
 const moved = new Map<string, number>();
 /** A download that has not moved for this long has failed, whatever the renderer says. */
 const STALL_MS = 25000;
@@ -186,7 +186,7 @@ async function keepAround(c: Chapter, sceneId: string | undefined, page: Action[
   if (!near.size && !room3d) return;
   const r = await renderer();
   if (!r) return;
-  r.keepOnly(new Set([...near].map((s) => served.worlds[s].splats)));
+  r.keepOnly(new Set([...near].map((s) => roomFile(served.worlds[s]))));
   for (const s of near) {
     if (session?.chapter !== c) return;
     await loadRoom(c, s).catch(() => undefined);
@@ -335,7 +335,7 @@ async function setScene(c: Chapter, id: string | undefined, actions: Action[]): 
   let showing = showingFor(scene && { world: !!world }, device);
   let placed: LoadedRoom | null = null;
   if (showing === "room") {
-    placed = await waitingOn(world!.splats, loadRoom(c, id!)).catch(() => null);
+    placed = await waitingOn(roomFile(world!), loadRoom(c, id!)).catch(() => null);
     if (!placed) {
       await fallBack("No se ha podido cargar la sala en 3D: la historia sigue con imágenes. Recarga la página para volver a intentarlo.", false);
       showing = "picture";
@@ -887,7 +887,10 @@ async function boot(): Promise<void> {
     return;
   }
   series = to.series;
-  served = await fetchJson<Served>(`stories/${worldsFile(series.id)}`).catch(() => ({ worlds: {}, rooms: {} }));
+  // `?rooms=preview` shows the rooms a build was given to try, where it has any; otherwise the series' own.
+  const own = (): Promise<Served> => fetchJson<Served>(`stories/${worldsFile(series.id)}`).catch(() => ({ worlds: {}, rooms: {} }));
+  const preview = new URLSearchParams(location.search).get("rooms") === PREVIEW_ROOMS;
+  served = preview ? await fetchJson<Served>(`stories/${worldsFile(series.id, PREVIEW_ROOMS)}`).catch(own) : await own();
   const slow = isSlow((navigator as Navigator & { connection?: Connection }).connection);
   if (slow && device.webgl2 && Object.values(served.worlds).some((w) => w.light)) notice("Conexión lenta o ahorro de datos: las salas se muestran en calidad ligera.");
   document.title = series.title;
@@ -911,7 +914,7 @@ async function boot(): Promise<void> {
   const first = series.chapters[0] && (await loadChapter(series.chapters[0].id).catch(() => null));
   const firstScene = first?.scenes.passages[first.data.start];
   if (first && firstScene && showingFor({ world: !!served.worlds[firstScene] }, device) === "room") {
-    const loaded = await waitingOn(served.worlds[firstScene].splats, loadRoom(first, firstScene)).catch(() => null);
+    const loaded = await waitingOn(roomFile(served.worlds[firstScene]), loadRoom(first, firstScene)).catch(() => null);
     if (loaded && !session) {
       await (await renderer())?.place(loaded);
       if (!session) showAs("room");

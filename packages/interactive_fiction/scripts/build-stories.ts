@@ -18,7 +18,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { chapterFile, LIBRARY_FILE, worldsFile, type ChapterData, type ChapterSummary, type SeriesEntry } from "../src/contract.ts";
+import { chapterFile, LIBRARY_FILE, PREVIEW_ROOMS, worldsFile, type ChapterData, type ChapterSummary, type SeriesEntry } from "../src/contract.ts";
 import { discoveriesOf } from "../src/engine/discoveries.ts";
 import { exploreSeries } from "../src/engine/explore.ts";
 import { validateGame, type GameConfig } from "../src/engine/game.ts";
@@ -167,6 +167,10 @@ async function buildSeries(id: string): Promise<SeriesEntry> {
   const rooms = await publishWorlds(series.dir, outDir, served, series.manifest.title, built, knownScenes);
   report(`${id} [worlds]`, rooms.problems);
   writeFileSync(join(OUT, worldsFile(id)), JSON.stringify(rooms.served));
+  if (rooms.preview) {
+    writeFileSync(join(OUT, worldsFile(id, PREVIEW_ROOMS)), JSON.stringify(rooms.preview));
+    console.log(`· ${id}: preview rooms written (IF_WORLDS_PREVIEW); the page shows them with ?rooms=${PREVIEW_ROOMS}`);
+  }
   const light = Object.values(rooms.served.worlds).filter((w) => w.light).length;
   console.log(
     `✓ ${id}: ${published.length} chapters, ${Object.keys(images).length} pictures encoded as AVIF and WebP, ` +
