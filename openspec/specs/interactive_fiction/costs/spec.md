@@ -3,13 +3,12 @@
 The art and the 3D rooms of a story are made with paid APIs: Gemini for the
 pictures, World Labs for the worlds. This capability is the account of that
 money: every paid call logged in one ledger, priced from one table, summed
-by story and chapter, and checked against what Google counted and billed.
+by story and chapter, and checked against what Google counted.
 
 - **Source:** `packages/interactive_fiction/scripts/ledger.ts` (the row, the
   price table, the file), `packages/interactive_fiction/prices.json`,
   `packages/interactive_fiction/scripts/costs.ts` (`npm run costs`),
-  `costs-import.ts` (the history), `costs-reconcile.ts` (the meter and the
-  bill), `packages/interactive_fiction/tools/worlds/own/ledger.py` (the same
+  `costs-import.ts` (the history), `costs-reconcile.ts` (Google's meter), `packages/interactive_fiction/tools/worlds/own/ledger.py` (the same
   row from Python); the tools that pay: `scripts/art.ts`,
   `tools/worlds/view.ts`, `tools/worlds/generate.ts`,
   `tools/worlds/own/paint.py`
@@ -152,7 +151,10 @@ logged without counts, `estimated` when nothing logged the call.
 
 ### Requirement: The ledger is reconciled against what Google counted
 
-The owner asked for the ledger to be checked against the real bill.
+The owner asked for the ledger to be checked against Google's own figures,
+and declined a Cloud Billing export to BigQuery: nothing that could ever
+bill is to be turned on. The check SHALL therefore use Google's usage meter
+only, which is free, with the prices of the price table.
 `npm run costs -- --reconcile` SHALL compare the ledger's Gemini rows with
 Google's usage meter per model and UTC day — the calls, the image tokens to
 the token, and the cost within 1 % or US$0.01 — and exit 1 when they
@@ -192,50 +194,12 @@ NOT fail the check.
 - **THEN** it is listed with its requests and cost, and the check still passes
 - *Verifies:* `costs.test.ts: usage on days and models the ledger has nothing for is other users of the key, not a failure`
 
+#### Scenario: nothing that can bill
+- **WHEN** the ledger is reconciled
+- **THEN** no BigQuery and no billing export is used
+- *Verifies:* `costs.test.ts: reconciling uses no service that can bill: no BigQuery, no billing export`
+
 #### Scenario: reading the meter
 - **WHEN** Cloud Monitoring returns the requests, input tokens and output tokens of the project
 - **THEN** they become one line per model and UTC day, the input counted once
 - *Verifies:* `costs.test.ts: the meter's time series become one line per model and UTC day`
-
-### Requirement: The ledger is reconciled against the bill when the bill can be read
-
-Where the billing account exports to BigQuery, `--reconcile` SHALL also
-compare, per project, model and month the ledger has rows for, the ledger's
-cost plus what the meter counted for other users with the cost billed for
-that model under the Gemini API, before credits and in US$, and fail beyond
-2 % or US$0.05. What is billed for a model or a month the ledger has
-nothing for SHALL NOT fail it. Where there is no
-export it SHALL say that the ledger is not reconciled against the bill and
-where the steps to enable one are, and SHALL NOT enable anything.
-
-#### Scenario: a month that agrees
-- **WHEN** the bill for a model and month is what the ledger holds, within the tolerance
-- **THEN** the month agrees
-- *Verifies:* `costs.test.ts: a month billed what the ledger holds agrees, within the tolerance`
-
-#### Scenario: billed more than is accounted for
-- **WHEN** the bill is beyond the tolerance of the ledger plus the other users' share
-- **THEN** the check fails, naming the month and the model
-- *Verifies:* `costs.test.ts: a month billed more than the ledger and the other users account for fails`,
-  `costs.test.ts: what the meter counted on days the ledger has nothing is other users' share of the bill`
-
-#### Scenario: billed to someone else
-- **WHEN** the bill has a model the ledger has nothing for that month, a SKU of no priced model, or a month the ledger has nothing for
-- **THEN** it is other users', or left alone, and the check still passes
-- *Verifies:* `costs.test.ts: a model the ledger has nothing for that month, and a SKU of no priced model, are other users and not a failure`,
-  `costs.test.ts: a month the ledger has nothing for is left alone, whatever was billed in it`
-
-#### Scenario: a month the export does not reach
-- **WHEN** the ledger has a month the export holds nothing for
-- **THEN** the month is said to be unreconciled, and is not a failure
-- *Verifies:* `costs.test.ts: a month the export does not hold is said to be unreconciled, and is not a failure`
-
-#### Scenario: no export
-- **WHEN** no export is found
-- **THEN** the command says the bill was not checked and points at the owner's steps
-- *Verifies:* `costs.test.ts: without an export the command says the bill was not checked and where the steps are`
-
-#### Scenario: naming the export
-- **WHEN** `IF_BILLING_EXPORT` names a table
-- **THEN** that table is queried, and nothing but a table name and project ids reach the query
-- *Verifies:* `costs.test.ts: the export's table comes from IF_BILLING_EXPORT, and only names reach the query`

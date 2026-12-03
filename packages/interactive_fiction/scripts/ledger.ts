@@ -48,8 +48,6 @@ export interface GeminiPrice {
   provider: "google";
   usdPerMillionTokens: { input: number; outputText: number; outputImage: number };
   imageTokens: Record<string, number>;
-  /** The model's name in the bill's SKU descriptions. */
-  sku: string;
   source: string;
   checked: string;
 }

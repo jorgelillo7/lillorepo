@@ -3,7 +3,6 @@
     "provider": "google",
     "usdPerMillionTokens": { "input": 0.5, "outputText": 3, "outputImage": 60 },
     "imageTokens": { "2K": 1680 },
-    "sku": "Gemini 3.1 Flash Image",
     "source": "https://aistudio.google.com/docs/pricing",
     "checked": "2026-12-03"
   },
@@ -11,7 +10,6 @@
     "provider": "google",
     "usdPerMillionTokens": { "input": 2, "outputText": 12, "outputImage": 120 },
     "imageTokens": { "2K": 1120 },
-    "sku": "Gemini 3 Pro Image",
     "source": "https://aistudio.google.com/docs/pricing",
     "checked": "2026-12-03"
   },

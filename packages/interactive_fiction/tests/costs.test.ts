@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { report, select } from "../scripts/costs.ts";
 import { chapter3Rows, historyRows, marbleRows, newRows, roomLedgerRows, unloggedRows } from "../scripts/costs-import.ts";
-import { type BillLine, HISTORY_PROJECT, type MeterDay, NO_EXPORT, billQuery, findExport, meterDays, projectOf, reconcileBill, reconcileMeter } from "../scripts/costs-reconcile.ts";
+import { HISTORY_PROJECT, type MeterDay, meterDays, projectOf, reconcileMeter } from "../scripts/costs-reconcile.ts";
 import { GEMINI_PROJECT, type LedgerRow, appendRows, chapterOf, geminiKey, geminiRow, ledgerPath, pictureUsd, readLedger, readPrices, worldLabsRow } from "../scripts/ledger.ts";
 
 const prices = readPrices();
@@ -194,6 +194,12 @@ describe("reconciling with Google's meter", () => {
     expect(result.others).toEqual(["2026-12-01 gemini-3-pro-image: 56 request(s), US$7.83", "2026-12-02 gemini-3.6-flash: 4 request(s), no price in prices.json"]);
   });
 
+  test("reconciling uses no service that can bill: no BigQuery, no billing export", () => {
+    for (const file of ["scripts/costs.ts", "scripts/costs-reconcile.ts", "scripts/costs-import.ts"]) {
+      expect(readFileSync(join(pkg, file), "utf8"), file).not.toMatch(/bigquery|\bbq\b|billing_export/i);
+    }
+  });
+
   test("the meter's time series become one line per model and UTC day", () => {
     const point = (start: string, value: number) => ({ interval: { startTime: start }, value: { int64Value: String(value) } });
     const days = meterDays({
@@ -209,67 +215,6 @@ describe("reconciling with Google's meter", () => {
       ],
     });
     expect(days).toEqual([{ model: FLASH, day: "2026-12-03", requests: 39, input: 27612, outputImage: 65520, outputText: 18346 }]);
-  });
-});
-
-describe("reconciling with the bill", () => {
-  const rows = [call("2026-12-03T10:00:00Z", { usd: 4 })];
-  const sku = "Gemini 3.1 Flash Image Image Output - Predictions";
-  const line = (month: string, name: string, usd: number): BillLine => ({ project: HISTORY_PROJECT, month, sku: name, usd });
-
-  test("a month billed what the ledger holds agrees, within the tolerance", () => {
-    const result = reconcileBill(rows, [line("2026-12", sku, 3.9), line("2026-12", "generate content input token count gemini 3.1 flash image text", 0.06)], [], prices);
-    expect(result.problems).toEqual([]);
-    expect(result.lines).toEqual(["2026-12 gemini-3.1-flash-image: ledger US$4.00 + other users US$0.00 = US$4.00; billed US$3.96"]);
-  });
-
-  test("a month billed more than the ledger and the other users account for fails", () => {
-    const result = reconcileBill(rows, [line("2026-12", sku, 5)], [], prices);
-    expect(result.problems).toEqual(["2026-12 gemini-3.1-flash-image: US$4.00 accounted for, US$5.00 billed."]);
-  });
-
-  test("what the meter counted on days the ledger has nothing is other users' share of the bill", () => {
-    const meter: MeterDay[] = [{ model: FLASH, day: "2026-12-10", requests: 10, input: 0, outputImage: 16800, outputText: 0 }];
-    const result = reconcileBill(rows, [line("2026-12", sku, 5.01)], meter, prices);
-    expect(result.problems).toEqual([]);
-    expect(result.others).toEqual(["2026-12 gemini-3.1-flash-image: US$1.01 on the meter, on days the ledger has nothing"]);
-  });
-
-  test("a model the ledger has nothing for that month, and a SKU of no priced model, are other users and not a failure", () => {
-    const bill = [line("2026-12", sku, 4), line("2026-12", "Generate_content image output token count for Gemini 3 Pro Image", 7.5), line("2026-12", "Gemini 3.6 Flash Text Output", 0.02)];
-    const result = reconcileBill(rows, bill, [], prices);
-    expect(result.problems).toEqual([]);
-    expect(result.others).toEqual(["2026-12 Generate_content image output token count for Gemini 3 Pro Image: US$7.50 billed", "2026-12 Gemini 3.6 Flash Text Output: US$0.02 billed"]);
-  });
-
-  test("a month the ledger has nothing for is left alone, whatever was billed in it", () => {
-    const result = reconcileBill(rows, [line("2026-12", sku, 4), line("2027-01", sku, 30)], [], prices);
-    expect(result.problems).toEqual([]);
-    expect(result.others).toEqual([]);
-    expect(result.lines).toHaveLength(1);
-  });
-
-  test("a month the export does not hold is said to be unreconciled, and is not a failure", () => {
-    const result = reconcileBill([...rows, call("2026-11-08T10:00:00Z")], [line("2026-12", sku, 4)], [], prices);
-    expect(result.problems).toEqual([]);
-    expect(result.lines[0]).toMatch(/^2026-11 .* not reconciled/);
-  });
-
-  test("without an export the command says the bill was not checked and where the steps are", () => {
-    expect(NO_EXPORT).toMatch(/NOT reconciled against the bill/);
-    const heading = /"Costs" → "(.+?)"/.exec(NO_EXPORT)![1];
-    const operations = readFileSync(join(pkg, "OPERATIONS.md"), "utf8");
-    expect(operations).toMatch(/^## Costs$/m);
-    expect(operations).toContain(`### ${heading}\n`);
-  });
-
-  test("the export's table comes from IF_BILLING_EXPORT, and only names reach the query", () => {
-    expect(findExport({ IF_BILLING_EXPORT: "p.d.t" })).toBe("p.d.t");
-    const query = billQuery("be-water-app.billing_export.gcp_billing_export_v1_X", [HISTORY_PROJECT, GEMINI_PROJECT]);
-    expect(query).toMatch(/service\.description = 'Gemini API'/);
-    expect(query).toContain(`project.id IN ('${HISTORY_PROJECT}', '${GEMINI_PROJECT}')`);
-    expect(() => billQuery("p.d.t` WHERE 1=1 --", [GEMINI_PROJECT])).toThrow(/not a table/);
-    expect(() => billQuery("p.d.t", ["x' OR '1'='1"])).toThrow(/not a Google Cloud project/);
   });
 });
 

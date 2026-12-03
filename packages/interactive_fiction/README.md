@@ -421,7 +421,7 @@ The main files, not every one.
 | `scripts/art-bible.ts`, `scripts/prompts.ts` | The art bible's checks, and the prompts composed from it |
 | `scripts/art.ts` | Generates planned images through the Gemini API and registers them in the bible |
 | `prices.json`, `scripts/ledger.ts` | What each paid model costs, with its source and the day it was read; the cost ledger every paid tool appends a row to, kept in the worlds folder |
-| `scripts/costs.ts`, `costs-import.ts`, `costs-reconcile.ts` | `npm run costs`: the totals by story, chapter and provider, the earlier ledgers imported, and the Gemini rows checked against Google's meter and the bill |
+| `scripts/costs.ts`, `costs-import.ts`, `costs-reconcile.ts` | `npm run costs`: the totals by story, chapter and provider, the earlier ledgers imported, and the Gemini rows checked against Google's usage meter |
 | `scripts/scene-draft.ts` | A chapter's first scene file from the art bible, hotspots still to place |
 | `scripts/verify.ts`, `scripts/check-live.ts` + `live.ts` | The deploy gate, and the live site checked against `dist/` |
 | `scripts/share-pages.ts` | The share pages under `leer/` |
@@ -453,7 +453,7 @@ npm run parity [-- <series> --harlowe <Twine build.html>]   # every page compare
 npm run scenes:draft -- <series> <chapter>    # a first scene file from the art bible, hotspots still to place
 npm run art -- <series> [ids] [--dry-run]     # generate planned images (paid; the key is read from the Keychain)
 npm run costs [-- --story S --chapter NN --month YYYY-MM]   # what the paid APIs have cost, from the ledger in the worlds folder
-npm run costs -- --reconcile                  # the ledger's Gemini rows against Google's meter and the bill (read-only; needs gcloud)
+npm run costs -- --reconcile                  # the ledger's Gemini rows against Google's usage meter (read-only; needs gcloud)
 ```
 
 Scripts run TypeScript directly on Node ≥ 24 (type stripping), no build step.

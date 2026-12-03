@@ -453,48 +453,13 @@ its requests and its cost at the table's prices, and is not a failure. A day
 when this package and another both paint with the same model fails, and says
 so: the two cannot be told apart. That is why the package now has a key and
 a project of its own, where every call is its own and anything listed under
-other users is a call some tool did not log.
+other users is a call some tool did not log. The Android apps have theirs
+too (`lilloapps-play-publishing`): what is spent there is Android's, and no
+part of this check.
 
-**Against the bill**, once the billing account exports to BigQuery. For each
-model and month, the ledger's cost plus what the meter counted for other
-users must be the cost billed for that model's SKUs under the service
-"Gemini API", before credits, converted to US$ at the export's own rate —
-within 2 % or US$0.05, whichever is more (the account is billed in EUR at
-each day's rate). A SKU is matched to a model by the model's name in it
-(`sku` in `prices.json`); a billed SKU that matches no model the ledger has
-that month is listed with the other users. A month the export does not
-reach is said to be unreconciled. The export lags the calls by up to a day,
-so the current month can fail until it has caught up. Until an export
-exists this half has only been run on made-up bills
-(`tests/costs.test.ts`): the catalog lists image SKUs for
-`gemini-3-pro-image` under that name and no text ones, so the first real
-run is where its SKU names are confirmed.
-
-**There is no export yet**, and the command says so. The owner enables it
-once; nothing in this repository can, or should:
-
-1. Cloud console → Billing → the billing account of `lillo-historias`
-   and `gen-lang-client-0059905191` (`gcloud billing projects describe
-   <project>` names it; if the two are on different accounts, each needs
-   its export) → **Billing export** → **BigQuery export** → **Standard
-   usage cost** → *Edit settings*.
-2. Project `be-water-app`, where BigQuery already answers. Dataset: create
-   `billing_export`, location **EU (multi-region)**. A single-region
-   dataset is not filled with past months.
-3. Save. It needs Billing Account Administrator (or Costs Manager) on the
-   account and BigQuery User on the project.
-4. Rows appear within a few hours. A new export is filled back to the first
-   day of the previous month, which can take up to five days, and no
-   further: enabled in December 2026 it reaches 1 November, before the
-   package's first Gemini call (3 November); enabled later, November is not
-   in it.
-5. Run `npm run costs -- --reconcile`. It finds the table
-   (`gcp_billing_export_v1_…`) in `be-water-app:billing_export`;
-   `IF_BILLING_EXPORT=project.dataset.table` names another.
-
-The export itself is free. BigQuery charges for what it stores and queries
-beyond 10 GiB and 1 TiB a month; this account's export is a few megabytes a
-year, so it costs nothing.
+**The bill itself is not read.** A Cloud Billing export to BigQuery was
+considered and declined: the owner wants no service that could ever bill.
+The meter is the free source, with the prices of `prices.json`.
 
 **World Labs** offers nothing to read past spend from, so its rows are not
 reconciled: its billing page (<https://platform.worldlabs.ai/billing>) is the
