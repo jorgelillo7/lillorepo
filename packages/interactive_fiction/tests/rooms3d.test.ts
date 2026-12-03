@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { isSlow, keyTurn, qualityPlan, roomsToKeep, showingFor, stageHotspots, TURN_STEP } from "../src/app/rooms.ts";
+import { readMeshRoom } from "../src/app/glb.ts";
+import { isSlow, keyTurn, qualityPlan, roomFile, roomsToKeep, showingFor, stageHotspots, TURN_STEP } from "../src/app/rooms.ts";
 import type { ShownHotspot } from "../src/engine/scenes.ts";
 
 const can = { webgl2: true, fellBack: false };
@@ -84,5 +85,86 @@ describe("looking around without a pointer", () => {
     expect(keyTurn("ArrowLeft", at, [-Infinity, Infinity], 0.35)!.yaw).toBe(TURN_STEP);
     expect(keyTurn("a", at, range, 0.35)).toBeNull();
     expect(keyTurn("Enter", at, range, 0.35)).toBeNull();
+  });
+});
+
+/** A binary glTF as tools/worlds/own/build.py lays it out: primitives of 16-bit indices sharing one embedded picture. */
+function glb(primitives: { positions: number[]; uvs: number[]; indices: number[] }[], picture: number[]): ArrayBuffer {
+  const chunks: Uint8Array[] = [];
+  const bufferViews: object[] = [];
+  const accessors: object[] = [];
+  let length = 0;
+  const add = (data: ArrayBufferView): number => {
+    const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    const padded = new Uint8Array(Math.ceil(bytes.length / 4) * 4);
+    padded.set(bytes);
+    bufferViews.push({ buffer: 0, byteOffset: length, byteLength: bytes.length });
+    chunks.push(padded);
+    length += padded.length;
+    return bufferViews.length - 1;
+  };
+  const meshPrimitives = primitives.map((p) => {
+    const first = accessors.length;
+    accessors.push(
+      { bufferView: add(new Float32Array(p.positions)), componentType: 5126, count: p.positions.length / 3, type: "VEC3" },
+      { bufferView: add(new Uint16Array(p.uvs.map((n) => Math.round(n * 65535)))), componentType: 5123, normalized: true, count: p.uvs.length / 2, type: "VEC2" },
+      { bufferView: add(new Uint16Array(p.indices)), componentType: 5123, count: p.indices.length, type: "SCALAR" },
+    );
+    return { attributes: { POSITION: first, TEXCOORD_0: first + 1 }, indices: first + 2 };
+  });
+  const images = [{ bufferView: add(new Uint8Array(picture)), mimeType: "image/jpeg" }];
+  let json = new TextEncoder().encode(JSON.stringify({ asset: { version: "2.0" }, meshes: [{ primitives: meshPrimitives }], images, accessors, bufferViews, buffers: [{ byteLength: length }] }));
+  const text = new Uint8Array(Math.ceil(json.length / 4) * 4).fill(0x20);
+  text.set(json);
+  json = text;
+  const file = new Uint8Array(12 + 8 + json.length + 8 + length);
+  const view = new DataView(file.buffer);
+  [0x46546c67, 2, file.length, json.length, 0x4e4f534a].forEach((n, i) => view.setUint32(i * 4, n, true));
+  file.set(json, 20);
+  view.setUint32(20 + json.length, length, true);
+  view.setUint32(24 + json.length, 0x004e4942, true);
+  let at = 28 + json.length;
+  for (const chunk of chunks) {
+    file.set(chunk, at);
+    at += chunk.length;
+  }
+  return file.buffer;
+}
+
+describe("a room drawn from a mesh", () => {
+  test("a mesh room is held and loaded under its mesh, light first, as a splat room under its splats", () => {
+    expect(roomFile({ mesh: "room-mesh.glb" })).toBe("room-mesh.glb");
+    expect(roomFile({ splats: "room-500k.spz" })).toBe("room-500k.spz");
+    expect(() => roomFile({})).toThrow();
+    expect(qualityPlan({ mesh: "room-mesh.glb", light: "room-mesh-light.glb" }, false)).toEqual({ first: "room-mesh-light.glb", then: "room-mesh.glb" });
+    expect(qualityPlan({ mesh: "room-mesh.glb", light: "room-mesh-light.glb" }, true)).toEqual({ first: "room-mesh-light.glb" });
+    expect(qualityPlan({ mesh: "room-mesh.glb" }, true)).toEqual({ first: "room-mesh.glb" });
+    expect(roomsToKeep("room", [], {}, { room: { mesh: "room-mesh.glb" } })).toEqual(new Set(["room"]));
+  });
+
+  test("a mesh room's file is read whole — every primitive's triangles and the picture's own bytes — without a glTF loader", () => {
+    const room = readMeshRoom(
+      glb(
+        [
+          { positions: [0, 0, 1, 1, 0, 1, 0, 1, 1], uvs: [0, 0, 1, 0, 0, 1], indices: [0, 1, 2] },
+          { positions: [1, 0, 1, 1, 1, 1, 0, 1, 1, 2, 2, 2], uvs: [1, 0, 1, 1, 0, 1, 0.5, 0.5], indices: [0, 1, 2, 1, 3, 2] },
+        ],
+        [0xff, 0xd8, 0xff, 0xd9, 7],
+      ),
+    );
+    expect(Array.from(room.positions)).toEqual([0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 2, 2, 2]);
+    // The second primitive's corners are counted on from the first's.
+    expect(Array.from(room.indices)).toEqual([0, 1, 2, 3, 4, 5, 4, 6, 5]);
+    expect(room.uvs).toHaveLength(14);
+    expect(room.uvs[12]).toBeCloseTo(0.5, 4);
+    expect(room.image.mime).toBe("image/jpeg");
+    expect(Array.from(room.image.bytes)).toEqual([0xff, 0xd8, 0xff, 0xd9, 7]);
+  });
+
+  test("a file that is not a mesh room is refused, not half read", () => {
+    expect(() => readMeshRoom(new ArrayBuffer(8))).toThrow(/binary glTF/);
+    expect(() => readMeshRoom(new TextEncoder().encode("not a model, a web page saying so").buffer as ArrayBuffer)).toThrow(/binary glTF/);
+    const whole = glb([{ positions: [0, 0, 1, 1, 0, 1, 0, 1, 1], uvs: [0, 0, 1, 0, 0, 1], indices: [0, 1, 2] }], [1]);
+    expect(() => readMeshRoom(whole.slice(0, whole.byteLength - 16))).toThrow();
   });
 });

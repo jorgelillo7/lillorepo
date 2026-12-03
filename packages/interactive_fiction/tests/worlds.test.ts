@@ -3,18 +3,25 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import {
+  colliderPath,
   hashedName,
   inWorldsDir,
   lightPath,
   MAX_FILE_BYTES,
+  previewWorlds,
   rounded,
   scenesWithoutWorld,
   servedWorld,
+  withPreview,
   worldFile,
   worldProblems,
   worldsDir,
   type WorldSource,
 } from "../scripts/worlds.ts";
+import { worldsFile } from "../src/contract.ts";
+
+/** A room built by tools/worlds/own: drawn from a mesh, which is also what its hotspots are cast onto. */
+const meshWorld: WorldSource = { mesh: "worlds/room-mesh.glb", crop: [0.03, 0.06], fovY: 47, pitch: -9, bounds: [-58, 72] };
 
 const world: WorldSource = {
   splats: "worlds/room-500k.spz",
@@ -59,6 +66,22 @@ describe("what the site serves of a series' worlds", () => {
     expect("light" in servedWorld(world, "full.spz")).toBe(false);
   });
 
+  test("a mesh room is served as its mesh, with the light mesh named like it, and is its own collider", () => {
+    expect(servedWorld(meshWorld, "worlds/room-mesh.0123456789.glb", "worlds/room-mesh-light.abcdef0123.glb")).toEqual({
+      mesh: "worlds/room-mesh.0123456789.glb",
+      light: "worlds/room-mesh-light.abcdef0123.glb",
+      crop: [0.03, 0.06],
+      fovY: 47,
+      pitch: -9,
+      bounds: [-58, 72],
+    });
+    expect(lightPath(meshWorld)).toBe("worlds/room-mesh-light.glb");
+    expect(lightPath({ mesh: "worlds/room.glb" })).toBeUndefined();
+    expect(colliderPath(meshWorld)).toBe("worlds/room-mesh.glb");
+    expect(colliderPath(world)).toBe("worlds/room-collider.glb");
+    expect(colliderPath({ ...meshWorld, collider: "worlds/other.glb" })).toBe("worlds/other.glb");
+  });
+
   test("a baked place keeps a tenth of a millimetre", () => {
     expect(rounded({ x: 1.234567, y: -0.00004, z: 2 })).toEqual([1.2346, 0, 2]);
   });
@@ -68,33 +91,71 @@ describe("where a world's files are read from", () => {
   test("the worlds folder is IF_WORLDS_DIR, else the Drive folder synced to this machine, else none", () => {
     const home = mkdtempSync(join(tmpdir(), "if-home-"));
     expect(worldsDir({}, home)).toBeNull();
-    const drive = join(home, "Library/CloudStorage/GoogleDrive-someone@example.com/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/marble-worlds");
+    const drive = join(home, "Library/CloudStorage/GoogleDrive-someone@example.com/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction");
     mkdirSync(drive, { recursive: true });
     expect(worldsDir({}, home)).toBe(drive);
     expect(worldsDir({ IF_WORLDS_DIR: "/elsewhere" }, home)).toBe("/elsewhere");
   });
 
-  test("a file is the series' own copy, else the worlds folder's, kept one folder per scene", () => {
-    expect(inWorldsDir("worlds/pasillo-p3-100k.spz")).toEqual(["pasillo-p3/pasillo-p3-100k.spz", "pasillo-p3-100k.spz"]);
-    expect(inWorldsDir("worlds/room-collider.glb")[0]).toBe("room/room-collider.glb");
-    expect(inWorldsDir("worlds/someone-cutout.png")).toEqual(["someone-cutout.png"]);
+  test("a file is the series' own copy, else the worlds folder's, kept one folder per scene under the generator that made it", () => {
+    expect(inWorldsDir("worlds/pasillo-p3-100k.spz")).toEqual([
+      "marble-worlds/pasillo-p3/pasillo-p3-100k.spz",
+      "pasillo-p3/pasillo-p3-100k.spz",
+      "pictures/pasillo-p3-100k.spz",
+      "pasillo-p3-100k.spz",
+    ]);
+    expect(inWorldsDir("worlds/room-collider.glb")[0]).toBe("marble-worlds/room/room-collider.glb");
+    expect(inWorldsDir("worlds/room-mesh.glb")[0]).toBe("own-worlds/room/room-mesh.glb");
+    expect(inWorldsDir("worlds/room-p3-mesh-light.glb")[0]).toBe("own-worlds/room-p3/room-p3-mesh-light.glb");
+    expect(inWorldsDir("worlds/bath-inside.jpg")).toEqual(["pictures/bath-inside.jpg", "bath-inside.jpg"]);
 
     const root = mkdtempSync(join(tmpdir(), "if-worlds-"));
     const [art, dir] = [join(root, "3d"), join(root, "kept")];
     mkdirSync(join(art, "worlds"), { recursive: true });
-    mkdirSync(join(dir, "room"), { recursive: true });
+    mkdirSync(join(dir, "marble-worlds/room"), { recursive: true });
+    mkdirSync(join(dir, "own-worlds/room"), { recursive: true });
+    mkdirSync(join(dir, "pictures"), { recursive: true });
     writeFileSync(join(art, "worlds/room-500k.spz"), "author");
-    writeFileSync(join(dir, "room/room-500k.spz"), "kept");
-    writeFileSync(join(dir, "room/room-100k.spz"), "kept");
+    writeFileSync(join(dir, "marble-worlds/room/room-500k.spz"), "kept");
+    writeFileSync(join(dir, "marble-worlds/room/room-100k.spz"), "kept");
+    writeFileSync(join(dir, "own-worlds/room/room-mesh.glb"), "built");
+    writeFileSync(join(dir, "pictures/room-inside.jpg"), "painted");
     expect(worldFile(art, "worlds/room-500k.spz", dir)).toBe(join(art, "worlds/room-500k.spz"));
-    expect(worldFile(art, "worlds/room-100k.spz", dir)).toBe(join(dir, "room/room-100k.spz"));
+    expect(worldFile(art, "worlds/room-100k.spz", dir)).toBe(join(dir, "marble-worlds/room/room-100k.spz"));
+    expect(worldFile(art, "worlds/room-mesh.glb", dir)).toBe(join(dir, "own-worlds/room/room-mesh.glb"));
+    expect(worldFile(art, "worlds/room-inside.jpg", dir)).toBe(join(dir, "pictures/room-inside.jpg"));
     expect(worldFile(art, "worlds/room-100k.spz", null)).toBeNull();
     expect(worldFile(art, "worlds/attic-500k.spz", dir)).toBeNull();
+    // A worlds folder that is one generator's own keeps working.
+    expect(worldFile(art, "worlds/room-100k.spz", join(dir, "marble-worlds"))).toBe(join(dir, "marble-worlds/room/room-100k.spz"));
+  });
+
+  test("the rooms to try are IF_WORLDS_PREVIEW's, and take the place of the series' own scene by scene", () => {
+    const dir = mkdtempSync(join(tmpdir(), "if-preview-"));
+    expect(previewWorlds({}, dir)).toBeNull();
+    expect(() => previewWorlds({ IF_WORLDS_PREVIEW: "own" }, dir)).toThrow(/no worlds file/);
+    expect(() => previewWorlds({ IF_WORLDS_PREVIEW: "own" }, null)).toThrow(/IF_WORLDS_DIR/);
+    mkdirSync(join(dir, "own-worlds"));
+    writeFileSync(join(dir, "own-worlds/worlds.json"), JSON.stringify({ room: meshWorld, elsewhere: meshWorld }));
+    const preview = previewWorlds({ IF_WORLDS_PREVIEW: "own" }, dir)!;
+    expect(previewWorlds({ IF_WORLDS_PREVIEW: join(dir, "own-worlds/worlds.json") }, null)).toEqual(preview);
+
+    // Only a scene the series already shows in 3D is swapped; the rest keep their own world.
+    expect(withPreview({ room: world, bath: world }, preview)).toEqual({ room: meshWorld, bath: world });
+    expect(withPreview({ bath: world }, preview)).toBeNull();
+    expect(worldsFile("samantha")).toBe("samantha/worlds.json");
+    expect(worldsFile("samantha", "preview")).toBe("samantha/worlds.preview.json");
   });
 });
 
 describe("worlds checked against the story", () => {
-  const sizes: Record<string, number> = { "worlds/room-500k.spz": 7_500_000, "worlds/room-collider.glb": 30 * 2 ** 20, "worlds/someone.png": 900_000 };
+  const sizes: Record<string, number> = {
+    "worlds/room-500k.spz": 7_500_000,
+    "worlds/room-collider.glb": 30 * 2 ** 20,
+    "worlds/someone.png": 900_000,
+    "worlds/room-mesh.glb": 8_000_000,
+    "worlds/huge-mesh.glb": MAX_FILE_BYTES + 1,
+  };
   const size = (path: string) => sizes[path] ?? null;
 
   test("a world naming a missing scene, a missing file, a file over 25 MiB or a cut-out without a rectangle is an error", () => {
@@ -116,6 +177,28 @@ describe("worlds checked against the story", () => {
       'room: cut-out "worlds/someone.png" has no rectangle.',
       'hall: file "worlds/huge.spz" is over 25 MiB, which the host refuses.',
       'hall: file "worlds/no-light.spz" not found.',
+    ]);
+  });
+
+  test("a world is drawn from splats or from a mesh, never both or neither, and a served mesh is held to the host's limit", () => {
+    expect(worldProblems({ room: meshWorld }, new Set(["room"]), size)).toEqual([]);
+    const { collider: _, ...bare } = world;
+    expect(
+      worldProblems(
+        {
+          both: { ...world, mesh: "worlds/room-mesh.glb" },
+          neither: { crop: [0, 0], fovY: 47, pitch: 0 },
+          bare,
+          huge: { ...meshWorld, mesh: "worlds/huge-mesh.glb" },
+        },
+        new Set(["both", "neither", "bare", "huge"]),
+        size,
+      ),
+    ).toEqual([
+      "both: names both splats and a mesh; a room is drawn from one.",
+      "neither: names neither splats nor a mesh.",
+      "bare: splats need a collider to cast the hotspots onto.",
+      'huge: file "worlds/huge-mesh.glb" is over 25 MiB, which the host refuses.',
     ]);
   });
 

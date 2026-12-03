@@ -17,6 +17,7 @@
  *   node scripts/play.ts  plays the dist/ already built (what `npm run verify` does)
  *
  * `--shots <dir>` saves a picture of each chapter's first room and of its ending.
+ * `PLAY_ROOMS=preview` plays a build's preview rooms (`?rooms=preview`).
  * Needs Google Chrome; set CHROME_PATH if it is not in the usual place.
  */
 
@@ -33,6 +34,9 @@ const DIST = join(ROOT, "dist");
 const WEB_PORT = Number(process.env.PLAY_PORT ?? 4179);
 const CDP_PORT = Number(process.env.PLAY_CDP_PORT ?? 9399);
 const BASE = `http://127.0.0.1:${WEB_PORT}/`;
+/** PLAY_ROOMS=preview plays the rooms a build was given to try (IF_WORLDS_PREVIEW) in place of the series' own. */
+const ROOMS = process.env.PLAY_ROOMS;
+const ROOMS_QUERY = ROOMS ? `&rooms=${encodeURIComponent(ROOMS)}` : "";
 const shotsAt = process.argv.indexOf("--shots");
 const SHOTS = shotsAt > 0 ? process.argv[shotsAt + 1] : undefined;
 
@@ -81,7 +85,7 @@ async function choose(c: Devtools, step: string): Promise<string> {
 
 async function playChapter(c: Devtools, series: SeriesEntry, chapter: string, path: string[], worlds: Served["worlds"], name: string): Promise<string | null> {
   // A fresh document at the chapter's own address, with no game saved for it.
-  await c.send("Page.navigate", { url: `${BASE}?play=${Date.now()}` });
+  await c.send("Page.navigate", { url: `${BASE}?play=${Date.now()}${ROOMS_QUERY}` });
   await until(c, `document.getElementById('menu-chapters')`);
   await c.ev(`localStorage.removeItem('if:v1:${series.id}:${chapter}'); location.hash = '#/${series.id}/${chapter}'; true`);
   if (!(await until(c, `!document.getElementById('bar').hidden && ${SETTLED}`))) return "the chapter did not open";
@@ -155,7 +159,7 @@ async function main(): Promise<number> {
         const can3d = await c.ev<boolean>(`document.documentElement.dataset.webgl2 === 'true'`);
         for (const series of library) {
           const data = series.chapters.map((ch) => readDist<ChapterData>(chapterFile(series.id, ch.id)));
-          const { worlds } = readDist<Served>(worldsFile(series.id));
+          const { worlds } = readDist<Served>(worldsFile(series.id, ROOMS));
           const count = Object.keys(worlds).length;
           const how = !count ? "no rooms to show: played on its pictures and text" : can3d ? "played in 3D" : "this Chrome has no WebGL2: played on the still pictures";
           console.log(`· ${series.id}: ${count} worlds, ${how}`);
