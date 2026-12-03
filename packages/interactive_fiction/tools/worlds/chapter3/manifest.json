@@ -1,0 +1,191 @@
+{
+  "series": "samantha",
+  "chapter": "03",
+  "status": "painted for the author's approval; none approved yet",
+  "folder": "Google Drive: Proyectos personales/backups/game-assets/interactive-fiction/chapter3-art/",
+  "ledger": "ledger.csv",
+  "model": "gemini-3.1-flash-image",
+  "calls": 24,
+  "usd": 2.88,
+  "rooms": [
+    {
+      "room": "hall",
+      "title": "Hall",
+      "canon": [
+        "HOS-01",
+        "HOS-05",
+        "HOS-08",
+        "HOS-09",
+        "HAR-05",
+        "D-19",
+        "D-28"
+      ],
+      "file": "hall/ch3-hall-c.jpg",
+      "sha256": "68eff631af841ebcd671d94a6e0b103778dfbbbbeb267805616adea518e75eff",
+      "size": "2752x1536",
+      "prompt": "hall-edit-2.txt",
+      "references": [
+        "ch3-hall-b.jpg"
+      ],
+      "alternates": [
+        "hall/ch3-hall-d.jpg"
+      ],
+      "takes": 4
+    },
+    {
+      "room": "recepcion",
+      "title": "Recepción",
+      "canon": [
+        "HOS-09",
+        "MAR-03",
+        "D-28",
+        "D-38"
+      ],
+      "file": "recepcion/ch3-recepcion-a.jpg",
+      "sha256": "988e4e50a17fd852935ff08bfa46ae8491fb25b03407304343751c6f2d20cd8e",
+      "size": "2752x1536",
+      "prompt": "recepcion.txt",
+      "references": [
+        "ch3-hall-c.jpg"
+      ],
+      "alternates": [],
+      "takes": 1
+    },
+    {
+      "room": "aseos",
+      "title": "Aseos",
+      "canon": [
+        "HOS-07",
+        "D-30"
+      ],
+      "file": "aseos/ch3-aseos-a.jpg",
+      "sha256": "9b41a2e936d1d048bf145650b89c0c3be803bf1bd20c9d734a9f5b5bac49042a",
+      "size": "2752x1536",
+      "prompt": "aseos.txt",
+      "references": [
+        "ch3-hall-c.jpg"
+      ],
+      "alternates": [],
+      "takes": 1
+    },
+    {
+      "room": "cafeteria",
+      "title": "Cafetería",
+      "canon": [
+        "HOS-06",
+        "M-14"
+      ],
+      "file": "cafeteria/ch3-cafeteria-d.jpg",
+      "sha256": "e25afa3408c313091ad2d8d373020dc83761d764cf636d5145d8adb7ec85991b",
+      "size": "2752x1536",
+      "prompt": "cafeteria-edit.txt",
+      "references": [
+        "ch3-cafeteria-c.jpg"
+      ],
+      "alternates": [],
+      "takes": 4
+    },
+    {
+      "room": "biblioteca",
+      "title": "Biblioteca",
+      "canon": [
+        "HOS-06",
+        "M-14"
+      ],
+      "file": "biblioteca/ch3-biblioteca-b.jpg",
+      "sha256": "7b0841de4774713fc04dc433eaa1967f74c8fd8477e342b7aca0e89d8328a4ad",
+      "size": "2752x1536",
+      "prompt": "biblioteca.txt",
+      "references": [
+        "ch3-hall-c.jpg"
+      ],
+      "alternates": [],
+      "takes": 2
+    },
+    {
+      "room": "biblioteca-pasillos",
+      "title": "Biblioteca, pasillos",
+      "canon": [
+        "HOS-06",
+        "SAM-12"
+      ],
+      "file": "biblioteca-pasillos/ch3-biblioteca-pasillos-b.jpg",
+      "sha256": "a60ef0883f44d3a6568c7a1964d78ff643085d2c91c3cd1e9f850aacf9ebf090",
+      "size": "2752x1536",
+      "prompt": "biblioteca-pasillos.txt",
+      "references": [
+        "ch3-biblioteca-b.jpg"
+      ],
+      "alternates": [],
+      "takes": 2
+    },
+    {
+      "room": "consulta",
+      "title": "Sala de consultas",
+      "canon": [
+        "HAR-02",
+        "D-31"
+      ],
+      "file": "consulta/ch3-consulta-a.jpg",
+      "sha256": "8dc2f48b16625d8009978f0a60abe4ff5db034c8c91327c71ef36f8d2118596a",
+      "size": "2752x1536",
+      "prompt": "consulta.txt",
+      "references": [
+        "consulta-empty.jpg"
+      ],
+      "alternates": [],
+      "takes": 2
+    },
+    {
+      "room": "patio",
+      "title": "Patio",
+      "canon": [
+        "HOS-04"
+      ],
+      "file": "patio/ch3-patio-c.jpg",
+      "sha256": "f6d9f0d9d91e291ddc5cbfac40c272cd692dd0b9f5a8239deb72e2a33a4d3eae",
+      "size": "2752x1536",
+      "prompt": "patio-edit.txt",
+      "references": [
+        "ch3-patio-b.jpg"
+      ],
+      "alternates": [],
+      "takes": 3
+    },
+    {
+      "room": "patio-valla",
+      "title": "Patio, arbustos y valla rota",
+      "canon": [
+        "HOS-04"
+      ],
+      "file": "patio-valla/ch3-patio-valla-d.jpg",
+      "sha256": "486a396e76159a170e7a3e1c47d3ace0d03fee34fb439890c0b8c2395414fd5a",
+      "size": "2752x1536",
+      "prompt": "patio-valla-2.txt",
+      "references": [
+        "ch3-patio-c.jpg"
+      ],
+      "alternates": [
+        "patio-valla/ch3-patio-valla-b.jpg"
+      ],
+      "takes": 4
+    },
+    {
+      "room": "epilogo",
+      "title": "Epílogo",
+      "canon": [
+        "MUJ-07",
+        "M-04"
+      ],
+      "file": "epilogo/ch3-epilogo-a.jpg",
+      "sha256": "c76f5878176c597ba86afa8669081209be165e74a5a55c247032003d0a3a4c89",
+      "size": "2752x1536",
+      "prompt": "epilogo.txt",
+      "references": [
+        "ch3-hall-c.jpg"
+      ],
+      "alternates": [],
+      "takes": 1
+    }
+  ]
+}
