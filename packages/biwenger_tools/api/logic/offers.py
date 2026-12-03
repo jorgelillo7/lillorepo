@@ -26,8 +26,7 @@ from core.sdk.telegram import send_telegram_message
 from core.utils import format_euros, get_logger
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import auto_bid as ab
-from packages.biwenger_tools.api.logic import fixture_run, lineup, trader
-from packages.biwenger_tools.api.logic.actions import read_fixture_runs
+from packages.biwenger_tools.api.logic import lineup, trader
 from packages.biwenger_tools.api.logic.orchestration import (
     OrchestratorContext,
     build_biwenger_session,
@@ -191,10 +190,6 @@ def run_offers_inbox(
     xi_base = _xi_baseline(my_team)
     deadline = time.monotonic() + _DEPTH_BUDGET_S
 
-    # The club's next five games: read once for the whole inbox. Text on the
-    # message only — the recommendation below never reads it.
-    upcoming = read_fixture_runs(ctx.biwenger)
-
     every: list[dict] = []
     for offer in inbox:
         scored = _score_offer(
@@ -245,13 +240,6 @@ def run_offers_inbox(
     for scored in every:
         if scored["offer_id"] in accepted_ids:
             continue
-        scored["fixture"] = (
-            None
-            if upcoming is None
-            else fixture_run.label(
-                fixture_run.next_ratings(upcoming, scored.get("team_id"), 5)
-            )
-        )
         if only_accept and scored.get("floor_held"):
             parked.append(scored)
         elif only_accept and scored["recommendation"] != REC_ACCEPT:
@@ -1008,12 +996,6 @@ def _format_offer_message(s: dict) -> str:
         lines.append(f"Valor cf-base: {esc(format_euros(s['cf_price']))}{vm_str}")
 
     lines.append(f"Proyección JP: {esc(s['tier_label'])}")
-    fixture = s.get("fixture")
-    lines.append(
-        f"Calendario ({fixture_run.GAMES_AHEAD}): {esc(fixture)}"
-        if fixture
-        else "Calendario: sin datos"
-    )
     lines.extend(_role_lines(s))
 
     if s["until"]:

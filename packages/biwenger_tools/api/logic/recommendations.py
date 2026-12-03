@@ -22,8 +22,7 @@ from typing import Optional
 from core.sdk.telegram import send_telegram_message_or_raise
 from core.utils import format_euros, get_logger
 from packages.biwenger_tools.api import config
-from packages.biwenger_tools.api.logic import clause_rails, fixture_run, pact_store
-from packages.biwenger_tools.api.logic.actions import read_fixture_runs
+from packages.biwenger_tools.api.logic import clause_rails, pact_store
 from packages.biwenger_tools.api.logic.clausulazo_candidates import (
     annotate_pact,
     filter_affordable,
@@ -87,7 +86,7 @@ def _short_position_es(position_id: int) -> str:
     return POSITION_SHORT.get(position_id, "?")
 
 
-def _serialise_row(row: dict, upcoming: dict | None = None) -> dict:
+def _serialise_row(row: dict) -> dict:
     """Pick the fields the response (and the bot message) actually need."""
     primary = row.get("position_id")
     alts = [a for a in (row.get("alt_positions") or []) if a != primary]
@@ -101,21 +100,10 @@ def _serialise_row(row: dict, upcoming: dict | None = None) -> dict:
         "pacted": bool(row.get("pacted")),
         "ratio": row.get("clause_ratio"),
         "gain_per_m": row.get("clause_gain_per_m"),
-        "fixture": (
-            None
-            if upcoming is None
-            else fixture_run.label(
-                fixture_run.next_ratings(
-                    upcoming, row.get("team_id"), fixture_run.GAMES_AHEAD
-                )
-            )
-        ),
     }
 
 
-def _pick_top_per_position(
-    candidates: list[dict], top: int, upcoming: dict | None = None
-) -> dict[str, list[dict]]:
+def _pick_top_per_position(candidates: list[dict], top: int) -> dict[str, list[dict]]:
     """Group candidates by their primary position, sort by SF desc, slice top.
 
     Multi-position players appear only under their primary (key in
@@ -131,8 +119,7 @@ def _pick_top_per_position(
 
     for key in grouped:
         grouped[key].sort(key=sf_of, reverse=True)
-        ranked = fixture_run.prefer_easier(grouped[key], sf_of, upcoming)
-        grouped[key] = [_serialise_row(r, upcoming) for r in ranked[:top]]
+        grouped[key] = [_serialise_row(r) for r in grouped[key][:top]]
 
     return grouped
 
@@ -170,7 +157,6 @@ def _format_telegram_text(payload: dict) -> str:
                 f"cláusula {format_euros(r['clause'])} · SF {r['sf']}"
                 + (f" · {r['ratio']:.2f}× valor" if r.get("ratio") else "")
                 + (f" · +{r['gain_per_m']:.0f} SF/M" if r.get("gain_per_m") else "")
-                + (f" · calendario {r['fixture']}" if r.get("fixture") else "")
                 + badge
             )
     if any(
@@ -252,9 +238,7 @@ def run_recommendations(
         deadline=time.monotonic() + _RAILS_BUDGET_S,
     )
     annotate_pact(affordable, pact_store.load())
-    recommendations = _pick_top_per_position(
-        affordable, top, upcoming=read_fixture_runs(ctx.biwenger)
-    )
+    recommendations = _pick_top_per_position(affordable, top)
 
     payload = {
         "budget": {

@@ -268,7 +268,6 @@ def load(
                     "lines": (r.get("alt_positions") or r["position"]).split("/"),
                     "sf": sf,
                     "sf_jp": int(r["sofascore"]),
-                    "fixtures": r.get("fixtures") or "—",
                     "rise": float(r["rise"]) if r.get("rise") else None,
                     "uncalled": r.get("uncalled") == "True",
                     "price": price,
@@ -800,8 +799,7 @@ def data_cells(r):
         f"| {starts} "
         f"| {per_game} "
         f"| {r['vm']:.0f} "
-        f"| {source_cell(r)} "
-        f"| {r.get('fixtures') or '—'}{' 🪑' if r.get('uncalled') else ''} "
+        f"| {source_cell(r)}{' 🪑' if r.get('uncalled') else ''} "
     )
 
 
@@ -902,8 +900,8 @@ def decision_sheet(
         "## Los 15, en orden de pick",
         "",
         "| Pick | Pos | Jugador | Equipo | Precio | Proy. | Real | PJ | Tit "
-        "| Pts/PJ | Pts/M | Fuente | Cal. 3 | Vaciado | XI | © |",
-        "|--:|---|---|---|--:|--:|--:|--:|:-:|--:|--:|:-:|:-:|:-:|:-:|:-:|",
+        "| Pts/PJ | Pts/M | Fuente | Vaciado | XI | © |",
+        "|--:|---|---|---|--:|--:|--:|--:|:-:|--:|--:|:-:|:-:|:-:|:-:|",
     ]
     for slot, r in plan:
         mark = "©" if dur and r["name"] == dur["name"] else ""
@@ -1042,9 +1040,9 @@ def render(
 
     head = (
         "| Pick | Pos | Jugador | Equipo | Precio | Proy. | Real | PJ | Tit "
-        "| Pts/PJ | Pts/M | Fuente | Cal. 3 | XI | © |"
+        "| Pts/PJ | Pts/M | Fuente | XI | © |"
     )
-    rule = "|--:|---|---|---|--:|--:|--:|--:|:-:|--:|--:|:-:|:-:|:-:|:-:|"
+    rule = "|--:|---|---|---|--:|--:|--:|--:|:-:|--:|--:|:-:|:-:|:-:|"
     if not plan:
         head = head.replace("| Pick ", "")
         rule = rule.replace("|--:", "", 1)
