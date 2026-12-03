@@ -258,7 +258,7 @@ A deliberate subset of Harlowe 3, the one the stories use. Anything else fails
 the build with the passage name, so nothing renders silently wrong.
 
 - **Macros:** `set`, `if`, `unless`, `else`, `else-if`, `cond`, `display`,
-  `goto`, `link`, `a`, `for: each _x, ...`, `print`, `str`, `uppercase`,
+  `goto` (`go-to`), `link`, `a`, `for: each _x, ...`, `print`, `str`, `uppercase`,
   `find: _x where …, ...`, `input: bind $v`, `text-colour`, `dm` (`datamap`).
 - **Numbers, arrays and strings:** `min`, `max`, `range`, `subarray`, `split`,
   `joined`, `str-replaced` (with a string or `whitespace`), `folded: _x making

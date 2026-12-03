@@ -627,7 +627,7 @@ function passageMap(p: Passage): DataMap {
 export function staticLinkTargets(text: string): string[] {
   const targets: string[] = [];
   for (const m of text.matchAll(/\[\[(.*?)\]\]/g)) targets.push(parseLink(m[1]).target);
-  for (const m of text.matchAll(/\((?:goto|display):\s*"([^"]+)"\s*\)/g)) targets.push(m[1]);
+  for (const m of text.matchAll(/\((?:goto|go-to|display):\s*"([^"]+)"\s*\)/gi)) targets.push(m[1]);
   for (const m of text.matchAll(/\(link-goto:\s*(?:"[^"]*"\s*,\s*)?"([^"]+)"\s*\)/g)) targets.push(m[1]);
   return targets;
 }

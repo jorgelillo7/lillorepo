@@ -63,7 +63,7 @@ validator and runtime all read that list.
 The supported macros SHALL be:
 
 - **changers:** `if`, `unless`, `else`, `else-if`, `for`, `link`, `text-colour`;
-- **commands:** `set`, `display`, `goto`, `print`, `verbatim-print`, `input`,
+- **commands:** `set`, `display`, `goto` (also `go-to`), `print`, `verbatim-print`, `input`,
   `link-goto`, `restart`;
 - **values:** `a`, `str`, `uppercase`, `cond`, `find`, `dm`, `dm-names`,
   `dm-values`, `min`, `max`, `range`, `subarray`, `split`, `joined`,

@@ -47,6 +47,7 @@ test("a macro written in a syntax the reader does not run is refused at build", 
 
 test("aliases are the same macro as their main name", () => {
   expect(errors("(set:$x to (array: 1))(if: $x contains 1)[ok](elseif: true)[no](text-color: red)[r]")).toEqual([]);
+  expect(errors('(link:"x")[(go-to:"Nowhere")]$x')).toEqual(['Links to "Nowhere", which does not exist.']);
 });
 
 test("a (link-goto:) to a missing passage is an error", () => {

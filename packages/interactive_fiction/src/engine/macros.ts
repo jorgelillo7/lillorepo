@@ -18,7 +18,7 @@ const MACROS: Record<string, { kind: MacroKind; aliases?: string[] }> = {
   // Commands act or print.
   set: { kind: "command" },
   display: { kind: "command" },
-  goto: { kind: "command" },
+  goto: { kind: "command", aliases: ["go-to"] },
   print: { kind: "command" },
   input: { kind: "command" },
   "verbatim-print": { kind: "command", aliases: ["v6m-print"] },
