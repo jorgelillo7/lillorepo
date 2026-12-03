@@ -17,7 +17,7 @@ Mac, as a textured mesh. The reader plays either, chosen per scene in
 |---|---|
 | `generate.ts <scene> [--full] [--dry-run]` | A World Labs world from the scene's picture, its splats and collider downloaded into the worlds folder, `marble-worlds/<scene>/` |
 | `fetch.ts <scene> <world id>` | Downloads again a world World Labs already holds |
-| `view.ts <name> <prompt-file> <references…>` | Paints another view of a room with Gemini, when the scene's own picture is wrong for 3D, into the worlds folder's `pictures/` |
+| `view.ts <name> <prompt-file> <references…> --chapter NN` | Paints another view of a room with Gemini, when the scene's own picture is wrong for 3D, into the worlds folder's `pictures/` |
 | `fit.ts <scene>` (`npm run fit -- <scene>` in the package) | Finds the field of view and pitch that make the world reproduce the picture |
 | `cutout.py` | Cuts a character out of a picture, for a sharp figure laid into the room |
 | [`own/room.py <scene>`](own/README.md) | The room built without World Labs: a mesh in the worlds folder, `own-worlds/<scene>/` |
@@ -26,7 +26,7 @@ Mac, as a textured mesh. The reader plays either, chosen per scene in
 
 1. **Text** — the author's repository (`Capitulo N/fuente/`).
 2. **Picture** — `npm run art` in the package: Gemini through Google AI Studio,
-   a paid key (`GEMINI_API_KEY`).
+   with the package's paid key, read from the Keychain.
 3. **World** — `node generate.ts <scene> [--full] [--dry-run]` here: World
    Labs Marble, a paid key (`WORLDLABS_API_KEY`). It trims the picture's dark
    frame first — a framed picture comes back as a painting hung in an invented
@@ -45,8 +45,9 @@ Mac, as a textured mesh. The reader plays either, chosen per scene in
    resort, not the habit.
 5. **A better picture, when the scene's own one is wrong for 3D** — the
    bathroom was painted from its doorway, which left nothing to turn to and no
-   door to leave by. `node view.ts <name> <prompt-file> <references…>` paints
-   another view of the same room with Gemini (about US$0.12) into the worlds
+   door to leave by. `node view.ts <name> <prompt-file> <references…>
+   --chapter NN` paints
+   another view of the same room with Gemini (about US$0.10) into the worlds
    folder's `pictures/`, and `generate.ts <scene> --image <name>.jpg` builds
    the world from it (a picture named without a folder is looked for there);
    `worlds.json` records it under `picture`.
@@ -101,14 +102,23 @@ Mac, as a textured mesh. The reader plays either, chosen per scene in
 - **Keys.** `WORLDLABS_API_KEY` is in `~/.zprofile` (key
   `lillorepo-interactive-fiction`; credits and billing at
   <https://platform.worldlabs.ai/billing>, auto-refill off). Tools that need
-  it run in a login shell (`zsh -lc '…'`). `GEMINI_API_KEY` is be-water's
-  paid key, command in the package's `OPERATIONS.md`; on this account Gemini
+  it run in a login shell (`zsh -lc '…'`). The Gemini key is the package's
+  own, read from the macOS Keychain by each tool that pays (the package's
+  `OPERATIONS.md`, "Art for the scenes"); on this account Gemini
   spend has been covered by Google Cloud promo credits, so it has far more
   room than World Labs' prepaid balance: spend pictures freely to make each
   world right first time.
 - **What a call really costs** (World Labs reports it): one picture, draft
   230 credits, full 1,580; with three extra views (`--views`), 250 / 1,600.
-  US$1 = 1,250 credits. A Gemini picture or edit ≈ US$0.12.
+  US$1 = 1,250 credits. A Gemini picture or edit ≈ US$0.10 (the picture
+  is US$0.1008; its input and thinking tokens add about two per cent).
+- **Every paid call is logged**: `generate.ts`, `view.ts`, `npm run art` and
+  `own/room.py` each append a row to the cost ledger in the worlds folder
+  (`costs/ledger.jsonl`), priced from the package's `prices.json`, and stop
+  before paying when there is no worlds folder to write it in. `view.ts`
+  takes the chapter (`--chapter NN`) and, when the picture's name is not the
+  scene's, the scene (`--scene ID`). `npm run costs` reads it: the package's
+  `OPERATIONS.md`, "Costs".
 - **Moderation.** World Labs refuses some requests with `403 … Violence`
   before charging; rust or red streaks read as blood. Rejections are free:
   bisect the pictures, then desaturate the red or repaint without it.
@@ -118,9 +128,9 @@ Mac, as a textured mesh. The reader plays either, chosen per scene in
   from one picture.
 - **`fit.ts` and `npm run play` need a GPU-backed Chrome** (the default
   headless one on this Mac); with SwiftShader the splats do not draw.
-- **Chapter 1 cost**, all attempts included: ≈ US$10 of World Labs credits
-  and ≈ US$2 of Gemini pictures. With the method settled, a similar chapter
-  is about three full worlds (≈ US$3.80) plus a few pictures.
+- **What chapters 1–3 cost** is in the ledger (`npm run costs`). With the
+  method settled, a chapter of three rooms is about three full worlds
+  (≈ US$3.80) plus a few pictures.
 
 ## Not there yet
 

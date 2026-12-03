@@ -43,8 +43,8 @@ scene picture ─ start ─▶ front ─ paint ─▶ wide · left · right · u
 | Step | Module | Cost for a room |
 |---|---|---|
 | Trim the frame, write the first view | `start.py` | free |
-| A square 90° view around the picture, one turned 40° each way, one turned up | `paint.py widen` | ≈ US$0.12 and 16 s each |
-| The wide view without its furniture | `paint.py empty` | ≈ US$0.12, 16 s |
+| A square 90° view around the picture, one turned 40° each way, one turned up | `paint.py widen` | ≈ US$0.10 and 16 s each |
+| The wide view without its furniture | `paint.py empty` | ≈ US$0.10, 16 s |
 | Depth for every picture | `depth.py` | free, ≈ 30 s a picture on an M1 (CPU) |
 | Merge, mesh, hotspots | `build.py` | free, ≈ 15 s |
 | Look at it, shoot it | `compare.html`, `shots.py` | free |
@@ -110,7 +110,7 @@ own-worlds/
     ├── <scene>-atlas.jpg             every view merged, to look at
     ├── <scene>-room.json             the room for compare.html and shots.py
     └── views/                        front, wide, left, right, up, wide-empty: picture and JSON,
-                                      what was sent, the review sheets, review.json, ledger.jsonl
+                                      what was sent, the review sheets, review.json
 ```
 
 - **The painted views cost money: they are kept.** Depth maps are free to
@@ -125,12 +125,14 @@ own-worlds/
 
 ## Paying
 
-Nothing is painted without `--pay`: the request is printed instead. It needs
-`GEMINI_API_KEY` in the shell (the package's `OPERATIONS.md`, "Art for
-point-and-click") and never writes it. Every paid call is appended to the
-room's `views/ledger.jsonl` with Gemini's token counts, and a call that would
-take that ledger past `--max-usd` (default 2) is refused. The US$0.12 a call
-is the figure the package measured for a 2K image, not one read from a bill.
+Nothing is painted without `--pay`: the request is printed instead. It pays
+with the package's Gemini key, read from the macOS Keychain (the package's
+`OPERATIONS.md`, "Art for the scenes"), and never prints or writes it. Every paid call is appended to the
+package's cost ledger (`costs/ledger.jsonl` in the worlds folder; the
+package's `OPERATIONS.md`, "Costs") with Gemini's token counts and its price
+from `prices.json`, under the series, the scene and its chapter; a call that
+would take what the ledger holds for that room past `--max-usd` (default 2)
+is refused. A call is about US$0.10: the fifteen of room 207 came to US$1.54.
 
 ## Setup
 
@@ -198,9 +200,9 @@ built reader itself, under its response headers, at 844×390.
 - **Field of view.** Left to itself MoGe reads the picture as 38° tall where
   Marble's fit found 47°. The room is built with the scene's 47° so `bounds`
   and the poses mean the same angles.
-- **Time and money.** About 5 minutes of machine time and US$0.60 a room when
+- **Time and money.** About 5 minutes of machine time and US$0.51 a room when
   every picture is right first time (five calls). Room 207 took fifteen calls
-  in all, US$1.80: eleven while the method was found, and four for the view
+  in all, US$1.54: eleven while the method was found, and four for the view
   turned up, three of them thrown away at the review.
 
 ## What breaks
@@ -232,7 +234,8 @@ built reader itself, under its response headers, at 844×390.
 | `view.py` | A view and its camera; the angles and axes everything shares |
 | `folders.py` | The worlds folder, a room's folder in it, `own-worlds/worlds.json` |
 | `start.py` | The scene's picture → the first view |
-| `paint.py` | Gemini: `widen` and `empty`, the review sheet, the ledger and the spending cap |
+| `paint.py` | Gemini: `widen` and `empty`, the review sheet and the spending cap |
+| `ledger.py` | The package's cost ledger and price table, as `scripts/ledger.ts` writes and reads them; standard library only |
 | `depth.py` | MoGe-2 depth for each view |
 | `build.py` | Views → atlas → the two meshes, hotspot anchors, room files; splats with `--splats N` |
 | `spz.py` | SPZ version 2 reader and writer (checked against Marble's files), for `--splats` |

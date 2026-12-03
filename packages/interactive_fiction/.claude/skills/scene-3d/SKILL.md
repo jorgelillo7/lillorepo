@@ -27,17 +27,20 @@ author's text  →  picture (Gemini, scene-art)  →  world (World Labs)  →  f
 
 | Step | Tool (in `tools/worlds/`) | Cost |
 |---|---|---|
-| A room's picture | `npm run art` in the package (`scene-art`) | ≈ US$0.12 |
-| Another view of a room, when its picture is wrong for 3D | `node view.ts <name> <prompt-file> <references…>` | ≈ US$0.12 |
+| A room's picture | `npm run art` in the package (`scene-art`) | ≈ US$0.10 |
+| Another view of a room, when its picture is wrong for 3D | `node view.ts <name> <prompt-file> <references…> --chapter NN [--scene ID]` | ≈ US$0.10 |
 | A world | `node generate.ts <scene> [--image …] [--trim X,Y] [--full]` | ≈ US$0.18 draft · ≈ US$1.26 full |
 | The camera | `npm run fit -- <scene>` (in the package) | free |
 | Play it through | `npm run play` (in the package) | free |
 
 Every paid call needs the owner's OK first; `--dry-run` prints the cost.
+Each one is logged in the cost ledger under its chapter and scene, which is
+why `view.ts` asks for `--chapter`; `npm run costs` (the package's
+`OPERATIONS.md`, "Costs") says what a chapter has cost so far.
 
 **Without World Labs.** Its API stops on 8 January 2027. `tools/worlds/own/`
 builds a room from the same picture with Gemini and a depth model run on this
-Mac — `python3 room.py <scene> --things "…"`, about US$0.60 and five minutes —
+Mac — `python3 room.py <scene> --things "…"`, about US$0.50 and five minutes —
 as a textured mesh the reader plays like a splat world: no step 2, and no fit
 when the scene's camera is known. Read its `README.md` for what it does well
 (looking around) and less well (thin things on the move towards a hotspot),
@@ -51,8 +54,8 @@ prepaid balance), and a world is ten times a picture. So be generous and
 purist with pictures — several takes, the strictest check of each against
 the text, the frame, red, alignment — and only send World Labs a picture
 that is right, so each world lands at the first try.
-Keys: `WORLDLABS_API_KEY` (in `~/.zprofile`) and `GEMINI_API_KEY` (command in
-`OPERATIONS.md` § "Art for point-and-click").
+Keys: `WORLDLABS_API_KEY` (in `~/.zprofile`); the Gemini key is read from
+the macOS Keychain by the tools (`OPERATIONS.md` § "Art for the scenes").
 
 # Step 1 — Look at the picture before paying for a world
 
