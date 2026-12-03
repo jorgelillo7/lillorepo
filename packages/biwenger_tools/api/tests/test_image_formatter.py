@@ -828,3 +828,46 @@ def test_the_cash_tables_keep_their_type_size_and_every_cell_fits():
     for smallest, spilled in drawn:
         assert smallest >= 9
         assert spilled == []
+
+
+def _deuteranopia_lab(hex_colour: str) -> tuple[float, float, float]:
+    """CIELAB of a colour as a deuteranope sees it (Machado et al., full severity)."""
+    import math
+
+    def linear(c: int) -> float:
+        c /= 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    rgb = [linear(int(hex_colour[i : i + 2], 16)) for i in (1, 3, 5)]
+    m = [
+        [0.367322, 0.860646, -0.227968],
+        [0.280085, 0.672501, 0.047413],
+        [-0.011820, 0.042940, 0.968881],
+    ]
+    r, g, b = (
+        max(0.0, min(1.0, sum(m[i][j] * rgb[j] for j in range(3)))) for i in range(3)
+    )
+    x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505
+    y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089
+
+    def f(t: float) -> float:
+        return (
+            math.copysign(abs(t) ** (1 / 3), t)
+            if t > 0.008856
+            else 7.787 * t + 16 / 116
+        )
+
+    return 116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))
+
+
+def test_the_projection_ramp_stays_apart_from_red_for_a_deuteranope():
+    """Green bands sat 12 apart from "does not play" red under deuteranopia;
+    the ramp is chosen so every step stays far from it."""
+    import math
+
+    from packages.biwenger_tools.api.logic import image_formatter as imf
+
+    red = _deuteranopia_lab(imf._CRITICAL)
+    for band in ("low", "mid", "high"):
+        assert math.dist(_deuteranopia_lab(imf._BAND_FG[band]), red) >= 40, band
