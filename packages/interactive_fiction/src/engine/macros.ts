@@ -21,6 +21,9 @@ const MACROS: Record<string, { kind: MacroKind; aliases?: string[] }> = {
   goto: { kind: "command" },
   print: { kind: "command" },
   input: { kind: "command" },
+  "verbatim-print": { kind: "command", aliases: ["v6m-print"] },
+  "link-goto": { kind: "command" },
+  restart: { kind: "command", aliases: ["reload"] },
   // Values compute something.
   a: { kind: "value", aliases: ["array"] },
   str: { kind: "value", aliases: ["string"] },
@@ -28,6 +31,18 @@ const MACROS: Record<string, { kind: MacroKind; aliases?: string[] }> = {
   cond: { kind: "value" },
   find: { kind: "value" },
   dm: { kind: "value", aliases: ["datamap"] },
+  "dm-names": { kind: "value", aliases: ["data-names", "datanames"] },
+  "dm-values": { kind: "value", aliases: ["data-values", "datavalues"] },
+  min: { kind: "value" },
+  max: { kind: "value" },
+  range: { kind: "value" },
+  subarray: { kind: "value" },
+  split: { kind: "value", aliases: ["splitted"] },
+  joined: { kind: "value" },
+  "str-replaced": { kind: "value", aliases: ["string-replaced", "replaced"] },
+  folded: { kind: "value" },
+  passages: { kind: "value" },
+  passage: { kind: "value" },
 };
 
 const BY_NAME = new Map<string, string>();

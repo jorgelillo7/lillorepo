@@ -18,7 +18,8 @@ export type Expr =
   | { k: "spread"; e: Expr }
   | { k: "assign"; target: Expr; e: Expr }
   | { k: "each"; temp: string }
-  | { k: "where"; temp: string; cond: Expr }
+  | { k: "where"; temp?: string; cond: Expr }
+  | { k: "fold"; temp: string; where?: Expr; making: string; via: Expr }
   | { k: "bind"; target: Expr };
 
 type Tok =
@@ -30,11 +31,13 @@ type Tok =
   | { t: "hook"; v: string }
   | { t: "op"; v: string };
 
+const LAMBDA_WORDS = ["where", "making", "via"];
+
 const OPS = ["...", "<=", ">=", "(", ")", ",", ":", "<", ">", "+", "-", "*", "/"];
 
 /** Whether the `'` at `i` is the `'s` of `$map's key` (right after a value, then a space), not a string. */
 export function isPossessive(src: string, i: number): boolean {
-  return src[i] === "'" && src[i + 1] === "s" && /[\w)]/.test(src[i - 1] ?? "") && /\s/.test(src[i + 2] ?? "");
+  return src[i] === "'" && src[i + 1] === "s" && /[\w)"]/.test(src[i - 1] ?? "") && /\s/.test(src[i + 2] ?? "");
 }
 
 /** The end of a `[...]` code hook starting at `i` (the index of `[`), bracket-balanced. */
@@ -87,6 +90,13 @@ function tokenize(src: string): Tok[] {
     let m = /^#[0-9a-fA-F]{3,8}\b/.exec(src.slice(i));
     if (m) {
       toks.push({ t: "str", v: m[0] });
+      i += m[0].length;
+      continue;
+    }
+    // A position name: `1st`, `2nd`, `2ndlast`.
+    m = /^\d+(?:st|nd|rd|th)(?:last)?\b/i.exec(src.slice(i));
+    if (m) {
+      toks.push({ t: "word", v: m[0].toLowerCase(), raw: m[0].toLowerCase() });
       i += m[0].length;
       continue;
     }
@@ -172,11 +182,12 @@ class Parser {
       this.i += 2;
       return { k: "each", temp };
     }
-    if (this.peek()?.t === "temp" && this.isWord("where", 1)) {
+    if (this.peek()?.t === "temp" && LAMBDA_WORDS.some((w) => this.isWord(w, 1))) {
       const temp = (this.peek() as { v: string }).v;
-      this.i += 2;
-      return { k: "where", temp, cond: this.or() };
+      this.i++;
+      return this.lambda(temp);
     }
+    if (this.isWord("where")) return this.lambda(undefined);
     if (this.isWord("bind")) {
       this.i++;
       return { k: "bind", target: this.primary() };
@@ -196,6 +207,30 @@ class Parser {
       this.i = start;
     }
     return this.or();
+  }
+
+  /** The clauses after a lambda's optional temp variable: `where …`, or `making _total via …` in either order. */
+  private lambda(temp: string | undefined): Expr {
+    let where: Expr | undefined;
+    let making: string | undefined;
+    let via: Expr | undefined;
+    for (;;) {
+      if (this.isWord("where")) {
+        this.i++;
+        where = this.or();
+      } else if (this.isWord("via")) {
+        this.i++;
+        via = this.or();
+      } else if (this.isWord("making")) {
+        const total = this.peek(1);
+        if (total?.t !== "temp") this.fail("Expected a temp variable after making");
+        making = total.v;
+        this.i += 2;
+      } else break;
+    }
+    if (where && making === undefined && via === undefined) return { k: "where", ...(temp ? { temp } : {}), cond: where };
+    if (!temp || making === undefined || !via) this.fail("A lambda is supported as `where …` or `_item making _total via …`");
+    return { k: "fold", temp, ...(where ? { where } : {}), making, via };
   }
 
   private or(): Expr {
@@ -228,6 +263,15 @@ class Parser {
     let l = this.additive();
     for (;;) {
       let op: string | undefined;
+      const article = (o: number) => (this.isWord("a", o) || this.isWord("an", o)) && this.peek(o + 1)?.t === "word";
+      if (this.isWord("is") && (article(1) || (this.isWord("not", 1) && article(2)))) {
+        const negated = this.isWord("not", 1);
+        this.i += negated ? 3 : 2;
+        const type = this.peek() as { v: string };
+        this.i++;
+        l = { k: "bin", op: negated ? "is not a" : "is a", l, r: { k: "lit", v: type.v } };
+        continue;
+      }
       if (this.isWord("is") && this.isWord("not", 1)) op = "is not";
       else if (this.isWord("is") && this.isWord("in", 1)) op = "is in";
       else if (this.isWord("is")) op = "is";
@@ -275,15 +319,20 @@ class Parser {
     let e = this.atom();
     while (this.isOp("'s")) {
       this.i++;
-      const t = this.peek();
-      if (t?.t === "word") {
-        this.i++;
-        e = { k: "prop", obj: e, key: { k: "lit", v: t.raw } };
-      } else if (this.isOp("(")) {
-        e = { k: "prop", obj: e, key: this.atom() };
-      } else this.fail("Expected a name or (expression) after 's");
+      e = { k: "prop", obj: e, key: this.key("'s") };
     }
     return e;
+  }
+
+  /** What follows `'s` or `its`: a name, a position such as `1st`, or an (expression). */
+  private key(after: string): Expr {
+    const t = this.peek();
+    if (t?.t === "word") {
+      this.i++;
+      return { k: "lit", v: t.raw };
+    }
+    if (this.isOp("(")) return this.atom();
+    this.fail(`Expected a name or (expression) after ${after}`);
   }
 
   private atom(): Expr {
@@ -318,6 +367,7 @@ class Parser {
         if (t.v === "true") return { k: "lit", v: true };
         if (t.v === "false") return { k: "lit", v: false };
         if (t.v === "it") return { k: "it" };
+        if (t.v === "its") return { k: "prop", obj: { k: "it" }, key: this.key("its") };
         return { k: "ident", name: t.v };
     }
     this.fail(`Unexpected "${t.v}"`);
