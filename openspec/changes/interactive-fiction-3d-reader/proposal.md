@@ -43,8 +43,8 @@ place.
   lockfile and preview Worker configuration are removed.
 - A published chapter of a series that has worlds ships only when every one of
   its scenes has one.
-- Rooms load light first, then sharpen (see decision 3: specified here, not
-  built yet).
+- Rooms load light first, then sharpen, where a light file exists (see
+  decision 3).
 
 ## Decisions for the owner
 
@@ -64,11 +64,14 @@ place.
    the owner's word. The preview Worker
    `interactive-fiction-draft3d.jorgelillo.workers.dev` is then deleted by the
    owner in Cloudflare; its configuration is already gone from the repository.
-3. **Light worlds.** Loading a room at 100k splats first and sharpening to
-   500k needs a `-100k.spz` beside each `-500k.spz` in the author's
-   `web/3d/worlds/`. They do not exist yet and his repository is read-only
-   from here: they are a PR to him. Until then every room loads at 500k
-   (about 7.5 MB), with the progress line the draft already shows.
+3. **Where the light worlds live.** The reader shows a room at 100k splats
+   first and sharpens to 500k when a `-100k.spz` sits beside the `-500k.spz`.
+   The sixteen light files exist only on this Mac, in the gitignored
+   workbench (`experiments/draft3d/worlds/`), where a local build finds them.
+   A public deploy takes the story from the author's default branch, so until
+   they have a home there (his repository, a bucket, LFS — the owner is
+   deciding) a deploy made from another machine serves every room at 500k
+   (about 7.5 MB), which the loader handles.
 4. **Phones held upright.** The game stays landscape-only on a phone, with the
    screen that asks to turn it, as in the draft. Supporting portrait is a
    separate change.

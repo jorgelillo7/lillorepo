@@ -1,124 +1,191 @@
 /**
  * Plays every built chapter end to end in a real (headless) Chrome, the way a
  * reader would: the explorer's shortest path to each ending of a published
- * chapter — every end code, or every ending passage — is clicked through,
- * hotspot or link alike, by its choice label, typing any code the chapter asks
- * for. A draft is played to its first ending only. Fails on a choice that
- * cannot be found, a path that does not reach its end panel, any console
- * error, or a build with nothing to play.
+ * chapter — every end code, or every ending passage — is played by its choice
+ * labels, each choice made where a reader finds it: on its thing in the room,
+ * else in the text, typing any code the chapter asks for. A draft is played
+ * to its first ending only. The site is served with its own response headers
+ * (scripts/serve.ts), so what the policy blocks fails here.
+ *
+ * Fails on a choice found nowhere, a hotspot with no place in its room, a fade
+ * between rooms that never lifts, a path that does not reach its ending, a
+ * title or panel that does not fit a small phone in landscape, any console
+ * error, a build with nothing to play, and — where this Chrome can draw 3D —
+ * a scene with a world that was shown as its picture.
  *
  *   npm run play          builds (drafts included, local only) and plays
  *   node scripts/play.ts  plays the dist/ already built (what `npm run verify` does)
  *
+ * `--shots <dir>` saves a picture of each chapter's first room and of its ending.
  * Needs Google Chrome; set CHROME_PATH if it is not in the usual place.
  */
 
-import { spawn, type ChildProcess } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { chapterFile, LIBRARY_FILE, type ChapterData, type SeriesEntry } from "../src/contract.ts";
+import { chapterFile, LIBRARY_FILE, worldsFile, type ChapterData, type SeriesEntry, type Served } from "../src/contract.ts";
 import { exploreSeries } from "../src/engine/explore.ts";
-import { sleep, waitFor, withChrome, type Devtools } from "./chrome.ts";
+import { sleep, withChrome, type Devtools } from "./chrome.ts";
+import { serve } from "./serve.ts";
 
 const ROOT = new URL("../", import.meta.url).pathname;
-const DIST = join(ROOT, "dist/stories");
-const WEB_PORT = 4179;
-const CDP_PORT = 9399;
-const BASE = `http://localhost:${WEB_PORT}/`;
+const DIST = join(ROOT, "dist");
+/** PLAY_PORT and PLAY_CDP_PORT move the two ports, for a second run beside this one. */
+const WEB_PORT = Number(process.env.PLAY_PORT ?? 4179);
+const CDP_PORT = Number(process.env.PLAY_CDP_PORT ?? 9399);
+const BASE = `http://127.0.0.1:${WEB_PORT}/`;
+const shotsAt = process.argv.indexOf("--shots");
+const SHOTS = shotsAt > 0 ? process.argv[shotsAt + 1] : undefined;
 
-/** Clear the way to the next choice: read the whole passage and skip the door. */
-async function settle(c: Devtools): Promise<void> {
-  await c.ev(`document.querySelector('[data-pace=all]')?.click(); document.querySelector('.door-transition')?.remove(); true`);
-  await sleep(120);
-}
+const readDist = <T>(path: string) => JSON.parse(readFileSync(join(DIST, "stories", path), "utf8")) as T;
 
-/** Wait for what `expression` finds to be on screen — a page with heavy images takes a moment — up to `ms`. */
-async function appears(c: Devtools, expression: string, ms = 8000): Promise<boolean> {
-  for (let waited = 0; waited < ms; waited += 200) {
-    await settle(c);
+/** Wait until `expression` is true on the page, up to `ms`. */
+async function until(c: Devtools, expression: string, ms = 20000): Promise<boolean> {
+  for (let waited = 0; waited < ms; waited += 100) {
     if (await c.ev<boolean>(`!!(${expression})`)) return true;
-    await sleep(80);
+    await sleep(100);
   }
   return false;
 }
 
-async function playChapter(c: Devtools, series: SeriesEntry, chapter: string, path: string[]): Promise<string | null> {
-  await c.ev(`localStorage.removeItem('if:v1:${series.id}:${chapter}'); true`);
-  // A fresh document at the chapter's own URL. Changing only the hash and then
-  // reloading raced: a reload that ran before the hash change committed
-  // reloaded the previous chapter.
-  await c.send("Page.navigate", { url: `${BASE}?play=${Date.now()}#/${series.id}/${chapter}` });
-  for (const step of path) {
-    await settle(c);
+/** The passage is on screen and nothing is moving: no fade, and its text or a thing's choices showing. */
+const SETTLED = `!document.getElementById('veil').classList.contains('on') && (!document.getElementById('subs').hidden || !document.getElementById('prompt').hidden || !document.getElementById('reopen').hidden)`;
+
+async function shot(c: Devtools, name: string): Promise<void> {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  const png = await c.send("Page.captureScreenshot", { format: "png" });
+  writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(png.result!.data!, "base64"));
+}
+
+/**
+ * Make one choice as a reader would: in the paragraph being read if it is there, else reading on to
+ * the last paragraph and looking in the room. Returns where it was found, or "" when nowhere.
+ */
+async function choose(c: Devtools, step: string): Promise<string> {
+  const label = JSON.stringify(step);
+  const inText = `[...document.querySelectorAll('#subs-text tw-link[data-choice]')].find((l) => l.dataset.choice === ${label} && l.offsetParent !== null)`;
+  for (let read = 0; read < 60; read++) {
+    if (await c.ev<boolean>(`!document.getElementById('subs').hidden && !!(${inText})`)) return (await c.click(inText)) ? "text" : "";
+    if (!(await c.ev<boolean>(`!document.getElementById('subs').hidden && !document.getElementById('subs-next').hidden`))) break;
+    await c.ev(`document.getElementById('subs-next').click()`);
+    await sleep(40);
+  }
+  // A thing in the room that holds the choice: touch it, then pick the choice among those it lists.
+  const spot = `[...document.querySelectorAll('.spot')].find((s) => JSON.parse(s.dataset.choices).includes(${label}))`;
+  if (!(await c.ev<boolean>(`!!(${spot})`))) return "";
+  const name = await c.ev<string>(`(() => { const s = ${spot}; s.click(); return s.getAttribute('aria-label'); })()`);
+  const offered = `[...document.querySelectorAll('#prompt-actions button')].find((b) => b.dataset.choice === ${label})`;
+  if (!(await until(c, `!document.getElementById('prompt').hidden && ${offered}`, 3000))) return "";
+  return (await c.click(offered)) ? `room: ${name}` : "";
+}
+
+async function playChapter(c: Devtools, series: SeriesEntry, chapter: string, path: string[], worlds: Served["worlds"], name: string): Promise<string | null> {
+  // A fresh document at the chapter's own address, with no game saved for it.
+  await c.send("Page.navigate", { url: `${BASE}?play=${Date.now()}` });
+  await until(c, `document.getElementById('menu-chapters')`);
+  await c.ev(`localStorage.removeItem('if:v1:${series.id}:${chapter}'); location.hash = '#/${series.id}/${chapter}'; true`);
+  if (!(await until(c, `!document.getElementById('bar').hidden && ${SETTLED}`))) return "the chapter did not open";
+  const can3d = await c.ev<boolean>(`document.documentElement.dataset.webgl2 === 'true'`);
+  for (const [n, step] of path.entries()) {
     const typed = /^«(.*)»$/.exec(step);
     if (typed) {
-      await appears(c, `document.querySelector('input[data-bind]')`);
-      const ok = await c.ev<boolean>(`(() => { const i = document.querySelector('input[data-bind]'); if (!i) return false;
+      const ok = await c.ev<boolean>(`(() => { const i = document.querySelector('#subs-text input[data-bind]'); if (!i) return false;
         i.value = ${JSON.stringify(typed[1])}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
       if (!ok) return `no code field for ${step}`;
       continue;
     }
-    const target = `[...document.querySelectorAll('[data-choice]')].find(e => e.dataset.choice === ${JSON.stringify(step)} && e.offsetParent !== null)`;
-    // A choice waiting in another view: step through to it first, as a reader would.
-    const door = `[...document.querySelectorAll('.hotspot[data-view]')].find(e => JSON.parse(e.dataset.reaches).includes(${JSON.stringify(step)}))`;
-    if (!(await c.ev<boolean>(`!!(${target})`)) && (await c.ev<boolean>(`!!(${door})`))) {
-      await c.click(door);
-      await sleep(300);
-      await settle(c);
+    const where = await choose(c, step);
+    if (!where) {
+      const page = await c.ev<string>(`document.getElementById('subs-text').innerText.replace(/\\s+/g, ' ').slice(0, 160)`);
+      const things = await c.ev<string>(`[...document.querySelectorAll('.spot')].map((s) => s.getAttribute('aria-label') + ' ' + s.dataset.choices).join(' | ')`);
+      return `could not find «${step}» — in the room: ${things || "nothing"} — text: ${page}`;
     }
-    // A choice inside a closed hotspot menu: open the menu first, as a reader would.
-    const menu = `(() => { const o = [...document.querySelectorAll('.hotspot-menu[hidden] [data-choice]')].find(e => e.dataset.choice === ${JSON.stringify(step)});
-      return o && document.querySelector('.hotspot[data-menu="' + o.closest('.hotspot-menu').dataset.menuOf + '"]'); })()`;
-    if (!(await c.ev<boolean>(`!!(${target})`)) && (await c.ev<boolean>(`!!(${menu})`))) await c.click(menu);
-    if (!(await appears(c, target)) || !(await c.click(target))) {
-      const visible = await c.ev<string>(`[...document.querySelectorAll('[data-choice]')].map(e => e.dataset.choice).join(' | ')`);
-      const page = await c.ev<string>(`location.hash + ' — ' + document.body.innerText.replace(/\\s+/g, ' ').slice(0, 200)`);
-      return `could not find «${step}» — choices on screen: ${visible || "none"} — page ${page}`;
-    }
-    await sleep(350);
+    await sleep(150);
+    if (!(await until(c, SETTLED))) return `after «${step}» the fade to the next room never lifted`;
+    const scene = await c.ev<string>(`document.getElementById('stage').dataset.scene`);
+    const showing = await c.ev<string>(`document.getElementById('stage').dataset.showing`);
+    if (can3d && worlds[scene] && showing !== "room") return `after «${step}» the scene "${scene}" has a world and was shown as its picture`;
+    await sleep(60);
+    // A hotspot without a place in the room would sit unplaced in a corner, yet still take a click.
+    const unplaced = await c.ev<string[]>(`[...document.querySelectorAll('.spot')].filter((s) => !s.style.left).map((s) => s.getAttribute('aria-label'))`);
+    if (unplaced.length) return `after «${step}» no place in the room for: ${unplaced.join(", ")}`;
+    if (n === 0) await shot(c, `${name}-first-room`);
   }
-  await settle(c);
-  return (await c.ev<boolean>(`!!document.querySelector('.end-panel')`)) ? null : "the chapter did not reach its end panel";
+  for (let read = 0; read < 60 && (await c.ev<boolean>(`!document.getElementById('subs-next').hidden`)); read++) {
+    await c.ev(`document.getElementById('subs-next').click()`);
+    await sleep(40);
+  }
+  await shot(c, `${name}-ending`);
+  const end = await c.ev<string>(`document.getElementById('subs-end').hidden ? '' : document.getElementById('subs-code').textContent`);
+  if (!end || /no está escrito/.test(end)) return "the chapter did not reach its ending";
+  const next = series.chapters[series.chapters.findIndex((ch) => ch.id === chapter) + 1];
+  if (next && (await c.ev<boolean>(`document.getElementById('subs-next-chapter').hidden`))) return "the ending does not offer the next chapter";
+  return null;
+}
+
+/** The title and the panels opened from it must fit the smallest phone held in landscape, with the browser's bars. */
+async function checkSmallPhone(c: Devtools): Promise<string[]> {
+  const problems: string[] = [];
+  await c.send("Emulation.setDeviceMetricsOverride", { width: 750, height: 330, deviceScaleFactor: 1, mobile: true });
+  await c.send("Page.navigate", { url: `${BASE}?small=${Date.now()}` });
+  await until(c, `document.getElementById('menu-chapters')`);
+  if (await c.ev<boolean>(`(() => { const e = document.getElementById('title'); return e.scrollHeight > e.clientHeight; })()`)) problems.push("the title screen does not fit 750×330");
+  await c.ev(`document.getElementById('menu-chapters').click()`);
+  if (!(await c.ev<boolean>(`!!document.querySelector('dialog.panel[open]')`))) problems.push("«Capítulos» does not open");
+  else if (await c.ev<boolean>(`(() => { const e = document.querySelector('dialog.panel[open]'); return e.scrollHeight > e.clientHeight; })()`)) problems.push("«Capítulos» does not fit 750×330");
+  await c.ev(`document.querySelector('dialog.panel[open]')?.close(); true`);
+  await c.send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
+  return problems;
 }
 
 async function main(): Promise<number> {
-  const library = JSON.parse(readFileSync(join(DIST, LIBRARY_FILE), "utf8")) as SeriesEntry[];
-  const web: ChildProcess = spawn(join(ROOT, "node_modules/.bin/vite"), ["preview", "--port", String(WEB_PORT), "--strictPort"], {
-    cwd: ROOT,
-    stdio: "ignore",
-  });
+  const library = readDist<SeriesEntry[]>(LIBRARY_FILE);
+  const server = await serve(DIST, WEB_PORT);
   let failures = 0;
   let played = 0;
   try {
-    await waitFor(BASE, "vite preview");
-    await withChrome(CDP_PORT, async (c) => {
-      for (const series of library) {
-        const data = series.chapters.map((ch) => JSON.parse(readFileSync(join(DIST, chapterFile(series.id, ch.id)), "utf8")) as ChapterData);
-        const reports = exploreSeries(data, series.carry ?? undefined);
-        for (const [i, ch] of series.chapters.entries()) {
-          const d = data[i].discoveries;
-          const report = reports[i];
-          const endings = (ch.draft ? d?.endings.slice(0, 1) : d?.endings) ?? [];
-          if (!endings.length) {
-            console.log(`${ch.draft ? "·" : "✗"} ${series.id}/${ch.id}: no ending to play to`);
-            if (!ch.draft) failures++;
-            continue;
-          }
-          for (const ending of endings) {
-            const path = d!.kind === "codes" ? report.endPaths[ending] : report.deadEndPaths[ending];
-            const before = c.errors.length;
-            const problem = !path
-              ? "the explorer found no path to it"
-              : ((await playChapter(c, series, ch.id, path)) ?? (c.errors.length > before ? `console: ${c.errors.slice(before).join(" / ")}` : null));
-            console.log(`${problem ? "✗" : "✓"} ${series.id}/${ch.id} → ${ending}${path ? ` in ${path.length} clicks` : ""}${problem ? ` — ${problem}` : ""}`);
-            if (problem) failures++;
-            else played++;
+    await withChrome(
+      CDP_PORT,
+      async (c) => {
+        await c.send("Page.enable");
+        for (const problem of await checkSmallPhone(c)) {
+          console.log(`✗ ${problem}`);
+          failures++;
+        }
+        const can3d = await c.ev<boolean>(`document.documentElement.dataset.webgl2 === 'true'`);
+        for (const series of library) {
+          const data = series.chapters.map((ch) => readDist<ChapterData>(chapterFile(series.id, ch.id)));
+          const { worlds } = readDist<Served>(worldsFile(series.id));
+          console.log(`· ${series.id}: ${Object.keys(worlds).length} worlds, ${can3d ? "played in 3D" : "this Chrome has no WebGL2: played on the still pictures"}`);
+          const reports = exploreSeries(data, series.carry ?? undefined);
+          for (const [i, ch] of series.chapters.entries()) {
+            const d = data[i].discoveries;
+            const report = reports[i];
+            const endings = (ch.draft ? d?.endings.slice(0, 1) : d?.endings) ?? [];
+            if (!endings.length) {
+              console.log(`${ch.draft ? "·" : "✗"} ${series.id}/${ch.id}: no ending to play to`);
+              if (!ch.draft) failures++;
+              continue;
+            }
+            for (const [n, ending] of endings.entries()) {
+              const path = d!.kind === "codes" ? report.endPaths[ending] : report.deadEndPaths[ending];
+              const before = c.errors.length;
+              const problem = !path
+                ? "the explorer found no path to it"
+                : ((await playChapter(c, series, ch.id, path, worlds, `${series.id}-${ch.id}-${n + 1}`)) ?? (c.errors.length > before ? `console: ${c.errors.slice(before).join(" / ")}` : null));
+              console.log(`${problem ? "✗" : "✓"} ${series.id}/${ch.id} → ${ending}${path ? ` in ${path.length} choices` : ""}${problem ? ` — ${problem}` : ""}`);
+              if (problem) failures++;
+              else played++;
+            }
           }
         }
-      }
-    });
+      },
+      // The splats do not draw without the GPU; a CI runner has none, and plays the still pictures.
+      { gpu: !process.env.CI },
+    );
   } finally {
-    web.kill();
+    server.close();
+    server.closeAllConnections();
   }
   if (!failures && !played) {
     console.error("✗ nothing was played: the build holds no chapter");

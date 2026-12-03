@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { headersFor, patternMatches } from "../scripts/serve.ts";
 
 const root = new URL("..", import.meta.url).pathname;
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -48,18 +49,34 @@ describe("response headers", () => {
     expect(csp().get("frame-ancestors")).toEqual(["'none'"]);
   });
 
-  test("the policy denies by default and allows only this origin and the favicon's data: URL", () => {
+  test("the policy denies by default and allows only this origin, plus what the 3D renderer needs to compile and run its workers", () => {
     const policy = csp();
     expect(policy.get("default-src")).toEqual(["'none'"]);
-    expect(policy.get("script-src")).toEqual(["'self'"]);
+    // 'wasm-unsafe-eval' lets WebAssembly compile and nothing else: eval and new Function stay blocked.
+    expect(policy.get("script-src")).toEqual(["'self'", "'wasm-unsafe-eval'"]);
+    expect(policy.get("worker-src")).toEqual(["'self'", "blob:"]);
     expect(policy.get("connect-src")).toEqual(["'self'"]);
     expect(policy.get("img-src")).toEqual(["'self'", "data:"]);
     for (const directive of ["object-src", "base-uri", "form-action"]) {
       expect(policy.get(directive)).toEqual(["'none'"]);
     }
     for (const sources of policy.values()) {
-      expect(sources.join(" ")).not.toMatch(/https?:|\*|unsafe-eval/);
+      expect(sources.join(" ")).not.toMatch(/https?:|\*|(?<!wasm-)unsafe-eval|unsafe-inline(?!')/);
     }
+    expect(policy.get("script-src")!.join(" ")).not.toMatch(/unsafe-inline|blob:|data:/);
+  });
+
+  test("world files and hashed assets are cached for a year, and nothing else is", () => {
+    const file = read("public/_headers");
+    const cache = (path: string) => headersFor(file, path).find(([name]) => name === "Cache-Control")?.[1];
+    const year = "public, max-age=31536000, immutable";
+    expect(cache("/assets/index-abc123.js")).toBe(year);
+    expect(cache("/stories/samantha/worlds/room-500k.0123456789.spz")).toBe(year);
+    for (const path of ["/", "/index.html", "/stories/library.json", "/stories/samantha/worlds.json", "/stories/samantha/01.json", "/stories/samantha/scenes/room.jpg"]) {
+      expect(cache(path), path).toBeUndefined();
+      expect(headersFor(file, path).some(([name]) => name === "Content-Security-Policy"), path).toBe(true);
+    }
+    expect(patternMatches("/stories/:series/worlds/*", "/stories/a/b/worlds/x.spz")).toBe(false);
   });
 
   test("the powerful browser features the reader never uses are denied", () => {

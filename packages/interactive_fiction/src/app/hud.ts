@@ -1,5 +1,5 @@
 /**
- * The survival-horror status: a heartbeat line in the toolbar coloured by the
+ * The survival-horror status: a heartbeat line in the corner coloured by the
  * story's own condition, and a status screen with the inventory. Item
  * descriptions are sentences quoted from the story (see the game config);
  * an item without one shows only its name.
@@ -16,11 +16,11 @@ function ecg(state: ConditionState | undefined, big = false): string {
     <path class="ecg-base" d="${ECG_PATH}" /><path class="ecg-pulse" d="${ECG_PATH}" pathLength="100" /></svg>`;
 }
 
-/** The toolbar button, or nothing when the chapter tracks neither condition nor inventory. */
-export function statusButton(state: ConditionState | undefined, items: string[] | undefined): string {
-  if (!state && !items) return "";
+/** What the status button shows and is named, or null when the chapter tracks neither condition nor inventory. */
+export function statusButton(state: ConditionState | undefined, items: string[] | undefined): { html: string; name: string } | null {
+  if (!state && !items) return null;
   const label = state ? esc(state.label) : "Objetos";
-  return `<button class="tool status-button" data-tool="status" aria-label="Estado: ${label}">${ecg(state)}<span>${label}</span></button>`;
+  return { html: `${ecg(state)}<span>${label}</span>`, name: `Estado: ${state ? state.label : "Objetos"}` };
 }
 
 /** The status screen over the page; closes on its button or a tap outside the sheet. */
@@ -34,7 +34,7 @@ export function openStatus(config: GameConfig, state: ConditionState | undefined
       ${state ? `<div class="status-condition">${ecg(state, true)}<div class="status-label status-${state.level}">${esc(state.label)}</div></div>` : ""}
       ${items ? `<h3>Objetos</h3><div class="items">${cells}</div>${empty}` : ""}
       <p class="item-detail" aria-live="polite"></p>
-      <form method="dialog"><button class="button secondary status-close" autofocus>Cerrar</button></form>
+      <form method="dialog"><button class="subs-btn ghost" autofocus>Cerrar</button></form>
     </dialog>`) as HTMLDialogElement;
   overlay.addEventListener("click", (ev) => {
     const t = ev.target as HTMLElement;

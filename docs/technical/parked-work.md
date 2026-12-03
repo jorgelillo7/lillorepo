@@ -110,10 +110,11 @@ rate is unmeasured; Cloudflare Workers serve at most 25 MiB per file, so the
   collider — all under the 25 MiB limit; ~60 fps on the Mac, smooth on an
   iPhone 14.
 
-The draft is a spike, not the reader: [`experiments/draft3d`](../../packages/interactive_fiction/experiments/draft3d/README.md),
-outside the site's build and checks, on its own Worker. Chapter 1 plays to its
+The draft became the reader: its page is the package's `src/app/`, the worlds
+are published by the stories build, and [`experiments/draft3d`](../../packages/interactive_fiction/experiments/draft3d/README.md)
+keeps only the tools that make a world. As a spike, chapter 1 played to its
 end there with its three rooms in 3D (full-model worlds from one picture each, the character as a separate cut-out; about US$10.50 of World Labs credits and US$2 of Gemini pictures in all, a failed four-wall attempt included). The worlds stay out of git.
-Promoting 3D into the reader goes through `openspec-propose` first.
+The decision and what it left open are in `openspec/changes/interactive-fiction-3d-reader/`.
 
 **Alternatives looked at:** Google DeepMind's Genie 3 has no public API and no
 export (Google AI Ultra, US only), so it cannot feed our site. Tencent's

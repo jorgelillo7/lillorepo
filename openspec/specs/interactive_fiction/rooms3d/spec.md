@@ -1,4 +1,24 @@
-## ADDED Requirements
+# Capability: rooms3d
+
+The story is played in 3D: each scene of a chapter is a room — a Gaussian-splat
+world grown from the scene's picture — that the reader looks around, with the
+passage's choices on the things in it. This capability is the rooms
+themselves: how a scene is shown, what happens where 3D cannot run, what a
+phone holds and downloads, how the room is operated without a pointer, and
+what the build checks and serves of a series' worlds.
+
+- **Source:** `packages/interactive_fiction/src/app/rooms.ts` (the decisions,
+  pure), `packages/interactive_fiction/src/app/room3d.ts` (three.js + Spark),
+  `packages/interactive_fiction/src/app/main.ts`,
+  `packages/interactive_fiction/scripts/worlds.ts`, `bake.ts`,
+  `room-geometry.ts`
+- **Verified by:** `packages/interactive_fiction/tests/rooms3d.test.ts`,
+  `packages/interactive_fiction/tests/worlds.test.ts`; the rooms on screen by
+  `npm run play`, which plays every ending in a Chrome with a GPU and fails
+  when a scene with a world is shown as its picture
+- **Procedure:** `packages/interactive_fiction/.claude/skills/scene-3d/SKILL.md`
+
+---
 
 ### Requirement: A passage's scene is its room in 3D
 
@@ -56,11 +76,14 @@ one choice away, downloading those ahead and freeing every other.
 
 ### Requirement: A room shows light first, then sharp
 
-The first thing a reader sees should not wait for 7.5 MB. Each world SHALL be
-published at a light quality (100k splats) and a full one (500k); the reader
-SHALL show the light one as soon as it arrives and replace it with the full
-one when that has downloaded. With a slow connection or the browser's data
-saving on, it SHALL keep the light one and say so once per visit.
+The first thing a reader sees should not wait for 7.5 MB. A world MAY be
+published at a light quality (100k splats) beside its full one (500k): the
+file its entry names, else the one named like its splats at 100k, when it
+exists. The reader SHALL then show the light one as soon as it arrives and
+replace it with the full one when that has downloaded; with a slow connection
+or the browser's data saving on, it SHALL keep the light one and say so once
+per visit. A world with no light file, or whose light file fails to load,
+SHALL load its full one.
 
 #### Scenario: a normal connection
 - **WHEN** a room is opened
@@ -71,6 +94,12 @@ saving on, it SHALL keep the light one and say so once per visit.
 - **WHEN** the connection reports as slow, or data saving is on
 - **THEN** rooms stay at the light quality, with one notice
 - *Verifies:* `rooms3d.test.ts: a slow connection or data saving keeps the light quality, with one notice`
+
+#### Scenario: a world without a light file
+- **WHEN** a world has no light file
+- **THEN** its full one is the only file loaded, on any connection
+- *Verifies:* `rooms3d.test.ts: a world with no light file loads its full one, whatever the connection`,
+  `worlds.test.ts: a world's light splats are the file it names, else its splats' name at 100k, and are served only when there`
 
 ### Requirement: The room can be played without a pointer
 

@@ -4,7 +4,10 @@ A static web reader for interactive stories written in Twine 2 with the
 Harlowe 3 format. It imports the author's Twee source or a published HTML
 build, refuses at build time what it cannot run, plays every path to test a
 chapter, and serves a whole series from one site with autosave, undo and the
-end code of one chapter carried into the next.
+end code of one chapter carried into the next. Each scene is played in its 3D
+room ([`rooms3d`](../rooms3d/spec.md)); this capability is everything under
+that: the import, the runtime, the checks, the saves and how the page is
+served and operated.
 
 - **Source:** `packages/interactive_fiction/src/engine/` (`source`, `markup`,
   `expr`, `runtime`, `validate`, `explore`), `packages/interactive_fiction/src/app/`,
@@ -163,8 +166,13 @@ kind of contract break no single chapter's test can see.
 `npm run verify` SHALL build the site as it will be uploaded, explore every
 published chapter strictly, compare every page with real Harlowe and play the
 built site to every ending in a real browser, stopping at the first step that
-fails. `npm run deploy`, and the 3D draft's own deploy, SHALL run it before
-uploading. Strict exploration SHALL fail on an unreachable passage, a runtime
+fails. `npm run deploy` SHALL run it before uploading. Playing SHALL serve the
+build with its own response headers, make each choice where a reader finds it
+— on its thing in the room, else in the text — and fail on a choice found
+nowhere, a hotspot with no place in its room, a fade between rooms that never
+lifts, an ending without its way on, a console error, and, where the browser
+can draw 3D, a scene with a world that was shown as its picture: the fallback
+must not hide a broken room. Strict exploration SHALL fail on an unreachable passage, a runtime
 error, an exploration cut short, a chapter with no ending, a page with nothing
 to click and no end code in a chapter that ends with codes, a code of the
 previous chapter treated like a wrong one, and on having no published chapter
@@ -222,14 +230,6 @@ record.
   the series folder
 - *Verifies:* `series.test.ts: a sourceRoot may be relative to the series folder, absolute, or under the home folder`
 
-#### Scenario: The 3D draft's preview is a public URL too
-- **WHEN** the built library holds a chapter marked `draft` and the 3D draft's
-  data is prepared
-- **THEN** the preparation stops before copying anything and names the chapter;
-  the draft's own `npm run deploy` rebuilds the stories with `STORIES_PUBLISH=1` first
-- *Verifies:* `draft3d-guard.test.ts: a built library holding a draft chapter is refused, naming it`,
-  `draft3d-guard.test.ts: a built library of published chapters is prepared`
-
 ### Requirement: A public deploy publishes only what the author's repository publishes
 
 `npm run deploy` SHALL build with `STORIES_PUBLISH=1`, and that build SHALL
@@ -258,7 +258,12 @@ naming every reason, for a deliberate preview.
 ### Requirement: The reader keeps progress, and carries the end code
 
 Progress SHALL be saved per chapter in the browser as the state *before* the
-current passage rendered, so resuming never re-applies its assignments. A game
+current passage rendered, so resuming never re-applies its assignments. The
+storage keys and the shape of a saved game SHALL stay the ones the 2D reader
+wrote, since readers have games saved at the site's address: a game saved by
+the 2D reader SHALL resume in the 3D reader at its passage, with its undo
+steps, its end codes, its discoveries and its settings, and a move SHALL add a
+step to that history rather than replace it. A game
 saved before the chapter changed SHALL resume with the variables added since
 at their starting value, in every undo step too, rather than failing on the
 first passage that reads one. An end
@@ -270,6 +275,13 @@ inside the page, since embedded viewers block browser dialogs. A chapter that
 cannot be loaded SHALL say so instead of leaving the page blank. These rules
 are pure functions on the progress (`src/app/progression.ts`), tested without
 a browser.
+
+#### Scenario: a game saved by the 2D reader
+- **WHEN** the 3D reader opens on storage the 2D reader wrote
+- **THEN** each chapter resumes where it was, undo steps back through the 2D reader's own steps, and the codes, discoveries and last chapter are read as they are
+- *Verifies:* `saves.test.ts: a game saved by the 2D reader resumes at its passage, with its undo steps`,
+  `saves.test.ts: the 2D reader's codes, discoveries and last chapter are read as they are`,
+  `saves.test.ts: a move adds a step to the 2D reader's history instead of replacing it`
 
 #### Scenario: moving, undoing and the history
 - **WHEN** the reader moves on, undoes, or plays a long session
@@ -324,7 +336,14 @@ carry that series' tags and its title. No description is written about the story
 only its names, or the series' own tagline. The end of a chapter offers to
 share the chapter's page: through the system's share sheet, or by copying the
 link, which a visible status confirms for two seconds; when copying fails the
-link is shown, selected, for the reader to copy by hand.
+link is shown, selected, for the reader to copy by hand. The reader SHALL open
+the chapter a link names, `#/<series>/<chapter>`, where that chapter was left,
+and its title screen for anything else.
+
+#### Scenario: A link into the reader
+- **WHEN** the page is opened with a fragment naming a series and a chapter it holds, or with anything else
+- **THEN** that chapter opens where it was left, or the title screen does
+- *Verifies:* `page.test.ts: a link to a chapter opens that chapter, and anything else the title`
 
 #### Scenario: A series' preview
 - **WHEN** a series' page is written
@@ -346,8 +365,8 @@ link is shown, selected, for the reader to copy by hand.
 #### Scenario: Sharing from the end of a chapter
 - **WHEN** the link is copied, or cannot be
 - **THEN** a visible status says so and clears after two seconds, or the link stays on screen in a selected read-only field
-- *Verifies:* `book.test.ts: a copied link is reported in a visible status that clears itself`,
-  `book.test.ts: a link that could not be copied stays on screen in a selected read-only field, once`
+- *Verifies:* `dom.test.ts: a copied link is reported in a visible status that clears itself`,
+  `dom.test.ts: a link that could not be copied stays on screen in a selected read-only field, once`
 
 #### Scenario: The site's own page
 - **WHEN** the build finishes
@@ -369,32 +388,31 @@ start on the new text rather than on a control of the previous page.
   `arrive.test.ts: a long passage is announced by its opening only`,
   `arrive.test.ts: the live region is one, and survives redrawing the page`
 
-### Requirement: The story is set like a book, and anyone can read and operate it
+### Requirement: The story is read over its rooms, and anyone can read and operate it
 
 The reader SHALL change how the story looks and never what it says: the
 passages, their order and the chapter versions are the author's.
 
 - **Type.** Text is set in a self-hosted reading face with a display face for
-  headings (no font is fetched from another origin), in a column no wider
-  than a comfortable line, with a spacer after each top-level line break of
-  the passage so paragraphs and lines of dialogue are told apart.
+  the title and headings (no font is fetched from another origin), in a line
+  no longer than the eye crosses, over a shade that keeps it readable on any
+  room.
 - **Colour.** A text colour the story sets inline that falls under WCAG AA
   (4.5:1) against what is painted behind it SHALL be moved along its own hue
   just far enough to reach it; a colour that already reads is left exactly as
   set. A translucent background counts as the colour it makes over what is
   under it.
 - **Front matter.** The title screen names the author (the first credit)
-  under the title; the chapter index lists each chapter with its number, its
-  title, the picture it opens on and where the reader is in it; the credits
-  page shows the author first and largest.
+  under the title; the chapters panel lists each chapter with its number, its
+  title and where the reader is in it; the credits show the author first.
 - **Operation.** Every control has an accessible name and a visible focus
-  ring; the settings and status sheets are modal dialogs that keep focus
-  inside, close on Escape or on a click around the sheet, and give focus back,
-  to the opener's new copy when a setting redrew the page; while restart asks
-  for its second tap, the question is the button's name and the live region
-  reads it; a page reached by a link puts focus on its heading; a chapter page has one
-  `<main>`; under reduced motion movement stops while colour and opacity changes
-  stay.
+  ring; the menu's panels and the sheets (the status, "Tu camino") are modal
+  dialogs that keep focus inside, close on Escape or on a click around them,
+  and give focus back; while restart or a new game asks for its second tap,
+  the question is the button's name and the live region reads it; the page
+  has one `<main>`; page zoom is not turned off, and text and panels can be
+  pinched larger; under reduced motion movement stops while colour and
+  opacity changes stay.
 
 #### Scenario: Text colours
 - **WHEN** the story colours text too dark for the page, or dark enough already, or on a light sheet
@@ -408,38 +426,25 @@ passages, their order and the chapter versions are the author's.
   `contrast.test.ts: a translucent background is seen over what is under it, not as an opaque colour`,
   `contrast.test.ts: navy inside a faintly tinted link on the dark page is lightened to AA against what is really behind it`
 
-#### Scenario: Paragraph rhythm
-- **WHEN** a passage is shown
-- **THEN** each top-level line break is followed by one spacer, breaks inside the author's own components are left alone, and the text is unchanged
-- *Verifies:* `book.test.ts: every line break of the passage gets one spacer after it, and the text stays as it was`
-
-#### Scenario: Chapter numbers
-- **WHEN** the index or the title names a chapter
-- **THEN** it is numbered in roman numerals
-- *Verifies:* `book.test.ts: chapters are numbered as a book numbers them`
-
 #### Scenario: Controls
-- **WHEN** the toolbar is shown
-- **THEN** every control has a name and the sound switch says whether it is pressed
-- *Verifies:* `book.test.ts: every control of the toolbar has a name, and the sound switch says whether it is pressed`
+- **WHEN** the page is read
+- **THEN** every control has a name and the sound switch says whether it is pressed; zoom is left on
+- *Verifies:* `page.test.ts: every control of the page has a name, and the sound switch says whether it is pressed`,
+  `page.test.ts: the page does not turn zoom off, and is not hidden from search`
 
 #### Scenario: Restart asks again
 - **WHEN** restart is tapped once
 - **THEN** its visible question becomes its name, the live region reads it, and after 4 s it rests with its name back
-- *Verifies:* `book.test.ts: an armed restart is named by its question, which the live region reads, and rests again after 4 s`
-
-#### Scenario: A new page
-- **WHEN** the index, the credits or the achievements are reached by a link
-- **THEN** focus moves to the page's heading, which stays out of the tab order
-- *Verifies:* `book.test.ts: a page reached by a link puts focus on its heading, which takes focus without entering the tab order`
+- *Verifies:* `dom.test.ts: an armed restart is named by its question, which the live region reads, and rests again after 4 s`
 
 #### Scenario: Sheets
-- **WHEN** the settings or the status sheet is opened and closed
+- **WHEN** a panel or a sheet is opened and closed
 - **THEN** it is a native modal `<dialog>`, named, closed by a `<form method="dialog">` button, Escape or a tap around it (`closedby="any"`, done by hand where the browser lacks it), and closing it removes it and returns focus to what opened it
-- *Verifies:* `book.test.ts: a sheet opens as a modal dialog, and closing it removes it and gives focus back`,
-  `book.test.ts: where the browser lacks closedby, a press and release outside a light-dismiss sheet close it; one inside does not`,
-  `book.test.ts: the settings and status sheets are native dialogs: named, light-dismissed, closed by a dialog form`,
-  `book.test.ts: closing a sheet after a setting redrew the page gives focus to the new copy of its opener`
+- *Verifies:* `dom.test.ts: a sheet opens as a modal dialog, and closing it removes it and gives focus back`,
+  `dom.test.ts: where the browser lacks closedby, a press and release outside a light-dismiss sheet close it; one inside does not`,
+  `dom.test.ts: the status sheet is a native dialog: named, light-dismissed, closed by a dialog form`,
+  `dom.test.ts: a panel is a modal dialog named by its heading; an action closes it and then runs`,
+  `dom.test.ts: closing a sheet after a setting redrew the page gives focus to the new copy of its opener`
 
 ### Requirement: The site is served with restrictive headers
 
@@ -447,17 +452,20 @@ Every file SHALL be served with a Content-Security-Policy that denies by default
 allows only this origin (plus a `data:` favicon and inline styles, which the chapter
 stylesheet and story markup need), forbids framing, and adds `nosniff`, a referrer
 policy, a permissions policy denying camera, microphone, geolocation, payment and
-USB, and HSTS. The source SHALL NOT load an inline script, a remote host or code
-built from strings, because the policy would block it at runtime and the reader
-would fail only in production.
+USB, and HSTS. The 3D renderer compiles WebAssembly and runs workers it starts
+from blobs: the policy SHALL allow exactly that — WebAssembly compilation, and
+workers from this origin and from blobs — and SHALL still forbid `eval`, inline
+scripts and every other origin. The reader's own source SHALL NOT load an inline
+script, a remote host or code built from strings, because the policy would block
+it at runtime and the reader would fail only in production.
 
 #### Scenario: the headers
 - **WHEN** the headers file is read
 - **THEN** framing, sniffing and referrer leaks are forbidden, HTTPS is enforced and `frame-ancestors` is `'none'`
-- **THEN** the policy denies by default, allows scripts and connections from this origin only, and allows images from it and `data:`
+- **THEN** the policy denies by default, allows scripts and connections from this origin only, WebAssembly, workers from this origin and blobs, and images from this origin and `data:`
 - **THEN** camera, microphone, geolocation, payment and USB are denied
 - *Verifies:* `headers.test.ts: every response forbids framing, sniffing and referrer leaks, and uses HTTPS`,
-  `headers.test.ts: the policy denies by default and allows only this origin and the favicon's data: URL`,
+  `headers.test.ts: the policy denies by default and allows only this origin, plus what the 3D renderer needs to compile and run its workers`,
   `headers.test.ts: the powerful browser features the reader never uses are denied`
 
 #### Scenario: the source matches the policy

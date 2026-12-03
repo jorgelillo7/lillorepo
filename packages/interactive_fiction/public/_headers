@@ -1,20 +1,25 @@
 # Response headers for every file the Worker serves: Cloudflare reads this file
 # from the assets directory (vite copies public/ into dist/).
 #
-# The CSP matches what the built site loads: one module script and one
+# The CSP matches what the built site loads: module scripts and one
 # stylesheet from this origin, no inline script, fetches to this origin only,
 # the favicon as a data: URL, and the chapter's own stylesheet injected as a
-# <style> element and inline style attributes from story markup. `tests/headers.test.ts`
+# <style> element and inline style attributes from story markup. The 3D
+# renderer compiles WebAssembly ('wasm-unsafe-eval', which allows no other
+# eval) and runs its workers from blobs it builds (worker-src). `tests/headers.test.ts`
 # fails when the source starts loading something this does not allow.
 #
-# Vite names every file under /assets/ by a hash of its content, so a browser
-# can keep them for a year without asking again; a new build gets new names.
+# Vite names every file under /assets/ by a hash of its content, and the
+# stories build does the same for a series' world files, so a browser can keep
+# both for a year without asking again; a changed file gets a new name.
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin
   Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()
   Strict-Transport-Security: max-age=31536000
 /assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/stories/:series/worlds/*
   Cache-Control: public, max-age=31536000, immutable

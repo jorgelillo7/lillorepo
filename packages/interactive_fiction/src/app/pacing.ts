@@ -1,12 +1,10 @@
 /**
- * Paragraph-by-paragraph reveal of a rendered passage. Only the passage's
+ * A rendered passage split into the paragraphs it is read in. Only the passage's
  * top-level nodes are grouped, at line breaks; an element is never split, so
  * the author's own HTML (a diary page, his HUD, an input) always appears
  * whole. Nothing is removed: every node is moved, in order, into a segment,
  * and every segment is eventually shown.
  */
-
-import { reducedMotion } from "./dom.ts";
 
 const isBr = (n: Node) => n.nodeType === Node.ELEMENT_NODE && (n as Element).tagName === "BR";
 const isBlank = (n: Node) => n.nodeType === Node.TEXT_NODE && !n.textContent!.trim();
@@ -51,49 +49,4 @@ export function segment(passage: HTMLElement): HTMLElement[] {
     passage.appendChild(seg);
     return seg;
   });
-}
-
-export interface Pacing {
-  /** Show the next paragraph; true when that was the last one. */
-  next(): boolean;
-  all(): void;
-  done(): boolean;
-}
-
-/**
- * Hide every paragraph but the first; `onDone` runs once everything is shown
- * (right away when `instant`, or when there is a single paragraph).
- */
-export function pace(passage: HTMLElement, instant: boolean, onDone: () => void): Pacing {
-  const segments = segment(passage);
-  let shown = instant ? segments.length : Math.min(1, segments.length);
-  segments.forEach((s, i) => (s.hidden = i >= shown));
-  let finished = false;
-  const finish = () => {
-    if (finished) return;
-    finished = true;
-    onDone();
-  };
-  const pacing: Pacing = {
-    next() {
-      if (shown >= segments.length) {
-        finish();
-        return true;
-      }
-      const seg = segments[shown++];
-      seg.hidden = false;
-      seg.classList.add("seg-in");
-      seg.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
-      if (shown >= segments.length) finish();
-      return shown >= segments.length;
-    },
-    all() {
-      for (const s of segments) s.hidden = false;
-      shown = segments.length;
-      finish();
-    },
-    done: () => finished,
-  };
-  if (shown >= segments.length) finish();
-  return pacing;
 }

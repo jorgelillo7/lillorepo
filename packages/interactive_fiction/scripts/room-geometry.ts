@@ -5,8 +5,9 @@
  */
 
 import * as THREE from "three";
-import { rounded, type BakedRoom, type Point, type WorldSource } from "./publish.ts";
-import type { Scene } from "../../src/engine/scenes.ts";
+import type { BakedRoom, Point } from "../src/contract.ts";
+import { rounded, type WorldSource } from "./worlds.ts";
+import type { Scene } from "../src/engine/scenes.ts";
 
 /** Marble worlds use OpenCV axes (y down, z forward); three.js has y up, z back. */
 export const OPENCV_TO_THREE = new THREE.Quaternion(1, 0, 0, 0);
@@ -81,6 +82,6 @@ export function figureCorners(world: WorldSource, scene: Scene, collider: THREE.
 export function bakeRoom(world: WorldSource, scene: Scene, collider: THREE.Object3D, image: (path: string) => string): BakedRoom {
   return {
     anchors: anchorsFor(world, scene, collider),
-    figures: (world.figures ?? []).map((f) => ({ image: image(f.image), corners: figureCorners(world, scene, collider, f.rect) })),
+    figures: (world.figures ?? []).map((f) => ({ image: image(f.image), corners: figureCorners(world, scene, collider, f.rect!) })),
   };
 }

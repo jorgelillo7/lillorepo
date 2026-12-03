@@ -1,5 +1,1 @@
-node_modules/
-dist/
-public/
-worlds/
-.wrangler/
+worlds

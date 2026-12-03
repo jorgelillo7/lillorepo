@@ -1,8 +1,9 @@
 # Capability: scenes
 
-Point-and-click presentation over the same runtime: a passage listed in a
-chapter's scene file is shown as an image with clickable areas beside its text,
-and the art for those images is kept consistent through a per-series art bible
+Scenes over the same runtime: a passage listed in a chapter's scene file is
+played in its scene, whose things hold the passage's choices — in its 3D room
+([`rooms3d`](../rooms3d/spec.md)), from the picture the room grew from — and
+the art for those pictures is kept consistent through a per-series art bible
 whose descriptions are quoted from the story.
 
 - **Source:** `packages/interactive_fiction/src/engine/scenes.ts`,
@@ -15,25 +16,20 @@ whose descriptions are quoted from the story.
 
 ---
 
-### Requirement: Only what the passage offers can be clicked
+### Requirement: Only what the passage offers can be touched
 
 A hotspot SHALL appear only when some of its targets are links the passage
-offers in this render. When the passage offers one of them, tapping the
-hotspot follows it; when it offers several at once — the three exits of one
-door, the answers given to one character — tapping it SHALL open a menu of
-those choices beside it, fitted inside the picture, so every choice tied to
-something visible is played from the image and none is left as a button only
-because two of them share an object. A hotspot MAY instead name a `view`,
-another scene of the file: tapping it SHALL show that picture for the same
-passage — with the door when the room changes, the text left as read — and
-the passage's choices on what they lead to there, so leaving a room through
-its door is played in the corridor beyond. It SHALL appear only when that view
-holds a choice the passage offers. Links with no hotspot,
-and `(link:)` reveals, SHALL stay available as buttons in the text. Without
-this, an area drawn on the image would bypass the story's own conditions. A
-link the image shows is not repeated in the text, unless the reader sets
-"Opciones: También como botones" in the settings, for whoever prefers not to
-search the image.
+offers in this render. Touching it SHALL list the choices it holds — one, or
+several at once: the three exits of one door, the answers given to one
+character — so every choice tied to something visible is played from the room
+and none is left in the text only because two of them share an object. A
+hotspot MAY instead name a `view`, another scene of the file: it SHALL appear
+only when that view holds a choice the passage offers, and SHALL offer those
+choices. Links with no hotspot, and `(link:)` reveals, SHALL stay available as
+links in the text. Without this, a thing placed in the room would bypass the
+story's own conditions. A choice the room holds is not repeated in the text;
+where the scene is shown as its still picture, no hotspot is shown and every
+choice is in the text.
 
 #### Scenario: a gated link
 - **WHEN** a condition removes a link from the passage
@@ -43,7 +39,7 @@ search the image.
 
 #### Scenario: several ways through one object
 - **WHEN** the passage offers several of one hotspot's targets
-- **THEN** the hotspot carries them all, in its own order, and opens a menu of them
+- **THEN** the hotspot carries them all, in its own order, to be listed when it is touched
 - *Verifies:* `scenes.test.ts: a hotspot whose passage offers several of its targets carries them all, for a menu`
 
 #### Scenario: stepping through to a view
@@ -55,7 +51,7 @@ search the image.
 
 #### Scenario: links without an area
 - **WHEN** a passage offers actions no hotspot covers
-- **THEN** they remain as buttons
+- **THEN** they remain as links in the text
 - *Verifies:* `scenes.test.ts: actions without a hotspot stay available as buttons`
 
 ### Requirement: Scene files are checked against the story at build
@@ -77,13 +73,14 @@ is not a scene of the file, or a hotspot has neither targets nor a view.
 
 The build SHALL encode every published JPEG and PNG of a series as AVIF and
 WebP, at the widths below its own and at its own (never enlarged), beside the
-original, and list them in the library. The reader SHALL show a scene, and any
-picture a passage's own markup shows, and each chapter's picture in the
-index (the first ones loaded at once), as a `<picture>` offering AVIF, then
-WebP, then the original, with the original's pixel size on the image so its
-place is held while it loads; the title screen shows its picture the same
-way, fetched first, and with one series the built page preloads it. A picture the build did not encode is shown as it is. The author's
-files are never rewritten: the encodings exist only in the build's output.
+original, and list them in the library. The reader SHALL show a scene's still
+picture, where it shows one, and any picture a passage's own markup shows, as
+a `<picture>` offering AVIF, then WebP, then the original, with the original's
+pixel size on the image so its place is held while it loads; the title screen
+shows the series' title picture the same way until its first room is ready,
+fetched first, and with one series the built page preloads it. A picture the
+build did not encode is shown as it is. The author's files are never
+rewritten: the encodings exist only in the build's output.
 
 #### Scenario: Encoding at build
 - **WHEN** a series is built
@@ -144,12 +141,13 @@ scene file already names keeps that name, so its sound and the door follow.
   `scene-draft.test.ts: an edit is the same room as the image it edits, and a planned image gets its future file name`,
   `scene-draft.test.ts: a room already named by another chapter's scene file keeps that name`
 
-### Requirement: Moving between rooms plays the door; views of one room do not
+### Requirement: Moving between rooms sounds the door; views of one room do not
 
-Each scene MAY name its `room`. Moving between scenes of two different rooms
-SHALL play a short door transition (skippable, and off when the reader prefers
-reduced motion); two views of the same room, or a scene with no room, SHALL
-change without it.
+Each scene MAY name its `room`. Every change of scene SHALL fade through
+black, so it reads as a step and never as a freeze, with a thin line only
+while the next room is still downloading. Moving between scenes of two
+different rooms SHALL also sound the door; two views of the same room, or a
+scene with no room, SHALL change without it.
 
 ### Requirement: Image prompts come from an art bible quoted from the story
 

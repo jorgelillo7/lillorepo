@@ -1,5 +1,5 @@
 /**
- * Bakes the draft's rooms at build: reads each world's collider mesh from disk,
+ * Bakes a series' rooms at build: reads each world's collider mesh from disk,
  * casts the hotspots and cut-outs of every chapter's scenes onto it, and
  * returns their places. The mesh itself (1–10 MB a room) is never served.
  */
@@ -7,8 +7,8 @@
 import { readFileSync } from "node:fs";
 import type * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import type { ChapterData } from "../../src/contract.ts";
-import type { BakedRoom, WorldSource } from "./publish.ts";
+import type { BakedRoom, ChapterData } from "../src/contract.ts";
+import type { WorldSource } from "./worlds.ts";
 import { bakeRoom, OPENCV_TO_THREE } from "./room-geometry.ts";
 
 const colliders = new Map<string, Promise<THREE.Object3D>>();

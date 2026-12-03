@@ -180,8 +180,9 @@ jobs:
 
   # The interactive-fiction reader is a Node package outside Bazel. A required
   # check, so the job always runs and succeeds; its steps run only when the PR
-  # touches the package. The story text is not in the repo, so CI tests the
-  # engine on its own fixture story.
+  # touches the package. The story text and its 3D worlds are not in the repo,
+  # so CI tests the engine and the reader on a fixture story, and plays it on
+  # the still-picture path a device without 3D gets (the runner has no GPU).
   interactive-fiction:
     name: Interactive fiction
     runs-on: ubuntu-latest
@@ -214,7 +215,8 @@ jobs:
       - if: steps.changed.outputs.run == 'true'
         run: npm test
       # The deploy gate on the fixture series: built, explored strictly and played to every
-      # ending in the runner's Chrome. No Harlowe build is in the repository to compare with.
+      # ending in the runner's Chrome, served with the site's own response headers. No Harlowe
+      # build is in the repository to compare with.
       - name: Verify the fixture series
         if: steps.changed.outputs.run == 'true'
         env:

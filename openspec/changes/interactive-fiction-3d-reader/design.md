@@ -46,9 +46,9 @@ reworked in another change, and moving them under it would lose that work.
 - **The policy opens only what was seen to be blocked.** The renderer compiles
   WebAssembly and starts workers from blobs; each directive added to the
   policy is one a real run with the headers showed to be needed.
-- **Quality by connection, later.** Each world should exist at 500k and 100k
-  splats and the light one show first. It is specified here and not built: the
-  light files are the author's to add (proposal, decision 3).
+- **Quality by connection.** A world with a light file shows it first and
+  sharpens; on a slow connection it stays light. The light file is optional
+  per world, so the files can arrive after the loader (proposal, decision 3).
 - **No preview-first rule.** The earlier wording made every change pass
   through the preview Worker and the author's review before the main URL. The
   owner and the author have made that call for the switch itself; afterwards a

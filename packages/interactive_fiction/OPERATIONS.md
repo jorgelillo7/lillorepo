@@ -33,11 +33,12 @@ files, the art bible, `game.json`, the generated art.
    one treats like a wrong code.
 3. The test URL.
 
-## Art for point-and-click
+## Art for the scenes
 
-Each scene is one image per room plus its clickable areas. The areas are
+Each scene is one image per room plus the places of its things. The places are
 percentages of the image, so they survive a resize but not a re-drawn room: new
-art means re-measuring the rectangles in the chapter's scene file. Who makes
+art means re-measuring the rectangles in the chapter's scene file, and a new
+world grown from the new picture (the `scene-3d` skill). Who makes
 the art (the author, an illustrator, generated) and under what licence is
 decided per series before any of it is published.
 
@@ -81,7 +82,8 @@ in his repository. `npm run stories` encodes each one as AVIF and WebP at
 640, 1024, 1280 and 1600 px (never wider than the original) into `public/stories/`,
 with `sharp` (a dev dependency with prebuilt binaries, nothing to install on
 the system), and lists them in `library.json`; the reader offers AVIF, then
-WebP, then the original. Encoded files are cached by content in
+WebP, then the original, wherever it shows a picture: the title before its
+first room is ready, a picture in the text, and a scene on a device without 3D. Encoded files are cached by content in
 `node_modules/.cache/if-images/`, so only a new or changed picture is encoded
 (about half a minute for a whole series from an empty cache). The quality
 settings are `FORMATS` in `scripts/images.ts`.
@@ -91,7 +93,7 @@ settings are `FORMATS` in `scripts/images.ts`.
 ```bash
 git -C ~/Projects/<his repo> pull
 npm run verify                       # build, explore --strict, parity, every ending played
-npm run preview                      # look at it at http://localhost:4173
+npm run preview                      # look at it at http://127.0.0.1:4173, served with the real headers
 npm run deploy                       # verify again on the published sources, upload, check the live site
 ```
 
@@ -106,12 +108,18 @@ nothing ships without it. It stops at the first step that fails:
 3. **parity** — every page against real Harlowe. The engine is the first
    `build/index.html` beside a chapter's sources in the author's clone, or
    `PARITY_HARLOWE`; none is a failure.
-4. **play** — the built `dist/` clicked through to every end code (or ending
-   passage) of every chapter in headless Chrome.
+4. **play** — the built `dist/`, served with its own response headers, played
+   to every end code (or ending passage) of every chapter in headless Chrome:
+   each choice on its thing in the room, else in the text. On this Mac Chrome
+   has the GPU, and a scene with a world that came up as its picture is a
+   failure — the fallback must not hide a broken room.
 
 CI runs the same gate on the fixture series in `tests/fixtures/stories/`
 (`STORIES_DIR` points the scripts there), with `--no-parity`: the repository
 holds no Harlowe build. `--no-parity` is refused under `STORIES_PUBLISH=1`.
+The fixture series has no worlds and the runner no GPU, so CI plays the
+still-picture path; the rooms themselves are played only here, before a
+deploy.
 
 ## Deploying (Cloudflare Workers static assets)
 
@@ -119,7 +127,9 @@ Static assets on Cloudflare are free and unlimited; Firebase Hosting's free
 plan caps transfer at 360 MB/day, which a few readers with images exhaust.
 Cloudflare has folded Pages into Workers, and wrangler 4 refuses to create a
 new Pages project without `--force`, so the reader is a Workers project that
-serves `dist/` as static assets and runs no code.
+serves `dist/` as static assets and runs no code. A series' rooms are about
+7.5 MB each (125 MB for sixteen, plus their light copies): each file is under
+the 25 MiB a static asset may be, and the build fails on one that is not.
 
 **Once:** a free Cloudflare account, then `npm run deploy:login` in this
 package (opens the browser; wrangler keeps the login on this Mac). The first
@@ -141,18 +151,26 @@ and lists the reasons. The site is
 at `https://interactive-fiction.jorgelillo.workers.dev`.
 
 **Response headers.** `public/_headers` is copied into `dist/` and Cloudflare
-applies it to every file: a CSP that allows only this origin (one module script,
-one stylesheet, fetches to the origin, the favicon as a `data:` URL), no framing,
+applies it to every file: a CSP that allows only this origin (module scripts,
+one stylesheet, fetches to the origin, the favicon as a `data:` URL) plus the two
+things the 3D renderer cannot do without — compiling WebAssembly
+(`'wasm-unsafe-eval'`, which allows no other `eval`) and running workers from
+blobs it builds (`worker-src 'self' blob:`) — no framing,
 `nosniff`, `Referrer-Policy`, a `Permissions-Policy` denying what the reader never
 uses, and HSTS. The chapter's own stylesheet is injected as a `<style>` element
 and story markup writes inline `style` attributes, so `style-src` allows inline
 styles; scripts stay `'self'` only. A chapter stylesheet that loads a remote font
 or image needs that origin added to `font-src` or `img-src` in `public/_headers`.
 `tests/headers.test.ts` fails when the source starts loading something the policy
-forbids. Check a deploy with `curl -sI https://interactive-fiction.jorgelillo.workers.dev/`.
-To try it locally: `npm run build`, then
+forbids, and `npm run play` runs the built site under these headers, so a room the
+policy blocks fails before a deploy. Hashed files — `/assets/*` and a series'
+`worlds/*` — are cached for a year. Check a deploy with
+`curl -sI https://interactive-fiction.jorgelillo.workers.dev/`.
+To try it locally: `npm run build`, then `npm run preview`
+(`scripts/serve.ts` applies `_headers` as Cloudflare does), or
 `deploy/node_modules/.bin/wrangler dev --local --compatibility-date 2026-10-30`
-(the installed local runtime is older than the date in `wrangler.toml`).
+for Cloudflare's own runtime (the installed one is older than the date in
+`wrangler.toml`).
 
 `wrangler` lives in `deploy/` with its own lockfile, pinned, so the test job
 never installs its ~270 MB. To show the author a draft chapter, deploy
@@ -163,6 +181,16 @@ to the public one.
 **From CI, later:** a Cloudflare API token scoped to Workers edit and the
 account id as GitHub secrets. CI cannot build the stories (not in the repo), so
 it would pull `stories/` from the private bucket first. Not set up.
+
+## Saved games
+
+A reader's progress is in their browser, under this site's address
+(`localStorage`, keys `if:v1:…`). It does not follow them to another address:
+the reader must stay at `interactive-fiction.jorgelillo.workers.dev`, or a
+move to a domain of its own has to carry the saves across. The keys and the
+shape of a saved game are frozen — a game saved by the 2D reader this site
+served before resumes in the 3D one, undo steps included
+(`tests/saves.test.ts`, on a dump taken from that reader).
 
 ## Backing up the stories
 

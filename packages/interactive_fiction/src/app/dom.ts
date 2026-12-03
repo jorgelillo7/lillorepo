@@ -1,6 +1,4 @@
-/** Small DOM helpers shared by the app's screens. */
-
-export const app = document.getElementById("app")!;
+/** Small DOM helpers shared by the reader's screens. */
 
 export function el(html: string): HTMLElement {
   const t = document.createElement("template");
@@ -99,34 +97,6 @@ export function armed(tool: HTMLElement, question: string): boolean {
   return false;
 }
 
-/** 1 → I, 4 → IV, 12 → XII: how a book numbers its chapters. */
-export function roman(n: number): string {
-  const steps: [number, string][] = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
-  let out = "";
-  for (const [value, mark] of steps) {
-    while (n >= value) {
-      out += mark;
-      n -= value;
-    }
-  }
-  return out;
-}
-
-/**
- * A little air after each line of the passage: every line of the story's source is a paragraph or a
- * line of dialogue, separated only by a line break, and a browser gives a `<br>` no height to style.
- * An empty spacer goes after each top-level break; the text is untouched.
- */
-export function paragraphGaps(passage: HTMLElement): void {
-  for (const br of passage.querySelectorAll(":scope > br, :scope > tw-seg > br")) {
-    if (br.nextElementSibling?.classList.contains("par-gap")) continue;
-    const gap = document.createElement("span");
-    gap.className = "par-gap";
-    gap.setAttribute("aria-hidden", "true");
-    br.after(gap);
-  }
-}
-
 /** How long a passing status, such as "Enlace copiado", stays. */
 export const STATUS_MS = 2000;
 const statusTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
@@ -153,14 +123,6 @@ export function showStatus(region: HTMLElement, message: string, link?: string):
   region.after(field);
   field.focus();
   field.select();
-}
-
-/** After a route change, focus goes to the new page's heading, so keyboard and screen-reader users start there. */
-export function focusHeading(root: ParentNode = app): void {
-  const heading = root.querySelector<HTMLElement>("h1");
-  if (!heading) return;
-  heading.tabIndex = -1;
-  heading.focus({ preventScroll: true });
 }
 
 export function reducedMotion(): boolean {

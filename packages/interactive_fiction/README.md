@@ -1,14 +1,23 @@
 # interactive_fiction
 
-A web reader for interactive stories written in **Twine 2 with the Harlowe
+A web game made from interactive stories written in **Twine 2 with the Harlowe
 format**. The author keeps writing in Twine; this package reads his Twee source
-(or a published Twine HTML build), checks it, and serves every chapter of a
-series from one site: chapter list, autosave, undo, and the end-of-chapter code
+(or a published Twine HTML build), checks it, and plays every chapter of a
+series from one site, **in 3D**: each scene of a chapter is a room you look
+around, grown from its picture, with the passage's text as subtitles and its
+choices on the things in the room. Autosave, undo, and the end-of-chapter code
 carried into the next chapter.
 
-It is a static site (Vite + TypeScript, no runtime dependencies) plus Node
-scripts for the build, the checks and the art (see Layout). It is outside Bazel: the first package in the repo that is not
-Python.
+It is a static site (Vite + TypeScript; three.js and
+[Spark](https://sparkjs.dev) draw the rooms) plus Node scripts for the build,
+the checks and the art (see Layout). It is outside Bazel: the first package in
+the repo that is not Python.
+
+A device where 3D cannot run — no WebGL2, a room that fails to download, a
+graphics context the system takes away — shows each scene's still picture
+with the same text and every choice as a link in it. That is a fallback for
+reading on, not a second way to play: there is no 2D point-and-click reader
+any more.
 
 ## Two repositories, one workflow
 
@@ -23,7 +32,7 @@ package is only the reader. Both are cloned side by side
 | | `Capitulo N/build/` | His Tweego build for his Netlify site, and `resources/`, the media the passages use | The author |
 | | `bible/`, `prompts/`, `docs/`, `tools/`, `tests/` | His canon, his AI writing workflow, build, lint and walkthrough tests | The author |
 | | `Concept Art/` | His character sketches; the generated art uses them as references | The author |
-| | `web/` | The reader's own files: `series.json`, scene files, `game.json`, the art bible, the generated images | Us, through PRs he reviews |
+| | `web/` | The reader's own files: `series.json`, scene files, `game.json`, the art bible, the generated images, and `3d/` (the worlds and their manifest) | Us, through PRs he reviews |
 | `lillorepo` (public) | `packages/interactive_fiction/` | This reader: engine, site, build, checks, deploy | Us |
 | | `stories/<series>` (gitignored) | A link to the author's `web/` folder | — |
 
@@ -38,7 +47,9 @@ package is only the reader. Both are cloned side by side
 4. New rooms or characters: art-bible entries quoted from the text, each image
    listing its passages; `npm run art` generates them; review each against the
    bible; `npm run scenes:draft`, then place the hotspots and check them with
-   an overlay ([`scene-art`](.claude/skills/scene-art/SKILL.md)); `npm run play`.
+   an overlay ([`scene-art`](.claude/skills/scene-art/SKILL.md)); then each
+   room's world ([`scene-3d`](.claude/skills/scene-3d/SKILL.md)); `npm run play`.
+   A published chapter ships only when every one of its scenes has a world.
 5. Changes to `web/` go to the author as a PR in his repository.
 6. `npm run deploy`. It runs `npm run verify` first, uploads the `dist/` that
    passed, and then checks the live site against it (`npm run check:live`).
@@ -47,17 +58,16 @@ package is only the reader. Both are cloned side by side
    clean and equal to its origin after a fetch (`STORIES_ALLOW_UNPUBLISHED=1`
    overrides it, for a deliberate preview, and lists why).
 
-**From text to a 3D room (experiment).** The same story, one layer further:
+**From text to a 3D room.** Three steps, two of them paid:
 
 1. **The author's repository** — the chapter text, in `fuente/`.
 2. **Google AI Studio (Gemini, paid key)** — `npm run art` turns the art
-   bible into each room's picture (about US$0.12 an image); the 2D reader uses
-   it as is.
-3. **World Labs (paid key)** — that picture becomes a 3D room:
-   [`experiments/draft3d`](experiments/draft3d/README.md) generates the world,
-   projects the scene file's hotspots onto it, and runs the chapter in a
-   preview Worker, never the public one (about US$0.18 a draft world,
-   US$1.26 a full one).
+   bible into each room's picture (about US$0.12 an image). It is what the
+   world grows from, and what a device without 3D shows.
+3. **World Labs (paid key)** — that picture becomes a 3D room: the tools in
+   [`experiments/draft3d`](experiments/draft3d/README.md) generate the world
+   and fit its camera to the picture; the stories build then casts the scene
+   file's hotspots onto it (about US$0.18 a draft world, US$1.26 a full one).
 
 ## How a story gets in
 
@@ -111,12 +121,13 @@ unchanged in the author's own Twine builds.
 The hand-off with the author — what he sends, how, and what we send back — is
 in [OPERATIONS.md](OPERATIONS.md).
 
-## Point-and-click mode
+## Scenes and their rooms
 
 A chapter can carry a **scene file** (`"scenes": "01-scenes.json"` on the
-chapter in `series.json`). Passages listed in it are shown as an image with
-clickable areas beside the text; the rest, and every chapter without one, are
-read as text. The toolbar switches between the two.
+chapter in `series.json`). A passage listed in it is played in that scene: its
+room in 3D, with the things the passage's choices go through as soft glows to
+touch. A passage without a scene, and a chapter without a scene file, is read
+as text alone.
 
 ```json
 {
@@ -134,30 +145,58 @@ read as text. The toolbar switches between the two.
 }
 ```
 
-- `rect` is `[x, y, width, height]` in percent of the image.
-- **An area appears only when some of its `targets` are links the passage
-  offers right now**, so the story's own `(if:)`s decide what can be clicked.
-  One offered target is a plain click.
-- **Several offered at once open a menu** beside the area: the standard for
-  choices that go through one object, such as a door's three exits or the
-  answers given to a character. Give the object one area listing every target.
-- **An area with a `view` steps through to another scene** for the same
-  passage (`{ "label": "Out to the corridor", "targets": [], "view": "corridor", … }`).
-  The picture changes, with the door if the room does, and the text stays.
-  The passage's choices appear on what they lead to in that picture: the
-  stairs, the end of the corridor. Use it when a passage's exits are seen
-  from somewhere else; it shows only when that view holds a choice the
-  passage offers.
-- Links with no area stay as buttons in the text.
+- `rect` is `[x, y, width, height]` in percent of the picture. The build casts
+  its centre from the picture's camera onto the world, so a thing is placed
+  once, on the picture, and lands on its object in the room.
+- **A thing appears only when some of its `targets` are links the passage
+  offers right now**, so the story's own `(if:)`s decide what can be touched.
+- **Touching it moves the view towards it and lists its choices** — one, or
+  several: a door's three exits, the answers given to a character. Give the
+  object one hotspot listing every target.
+- **A hotspot with a `view`** names another scene of the file
+  (`{ "label": "Out to the corridor", "targets": [], "view": "corridor", … }`):
+  it offers the choices of the passage that the other scene holds, and shows
+  only when there are some.
+- Links with no hotspot stay as links in the text.
 - The build fails on a scene that names a missing passage, a target that is not
-  a passage, a missing image, an area with no rectangle yet, a `view` that is
-  not a scene of the file, or an area with neither targets nor a view. Scene images live in the series folder
-  (`scenes/`, `resources/`), out of git like the text.
+  a passage, a missing image, a hotspot with no rectangle yet, a `view` that is
+  not a scene of the file, or a hotspot with neither targets nor a view. Scene
+  images live in the series folder (`scenes/`, `resources/`), out of git like
+  the text.
 
 The engine side is `src/engine/scenes.ts` (`hotspotsFor`, `validateScenes`).
-Moving between scenes of two different `room`s plays a short door-opening
-transition (click to skip; skipped when the reader prefers reduced motion);
-two views of the same room, or a scene with no `room`, change without it.
+Every change of scene fades through black; between scenes of two different
+`room`s the door sounds too.
+
+**Worlds.** A series' `3d/worlds.json` lists, per scene id, its world: the
+splats (`worlds/<scene>-500k.spz`), the collider mesh, the camera that
+reproduces the picture (`crop`, `fovY`, `pitch`), how far the view may turn
+(`bounds`), and the characters laid in as cut-outs (`figures`). `npm run
+stories` checks it against the story — a scene no chapter has, a missing
+file, a file over the host's 25 MiB, a cut-out without a rectangle, and a
+published chapter with a scene that has no world all stop the build — and
+writes what the page loads to `public/stories/<series>/`:
+
+- `worlds.json`: each world's camera, and each room's hotspots and cut-outs
+  already placed in it (keyed `chapter/scene`). **The page downloads no
+  collider**: the meshes (61 MB for the series) are read here and never served.
+- `worlds/<name>.<digest>.spz|png`: the splats and cut-outs under a name that
+  carries a digest of their content, cached for a year (`public/_headers`); a
+  changed world is a new name.
+- **Light first.** When a `-100k.spz` sits beside a world's `-500k.spz` (or
+  its entry names a `light` file), the page shows the light one as soon as it
+  arrives and swaps in the full one when it has downloaded; on a slow
+  connection or with data saving on it keeps the light one and says so once. A
+  world with no light file loads its full one.
+- The page keeps the room on screen and the rooms one choice away, and frees
+  every other.
+- `icon-*.png` and `manifest.webmanifest` from `3d/worlds/icon-1024.png`: added
+  to a phone's home screen, the game opens full screen, in landscape.
+
+A file not in the author's `3d/` yet is taken from
+`experiments/draft3d/worlds/`, the workbench where a world is tried first.
+A series with no `3d/` folder builds and plays on its pictures (the fixture
+series the tests use is one).
 
 Only media files (images, audio) under `scenes/` and `resources/` are
 published; prompts, scripts and originals kept beside them stay local.
@@ -194,39 +233,47 @@ What it gives the reader:
 - **Sound**, synthesized with the Web Audio API (no files): `hum`, `drip`,
   `drone`, `wind` per room or tag, doors between rooms, steps, a sting on the
   listed passages, a heartbeat when the condition is bad. Starts on the first
-  tap; mute in the toolbar.
-- **Paragraph-by-paragraph reading**, hotspots after the text.
-- **Status**: a heartbeat line with the author's own condition words, an
-  inventory where examining shows a quoted sentence; condition effects on the
-  page (off under reduced motion or the setting).
-- **Documents** on their own sheet.
-- **Title screen**, **settings**, and at each chapter's end **"Tu camino"**
-  (endings found of all, as ???, choices, places seen) plus a page of endings
-  and generic achievements. The build explores every chapter to know its
-  endings.
+  tap; the switch is in the corner.
+- **Subtitles**, a paragraph at a time; the things to touch wait for the text.
+- **Status**: a heartbeat line with the author's own condition words, and a
+  sheet with the inventory where examining shows a quoted sentence.
+- **Documents**, read whole on a sheet under their title.
+- **Title screen** over the first room, **settings** (volume, sound, text size,
+  effects), and at each chapter's end its code, **"Tu camino"** (endings found
+  of all, as ???, choices, places seen), sharing and the next chapter, plus a
+  panel of endings and generic achievements. The build explores every chapter
+  to know its endings.
+- **In a chapter**: back to the menu at any time (the game is saved at every
+  passage), undo, and restart with a second tap.
 
-## How it looks
+## How it looks, and how it is operated
 
 The reader changes how a story looks and never what it says. Its look is one
-stylesheet, `src/app/styles/book.css`, loaded after the others:
+stylesheet, `src/app/styles/game.css`:
 
-- **Type:** Literata (text) and Cormorant Garamond (headings, title, names),
-  both SIL Open Font License, their Latin subsets self-hosted in
-  `src/app/fonts/` beside the licence texts — the CSP allows fonts from this
-  origin only. The two a first screen needs are
-  preloaded by a small plugin in `vite.config.ts`; each has a metric-matched
-  local fallback so nothing shifts when it arrives.
-- **Tokens:** `--bone` (headings, buttons), `--ink` (text), `--muted`,
-  `--accent` (rules, kickers, focus ring), `--measure` (the text column).
-- **The story's own stylesheet still loads last** and keeps its components
-  (a diary page, a wall of writing). Where it lays out the whole page — full
-  window width, justified on a phone — `book.css` out-ranks it by specificity.
+- **Type:** Literata (text) and Cormorant Garamond (title, headings), both
+  SIL Open Font License, their Latin subsets self-hosted in `src/app/fonts/`
+  beside the licence texts — the CSP allows fonts from this origin only. The
+  two a first screen needs are preloaded by a small plugin in
+  `vite.config.ts`; each has a metric-matched local fallback so nothing
+  shifts when it arrives.
+- **The room** is graded down to night, with a vignette, grain, a flickering
+  bulb and a slight sway; "Efectos" turns those off, and so does the system's
+  reduced-motion setting.
+- **The story's own stylesheet** keeps its components (a diary page, a wall
+  of writing), each on a subtitle of its own; its rules for the whole page are
+  left out.
 - **Colours the story sets on text** (who is speaking) are kept; one under
   4.5:1 against its background is lightened along its own hue to reach it
   (`src/app/contrast.ts`).
+- **Without a pointer:** the arrow keys turn the view; everything to touch is
+  a named button in the tab order, and one out of view is turned to when it
+  takes the focus; Space or Enter reads on; Escape steps back. Panels and
+  sheets are native modal dialogs. Each new passage takes the focus and is
+  read out.
+- **Phones** play in landscape: held upright, a screen asks to turn it.
 - **Front matter:** the first entry of `credits` in `series.json` is the
-  author: named under the title and on the index, and first on the credits
-  page.
+  author: named under the title, and first in the credits.
 
 ## Art bible
 
@@ -244,10 +291,11 @@ recorded. The whole procedure — new chapter to published scene — is the
 `npm run build` ends with `scripts/share-pages.ts`: a static page per series
 and per published chapter at `leer/<series>/` and `leer/<series>/<chapter>/`,
 with Open Graph tags (title, series, author, the picture the chapter opens on)
-and a refresh into the reader. A chat app reads tags from the HTML at the URL
-and runs no script, and `#/<series>/<chapter>` never reaches a server — so
-those are the links to share, and the "Compartir" button at the end of a
-chapter hands out exactly that one. The site's own page carries the series'
+and a refresh into the reader, which opens `#/<series>/<chapter>` where that
+chapter was left. A chat app reads tags from the HTML at the URL and runs no
+script, and a fragment never reaches a server — so those are the links to
+share, and the "Compartir" button at the end of a chapter hands out exactly
+that one. The site's own page carries the series'
 tags when there is one series. Drafts get no page. The absolute URLs use
 `SITE_URL` (default: the public Worker); set it when the site moves to its own
 domain.
@@ -281,14 +329,16 @@ The main files, not every one.
 | Path | What |
 |---|---|
 | `src/engine/` | Pure TypeScript, no DOM: `source` (Twee/HTML), `macros` (the supported list), `markup` and `expr` (parsers), `runtime`, `validate`, `explore`, `scenes`, `game`, `discoveries`, `text` |
-| `src/app/` | The site: `main` (routes), `title`, `library`, `achievements`, `reader` (session and events), `views` (its HTML), `progression` (pure: moving, undo, endings), `pacing`, `hud`, `audio`, `settings`/`settings-ui`, `door`, `save`/`storage` (localStorage) |
-| `src/app/styles/` | One sheet per component, imported in order from `main.ts`; `harlowe.css` approximates Harlowe's default look |
-| `public/_headers` | The response headers every file is served with: a CSP that allows only this origin, no framing, nosniff, a referrer and permissions policy, HSTS. Cloudflare reads it from `dist/` |
+| `src/app/` | The site: `main` (the session, the title, the keys), `room3d` (three.js + Spark, fetched only where WebGL2 runs), `rooms` (pure: how a scene is shown, what stays in memory, which file loads first), `panels` (the menu's dialogs), `progression` (pure: moving, undo, endings), `pacing` (the paragraph split), `hud`, `audio`, `settings`, `picture`, `contrast`, `save`/`storage` (localStorage, in the keys and shape the 2D reader wrote) |
+| `src/app/styles/game.css` | The one stylesheet |
+| `public/_headers` | The response headers every file is served with: a CSP that allows only this origin plus WebAssembly and the renderer's blob workers, no framing, nosniff, a referrer and permissions policy, HSTS, and a year's cache for hashed files. Cloudflare reads it from `dist/` |
 | `public/apple-touch-icon.png`, the favicon in `index.html` | The site's icon, a storybook with a lit lantern on its pages, written by `python3 scripts/generate_web_icons.py interactive-fiction` (repo root) from the Gemini master in `scripts/web_icons/`; the favicon is a `data:` URL so the CSP needs no more |
 | `src/contract.ts` | The shapes of `public/stories/`, shared by the build and the app |
 | `scripts/build-stories.ts` | Validates every series and writes `public/stories/` |
 | `scripts/explore.ts` | Plays every path; the report for the author |
-| `scripts/play.ts` | Clicks each chapter's shortest path to an ending in a real Chrome — hotspots and links alike, codes typed — and fails on a missing choice, no end panel, or a console error |
+| `scripts/worlds.ts`, `bake.ts`, `room-geometry.ts` | A series' worlds: the manifest checked, the files hashed, every hotspot and cut-out cast onto its collider |
+| `scripts/play.ts` | Plays each chapter's shortest path to every ending in a real Chrome — each choice on its thing in the room, else in the text, codes typed — and fails on a missing choice, an unplaced hotspot, no ending, a console error, or a scene with a world shown as its picture |
+| `scripts/serve.ts` | Serves `dist/` with the headers of `_headers`, the CSP among them; `play` and `npm run preview` use it |
 | `scripts/series.ts` | Reads a series: its manifest, its chapters (one file, or Tweego-style folders), where its sources live |
 | `scripts/art-bible.ts`, `scripts/prompts.ts` | The art bible's checks, and the prompts composed from it |
 | `scripts/art.ts` | Generates planned images through the Gemini API and registers them in the bible |
@@ -298,7 +348,7 @@ The main files, not every one.
 | `scripts/images.ts`, `scripts/source-guard.ts` | AVIF/WebP encoding; the refusal of an unpublished author clone |
 | `scripts/parity.ts`, `scripts/chrome.ts` | Every page compared with real Harlowe in headless Chrome; the Chrome driver it shares with `play` |
 | `tests/` | Vitest, on `tests/fixtures/mini.twee` — a story written for the tests — and the fixture series in `tests/fixtures/stories` that CI verifies |
-| `experiments/draft3d/` | The 3D draft: generated worlds with the scene hotspots projected onto them, its own preview Worker; outside the site's build, its draft guard and publishing covered by the package's tests |
+| `experiments/draft3d/` | The tools that make a world — `generate`, `fetch`, `view`, `fit`, `cutout` — and `worlds/`, their gitignored workbench |
 
 ## Commands
 
@@ -308,15 +358,16 @@ npm run stories        # validate + build stories/ into public/stories/, picture
 npm run dev            # local site with hot reload
 npm run build          # stories (no drafts) + typecheck + dist/
 npm run build:drafts   # the same, drafts included — never upload this one publicly
-npm run preview        # serve dist/ on localhost:4173
+npm run preview        # serve dist/ on 127.0.0.1:4173, with the response headers of public/_headers
 npm run deploy:login   # once: log wrangler in to Cloudflare
 npm run verify         # the gate before a deploy: build, explore --strict, parity, every ending played
 npm run deploy         # verify (sources must be the author's published branch), upload to Cloudflare, check the live site
 npm run check:live     # the live site against dist/: chapters, versions, headers, page files, share pages (read-only)
 npm run explore        # path report for every series (or: npm run explore -- <series>; --strict fails on what must be fixed)
 npm run prompts -- <series>   # image prompts for the planned images, from the art bible
-npm test               # engine tests
-npm run play           # drafts included: every ending of each published chapter clicked through in headless Chrome (needs Chrome)
+npm test               # engine and reader tests
+npm run play           # drafts included: every ending of each published chapter played in headless Chrome, in 3D where it has a GPU (needs Chrome)
+npm run fit -- <scene>                         # find the camera that makes a world reproduce its picture
 npm run parity [-- <series> --harlowe <Twine build.html>]   # every page compared with real Harlowe, line breaks included
 npm run scenes:draft -- <series> <chapter>    # a first scene file from the art bible, hotspots still to place
 npm run art -- <series> [ids] [--dry-run]     # generate planned images (paid Gemini API key in GEMINI_API_KEY)
