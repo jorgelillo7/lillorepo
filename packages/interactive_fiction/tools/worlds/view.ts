@@ -1,6 +1,7 @@
 /**
  * Paint a new view of a room for a world, when the scene's own picture does
- * not show what the room needs (a door to leave by), into worlds/ (outside git).
+ * not show what the room needs (a door to leave by), into the worlds folder's
+ * `pictures/` (IF_WORLDS_DIR; outside git).
  *
  *   node view.ts <out-name> <prompt-file> <reference.jpg> [...] [--aspect 1:1] [--dry-run]
  *
@@ -12,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { picturesFolder } from "./kept.ts";
 
 const MODEL = "gemini-3.1-flash-image";
 const here = dirname(new URL(import.meta.url).pathname);
@@ -46,6 +48,6 @@ const part = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
 if (!res.ok || !part?.inlineData) throw new Error(`HTTP ${res.status}: ${data.error?.message ?? "no image"}`);
 const raw = join(tmp, "raw");
 writeFileSync(raw, Buffer.from(part.inlineData.data, "base64"));
-const out = join(here, "worlds", `${name}.jpg`);
+const out = join(picturesFolder(), `${name}.jpg`);
 execFileSync("sips", ["-s", "format", "jpeg", "-s", "formatOptions", "90", raw, "--out", out], { stdio: "ignore" });
 console.log(`✓ ${out}`);

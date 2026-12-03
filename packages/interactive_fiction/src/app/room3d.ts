@@ -1,6 +1,6 @@
 /**
- * The 3D room: a world's Gaussian splats (three.js + Spark) seen from the
- * camera that reproduces the scene's picture, turned by dragging or by key
+ * The 3D room: a world's Gaussian splats (three.js + Spark) or its textured
+ * mesh, seen from the camera that reproduces the scene's picture, turned by dragging or by key
  * within the world's bounds, with the hotspot buttons kept over their places.
  * Loaded only once the device has given a WebGL2 context: nothing else in the
  * reader imports the renderer.
@@ -10,9 +10,10 @@ import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
 import * as THREE from "three";
 import type { BakedRoom, ServedWorld } from "../contract.ts";
 import type { Scene } from "../engine/scenes.ts";
-import { keyTurn, qualityPlan } from "./rooms.ts";
+import { readMeshRoom } from "./glb.ts";
+import { keyTurn, qualityPlan, roomFile } from "./rooms.ts";
 
-/** Marble worlds use OpenCV axes (y down, z forward); three.js has y up, z back. */
+/** World files use OpenCV axes (y down, z forward); three.js has y up, z back. */
 const OPENCV_TO_THREE = new THREE.Quaternion(1, 0, 0, 0);
 const PITCH_RANGE = 0.35;
 /** How far the camera moves towards the thing being inspected, as a fraction of the way. */
@@ -44,7 +45,7 @@ export interface Room3dOptions {
   onDrag: () => void;
   /** The system took the graphics context away. */
   onLost: () => void;
-  /** A splat file's download moved: 0–1, or null while its size is unknown. */
+  /** A room file's download moved: 0–1, or null while its size is unknown. */
   onProgress: (file: string, done: number | null) => void;
   /** Rooms stay at their light quality. */
   slow: boolean;
@@ -60,16 +61,21 @@ export function createRoom3d(o: Room3dOptions) {
   const camera = new THREE.PerspectiveCamera(46, 1, 0.01, 200);
   scene3d.add(new SparkRenderer({ renderer }));
 
-  /** A world's splats by its full file, shared by every chapter and scene that shows its room; `splat` is the best quality arrived so far. */
+  /** What a room file draws: splats or a mesh, and how to free it. */
+  interface Drawn {
+    object: THREE.Object3D;
+    dispose: () => void;
+  }
+  /** A world by its full file, shared by every chapter and scene that shows its room; `drawn` is the best quality arrived so far. */
   interface Asset {
-    splat: SplatMesh;
+    drawn: Drawn;
     dropped: boolean;
   }
   const assets = new Map<string, Promise<Asset>>();
   const loaded = new Map<string, Promise<LoadedRoom>>();
   const settled = new Set<string>();
   let current: LoadedRoom | null = null;
-  let currentSplat: SplatMesh | null = null;
+  let currentDrawn: Drawn | null = null;
   let lost = false;
 
   /** Where the view is, easing towards where the reader has turned it (`aim`), which keeps a little of the drag's speed on release. */
@@ -77,52 +83,113 @@ export function createRoom3d(o: Room3dOptions) {
   let pitch = 0;
   const aim = { yaw: 0, pitch: 0, yawSpeed: 0, pitchSpeed: 0 };
 
-  function splatFrom(url: string, onProgress?: (done: number | null) => void): Promise<SplatMesh> {
+  function splatFrom(url: string, onProgress?: (done: number | null) => void): Promise<Drawn> {
     const splat = new SplatMesh({
       url,
       // Every event is a sign of life, also from a host that does not say how long the file is.
       onProgress: (e) => onProgress?.(e.lengthComputable && e.total ? e.loaded / e.total : null),
     });
     splat.quaternion.copy(OPENCV_TO_THREE);
-    return splat.initialized.then(() => splat);
+    return splat.initialized.then(() => ({ object: splat, dispose: () => splat.dispose() }));
+  }
+
+  /** A file's bytes, reporting each piece that arrives. */
+  async function download(url: string, onProgress?: (done: number | null) => void): Promise<ArrayBuffer> {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+    const total = Number(response.headers.get("Content-Length")) || 0;
+    const reader = response.body?.getReader();
+    if (!reader) return response.arrayBuffer();
+    const pieces: Uint8Array[] = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      pieces.push(value);
+      got += value.byteLength;
+      // A compressed answer's length is not the file's: then only the sign of life is known.
+      onProgress?.(total && !response.headers.get("Content-Encoding") ? Math.min(1, got / total) : null);
+    }
+    const bytes = new Uint8Array(got);
+    let at = 0;
+    for (const piece of pieces) {
+      bytes.set(piece, at);
+      at += piece.byteLength;
+    }
+    return bytes.buffer;
+  }
+
+  /** A mesh room, drawn as its picture is: the picture carries the room's light, so nothing is lit. */
+  async function meshFrom(url: string, onProgress?: (done: number | null) => void): Promise<Drawn> {
+    const room = readMeshRoom(await download(url, onProgress));
+    // Decoded from the bytes, not through a `blob:` URL, which the site's policy does not allow.
+    const bitmap = await createImageBitmap(new Blob([room.image.bytes as BlobPart], { type: room.image.mime }));
+    const texture = new THREE.Texture(bitmap);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.flipY = false;
+    texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    texture.needsUpdate = true;
+    // Once the picture is on the graphics card its decoded copy, some 50 MB, is only weight on a phone.
+    texture.onUpdate = () => bitmap.close();
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(room.positions, 3));
+    geometry.setAttribute("uv", new THREE.BufferAttribute(room.uvs, 2));
+    geometry.setIndex(new THREE.BufferAttribute(room.indices, 1));
+    const material = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.quaternion.copy(OPENCV_TO_THREE);
+    // The camera stands inside the mesh, whose bounds a turn must never cull.
+    mesh.frustumCulled = false;
+    return {
+      object: mesh,
+      dispose: () => {
+        geometry.dispose();
+        material.dispose();
+        texture.dispose();
+        // A room freed before it was ever drawn still holds its picture.
+        bitmap.close();
+      },
+    };
   }
 
   function loadAsset(world: ServedWorld): Promise<Asset> {
-    let p = assets.get(world.splats);
+    const file = roomFile(world);
+    let p = assets.get(file);
     if (!p) {
+      const from = world.mesh ? meshFrom : splatFrom;
       const plan = qualityPlan(world, o.slow);
       // A missing or broken light file must not cost the room: the full one is tried in its place, on any connection.
-      const instead = plan.first === world.splats ? undefined : world.splats;
-      o.onProgress(world.splats, null);
+      const instead = plan.first === file ? undefined : file;
+      o.onProgress(file, null);
       p = (async () => {
-        const first = await splatFrom(plan.first, (done) => o.onProgress(world.splats, done)).catch((e) => {
+        const first = await from(plan.first, (done) => o.onProgress(file, done)).catch((e) => {
           if (!instead) throw e;
           return null;
         });
-        const asset: Asset = { splat: first ?? (await splatFrom(instead!, (done) => o.onProgress(world.splats, done))), dropped: false };
-        o.onProgress(world.splats, 1);
-        if (first && plan.then) void sharpen(asset, plan.then);
+        const asset: Asset = { drawn: first ?? (await from(instead!, (done) => o.onProgress(file, done))), dropped: false };
+        o.onProgress(file, 1);
+        if (first && plan.then) void sharpen(asset, () => from(plan.then!));
         return asset;
       })();
-      assets.set(world.splats, p);
+      assets.set(file, p);
     }
     return p;
   }
 
-  /** Replace an asset's light splats with the full ones once they have arrived, on screen too. */
-  async function sharpen(asset: Asset, url: string): Promise<void> {
-    const full = await splatFrom(url).catch(() => null);
+  /** Replace an asset's light file with the full one once it has arrived, on screen too. */
+  async function sharpen(asset: Asset, load: () => Promise<Drawn>): Promise<void> {
+    const full = await load().catch(() => null);
     if (!full) return;
     if (asset.dropped || lost) {
       full.dispose();
       return;
     }
-    const light = asset.splat;
-    asset.splat = full;
-    if (currentSplat === light) {
-      scene3d.remove(light);
-      scene3d.add(full);
-      currentSplat = full;
+    const light = asset.drawn;
+    asset.drawn = full;
+    if (currentDrawn === light) {
+      scene3d.remove(light.object);
+      scene3d.add(full.object);
+      currentDrawn = full;
     }
     light.dispose();
   }
@@ -323,7 +390,7 @@ export function createRoom3d(o: Room3dOptions) {
         // A failed download is not kept: the next visit to the room tries again.
         p.catch(() => {
           loaded.delete(key);
-          assets.delete(world.splats);
+          assets.delete(roomFile(world));
         });
         loaded.set(key, p);
       }
@@ -334,9 +401,9 @@ export function createRoom3d(o: Room3dOptions) {
     async place(next: LoadedRoom | null): Promise<void> {
       if (current === next) return;
       if (current) scene3d.remove(...current.figures);
-      if (currentSplat) scene3d.remove(currentSplat);
-      currentSplat = next ? (await loadAsset(next.world)).splat : null;
-      if (next && currentSplat) scene3d.add(currentSplat, ...next.figures);
+      if (currentDrawn) scene3d.remove(currentDrawn.object);
+      currentDrawn = next ? (await loadAsset(next.world)).drawn : null;
+      if (next && currentDrawn) scene3d.add(currentDrawn.object, ...next.figures);
       current = next;
       yaw = pitch = aim.yaw = aim.pitch = aim.yawSpeed = aim.pitchSpeed = 0;
       focus = null;
@@ -344,15 +411,15 @@ export function createRoom3d(o: Room3dOptions) {
       if (next) resize();
     },
 
-    /** Free every world whose splats are not among `files` (and not on screen). */
+    /** Free every world whose file is not among `files` (and not on screen). */
     keepOnly(files: ReadonlySet<string>): void {
       for (const [file, p] of assets) {
-        if (files.has(file) || current?.world.splats === file) continue;
+        if (files.has(file) || (current && roomFile(current.world) === file)) continue;
         assets.delete(file);
         for (const [key, l] of loaded) {
           void l
             .then((room) => {
-              if (room.world.splats !== file || loaded.get(key) !== l) return;
+              if (roomFile(room.world) !== file || loaded.get(key) !== l) return;
               loaded.delete(key);
               settled.delete(key);
               room.figures.forEach(disposeFigure);
@@ -362,7 +429,7 @@ export function createRoom3d(o: Room3dOptions) {
         void p
           .then((asset) => {
             asset.dropped = true;
-            asset.splat.dispose();
+            asset.drawn.dispose();
           })
           .catch(() => undefined);
       }

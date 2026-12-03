@@ -128,5 +128,14 @@
         "sala-blanca-collider.glb": "4daca3d77f23b1553ef0c656df2763ea055974cfd0cf3bce0bf4ca0db278d924"
       }
     }
+  },
+  "samantha:preview": {
+    "habitacion": {
+      "folder": "own-worlds/habitacion",
+      "files": {
+        "habitacion-mesh-light.glb": "4d1cc23bbf20001d5a8761cac7c3955edd80d85831ead2ba588848d446eb2186",
+        "habitacion-mesh.glb": "fcea8310138b0d782b548ca83648439bda33940dde52f0e049566f85a18b0976"
+      }
+    }
   }
 }

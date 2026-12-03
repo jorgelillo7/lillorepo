@@ -184,8 +184,10 @@ styles; scripts stay `'self'` only. A chapter stylesheet that loads a remote fon
 or image needs that origin added to `font-src` or `img-src` in `public/_headers`.
 `tests/headers.test.ts` fails when the source starts loading something the policy
 forbids, and `npm run play` runs the built site under these headers, so a room the
-policy blocks fails before a deploy. Hashed files — `/assets/*` and a series'
-`worlds/*` — are cached for a year. Check a deploy with
+policy blocks fails before a deploy. A mesh room's picture is embedded in its
+file and decoded from the bytes (`src/app/glb.ts`), not loaded through a
+`blob:` URL, so `img-src` and `connect-src` stay as they are. Hashed files —
+`/assets/*` and a series' `worlds/*` — are cached for a year. Check a deploy with
 `curl -sI https://interactive-fiction.jorgelillo.workers.dev/`. The worlds'
 rule (`/stories/:series/worlds/*`) is checked here only against
 `scripts/serve.ts`'s reading of `_headers`, and `check:live` does not look at
@@ -209,32 +211,41 @@ it would pull `stories/` from the private bucket first. Not set up.
 
 ## Where the worlds are kept
 
-The world binaries — each room's full splats, its 500k and 100k, and its
-collider mesh — live in the owner's Google Drive: a folder per generator, and
-in it one per scene.
+The world binaries live in the owner's Google Drive, one folder per scene
+under the generator that made them: World Labs' worlds (each room's full
+splats, its 500k and 100k, and its collider mesh) with their `worlds.json` and
+a `README.txt`, the rooms built by `tools/worlds/own` (a mesh and its light
+copy, with the paid views they were built from), and the pictures painted for
+a world:
 
 ```
 ~/Library/CloudStorage/GoogleDrive-<account>/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/
-├── marble-worlds/          the World Labs worlds of chapters 1–2, with their worlds.json and a README.txt
+├── marble-worlds/
+│   ├── worlds.json, README.txt
 │   └── <scene>/<scene>-{full,500k,100k}.spz, <scene>-collider.glb
-└── own-worlds/             rooms from our own generator, while it is being tried
+├── own-worlds/
+│   ├── worlds.json
+│   └── <scene>/<scene>-mesh.glb, <scene>-mesh-light.glb, views/
+└── pictures/
 ```
 
-- **`IF_WORLDS_DIR`** names that folder for `npm run stories`, `npm run fit`
-  and everything built on them; unset, it is the Drive folder above, found
-  under whichever Google account this Mac syncs.
+- **`IF_WORLDS_DIR`** names that folder for `npm run stories`, `npm run fit`,
+  the tools in `tools/worlds/` and everything built on them; unset, it is the
+  Drive folder above, found under whichever Google account this Mac syncs. A
+  folder that holds the `<scene>/` folders directly still works.
 - **Drive must be synced.** Google Drive for desktop has to be running and
   signed in. Files stream on demand: a build downloads the ones it reads the
   first time, and Drive may free them again later.
 - **What a build takes.** For each world of the series' `3d/worlds.json`: the
   500k splats and, when there is one, the 100k (served), and the collider
-  (read to place the hotspots, never served). A file the author's `web/3d/`
+  (read to place the hotspots, never served); for a mesh room, its mesh and
+  light mesh (served, and the mesh read to place the hotspots). A file the author's `web/3d/`
   holds is read from there first. Nothing else leaves Drive, and what is
   copied goes only to `public/stories/` and `dist/`, both gitignored.
-- **A new world** is downloaded by `tools/worlds/generate.ts` or `fetch.ts`
-  into `tools/worlds/worlds/`, a gitignored scratch folder: move its files
-  into `<generator>/<scene>/` in the Drive folder once the world is right,
-  delete the scratch copy, and pin it (below).
+- **A new world** is written straight into the folder: `tools/worlds/generate.ts`
+  and `fetch.ts` into `marble-worlds/<scene>/`, `view.ts` into `pictures/`,
+  `tools/worlds/own/room.py` into `own-worlds/<scene>/`. Nothing is kept under
+  `tools/worlds/`. Then pin it (below).
 
 ### The pinned worlds (`worlds.lock.json`)
 
@@ -266,6 +277,11 @@ sha256 of every file a build reads:
   change that needs those worlds. It writes nothing when a file is not in the
   worlds folder, or when the author's `web/3d/` copy of a file differs from
   the Drive one.
+- **A mesh room** is pinned by its mesh and its light mesh. The rooms to try
+  (next section) are pinned beside the series' own, under `<series>:preview`:
+  the command pins the ones `own-worlds/worlds.json` records, or the ones
+  `IF_WORLDS_PREVIEW` names, and a build that carries them is held to those
+  pins like the rest.
 - **A scene in two generators' folders** (`marble-worlds/<scene>` and
   `own-worlds/<scene>` holding files of the same name) keeps the folder it is
   pinned to. To move it, edit its `"folder"` in the lock and run the command
@@ -274,6 +290,47 @@ sha256 of every file a build reads:
   with worlds does not build: the light splats are only there, and the pins
   name them. Point `IF_WORLDS_DIR` at a copy with the same layout. A series
   without a `3d/` folder, like the one CI builds, has nothing pinned.
+
+## Trying a room before it replaces one
+
+A room built by `tools/worlds/own` is recorded in `own-worlds/worlds.json` in
+the worlds folder, not in the author's `web/3d/worlds.json`: his file says
+which room a scene has. To see ours in the game first:
+
+```bash
+IF_WORLDS_PREVIEW=own npm run build     # also writes stories/<series>/worlds.preview.json
+npm run preview                         # then open http://127.0.0.1:4173/?rooms=preview
+SERVE_LAN=1 npm run preview             # the same, also for a phone on this Wi-Fi: it prints the address
+IF_WORLDS_PREVIEW=own npm run verify    # the gate, with every ending played a second time in those rooms
+```
+
+`npm run preview` answers this Mac only; `SERVE_LAN=1` opens it to the local
+network for as long as it runs, which is how a phone sees a room before
+anything is deployed. The author, who is not on this network, sees it only
+once it is published (below).
+
+- **What the variable does.** `own` reads `own-worlds/worlds.json`; a path
+  reads that file. Each entry takes the place of the series' entry for the
+  same scene, whole, in a second manifest; a scene the series does not show in
+  3D is ignored. The build checks and bakes both manifests, and stops on a
+  preview room that is not the one pinned: after building a room again, run
+  `npm run worlds:lock` and commit the lock.
+- **What a reader sees.** Nothing, without `?rooms=preview` in the address:
+  `worlds.json` and every file it names are the same bytes. With it, the page
+  reads `worlds.preview.json`; where there is none (a build made without the
+  variable), it reads the series' own.
+- **On the live site.** `IF_WORLDS_PREVIEW=own npm run deploy` publishes the
+  preview at the one address: it uploads the usual site plus
+  `worlds.preview.json` and the preview rooms' files (for room 207, two
+  meshes, 9.2 MiB), and `…workers.dev/?rooms=preview` then shows them to
+  whoever has the link. It is a deploy like any other: it ships the reader as
+  this checkout has it, the gate runs — with the variable set it also plays
+  every ending in the preview rooms — and the author's repository must be on
+  its published branch. The next plain `npm run deploy` takes the preview
+  away again.
+- **Making it the room.** Copy the scene's entry from `own-worlds/worlds.json`
+  into the author's `web/3d/worlds.json` in place of its splats entry, through
+  a PR to his repository.
 
 ## Saved games
 

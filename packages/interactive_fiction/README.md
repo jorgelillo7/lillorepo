@@ -178,39 +178,50 @@ Every change of scene fades through black; between scenes of two different
 `room`s the door sounds too.
 
 **Worlds.** A series' `3d/worlds.json` lists, per scene id, its world: the
-splats (`worlds/<scene>-500k.spz`), the collider mesh, the camera that
-reproduces the picture (`crop`, `fovY`, `pitch`), how far the view may turn
-(`bounds`), and the characters laid in as cut-outs (`figures`). `npm run
-stories` checks it against the story — a scene no chapter has, a missing
-file, a file over the host's 25 MiB, a cut-out without a rectangle, and a
+splats (`worlds/<scene>-500k.spz`) and the collider mesh, or — for a room
+built by [`tools/worlds/own`](tools/worlds/own/README.md) — one textured
+`mesh` (`worlds/<scene>-mesh.glb`) that is drawn and cast onto alike; the
+camera that reproduces the picture (`crop`, `fovY`, `pitch`), how far the
+view may turn (`bounds`), and the characters laid in as cut-outs
+(`figures`). `npm run stories` checks it against the story — a scene no
+chapter has, a missing file, a file over the host's 25 MiB, a world with both
+splats and a mesh or with neither, a cut-out without a rectangle, and a
 published chapter with a scene that has no world all stop the build — and
 writes what the page loads to `public/stories/<series>/`:
 
 - `worlds.json`: each world's camera, and each room's hotspots and cut-outs
   already placed in it (keyed `chapter/scene`). **The page downloads no
   collider**: the meshes (61 MB for the series) are read here and never served.
-- `worlds/<name>.<digest>.spz|png`: the splats and cut-outs under a name that
-  carries a digest of their content, cached for a year (`public/_headers`); a
-  changed world is a new name.
-- **Light first.** When a `-100k.spz` sits beside a world's `-500k.spz` (or
-  its entry names a `light` file), the page shows the light one as soon as it
-  arrives and swaps in the full one when it has downloaded; on a slow
-  connection or with data saving on it keeps the light one and says so once. A
-  world with no light file loads its full one.
+- `worlds/<name>.<digest>.spz|glb|png`: the splats, mesh rooms and cut-outs
+  under a name that carries a digest of their content, cached for a year
+  (`public/_headers`); a changed world is a new name. A mesh room is the one
+  mesh the page is sent: it reads it with `src/app/glb.ts` and decodes its
+  embedded picture from the bytes, so the policy needs no `blob:`.
+- **Light first.** When a `-100k.spz` sits beside a world's `-500k.spz`, or a
+  `-mesh-light.glb` beside its `-mesh.glb` (or its entry names a `light`
+  file), the page shows the light one as soon as it arrives and swaps in the
+  full one when it has downloaded; on a slow connection or with data saving on
+  it keeps the light one and says so once. A world with no light file loads
+  its full one.
+- **Rooms to try.** Built with `IF_WORLDS_PREVIEW` (`own`, or a `worlds.json`
+  of whole entries), the build also writes `worlds.preview.json`: the same
+  series with those rooms in place of its own, scene by scene. The page shows
+  them only when opened with `?rooms=preview`; without the variable nothing
+  is written and the address does nothing (`OPERATIONS.md`).
 - The page keeps the room on screen and the rooms one choice away, and frees
   every other.
 - `icon-*.png` and `manifest.webmanifest` from `3d/worlds/icon-1024.png`: added
   to a phone's home screen, the game opens full screen, in landscape.
 
 **Where the world files are kept.** Every world — its full splats, the 500k
-and 100k the page shows, and its collider — is kept in the owner's Google
-Drive, a folder per generator and in it one per scene
-(`marble-worlds/<scene>/<scene>-{full,500k,100k}.spz`,
-`<scene>-collider.glb`), not in this repository and not on disk
-beside it: they are gigabytes and growing. The build reads a file the
-manifest names from the series' own `3d/` folder first and, when it is not
-there, from that worlds folder — `IF_WORLDS_DIR`, which defaults to the Drive
-folder synced to this Mac
+and 100k the page shows, and its collider; or its mesh and light mesh — is
+kept in the owner's Google Drive, one folder per scene under the generator
+that made it (`marble-worlds/<scene>/<scene>-{full,500k,100k}.spz` and
+`<scene>-collider.glb`, `own-worlds/<scene>/<scene>-mesh.glb`), not in this
+repository and not on disk beside it: they are gigabytes and growing. The
+build reads a file the manifest names from the series' own `3d/` folder first
+and, when it is not there, from that worlds folder — `IF_WORLDS_DIR`, which
+defaults to the Drive folder synced to this Mac
 (`~/Library/CloudStorage/GoogleDrive-<account>/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/`).
 Google Drive for desktop must be running and signed in: files stream on
 demand, so the first build after a change downloads what it reads. Only what

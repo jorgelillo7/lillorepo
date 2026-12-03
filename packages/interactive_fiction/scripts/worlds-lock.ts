@@ -3,7 +3,12 @@
  * (IF_WORLDS_DIR, by default the owner's synced Drive folder) for every series that has a
  * `3d/worlds.json`, or for the one named. Per scene it records the folder that holds its world and
  * the sha256 of each file a build reads: the splats, the light splats when there are any, and the
- * collider. `npm run stories` then stops on a world that is missing or is not the one pinned.
+ * collider; or a mesh room's mesh and light mesh. `npm run stories` then stops on a world that is
+ * missing or is not the one pinned.
+ *
+ * The rooms to try in place of a series' own (IF_WORLDS_PREVIEW, else the ones `tools/worlds/own`
+ * recorded in the worlds folder, when there are any) are pinned too, under `<series>:preview`: a
+ * build that carries them serves them.
  *
  *   npm run worlds:lock [-- <series>]
  *
@@ -15,7 +20,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { loadSeries, seriesIds } from "./series.ts";
-import { foldersHolding, LOCK_FILE, pinsFor, readLock, sha256, worldsDir, type WorldSource } from "./worlds.ts";
+import { foldersHolding, LOCK_FILE, OWN_WORLDS, pinsFor, previewLockKey, previewWorlds, readLock, sha256, swappedRooms, worldsDir, type WorldSource } from "./worlds.ts";
 
 function main(): number {
   const dir = worldsDir();
@@ -25,6 +30,8 @@ function main(): number {
   }
   const only = process.argv[2];
   const lock = readLock();
+  const recorded = existsSync(join(dir, OWN_WORLDS, "worlds.json"));
+  const overlay = previewWorlds(process.env.IF_WORLDS_PREVIEW || !recorded ? process.env : { IF_WORLDS_PREVIEW: "own" }, dir);
   let pinned = 0;
   for (const id of only ? [only] : seriesIds()) {
     const series = loadSeries(id);
@@ -40,24 +47,30 @@ function main(): number {
       if (!digests.has(file)) digests.set(file, sha256(readFileSync(file)));
       return digests.get(file)!;
     };
+    const locate = (scene: string, path: string) => ({
+      folders: foldersHolding(dir, path, scene),
+      sha256: (folder: string) => {
+        const kept = digestOf(join(dir, folder, basename(path)));
+        const own = join(art, path);
+        if (existsSync(own) && digestOf(own) !== kept) {
+          throw new Error(`${scene}: ${basename(path)} in the series' 3d/ folder is not the file in ${folder}: a build reads the series' own copy first, so decide which one is right.`);
+        }
+        return kept;
+      },
+    });
+    const swapped = overlay ? swappedRooms(worlds, overlay) : {};
+    const key = previewLockKey(id);
     try {
-      lock[id] = pinsFor(worlds, lock[id], (scene, path) => ({
-        folders: foldersHolding(dir, path, scene),
-        sha256: (folder) => {
-          const kept = digestOf(join(dir, folder, basename(path)));
-          const own = join(art, path);
-          if (existsSync(own) && digestOf(own) !== kept) {
-            throw new Error(`${scene}: ${basename(path)} in the series' 3d/ folder is not the file in ${folder}: a build reads the series' own copy first, so decide which one is right.`);
-          }
-          return kept;
-        },
-      }));
+      lock[id] = pinsFor(worlds, lock[id], locate);
+      if (Object.keys(swapped).length) lock[key] = pinsFor(swapped, lock[key], locate);
+      else delete lock[key];
     } catch (e) {
       console.error(`✗ ${id}: ${(e as Error).message}`);
       return 1;
     }
     const files = Object.values(lock[id]).reduce((n, pin) => n + Object.keys(pin.files).length, 0);
     console.log(`✓ ${id}: ${Object.keys(lock[id]).length} worlds pinned, ${files} files`);
+    if (lock[key]) console.log(`✓ ${id}: ${Object.keys(lock[key]).length} preview room(s) pinned (${Object.keys(lock[key]).join(", ")})`);
     pinned++;
   }
   if (!pinned) {

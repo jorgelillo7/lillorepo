@@ -57,13 +57,21 @@ export function isSlow(connection: Connection | undefined): boolean {
   return connection.saveData === true || (connection.effectiveType !== undefined && connection.effectiveType !== "4g");
 }
 
+/** The file a room is drawn from, which is also the name the reader holds the room under: its mesh, else its splats. */
+export function roomFile(world: Pick<ServedWorld, "splats" | "mesh">): string {
+  const file = world.mesh ?? world.splats;
+  if (!file) throw new Error("A world names neither a mesh nor splats.");
+  return file;
+}
+
 /**
  * Which file of a world is shown first and which replaces it: the light one, then the full one;
  * the light one alone on a slow connection; the full one alone when the world has no light file.
  */
-export function qualityPlan(world: Pick<ServedWorld, "splats" | "light">, slow: boolean): { first: string; then?: string } {
-  if (!world.light) return { first: world.splats };
-  return slow ? { first: world.light } : { first: world.light, then: world.splats };
+export function qualityPlan(world: Pick<ServedWorld, "splats" | "mesh" | "light">, slow: boolean): { first: string; then?: string } {
+  const full = roomFile(world);
+  if (!world.light) return { first: full };
+  return slow ? { first: world.light } : { first: world.light, then: full };
 }
 
 /** One press of an arrow key turns the view this far, in radians. */

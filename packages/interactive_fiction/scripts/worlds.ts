@@ -7,7 +7,8 @@
  *
  * A file the manifest names is read from the series' `3d/` folder, else from
  * the worlds folder (IF_WORLDS_DIR, by default the owner's synced Drive
- * folder), where every world is kept at full, 500k and 100k with its collider.
+ * folder): `marble-worlds/` keeps every World Labs world at full, 500k and
+ * 100k with its collider, `own-worlds/` the rooms built by `tools/worlds/own`.
  * Which worlds those are is pinned in this package's `worlds.lock.json`: per
  * scene, its folder in the worlds folder and the sha256 of each file a build
  * reads. A build stops when a file is missing or is not the one pinned.
@@ -22,10 +23,14 @@ import type { ChapterData, Point, Served, ServedWorld } from "../src/contract.ts
 
 /** A world as `worlds.json` in the series' `3d/` folder describes it. */
 export interface WorldSource {
-  splats: string;
-  /** The light splats; by default the file named like `splats` with `-100k` for `-500k`, when it exists. */
+  /** The room as Gaussian splats; a world has these or a `mesh`. */
+  splats?: string;
+  /** The room as a textured mesh (`tools/worlds/own`), in place of splats. */
+  mesh?: string;
+  /** The light file; by default the one named like `splats` with `-100k` for `-500k`, or like `mesh` with `-mesh-light`, when it exists. */
   light?: string;
-  collider: string;
+  /** The mesh the hotspots and cut-outs are cast onto; a mesh room is its own collider. */
+  collider?: string;
   crop: [number, number];
   fovY: number;
   pitch: number;
@@ -39,11 +44,23 @@ export interface WorldSource {
 /** The host refuses a larger file. */
 export const MAX_FILE_BYTES = 25 * 2 ** 20;
 
-/** Where a world's light splats are looked for: the path it names, else its splats' name at 100k. */
-export function lightPath(world: Pick<WorldSource, "splats" | "light">): string | undefined {
+/** The file the page draws the room from: its mesh, else its splats. */
+export function roomPath(world: Pick<WorldSource, "splats" | "mesh">): string | undefined {
+  return world.mesh ?? world.splats;
+}
+
+/** The mesh a world's hotspots are cast onto: its collider, else the mesh it is drawn from. */
+export function colliderPath(world: Pick<WorldSource, "collider" | "mesh">): string | undefined {
+  return world.collider ?? world.mesh;
+}
+
+/** Where a world's light file is looked for: the path it names, else its splats' name at 100k or its mesh's name with `-mesh-light`. */
+export function lightPath(world: Pick<WorldSource, "splats" | "mesh" | "light">): string | undefined {
   if (world.light) return world.light;
-  const light = world.splats.replace(/-500k(\.[^./]+)$/, "-100k$1");
-  return light === world.splats ? undefined : light;
+  const full = roomPath(world);
+  if (!full) return undefined;
+  const light = world.mesh ? full.replace(/-mesh(\.[^./]+)$/, "-mesh-light$1") : full.replace(/-500k(\.[^./]+)$/, "-100k$1");
+  return light === full ? undefined : light;
 }
 
 /**
@@ -54,11 +71,16 @@ export function worldProblems(worlds: Record<string, WorldSource>, scenes: Reado
   const problems: string[] = [];
   for (const [id, world] of Object.entries(worlds)) {
     if (!scenes.has(id)) problems.push(`${id}: no chapter has a scene of this name.`);
-    const files = [world.splats, world.collider, ...(world.light ? [world.light] : []), ...(world.figures ?? []).map((f) => f.image)];
+    if (world.splats && world.mesh) problems.push(`${id}: names both splats and a mesh; a room is drawn from one.`);
+    const room = roomPath(world);
+    const collider = colliderPath(world);
+    if (!room) problems.push(`${id}: names neither splats nor a mesh.`);
+    else if (!collider) problems.push(`${id}: splats need a collider to cast the hotspots onto.`);
+    const files = [...new Set([room, collider, world.light, ...(world.figures ?? []).map((f) => f.image)].filter((path) => path !== undefined))];
     for (const path of files) {
       const bytes = path ? size(path) : null;
       if (bytes === null) problems.push(`${id}: file "${path}" not found.`);
-      else if (bytes > MAX_FILE_BYTES && path !== world.collider) problems.push(`${id}: file "${path}" is over 25 MiB, which the host refuses.`);
+      else if (bytes > MAX_FILE_BYTES && (path !== collider || path === room)) problems.push(`${id}: file "${path}" is over 25 MiB, which the host refuses.`);
     }
     for (const f of world.figures ?? []) {
       if (!Array.isArray(f.rect) || f.rect.length !== 4) problems.push(`${id}: cut-out "${f.image}" has no rectangle.`);
@@ -82,10 +104,13 @@ export function hashedName(path: string, bytes: Uint8Array): string {
   return dot > path.lastIndexOf("/") ? `${path.slice(0, dot)}.${digest}${path.slice(dot)}` : `${path}.${digest}`;
 }
 
-/** What the page needs of a world: everything but the collider, the cut-outs (baked per room) and the hand-placed fractions. */
-export function servedWorld(world: WorldSource, splats: string, light?: string): ServedWorld {
+/**
+ * What the page needs of a world: everything but the collider, the cut-outs (baked per room) and the
+ * hand-placed fractions. `file` is the served name of its mesh, or of its splats.
+ */
+export function servedWorld(world: WorldSource, file: string, light?: string): ServedWorld {
   return {
-    splats,
+    ...(world.mesh ? { mesh: file } : { splats: file }),
     ...(light ? { light } : {}),
     crop: world.crop,
     fovY: world.fovY,
@@ -106,9 +131,15 @@ export function rounded(p: { x: number; y: number; z: number }): Point {
 /** The worlds folder inside a Google Drive synced to this Mac. */
 const DRIVE_FOLDER = "Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction";
 
+/** Inside the worlds folder: the World Labs worlds, the rooms built by `tools/worlds/own`, and the pictures painted for a world. */
+export const MARBLE_WORLDS = "marble-worlds";
+export const OWN_WORLDS = "own-worlds";
+export const WORLD_PICTURES = "pictures";
+
 /**
- * The folder that keeps every world's binaries: a folder per generator (`marble-worlds/`), and in
- * it one per scene (`<scene>/<scene>-{full,500k,100k}.spz`, `<scene>/<scene>-collider.glb`). It is
+ * The folder that keeps every world's binaries: a folder per generator, and in it one per scene
+ * (`marble-worlds/<scene>/<scene>-{full,500k,100k}.spz` and `-collider.glb`,
+ * `own-worlds/<scene>/<scene>-mesh.glb` and `-mesh-light.glb`). It is
  * IF_WORLDS_DIR, else the synced Drive folder of whichever Google account this Mac has, found by
  * listing the synced drives. Null when neither is there.
  */
@@ -128,7 +159,7 @@ export function worldsDir(env: Record<string, string | undefined> = process.env,
  */
 export function foldersHolding(dir: string, path: string, scene?: string): string[] {
   const name = basename(path);
-  const named = /^(.+)-(?:full|500k|100k|collider)\.[^.]+$/.exec(name)?.[1];
+  const named = /^(.+)-(?:full|500k|100k|collider|mesh-light|mesh|splats)\.[^.]+$/.exec(name)?.[1];
   const scenes = [...new Set([named, scene].filter((x): x is string => !!x))];
   if (!scenes.length || !existsSync(dir)) return [];
   const generators = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => d.name);
@@ -138,11 +169,12 @@ export function foldersHolding(dir: string, path: string, scene?: string): strin
 
 /**
  * The file a manifest path names: the series' own copy, else the worlds folder's — in `folder`
- * when the scene's is known (its pin), else wherever its scene's folder holds it. Null when
- * neither has it.
+ * when the scene's is known (its pin), else wherever its scene's folder holds it, else among the
+ * pictures painted for a world. Null when none has it.
  */
 export function worldFile(art: string, path: string, dir: string | null = worldsDir(), folder?: string): string | null {
-  const kept = !dir ? [] : folder ? [join(dir, folder, basename(path))] : foldersHolding(dir, path).map((f) => join(dir, f, basename(path)));
+  const name = basename(path);
+  const kept = !dir ? [] : folder ? [join(dir, folder, name)] : [...foldersHolding(dir, path).map((f) => join(dir, f, name)), join(dir, WORLD_PICTURES, name)];
   return [join(art, path), ...kept].find((p) => existsSync(p)) ?? null;
 }
 
@@ -165,9 +197,19 @@ export function sha256(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/** The files of a world that a build reads and a pin covers: the splats and the collider, then the light splats where the world can have them. */
-function pinnedPaths(world: WorldSource): { always: string[]; light?: string } {
-  return { always: [world.splats, world.collider], light: lightPath(world) };
+/**
+ * The files of a world that a build reads and a pin covers: what the room is drawn from (splats, or
+ * a mesh) and what its hotspots are cast onto (a collider, or that same mesh), then the light file
+ * where the world can have one.
+ */
+export function pinnedPaths(world: WorldSource): { always: string[]; light?: string } {
+  const always = [roomPath(world), colliderPath(world)].filter((path): path is string => !!path);
+  return { always: [...new Set(always)], light: lightPath(world) };
+}
+
+/** The key of `worlds.lock.json` that pins a series' preview rooms, beside the series' own under its id. */
+export function previewLockKey(series: string): string {
+  return `${series}:preview`;
 }
 
 const REFRESH = "run `npm run worlds:lock` once the worlds folder holds the worlds this code is meant for";
@@ -244,8 +286,33 @@ export function pinsFor(
   return pins;
 }
 
+/**
+ * The rooms to try in place of a series' own, by scene, from IF_WORLDS_PREVIEW: a `worlds.json` of
+ * whole entries, or `own` for the one `tools/worlds/own` keeps in the worlds folder. Null when unset.
+ */
+export function previewWorlds(env: Record<string, string | undefined> = process.env, dir: string | null = worldsDir(env)): Record<string, WorldSource> | null {
+  const named = env.IF_WORLDS_PREVIEW;
+  if (!named) return null;
+  const path = named === "own" ? dir && join(dir, OWN_WORLDS, "worlds.json") : named;
+  if (!path || !existsSync(path)) throw new Error(`IF_WORLDS_PREVIEW: no worlds file at ${path ?? "the worlds folder (set IF_WORLDS_DIR)"}.`);
+  return JSON.parse(readFileSync(path, "utf8")) as Record<string, WorldSource>;
+}
+
+/** The preview's entries for the scenes a series shows in 3D: the rooms that would take their place. */
+export function swappedRooms(worlds: Record<string, WorldSource>, preview: Record<string, WorldSource>): Record<string, WorldSource> {
+  return Object.fromEntries(Object.entries(preview).filter(([id]) => id in worlds));
+}
+
+/** A series' worlds with the preview's entry in place of each scene both have. */
+export function withPreview(worlds: Record<string, WorldSource>, preview: Record<string, WorldSource>): Record<string, WorldSource> | null {
+  const swapped = swappedRooms(worlds, preview);
+  return Object.keys(swapped).length ? { ...worlds, ...swapped } : null;
+}
+
 export interface PublishedWorlds {
   served: Served;
+  /** The same series with the preview rooms in place of its own, when IF_WORLDS_PREVIEW names any of its scenes. */
+  preview?: Served;
   problems: string[];
   /** The home-screen icon and manifest written for the series, as served paths. */
   app?: { touchIcon: string; manifest: string };
@@ -255,8 +322,8 @@ export interface PublishedWorlds {
  * Check a series' worlds and write what the page loads of them under `outDir`: the hashed splats
  * and cut-outs, and the icon and manifest when the series has an icon. `prefix` is the series'
  * served folder (`stories/<id>/`); `knownScenes` is every scene id of the series, drafts included;
- * `pins` is the series' entry of `worlds.lock.json`. Nothing is written when the manifest has
- * problems, or when a world is not the one pinned.
+ * `pins` is the series' entry of `worlds.lock.json`, and `previewPins` the one of its preview rooms.
+ * Nothing is written when the manifest has problems, or when a world is not the one pinned.
  */
 export async function publishWorlds(
   seriesDir: string,
@@ -266,24 +333,33 @@ export async function publishWorlds(
   chapters: { id: string; draft: boolean; data: ChapterData }[],
   knownScenes: ReadonlySet<string>,
   pins: Record<string, ScenePin> | undefined,
+  previewPins?: Record<string, ScenePin>,
 ): Promise<PublishedWorlds> {
   const art = join(seriesDir, "3d");
   const manifest = join(art, "worlds.json");
   if (!existsSync(manifest)) return { served: { worlds: {}, rooms: {} }, problems: [] };
   const worlds = JSON.parse(readFileSync(manifest, "utf8")) as Record<string, WorldSource>;
   const dir = worldsDir();
+  const overlay = previewWorlds(process.env, dir);
+  const swapped = overlay ? swappedRooms(worlds, overlay) : {};
+  const previewed = overlay && withPreview(worlds, overlay);
   const folders = new Map<string, string>();
-  for (const [id, w] of Object.entries(worlds)) {
-    const folder = pins?.[id]?.folder;
-    for (const path of [w.splats, w.collider, lightPath(w)]) if (path && folder) folders.set(path, folder);
+  for (const [all, from] of [[worlds, pins], [swapped, previewPins]] as const) {
+    for (const [id, w] of Object.entries(all)) {
+      const folder = from?.[id]?.folder;
+      const { always, light } = pinnedPaths(w);
+      for (const path of [...always, light]) if (path && folder) folders.set(path, folder);
+    }
   }
   const file = (path: string): string | null => worldFile(art, path, dir, folders.get(path));
   const sceneIds = (c: { data: ChapterData }) => Object.keys(c.data.scenes?.scenes ?? {});
+  const size = (path: string) => {
+    const found = file(path);
+    return found ? statSync(found).size : null;
+  };
   const problems = [
-    ...worldProblems(worlds, knownScenes, (path) => {
-      const found = file(path);
-      return found ? statSync(found).size : null;
-    }),
+    ...worldProblems(worlds, knownScenes, size),
+    ...(previewed ? worldProblems(previewed, knownScenes, size).map((p) => `preview — ${p}`) : []),
     ...scenesWithoutWorld(chapters.map((c) => ({ id: c.id, draft: c.draft, scenes: sceneIds(c) })), worlds).map(
       (c) => `chapter ${c} — no world: a published chapter ships with every scene in 3D (mark it draft to preview it).`,
     ),
@@ -298,6 +374,8 @@ export async function publishWorlds(
       return digests.get(path)!;
     };
     problems.push(...lockProblems(pins, worlds, digest));
+    // What `?rooms=preview` shows is served too, so it is held to its pins like the rest.
+    if (previewed) problems.push(...lockProblems(previewPins, swapped, digest).map((p) => `preview — ${p}`));
   }
   if (problems.length) return { served: { worlds: {}, rooms: {} }, problems };
 
@@ -315,20 +393,22 @@ export async function publishWorlds(
   };
   // Baking needs three.js and its loaders, which only a series with worlds should have to load.
   const { bakeRooms } = await import("./bake.ts");
-  const served: Served = {
+  const serve = async (all: Record<string, WorldSource>): Promise<Served> => ({
     worlds: Object.fromEntries(
-      Object.entries(worlds).map(([id, w]) => {
+      Object.entries(all).map(([id, w]) => {
         const light = lightPath(w);
         const lightFile = light ? file(light) : null;
         const small = lightFile && statSync(lightFile).size <= MAX_FILE_BYTES;
-        return [id, servedWorld(w, publish(w.splats), small ? publish(light!) : undefined)];
+        return [id, servedWorld(w, publish(roomPath(w)!), small ? publish(light!) : undefined)];
       }),
     ),
-    rooms: await bakeRooms(chapters, worlds, (path) => file(path)!, publish),
-  };
+    rooms: await bakeRooms(chapters, all, (path) => file(path)!, publish),
+  });
+  const served = await serve(worlds);
+  const preview = previewed ? await serve(previewed) : undefined;
 
   const icon = join(art, "worlds/icon-1024.png");
-  if (!existsSync(icon)) return { served, problems };
+  if (!existsSync(icon)) return { served, preview, problems };
   for (const size of [180, 192, 512]) await sharp(icon).resize(size, size).png().toFile(join(outDir, `icon-${size}.png`));
   writeFileSync(
     join(outDir, "manifest.webmanifest"),
@@ -348,5 +428,5 @@ export async function publishWorlds(
       2,
     ),
   );
-  return { served, problems, app: { touchIcon: `${prefix}icon-180.png`, manifest: `${prefix}manifest.webmanifest` } };
+  return { served, preview, problems, app: { touchIcon: `${prefix}icon-180.png`, manifest: `${prefix}manifest.webmanifest` } };
 }

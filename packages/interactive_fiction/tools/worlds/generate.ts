@@ -1,5 +1,6 @@
 /**
- * Generate a World Labs world from one scene image and download it into worlds/.
+ * Generate a World Labs world from one scene image and download it into the
+ * worlds folder (IF_WORLDS_DIR), under `marble-worlds/<scene>/`.
  *
  *   node generate.ts <scene-id> [--full] [--prompt "…"] [--trim X,Y] [--image path]
  *                    [--views 90:right.jpg,180:back.jpg,270:left.jpg] [--dry-run]
@@ -18,9 +19,10 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
+import { marbleFolder, picturesFolder } from "./kept.ts";
 
 const API = "https://api.worldlabs.ai/marble/v1";
 const CROP = 0.035;
@@ -41,12 +43,15 @@ const sceneFiles = ["01-scenes.json", "02-scenes.json"].map((f) => join(web, f))
 const scene = sceneFiles.map((f) => JSON.parse(readFileSync(f, "utf8")).scenes[sceneId]).find(Boolean);
 if (!scene) throw new Error(`No scene "${sceneId}" in ${sceneFiles.join(", ")}.`);
 const original = join(web, "art-originals", basename(scene.image));
-const source = option("--image") ?? (existsSync(original) ? original : join(web, scene.image));
+/** A picture named on the command line: as given when it is there, else the one of that name view.ts kept. */
+const named = (path: string) => (isAbsolute(path) || existsSync(path) ? path : join(picturesFolder(), basename(path)));
+const image = option("--image");
+const source = image ? named(image) : existsSync(original) ? original : join(web, scene.image);
 
 const model = flag("--full") ? MODELS.full : MODELS.draft;
 const views = (option("--views") ?? "").split(",").filter(Boolean).map((v) => {
   const [azimuth, path] = v.split(":");
-  return { azimuth: Number(azimuth), path: join(here, path) };
+  return { azimuth: Number(azimuth), path: named(path) };
 });
 const credits = model.credits + (views.length ? PANO_FROM_VIEWS : PANO_FROM_IMAGE);
 console.log(`${sceneId}: ${source}${views.map((v) => ` + ${v.azimuth}°`).join("")} → ${model.id}, ${credits} credits ≈ $${(credits / CREDITS_PER_USD).toFixed(2)}`);
@@ -108,7 +113,7 @@ while (!done.done) {
 const world = done.response;
 console.log(`✓ world ${world.world_id} (${done.cost?.total_credits} credits) ${world.world_marble_url}`);
 
-mkdirSync(join(here, "worlds"), { recursive: true });
+const kept = marbleFolder(sceneId);
 const assets = world.assets;
 for (const [file, url] of [
   [`${sceneId}-full.spz`, assets.splats.spz_urls.full_res],
@@ -118,8 +123,8 @@ for (const [file, url] of [
 ] as const) {
   if (!url) continue;
   const bytes = Buffer.from(await (await fetch(url)).arrayBuffer());
-  writeFileSync(join(here, "worlds", file), bytes);
-  console.log(`  worlds/${file} ${(bytes.length / 2 ** 20).toFixed(1)} MiB`);
+  writeFileSync(join(kept, file), bytes);
+  console.log(`  ${join(kept, file)} ${(bytes.length / 2 ** 20).toFixed(1)} MiB`);
 }
 const crop = [mx / w, my / h].map((f) => Number(f.toFixed(5)));
 console.log(`Add "${sceneId}" to the author's web/3d/worlds.json (world ${world.world_id}, crop ${JSON.stringify(crop)}); fit fovY and pitch against the image.`);
