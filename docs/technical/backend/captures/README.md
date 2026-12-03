@@ -21,7 +21,7 @@ not, and this repository is public.
 
 ## `oraculo-analiticafantasy.json`
 
-An [OpenAPI DevTools](https://github.com/AndrewWalsh/openapi-devtools) export:
+An OpenAPI DevTools export (a browser extension whose GitHub repository is gone):
 `leafMap` of host → path → inferred request/response schema.
 
 25 hosts, of which 22 are ad-tech noise picked up while browsing. The one that

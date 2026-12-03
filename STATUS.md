@@ -42,8 +42,9 @@ minutes of the owner's console clicks each.
    two GCP projects, with €1 budget alarms, prepaid AI credits that cannot
    overspend, and a cost script auditing both projects' free tiers.
 2. **Keyless deploys.** Workload Identity Federation end to end, including the
-   cross-project be_water deploy. No key is involved in building or deploying;
-   the one key left is runtime, the Sheets reader in `biwenger_tools/web`.
+   cross-project be_water deploy. No key is involved in building, deploying or
+   running: the Sheets reader in `biwenger_tools/web` uses the service's own
+   identity too.
 3. **One source of truth, and it holds.** The `docs-audit` skill hunts broken
    relative links across every Markdown file; it finds none. Facts drift;
    structure does not.
@@ -74,7 +75,7 @@ Infrastructure inventory lives in `INFRA.md`; this is the capability list.
 - **Services** — `biwenger-api` (business logic over REST, OIDC-only),
   `biwenger-bot` (Telegram webhook), `biwenger-summary` (analytics web),
   `chucknorris-bot`, `be-water` (own GCP project).
-- **Jobs** — weekly league-board scraper, monthly be_water catalog sync.
+- **Jobs** — weekly league-board scraper (be_water's EU list is refreshed by hand).
 - **Outside GCP** — `interactive_fiction`, a story reader served from
   Cloudflare, and `wishlist`, a shared gift list on a Cloudflare Worker with
   D1; both Node, outside Bazel, tested by their own required CI jobs and

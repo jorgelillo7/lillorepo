@@ -201,7 +201,8 @@ packages that link that slice:
 
 | Target | When to add here |
 |---|---|
-| `//packages/biwenger_tools:biwenger_sdk` · `:domain` · `:firestore` · `:gcp` · `:gemini` · `:http` · `:jp` · `:oraculo` · `:serving` · `:telegram` · `:web` | Library used by the matching `sdk/`, `domain/`, `serving/` or `web/` module |
+| `//core:firestore` · `:gcp` · `:gemini` · `:http` · `:serving` · `:telegram` · `:web` | Library used by the matching `core/sdk/`, `core/serving/` or `core/web/` module |
+| `//packages/biwenger_tools:biwenger_sdk` · `:jp_sdk` · `:oraculo_sdk` · `:domain` | Library used by Biwenger's own clients and models (`packages/biwenger_tools/sdk/`, `domain/`); list the files in `package_srcs` too |
 | `//core:_init` (private) | Library used by `utils.py` or `constants.py` — **every** slice deps on it, so a dependency added here reaches every package |
 | `//core` (umbrella) | Never add here: it holds no sources, only the other targets |
 
@@ -344,7 +345,7 @@ dependency wave, and read it with the `security-sweep` skill.
 ```bash
 python3 scripts/security_sweep.py                      # this repo
 python3 scripts/security_sweep.py ../lillo-android-apps ../jorgelillo7.github.io
-python3 scripts/security_sweep.py ../personal-finance \
+python3 scripts/security_sweep.py ../household \
   --exclude inbox --exclude planned.toml --exclude report.html --exclude deploy/public
 python3 scripts/security_sweep.py --offline            # git-only steps
 python3 scripts/security_sweep.py --json > sweep.json  # for a script

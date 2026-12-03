@@ -66,7 +66,7 @@ resource (secret, bucket, service, job) wherever IAM allows it.
 | `run-biwenger-web` | `biwenger-summary` | Firestore **read** · `biwenger-web` · run the scraper job · the Drive folder (Viewer) |
 | `run-biwenger-scraper` | job `biwenger-scraper-data` | Firestore read/write · `biwenger-credentials`, `biwenger-telegram` |
 | `run-chucknorris-bot` | `chucknorris-bot` | `chucknorris-secrets` |
-| `scheduler-invoker` | both Cloud Scheduler jobs | invoke `biwenger-api` · run the scraper job |
+| `scheduler-invoker` | the three Cloud Scheduler jobs | invoke `biwenger-api` · run the scraper job |
 | `run-be-water` (`be-water-app`) | `be-water` | Firestore read/write · `storage.objectUser` on `gs://be-water-photos` · `be-water-secrets` |
 
 `deploy.yml` passes `--service-account` on every deploy, and CI's own account
@@ -223,10 +223,10 @@ other European regions. Everything that *can* live in Madrid *does*:
 | Firestore (default) | `europe-southwest1` |
 | Artifact Registry (`biwenger-docker`) | `europe-southwest1` |
 | Secrets (user-managed replication) | `europe-southwest1` |
-| Cloud Scheduler (both triggers) | `europe-west1` — **deliberate, see below** |
+| Cloud Scheduler (all three triggers) | `europe-west1` — **deliberate, see below** |
 
 **Cloud Scheduler is not offered in `europe-southwest1`** (check
-`gcloud scheduler locations list`), so the two cron triggers live in
+`gcloud scheduler locations list`), so the three cron triggers live in
 `europe-west1` (Belgium), the closest supported region. Impact is nil: a
 scheduler job stores no data (just cron config + target URL), pricing is
 per-job regardless of region (3 free per billing account), and the

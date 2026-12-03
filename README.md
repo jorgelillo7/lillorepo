@@ -58,6 +58,8 @@ graph TD
                 deployed services (table above); my_photos is a personal
                 project with no code to ship yet
 /docker         Pre-built Python base image (all deps pre-installed)
+/infra          Terraform for the static GCP layer of both projects (infra/README.md)
+/openspec       Behaviour specs, the canonical record of what each package must do
 /tools          Custom Bazel macros (python_service, python_job)
 /platforms      Platform definition (linux/amd64, what every image targets)
 /scripts        CI guards (dependency-layer sync, test selection), GCP cost and cleanup
@@ -116,7 +118,7 @@ service(main = "app.py", core_deps = ["//core:serving", "//core:telegram"])
 
 The macro still defaults to the `//core` umbrella when `core_deps` is omitted, so a new package builds without it — but do not leave it out. While nothing passed it, every file in `core/` reached every package: a one-line edit to Biwenger's API client ran most of the test suites, including a bot that has never heard of Biwenger. Omitting a slice a package needs fails in the Bazel sandbox, loudly, which is the cheap direction to be wrong in.
 
-This scopes the **build graph**, not the image: `docker/Dockerfile.base` pip-installs every dependency regardless, so narrowing `core_deps` does not make a container smaller. Nor does it shrink `core_srcs.tar`, which ships all of `core/` unconditionally. A size win needs two more things that do not exist yet — that base image generated from the lock (see `PENDING.md`) **and** a per-service base, since today all six images share one.
+This scopes the **build graph**, not the image: `docker/Dockerfile.base` pip-installs every dependency regardless, so narrowing `core_deps` does not make a container smaller. Nor does it shrink `core_srcs.tar`, which ships all of `core/` unconditionally. A size win needs two more things that do not exist yet — that base image generated from the lock (see `docs/technical/parked-work.md` § Per-service base images) **and** a per-service base, since today all six images share one.
 
 `core` holds what two or more packages import, with no knowledge of any one of them:
 
@@ -150,7 +152,7 @@ allows it.
 | `run-biwenger-bot` | `biwenger-bot` | read `biwenger-telegram` · call `biwenger-api` |
 | `run-biwenger-web` | `biwenger-summary` | **read** Firestore · read `biwenger-web` · run the scraper job · read the "Biwenger" Drive folder (Viewer) |
 | `run-biwenger-scraper` | job `biwenger-scraper-data` | read/write Firestore · read `biwenger-credentials` and `biwenger-telegram` |
-| `scheduler-invoker` | both Cloud Scheduler jobs | call `biwenger-api` · run the scraper job |
+| `scheduler-invoker` | the three Cloud Scheduler jobs | call `biwenger-api` · run the scraper job |
 | `run-chucknorris-bot` | `chucknorris-bot` | read `chucknorris-secrets` |
 | `run-be-water` (project `be-water-app`) | `be-water` | read/write Firestore · read/write objects in `gs://be-water-photos` · read `be-water-secrets` |
 | `biwenger-tools-sa` | CI (`deploy.yml`) | push images · deploy Cloud Run in both projects · act as the `run-*` accounts · project Viewer on `biwenger-tools` — keyless through Workload Identity, `master` only |

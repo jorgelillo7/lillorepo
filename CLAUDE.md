@@ -1,7 +1,7 @@
 # CLAUDE.md — lillorepo
 
 Bazel monorepo with Python projects targeting Google Cloud — `biwenger_tools`,
-`be_water`, `chucknorris_bot` and `my_photos` (plan only) — over
+`be_water`, `chucknorris_bot` and `my_photos` (a plan and one script) — over
 one shared `core`. Two packages are not Python: `interactive_fiction` (a static
 site) and `wishlist` (a Worker with D1) are Node, outside Bazel, each with its
 own `npm` workflow (see their READMEs).
@@ -32,7 +32,7 @@ Python rules load from `.claude/rules/python.md` when a Python file is opened.
   chucknorris_bot/  Telegram joke bot
   interactive_fiction/  Twine story reader (Node + Vite, outside Bazel; Cloudflare static site)
   wishlist/         Shared gift list (Node, outside Bazel; Cloudflare Worker + D1)
-  my_photos/        Plan only, no code
+  my_photos/        A plan and one inventory script
 /docker         Docker configurations
 /infra          Terraform for the static GCP layer of both projects (see infra/README.md)
 /docs           Documentation (operations.md = repo-wide runbook + index; per-package commands in packages/*/OPERATIONS.md; setup/linter.md = lint/format)
@@ -139,7 +139,7 @@ first for the behaviour map.
 - **`openspec/project.md`** — the repo behaviour map + index of capabilities.
 - **`openspec/specs/{package}/{capability}/spec.md`** — current behaviour,
   grouped by the package it belongs to (`biwenger_tools`, `be_water`,
-  `chucknorris_bot`, `core`), stated as `Requirement` (SHALL) + `Scenario`
+  `chucknorris_bot`, `interactive_fiction`, `wishlist`, `core`), stated as `Requirement` (SHALL) + `Scenario`
   (WHEN/THEN) blocks. Each scenario links the test that verifies it.
 - **`openspec/changes/{name}/`** — in-flight proposals (`proposal.md`,
   `design.md`, `tasks.md`, spec deltas); empty between changes.
