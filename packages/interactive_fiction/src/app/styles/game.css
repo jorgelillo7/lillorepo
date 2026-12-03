@@ -285,6 +285,12 @@ dialog.panel { width: 100%; max-width: none; height: 100%; max-height: none; mar
   .subs-text .pagina-libro h3 { margin: 0 0 0.4em; }
 }
 
+/* The shortest phones, with the browser's bars: room for a tagline that wraps. */
+@media (max-height: 360px) {
+  .title-name { font-size: clamp(2.5rem, min(12cqi, 16dvh), 6rem); }
+  .title-go { margin-top: 8px; }
+}
+
 /* Phones play in landscape only: in portrait, a screen asking to turn it covers the game. */
 .rotate { display: none; }
 @media (orientation: portrait) and (max-width: 600px) {

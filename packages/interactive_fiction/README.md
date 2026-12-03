@@ -288,7 +288,7 @@ series with no `game.json` still gets a finished one:
 | `image` | The series' cover picture: shown until the first room has loaded, and in link previews | The title waits on black |
 | `tagline` | One line under the author, 90 characters at most | No line |
 | `warning` | The content warning, under the menu | No line |
-| `accent` | The series' one colour, `#rrggbb`: the way in on the title, and the focus ring, the choices and the things to touch through the whole game. The build refuses one under 4.5:1 on the page | The reader's brass, `#c9a24a` |
+| `accent` | The series' one colour, `#rrggbb`: the way in on the title, and the focus ring, the choices' outlines and the loading lines through the whole game (the things to touch in a room keep their warm glow). The build refuses one under 4.5:1 on the page | The reader's brass, `#c9a24a` |
 | `side` | `left` or `right`: where the title and the way in sit, to stay clear of the picture's subject | `left` |
 | `backdrop` | `room`: the title over the first room once it has loaded. `picture`: the cover picture stays for as long as the title shows, and the room appears on playing | `room` |
 

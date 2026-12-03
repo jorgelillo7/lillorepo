@@ -61,7 +61,7 @@ export interface GameConfig {
     tagline?: string;
     /** Content warning shown before playing. */
     warning?: string;
-    /** The series' one colour, `#rrggbb`: the way in, the focus ring and every mark of the game. */
+    /** The series' one colour, `#rrggbb`: the way in on the title, and the focus ring, the choices and the lines of the game. */
     accent?: string;
     /** The side the title and the way in sit on, to stay clear of the picture's subject. */
     side?: TitleSide;

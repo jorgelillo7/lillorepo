@@ -135,8 +135,9 @@ reader's code. Every key of `title` is optional, and a series that sets none
 - `image`: the cover picture; `tagline`: one line, 90 characters at most;
   `warning`: the content warning.
 - `accent`: the series' one colour, `#rrggbb` — the way in on the title, and
-  the focus ring, the choices and the things to touch through the whole game.
-  Default: the reader's brass, `#c9a24a`.
+  the focus ring, the choices' outlines and the loading lines through the
+  whole game; the things to touch in a room keep their warm glow. Default:
+  the reader's brass, `#c9a24a`.
 - `side`: `left` (default) or `right`, the side the title and the way in sit
   on, so they stay clear of the picture's subject.
 - `backdrop`: `room` (default) shows the title over the first room once it has

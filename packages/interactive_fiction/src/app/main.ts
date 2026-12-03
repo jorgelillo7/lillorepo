@@ -897,6 +897,7 @@ async function boot(): Promise<void> {
   const to = routeOf(location.hash, library);
   if (!to) {
     $("title-name").textContent = "No hay historias publicadas.";
+    $("title-name").dataset.length = "long";
     return;
   }
   series = to.series;
