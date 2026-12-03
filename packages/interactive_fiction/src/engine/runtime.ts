@@ -10,21 +10,34 @@ import {
   bool,
   dataMap,
   equals,
+  isA,
+  isDataMap,
   isHook,
   isIn,
+  mapNames,
+  naturalCompare,
   num,
   property,
+  range,
+  replaced,
+  searchPattern,
+  split,
+  subarray,
   toText,
+  type DataMap,
   type Value,
   withProperty,
 } from "./values.ts";
 
 export type Vars = Record<string, Value>;
 
-/** A clickable thing on the page. `link` navigates; `reveal` runs a `(link:)` hook in place. */
+/**
+ * A clickable thing on the page. `link` navigates; `reveal` runs a `(link:)` hook in place, with
+ * the temp variables it could see where it was written and the passage it was shown on.
+ */
 export type Action =
   | { kind: "link"; label: string; target: string }
-  | { kind: "reveal"; label: string; body: Node[]; temps: Vars };
+  | { kind: "reveal"; label: string; body: Node[]; temps: Vars; passage: string };
 
 export interface Rendered {
   /** The passage actually shown, after any `(goto:)`. */
@@ -42,6 +55,8 @@ export interface Revealed {
   inputs: string[];
   /** Set when the hook navigated away. */
   goto?: string;
+  /** Set when the hook ran `(restart:)`: the story starts over, with nothing kept of its state. */
+  restart?: true;
 }
 
 class Goto {
@@ -51,16 +66,63 @@ class Goto {
   }
 }
 
+class Restart {}
+
 const MAX_GOTOS = 100;
+
+/**
+ * Temp variables as Harlowe scopes them: a hook, a lambda or a displayed passage reads and sets
+ * the ones around it, and the ones it creates end with it.
+ */
+class Scope {
+  private readonly own: Vars;
+  private readonly parent?: Scope;
+
+  constructor(own: Vars = {}, parent?: Scope) {
+    this.own = own;
+    this.parent = parent;
+  }
+
+  get(name: string): Value | undefined {
+    return Object.hasOwn(this.own, name) ? this.own[name] : this.parent?.get(name);
+  }
+
+  set(name: string, v: Value): void {
+    let holder: Scope | undefined = this;
+    while (holder && !Object.hasOwn(holder.own, name)) holder = holder.parent;
+    (holder ?? this).own[name] = v;
+  }
+
+  /** A scope inside this one, starting with `own`. */
+  child(own: Vars = {}): Scope {
+    return new Scope(own, this);
+  }
+
+  /** Every variable visible here, as one record. */
+  flat(): Vars {
+    return { ...this.parent?.flat(), ...this.own };
+  }
+}
 
 interface Ctx {
   vars: Vars;
-  temps: Vars;
+  temps: Scope;
+  /** The passage being visited, which `(passage:)` names; not the one a `(display:)` is showing. */
+  passage: string;
+  /** What `it` stands for: the variable being set, or the item a lambda is looking at. */
+  it?: Value;
   actions: Action[];
   inputs: string[];
   collapse: boolean;
   depth: number;
 }
+
+/** The same context one hook deeper: temp variables first set inside end with it. */
+function inside(ctx: Ctx, own: Vars = {}): Ctx {
+  return { ...ctx, temps: ctx.temps.child(own) };
+}
+
+const RESTART_OUTSIDE_LINK = "(restart:) is supported only inside a (link:) hook the reader clicks.";
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -70,12 +132,15 @@ export class Runtime {
   readonly story: Story;
   private readonly byName = new Map<string, Passage>();
   private readonly trees = new Map<string, Node[]>();
+  /** Every passage as `(passages:)` gives it, in Harlowe's order. */
+  private readonly passageMaps: DataMap[];
   /** Called with every passage shown through `(display:)`. */
   onDisplay?: (name: string) => void;
 
   constructor(story: Story) {
     this.story = story;
     for (const p of story.passages) this.byName.set(p.name, p);
+    this.passageMaps = [...story.passages].sort((a, b) => naturalCompare(a.name, b.name)).map(passageMap);
   }
 
   passage(name: string): Passage {
@@ -102,13 +167,18 @@ export class Runtime {
   start(): Vars {
     const vars: Vars = {};
     for (const p of this.story.passages.filter((x) => x.tags.includes("startup"))) {
-      this.renderNodes(this.tree(p.text), this.ctx(vars));
+      try {
+        this.renderNodes(this.tree(p.text), this.ctx(vars, this.story.start));
+      } catch (e) {
+        if (e instanceof Restart) throw new StoryError(RESTART_OUTSIDE_LINK);
+        throw e;
+      }
     }
     return vars;
   }
 
-  private ctx(vars: Vars, temps: Vars = {}): Ctx {
-    return { vars, temps, actions: [], inputs: [], collapse: false, depth: 0 };
+  private ctx(vars: Vars, passage: string, temps: Vars = {}): Ctx {
+    return { vars, temps: new Scope(temps), passage, actions: [], inputs: [], collapse: false, depth: 0 };
   }
 
   /** Show `name` with `vars` (mutated in place), following `(goto:)`s. */
@@ -116,19 +186,22 @@ export class Runtime {
     let target = name;
     for (let hops = 0; hops < MAX_GOTOS; hops++) {
       const p = this.passage(target);
-      const ctx = this.ctx(vars);
-      try {
-        const headers = this.story.passages
-          .filter((x) => x.tags.includes("header"))
-          .map((h) => this.renderNodes(this.tree(h.text), ctx))
+      const ctx = this.ctx(vars, target);
+      // Header, passage and footer are one scope, as in Harlowe.
+      const around = (tag: string) =>
+        this.story.passages
+          .filter((x) => x.tags.includes(tag))
+          .map((x) => this.renderNodes(this.tree(x.text), ctx))
           .join("");
-        const body = this.renderNodes(this.tree(p.text), ctx);
-        return { passage: target, tags: p.tags, html: headers + body, actions: ctx.actions, inputs: ctx.inputs };
+      try {
+        const html = around("header") + this.renderNodes(this.tree(p.text), ctx) + around("footer");
+        return { passage: target, tags: p.tags, html, actions: ctx.actions, inputs: ctx.inputs };
       } catch (e) {
         if (e instanceof Goto) {
           target = e.target;
           continue;
         }
+        if (e instanceof Restart) throw new StoryError(RESTART_OUTSIDE_LINK);
         throw e;
       }
     }
@@ -137,12 +210,13 @@ export class Runtime {
 
   /** Run a `(link:)` hook that was clicked. */
   reveal(vars: Vars, action: Extract<Action, { kind: "reveal" }>): Revealed {
-    const ctx = this.ctx(vars, { ...action.temps });
+    const ctx = this.ctx(vars, action.passage, { ...action.temps });
     try {
       const html = this.renderNodes(action.body, ctx);
       return { html, actions: ctx.actions, inputs: ctx.inputs };
     } catch (e) {
       if (e instanceof Goto) return { html: "", actions: [], inputs: [], goto: e.target };
+      if (e instanceof Restart) return { html: "", actions: [], inputs: [], restart: true };
       throw e;
     }
   }
@@ -170,7 +244,7 @@ export class Runtime {
           last = last || show;
         }
         if (!node.hook) throw new StoryError(`(${node.name}:) needs a hook [ ] after it.`);
-        if (show) out += this.renderNodes(node.hook, ctx);
+        if (show) out += this.renderNodes(node.hook, inside(ctx));
         continue;
       }
       out += this.renderNode(node, ctx);
@@ -187,7 +261,7 @@ export class Runtime {
       case "html":
         return node.s;
       case "var": {
-        let v = node.temp ? ctx.temps[node.name] : ctx.vars[node.name];
+        let v = node.temp ? ctx.temps.get(node.name) : ctx.vars[node.name];
         if (v === undefined) throw new StoryError(`${node.temp ? "_" : "$"}${node.name} is not set.`);
         for (const key of node.keys ?? []) v = property(v, key);
         return escapeHtml(toText(v));
@@ -197,7 +271,7 @@ export class Runtime {
       case "style":
         return `<${node.tag}>${this.renderNodes(node.body, ctx)}</${node.tag}>`;
       case "hook":
-        return this.renderNodes(node.body, ctx);
+        return this.renderNodes(node.body, inside(ctx));
       case "collapsed": {
         const inner = this.renderNodes(node.body, { ...ctx, collapse: true });
         return inner.replace(/ {2,}/g, " ").trim();
@@ -209,11 +283,11 @@ export class Runtime {
 
   private linkHtml(ctx: Ctx, action: Action): string {
     const i = ctx.actions.push(action) - 1;
-    return `<tw-link tabindex="0" role="link" data-action="${i}" data-choice="${escapeHtml(action.label)}">${this.renderLabel(action.label)}</tw-link>`;
+    return `<tw-link tabindex="0" role="link" data-action="${i}" data-choice="${escapeHtml(action.label)}">${this.renderLabel(action.label, ctx)}</tw-link>`;
   }
 
-  private renderLabel(label: string): string {
-    return this.renderNodes(this.tree(label), this.ctx({}));
+  private renderLabel(label: string, ctx: Ctx): string {
+    return this.renderNodes(this.tree(label), this.ctx({}, ctx.passage));
   }
 
   private renderMacro(node: Extract<Node, { t: "macro" }>, ctx: Ctx): string {
@@ -226,12 +300,21 @@ export class Runtime {
         if (ctx.depth > 50) throw new StoryError("(display:) nested too deep.");
         this.onDisplay?.(name);
         // Harlowe collapses whitespace in the markup it reads, not in what a (display:) or (print:) produces.
-        return this.renderNodes(this.tree(this.passage(name).text), { ...ctx, collapse: false, depth: ctx.depth + 1 });
+        return this.renderNodes(this.tree(this.passage(name).text), { ...inside(ctx), collapse: false, depth: ctx.depth + 1 });
       }
       case "goto":
         throw new Goto(this.text(this.evalArg(node.args, 0, ctx), "goto"));
+      case "restart":
+        throw new Restart();
       case "print":
         return this.renderValue(this.evalArg(node.args, 0, ctx), { ...ctx, collapse: false });
+      case "verbatim-print":
+        return escapeHtml(toText(this.evalArg(node.args, 0, ctx))).replace(/\n/g, "<br>");
+      case "link-goto": {
+        const label = this.text(this.evalArg(node.args, 0, ctx), "link-goto");
+        const target = node.args.length > 1 ? this.text(this.evalArg(node.args, 1, ctx), "link-goto") : label;
+        return this.linkHtml(ctx, { kind: "link", label, target });
+      }
       case "input": {
         const bind = node.args[0];
         if (!bind || bind.k !== "bind" || bind.target.k !== "var") {
@@ -246,7 +329,7 @@ export class Runtime {
       case "link": {
         const label = this.text(this.evalArg(node.args, 0, ctx), "link");
         if (!node.hook) throw new StoryError("(link:) needs a hook [ ] after it.");
-        return this.linkHtml(ctx, { kind: "reveal", label, body: node.hook, temps: { ...ctx.temps } });
+        return this.linkHtml(ctx, { kind: "reveal", label, body: node.hook, temps: ctx.temps.flat(), passage: ctx.passage });
       }
       case "for": {
         const [lambda, ...rest] = node.args;
@@ -254,14 +337,14 @@ export class Runtime {
         if (!node.hook) throw new StoryError("(for:) needs a hook [ ] after it.");
         let out = "";
         for (const item of this.evalList(rest, ctx)) {
-          out += this.renderNodes(node.hook, { ...ctx, temps: { ...ctx.temps, [lambda.temp]: item } });
+          out += this.renderNodes(node.hook, inside(ctx, { [lambda.temp]: item }));
         }
         return out;
       }
       case "text-colour": {
         const colour = this.colour(node.args[0], ctx);
         if (!node.hook) throw new StoryError(`(${node.name}:) needs a hook [ ] after it.`);
-        return `<tw-hook style="color:${colour}">${this.renderNodes(node.hook, ctx)}</tw-hook>`;
+        return `<tw-hook style="color:${colour}">${this.renderNodes(node.hook, inside(ctx))}</tw-hook>`;
       }
       default:
         return this.renderValue(this.evalCall(node.name, node.args, ctx), ctx);
@@ -269,7 +352,7 @@ export class Runtime {
   }
 
   private renderValue(v: Value, ctx: Ctx): string {
-    if (isHook(v)) return this.renderNodes(this.tree(v.src), ctx);
+    if (isHook(v)) return this.renderNodes(this.tree(v.src), inside(ctx));
     if (typeof v === "string") return this.renderNodes(this.tree(v), ctx);
     return escapeHtml(toText(v));
   }
@@ -298,14 +381,19 @@ export class Runtime {
       root = root.obj;
     }
     if (root.k !== "var" && root.k !== "temp") throw new StoryError("(set:) needs `$variable to value`.");
-    const scope = root.k === "var" ? ctx.vars : ctx.temps;
-    const current = scope[root.name];
+    const { name } = root;
+    const story = root.k === "var";
+    const current = story ? ctx.vars[name] : ctx.temps.get(name);
+    const store = (v: Value) => {
+      if (story) ctx.vars[name] = v;
+      else ctx.temps.set(name, v);
+    };
     if (keys.length === 0) {
-      scope[root.name] = this.eval(a.e, ctx, current);
+      store(this.eval(a.e, { ...ctx, it: current }));
       return;
     }
-    if (current === undefined) throw new StoryError(`${root.k === "var" ? "$" : "_"}${root.name} is not set.`);
-    scope[root.name] = this.setPath(current, keys, (old) => this.eval(a.e, ctx, old));
+    if (current === undefined) throw new StoryError(`${story ? "$" : "_"}${name} is not set.`);
+    store(this.setPath(current, keys, (old) => this.eval(a.e, { ...ctx, it: old })));
   }
 
   /** `container` with the value at `keys` replaced by `make(old value)`, copying each level on the way. */
@@ -348,7 +436,7 @@ export class Runtime {
     return out;
   }
 
-  private eval(e: Expr, ctx: Ctx, it?: Value): Value {
+  private eval(e: Expr, ctx: Ctx): Value {
     switch (e.k) {
       case "lit":
         return e.v;
@@ -358,42 +446,49 @@ export class Runtime {
         return v;
       }
       case "temp": {
-        const v = ctx.temps[e.name];
+        const v = ctx.temps.get(e.name);
         if (v === undefined) throw new StoryError(`_${e.name} is not set.`);
         return v;
       }
       case "it":
-        if (it === undefined) throw new StoryError("`it` used where nothing is being set.");
-        return it;
+        if (ctx.it === undefined) throw new StoryError("`it` used where nothing is being set.");
+        return ctx.it;
       case "hook":
         return { kind: "hook", src: e.src };
       case "ident":
+        if (e.name === "whitespace") return { kind: "datatype", name: e.name };
         throw new StoryError(`Unknown word "${e.name}".`);
       case "not":
-        return !bool(this.eval(e.e, ctx, it), "not");
+        return !bool(this.eval(e.e, ctx), "not");
       case "neg":
-        return -num(this.eval(e.e, ctx, it), "-");
+        return -num(this.eval(e.e, ctx), "-");
       case "call":
         return this.evalCall(e.name, e.args, ctx);
       case "bin":
-        return this.binary(e, ctx, it);
+        return this.binary(e, ctx);
       case "prop":
-        return property(this.eval(e.obj, ctx, it), this.eval(e.key, ctx, it));
+        return property(this.eval(e.obj, ctx), this.eval(e.key, ctx));
       default:
         throw new StoryError(`Unexpected ${e.k} in an expression.`);
     }
   }
 
-  private binary(e: Extract<Expr, { k: "bin" }>, ctx: Ctx, it?: Value): Value {
-    if (e.op === "and") return bool(this.eval(e.l, ctx, it), "and") && bool(this.eval(e.r, ctx, it), "and");
-    if (e.op === "or") return bool(this.eval(e.l, ctx, it), "or") || bool(this.eval(e.r, ctx, it), "or");
-    const l = this.eval(e.l, ctx, it);
-    const r = this.eval(e.r, ctx, it);
+  private binary(e: Extract<Expr, { k: "bin" }>, ctx: Ctx): Value {
+    if (e.op === "and") return bool(this.eval(e.l, ctx), "and") && bool(this.eval(e.r, ctx), "and");
+    if (e.op === "or") return bool(this.eval(e.l, ctx), "or") || bool(this.eval(e.r, ctx), "or");
+    // `$v is a datamap` is how a story asks whether $v was set yet: a story variable never set is Harlowe's 0 there.
+    const unset = (e.op === "is a" || e.op === "is not a") && e.l.k === "var" && ctx.vars[e.l.name] === undefined;
+    const l = unset ? 0 : this.eval(e.l, ctx);
+    const r = this.eval(e.r, ctx);
     switch (e.op) {
       case "is":
         return equals(l, r);
       case "is not":
         return !equals(l, r);
+      case "is a":
+        return isA(l, toText(r));
+      case "is not a":
+        return !isA(l, toText(r));
       case "is in":
         return isIn(l, r);
       case "contains":
@@ -438,19 +533,101 @@ export class Runtime {
       case "find": {
         const [lambda, ...rest] = args;
         if (!lambda || lambda.k !== "where") throw new StoryError("(find:) is supported as (find: _x where …, ...).");
-        return this.evalList(rest, ctx).filter((item) =>
-          bool(this.eval(lambda.cond, { ...ctx, temps: { ...ctx.temps, [lambda.temp]: item } }), "find"),
-        );
+        return this.evalList(rest, ctx).filter((item) => this.matches(lambda, item, ctx, name));
       }
+      case "folded": {
+        const [lambda, ...rest] = args;
+        if (!lambda || lambda.k !== "fold") throw new StoryError("(folded:) is supported as (folded: _item making _total via …, first, ...).");
+        const [first, ...others] = this.evalList(rest, ctx);
+        if (first === undefined) throw new StoryError("(folded:) needs at least one value.");
+        let total = first;
+        for (const item of others) {
+          const each = { ...inside(ctx, { [lambda.temp]: item }), it: item };
+          if (lambda.where && !bool(this.eval(lambda.where, each), name)) continue;
+          total = this.eval(lambda.via, inside(each, { [lambda.making]: total }));
+        }
+        return total;
+      }
+      case "min":
+      case "max": {
+        const numbers = this.evalList(args, ctx).map((v) => num(v, name));
+        if (!numbers.length) throw new StoryError(`(${name}:) needs at least one number.`);
+        return name === "min" ? Math.min(...numbers) : Math.max(...numbers);
+      }
+      case "range": {
+        const [a, b] = this.exactly(2, name, args, ctx);
+        return range(num(a, name), num(b, name));
+      }
+      case "subarray": {
+        const [items, a, b] = this.exactly(3, name, args, ctx);
+        if (!Array.isArray(items)) throw new StoryError("(subarray:) needs an array, then two positions.");
+        return subarray(items, num(a, name), num(b, name));
+      }
+      case "split": {
+        const [separator, text] = this.exactly(2, name, args, ctx);
+        return split(searchPattern(separator, name), this.text(text, name));
+      }
+      case "joined": {
+        const strings = this.evalList(args, ctx);
+        if (!strings.length || !strings.every((s) => typeof s === "string")) {
+          throw new StoryError("(joined:) needs strings: what goes between, then what it joins.");
+        }
+        return strings.slice(1).join(strings[0]);
+      }
+      case "str-replaced": {
+        const values = this.evalList(args, ctx);
+        const limit = typeof values[0] === "number" ? (values.shift() as number) : Infinity;
+        if (values.length !== 3) throw new StoryError("(str-replaced:) needs what to find, its replacement and the string.");
+        return replaced(searchPattern(values[0], name), this.text(values[1], name), this.text(values[2], name), limit);
+      }
+      case "dm-names":
+        return mapNames(this.map(args, name, ctx));
+      case "dm-values": {
+        const map = this.map(args, name, ctx);
+        return mapNames(map).map((k) => map.entries[k]);
+      }
+      case "passages": {
+        const [lambda] = args;
+        if (!lambda) return this.passageMaps;
+        if (args.length > 1 || lambda.k !== "where") throw new StoryError("(passages:) is supported alone or as (passages: where …).");
+        return this.passageMaps.filter((p) => this.matches(lambda, p, ctx, name));
+      }
+      case "passage":
+        return passageMap(this.passage(args.length ? this.text(this.evalArg(args, 0, ctx), name) : ctx.passage));
     }
     throw new StoryError(`(${name}:) is not supported.`);
   }
+
+  /** Whether `item` passes a `where` lambda: `it` is the item, and so is the lambda's temp variable when it names one. */
+  private matches(lambda: Extract<Expr, { k: "where" }>, item: Value, ctx: Ctx, macro: string): boolean {
+    const each = { ...inside(ctx, lambda.temp ? { [lambda.temp]: item } : {}), it: item };
+    return bool(this.eval(lambda.cond, each), macro);
+  }
+
+  /** The values of a macro that takes exactly `count` of them. */
+  private exactly(count: number, macro: string, args: Expr[], ctx: Ctx): Value[] {
+    const values = this.evalList(args, ctx);
+    if (values.length !== count) throw new StoryError(`(${macro}:) needs ${count} values, got ${values.length}.`);
+    return values;
+  }
+
+  private map(args: Expr[], macro: string, ctx: Ctx): DataMap {
+    const [map] = this.exactly(1, macro, args, ctx);
+    if (!isDataMap(map)) throw new StoryError(`(${macro}:) needs a datamap.`);
+    return map;
+  }
+}
+
+/** A passage as `(passage:)` and `(passages:)` give it. */
+function passageMap(p: Passage): DataMap {
+  return { kind: "datamap", entries: { name: p.name, source: p.text, tags: [...p.tags] } };
 }
 
 /** Every link target a passage could show, read from its source without running it. */
 export function staticLinkTargets(text: string): string[] {
   const targets: string[] = [];
   for (const m of text.matchAll(/\[\[(.*?)\]\]/g)) targets.push(parseLink(m[1]).target);
-  for (const m of text.matchAll(/\((?:goto|display):\s*"([^"]+)"\s*\)/g)) targets.push(m[1]);
+  for (const m of text.matchAll(/\((?:goto|go-to|display):\s*"([^"]+)"\s*\)/gi)) targets.push(m[1]);
+  for (const m of text.matchAll(/\(link-goto:\s*(?:"[^"]*"\s*,\s*)?"([^"]+)"\s*\)/g)) targets.push(m[1]);
   return targets;
 }

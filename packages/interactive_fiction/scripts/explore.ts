@@ -7,10 +7,11 @@
  *
  * With `--strict` it exits non-zero when a published chapter has something to fix before it ships
  * (`shipProblems`, or a code of the previous chapter it rejects), or when there is no chapter to
- * check at all. A draft is reported and never fails: it is unfinished by definition.
+ * check at all. A draft is reported and never fails: it is unfinished by definition. A passage
+ * another chapter also has is shared code, listed apart when this chapter does not use it.
  */
 
-import { exploreSeries, rejectedCodes, shipProblems } from "../src/engine/explore.ts";
+import { exploreSeries, rejectedCodes, sharedPassages, shipProblems } from "../src/engine/explore.ts";
 import { loadSeries, seriesIds } from "./series.ts";
 
 function section(title: string, lines: string[]): void {
@@ -28,13 +29,15 @@ for (const id of only ? [only] : seriesIds()) {
   const carry = series.manifest.carry;
   console.log(`\n# ${series.manifest.title}`);
   const reports = exploreSeries(series.stories, carry);
+  const shared = sharedPassages(series.stories);
   series.manifest.chapters.forEach((entry, i) => {
     const story = series.stories[i];
     const report = reports[i];
     const previous = i > 0 ? Object.keys(reports[i - 1].endCodes) : [];
     console.log(`\n## ${entry.id} · ${story.title}${entry.draft ? " (draft)" : ""}`);
     console.log(`  ${report.states} states explored${report.truncated ? " — TRUNCATED, results incomplete" : ""}`);
-    section("Unreachable passages", report.unreached);
+    section("Unreachable passages", report.unreached.filter((p) => !shared[i].has(p)));
+    section("Shared with another chapter and not used in this one", report.unreached.filter((p) => shared[i].has(p)));
     section(
       "Dead ends (nothing to click)",
       Object.entries(report.deadEnds).map(([p, n]) => `${p} (${n} ways in)`),
@@ -53,7 +56,7 @@ for (const id of only ? [only] : seriesIds()) {
     const rejected = carry && previous.length ? rejectedCodes(story, carry, previous) : [];
     if (!entry.draft) {
       checked++;
-      const problems = [...shipProblems(report), ...rejected.map((code) => `code ${code} from the previous chapter is treated like a wrong code`)];
+      const problems = [...shipProblems(report, shared[i]), ...rejected.map((code) => `code ${code} from the previous chapter is treated like a wrong code`)];
       failures.push(...problems.map((p) => `${id}/${entry.id}: ${p}`));
     }
     if (carry && previous.length) {

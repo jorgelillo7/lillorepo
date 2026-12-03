@@ -61,6 +61,10 @@ function walkExpr(e: Expr, scan: Scan): void {
     case "where":
       walkExpr(e.cond, scan);
       return;
+    case "fold":
+      if (e.where) walkExpr(e.where, scan);
+      walkExpr(e.via, scan);
+      return;
     case "bind":
       if (e.target.k === "var") scan.set.add(e.target.name);
       return;
@@ -89,6 +93,11 @@ function walkNodes(nodes: Node[], scan: Scan): void {
           const a = n.args[0];
           if (a?.k === "lit" && typeof a.v === "string") scan.targets.push({ target: a.v, passage: scan.passage });
           else if (n.name === "goto") issue(scan, "warning", "(goto:) target is computed; not checked.");
+        }
+        if (n.name === "link-goto") {
+          const a = n.args[Math.min(1, n.args.length - 1)];
+          if (a?.k === "lit" && typeof a.v === "string") scan.targets.push({ target: a.v, passage: scan.passage });
+          else issue(scan, "warning", "(link-goto:) target is computed; not checked.");
         }
         n.args.forEach((a) => walkExpr(a, scan));
         if (n.hook) walkNodes(n.hook, scan);
