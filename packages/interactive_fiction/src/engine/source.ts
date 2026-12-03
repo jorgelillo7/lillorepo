@@ -123,6 +123,27 @@ export function parseTwineHtml(html: string): Story {
   };
 }
 
+/** What a series sets for one chapter over the story as its author compiles it. */
+export interface ChapterSettings {
+  /** The passage the chapter opens on here, whatever the story names. */
+  start?: string;
+  /** Passages left out of the chapter here; one the chapter does not have is no error. */
+  skip?: string[];
+}
+
+/**
+ * `story` as the reader plays it under a chapter's settings: opening on `start` and without the
+ * `skip` passages. A chapter that would open on a passage it skips is refused, since nothing
+ * says where it opens instead.
+ */
+export function withSettings(story: Story, settings: ChapterSettings): Story {
+  const skip = new Set(settings.skip ?? []);
+  const start = settings.start ?? story.start;
+  if (skip.has(start)) throw new Error(`The chapter opens on "${start}", which it skips: set its "start" to the passage it opens on instead.`);
+  if (!skip.size && start === story.start) return story;
+  return { ...story, start, passages: story.passages.filter((p) => !skip.has(p.name)) };
+}
+
 /** Parse either format, decided by the content. */
 export function parseStory(src: string): Story {
   return /<tw-storydata\b/.test(src) ? parseTwineHtml(src) : parseTwee(src);

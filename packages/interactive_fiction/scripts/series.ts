@@ -5,9 +5,9 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import type { Carry, Credit } from "../src/contract.ts";
 import type { GameConfig } from "../src/engine/game.ts";
-import { parseStory, parseTwee, type Story } from "../src/engine/source.ts";
+import { parseStory, parseTwee, withSettings, type ChapterSettings, type Story } from "../src/engine/source.ts";
 
-export interface ChapterEntry {
+export interface ChapterEntry extends ChapterSettings {
   id: string;
   /**
    * The chapter, relative to `sourceRoot` when the series has one: one Twee or
@@ -112,7 +112,13 @@ export function loadSeries(id: string): Series {
   const manifest = JSON.parse(readFileSync(join(dir, "series.json"), "utf8")) as SeriesManifest;
   const sourceDir = sourceDirOf(dir, manifest.sourceRoot);
   if (!existsSync(sourceDir)) throw new Error(`${id}: sourceRoot ${sourceDir} not found — clone the author's repository there.`);
-  const stories = manifest.chapters.map((c) => readChapter(sourceDir, c.source));
+  const stories = manifest.chapters.map((c) => {
+    try {
+      return withSettings(readChapter(sourceDir, c.source), c);
+    } catch (e) {
+      throw new Error(`${id}/${c.id}: ${(e as Error).message}`);
+    }
+  });
   const gamePath = join(dir, "game.json");
   const game = existsSync(gamePath) ? (JSON.parse(readFileSync(gamePath, "utf8")) as GameConfig) : {};
   return { id, dir, sourceDir, manifest, stories, game };

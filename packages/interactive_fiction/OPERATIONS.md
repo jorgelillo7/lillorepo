@@ -28,6 +28,21 @@ files, the art bible, `game.json`, the generated art.
   `(input: bind $…)` and checked against a list — the `carry` pair in
   `series.json`.
 
+**The content warning.** His build puts a shared warning passage in front of
+every chapter (his `shared/aviso/`, his `docs/JUEGO.md` §6). The owner decided
+the site shows it from chapter 3 on, never in chapters 1–2. That is set in
+`web/series.json`, on each chapter that must not show it:
+
+```json
+{ "id": "01", "source": ["…"], "start": "Inicio", "skip": ["Aviso de contenido"] }
+```
+
+`start` is the chapter's own first screen and `skip` the warning's passage.
+With both, the chapter builds the same whether its sources list the warning's
+folder or not, and whether his `_historia.twee` opens on it or not. Chapter 3
+sets neither and lists the folder. The line under the title (`title.warning`
+in `game.json`) is the site's own and is not part of this.
+
 **What we send back after each delivery**
 
 1. `npm run stories` output — errors (unsupported syntax, broken links,

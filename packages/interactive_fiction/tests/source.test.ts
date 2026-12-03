@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { parseStory, parseTwee, parseTwineHtml } from "../src/engine/source.ts";
+import { parseStory, parseTwee, parseTwineHtml, withSettings } from "../src/engine/source.ts";
 
 const mini = readFileSync(new URL("./fixtures/mini.twee", import.meta.url), "utf8");
 
@@ -44,5 +44,32 @@ describe("published Twine HTML", () => {
   test("parseStory tells the two formats apart", () => {
     expect(parseStory(html).start).toBe("B");
     expect(parseStory(mini).start).toBe("Start");
+  });
+});
+
+describe("a chapter's settings", () => {
+  const start = (name: string) => `:: StoryData\n{"start": "${name}"}\n\n`;
+  const notice = ":: Notice\nBefore you read.\n[[Go on|First]]\n\n";
+  const chapter = ":: First\nThe first screen.\n[[Next]]\n\n:: Next\nThe end.";
+  const settings = { start: "First", skip: ["Notice"] };
+
+  test("a skipped passage is left out and the chapter opens on its own start, whatever the sources hold", () => {
+    const listed = withSettings(parseTwee(start("Notice") + notice + chapter), settings);
+    const named = withSettings(parseTwee(start("Notice") + chapter), settings);
+    const neither = withSettings(parseTwee(start("First") + chapter), settings);
+    for (const story of [listed, named, neither]) {
+      expect(story.start).toBe("First");
+      expect(story.passages.map((p) => p.name)).toEqual(["First", "Next"]);
+    }
+  });
+
+  test("a chapter with no settings is the story as written, the passage included", () => {
+    const story = parseTwee(start("Notice") + notice + chapter);
+    expect(withSettings(story, {})).toBe(story);
+    expect(withSettings(story, {}).passages.map((p) => p.name)).toContain("Notice");
+  });
+
+  test("a chapter that would open on a passage it skips is refused", () => {
+    expect(() => withSettings(parseTwee(start("Notice") + notice + chapter), { skip: ["Notice"] })).toThrow(/opens on "Notice", which it skips/);
   });
 });

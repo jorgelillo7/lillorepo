@@ -103,6 +103,13 @@ When the author keeps the chapters in his own repository, `"sourceRoot":
 resolve inside his clone, read in place — see OPERATIONS.md, "The author
 hand-off".
 
+A chapter may also set `"start": "First screen"`, the passage it opens on
+here whatever its story names, and `"skip": ["Content warning"]`, passages
+left out of it here. That is how a text the author compiles into every
+chapter — his content warning — is shown from one chapter on and not before:
+the chapters that must not show it set both, and build the same whether or
+not their sources hold it.
+
 An optional `"credits"` list — `{ "name", "role", "links": { "GitHub": "https://…" } }`
 per person — shows who made the series on "Acerca de" and under the title
 screen's menu; links must be https.

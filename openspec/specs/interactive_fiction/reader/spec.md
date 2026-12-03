@@ -408,6 +408,35 @@ record.
   the series folder
 - *Verifies:* `series.test.ts: a sourceRoot may be relative to the series folder, absolute, or under the home folder`
 
+### Requirement: A series decides, per chapter, where it opens and what it leaves out
+
+The author compiles text of his own into his chapters — a content warning
+before the first screen — and the owner decides which chapters of the site
+show it. A chapter in `series.json` MAY set `"start"`, the passage it opens on
+here whatever its story names, and `"skip"`, passages left out of it here. The
+settings are applied where a series is read, so the build, the explorer, the
+Harlowe comparison and the played run see the same chapter. The result SHALL
+be the same whatever the chapter's sources hold: the passage compiled in and
+the story opening on it, the story opening on it without the passage, or
+neither. A chapter that would open on a passage it skips SHALL be refused,
+and a link left pointing at a skipped passage fails the build like any broken
+link. A chapter without the settings is the story as written.
+
+#### Scenario: a passage skipped in one chapter
+- **WHEN** a chapter sets where it opens and skips a passage, with that passage in its sources and its story opening on it, with the story opening on it and the passage absent, or with neither
+- **THEN** in each case the chapter opens on the passage it set and does not hold the skipped one
+- *Verifies:* `source.test.ts: a skipped passage is left out and the chapter opens on its own start, whatever the sources hold`
+
+#### Scenario: a chapter that keeps it
+- **WHEN** a chapter has no settings
+- **THEN** it is the story as written, the passage included
+- *Verifies:* `source.test.ts: a chapter with no settings is the story as written, the passage included`
+
+#### Scenario: nowhere to open
+- **WHEN** a chapter skips the passage it opens on and sets no other start
+- **THEN** reading the series fails and says to set its start
+- *Verifies:* `source.test.ts: a chapter that would open on a passage it skips is refused`
+
 ### Requirement: A public deploy publishes only what the author's repository publishes
 
 `npm run deploy` SHALL build with `STORIES_PUBLISH=1`, and that build SHALL
