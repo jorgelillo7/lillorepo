@@ -32,10 +32,11 @@ are pinned and what a phone can carry. They override anything general below.
 - **Gemini's image models** for 2D: lillo-android-apps `scripts/gemini_image.py
   OUT.png "prompt" [--ref IMG] [--transparent [--key green|magenta]] [--aspect
   3:4]` (default model `gemini-3-pro-image`). It writes the prompt next to the
-  image. The key is the paid one in lillorepo's GCP project `be-water-app`
-  (secret `be-water-secrets`, field `gemini_api_key_paid`): the script reads it
-  into memory with `gcloud`; never print it, pass it on a command line or write
-  it to a file. Billed per image (cents each): say how many you made.
+  image. The key is Android's own, in its GCP project `lilloapps-play-publishing`
+  with a daily cap per image model, kept in this Mac's Keychain (service
+  `lillo-gemini-android`): the script reads it into memory; never print it,
+  pass it on a command line or write it to a file. Billed per image (cents
+  each): say how many you made.
 - **Python with Pillow** (the repo's `.venv`) for contact sheets, compositing and
   textures.
 
