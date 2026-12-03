@@ -1,6 +1,6 @@
 ---
 name: draft
-description: Annual pre-season helper for the Lloros League draft. Merges the closed-market CSV (frozen prices) with the projection production reads (JP SofaScore blended with Oráculo), availability and fixtures into a ranked CSV, then advises on the 15-man squad with alternatives for the top picks. Use at the start of each Biwenger season when building the draft squad.
+description: Annual pre-season helper for the Lloros League draft. Merges the closed-market CSV (frozen prices) with the projection production reads (JP SofaScore blended with Oráculo), and availability into a ranked CSV, then advises on the 15-man squad with alternatives for the top picks. Use at the start of each Biwenger season when building the draft squad.
 model-invocable: false
 allowed-tools:
   - Read
@@ -264,7 +264,6 @@ draft buys on the number the season will judge it by. Columns it adds:
 | `oraculo` | Si a ese jugador se le pudo mezclar. Si Oráculo no se lee, la proyección es JP y el script lo avisa |
 | `availability` | `plays` / `out` / `unknown`. `out` (lesionado, sancionado, sin partido) lo descarta el generador salvo `--keep-unavailable` |
 | `uncalled` | JP no lo pone en su once. Sale como 🪑 en la hoja; no descarta |
-| `fixtures` | Dificultad media de sus tres próximos partidos. **Solo informativa**, como en el digest |
 | `id` | El id de Biwenger, para cruzar con `price_snapshots` |
 
 **Oráculo.** Si no se puede leer, el ranking cae a JP solo y lo dice: mira

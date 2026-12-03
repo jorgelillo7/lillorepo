@@ -4,10 +4,9 @@ The `/analizar` surface: render squad tables as Telegram images — one manager 
 all managers plus the market — resilient to per-image delivery failures.
 
 - **Source:** `packages/biwenger_tools/api/logic/actions.py`,
-  `packages/biwenger_tools/api/logic/fixture_run.py`,
   `packages/biwenger_tools/api/logic/player_matching.py`
 - **Verified by:** `packages/biwenger_tools/api/tests/test_actions.py`,
-  `test_routes.py`, `test_image_formatter.py`, `test_fixture_run.py`,
+  `test_routes.py`, `test_image_formatter.py`,
   `test_digests.py`, `test_rows.py`, `test_player_matching.py`,
   `test_league_compare_season.py`
 
@@ -462,65 +461,41 @@ manager's block never divided.
 
 ---
 
-### Requirement: Every table shows how hard each player's next five games are
+### Requirement: No table carries a fixture-difficulty column
 
-Every player table — the market (`/mercado`, `/analizar` TODOS, the digest's
-"Mercado"), the owner's squad ("Mi equipo" in `/analizar` and the digest) and
-each rival's squad, after its clause columns — SHALL carry a `Calendario (5)`
-column: the average of
-Biwenger's `difficulty.rating` over the player's club's next five games,
-with a band — `fácil` below 45, `difícil` above 55, `medio` between.
+The player tables (the market, the owner's squad and each rival's) SHALL NOT
+carry a calendar or fixture-difficulty column; a rival's squad carries only its
+two clause columns. Biwenger stopped publishing `difficulty.rating` on its
+rounds, and the owner judged a difficulty of our own, computed from the table,
+too relative to be worth keeping. An empty `Calendario` on every row said
+nothing true.
 
-It is **display only**. No bid, clause or offer decision reads it: how much a
-kind run should weigh against Jornada Perfecta's projection is an open
-question, and a weight invented overnight on a path that spends money is the
-one thing to avoid.
+The open rounds are still read once a morning (`read_open_rounds`): the trader
+needs the next kick-off for its round-eve check. Biwenger lists
+`season.rounds[]` out of date order (a postponed round sits among later ones),
+so every open round is read, up to seven, and an unreadable calendar degrades
+to "unknown" instead of failing.
 
-The rating is the difficulty *that club faces* (Barcelona at home to Getafe
-read 25, Getafe 94). Games are ordered by kickoff, never by round number or
-the order of `season.rounds[]` — a postponed round sits among later ones. A
-played game, or a pending one with no published rating, does not count.
+`Jugador` is sized to the 22-character cut every name gets rather than being
+the widest column, and the streak (`Racha`) column is gone: nobody read it.
 
-The rounds are read once per run (~7 public requests to the cf host,
-under a second) and shared by every image that run sends. If they cannot be
-read, the images still go out and the header reads `Calendario (sin datos)`,
-so a failed read never passes for "no games ahead".
-
-The room came from the table itself: `Jugador` is sized to the 22-character
-cut every name gets rather than being the widest column, and the streak
-(`Racha`) column is gone — nobody read it.
-
-Five averaged games pull toward the middle: at 40/60 no club in LaLiga read
-`difícil`; 45/55 split the twenty 10 / 8 / 2 the day it shipped.
-
-#### Scenario: the run, its order, and its band
-- **WHEN** a postponed game falls before a later round's **THEN** it comes first
-- **WHEN** a game is played or unrated **THEN** it is left out
-- **WHEN** the average is 44 / 45 / 55 / 56 **THEN** the band is fácil / medio / medio / difícil
-- **WHEN** a player has no club or no game ahead **THEN** the cell reads `—`
-- *Verifies:* `test_upcoming_orders_each_team_by_kickoff_not_by_round`,
-  `test_played_and_unrated_games_are_left_out`,
-  `test_next_ratings_stops_at_n`, `test_label_bands_the_average`,
-  `test_rounds_to_read_takes_open_rounds_in_the_listed_order`,
-  `test_annotate_names_the_column_and_marks_each_row`,
-  `test_a_row_carries_the_players_team`
-
-#### Scenario: wiring and failure
-- **WHEN** `/mercado` runs **THEN** its image carries the column
-- **WHEN** `/analizar` runs **THEN** every squad carries it, a rival's after
-  its clause columns, and the calendar is read once
-- **WHEN** the digest runs **THEN** "Mercado" and "Mi equipo" both carry it
+#### Scenario: the tables and the rounds
+- **WHEN** `/mercado` or the digest's "Mercado" is drawn **THEN** it has no
+  extra column
+- **WHEN** `/analizar` draws a squad **THEN** only a rival's carries the clause
+  columns
+- **WHEN** the digest draws "Mi equipo" **THEN** it has no extra column
+- **WHEN** the rounds are read **THEN** the open ones are walked in Biwenger's
+  order, and an unreadable calendar gives `None`
 - **WHEN** the table is drawn **THEN** there is no `Racha` column and a
   22-character name still fits `Jugador`
-- **WHEN** the calendar cannot be read **THEN** the column reads `Calendario (sin datos)`
-- *Verifies:* `test_the_market_image_carries_the_fixture_column`,
-  `test_every_squad_image_carries_the_fixture_column`,
-  `test_a_single_squad_image_carries_the_fixture_column`,
-  `test_the_digest_market_and_squad_both_carry_the_fixture_column`,
-  `test_racha_is_not_a_column`, `test_the_name_column_still_fits_a_long_name`,
-  `test_read_fixture_runs_walks_the_open_rounds`,
-  `test_read_fixture_runs_is_none_when_the_calendar_cannot_be_read`,
-  `test_annotate_says_so_when_the_calendar_could_not_be_read`
+- *Verifies:* `test_the_market_image_has_no_extra_columns`,
+  `test_only_a_rival_s_squad_image_carries_extra_columns`,
+  `test_a_single_squad_image_carries_the_clause_columns_for_a_rival_only`,
+  `test_the_digest_market_and_squad_carry_no_calendar_column`,
+  `test_read_open_rounds_walks_the_open_rounds`,
+  `test_read_open_rounds_is_none_when_the_calendar_cannot_be_read`,
+  `test_racha_is_not_a_column`, `test_the_name_column_still_fits_a_long_name`
 
 ### Requirement: A Biwenger name reaches its JP player, or none
 

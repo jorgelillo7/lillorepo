@@ -489,7 +489,7 @@ def test_the_penalty_is_off_by_default():
 
 _RANKED_COLS = (
     "id,name,team,position,alt_positions,price,sofascore,projection,oraculo,"
-    "availability,uncalled,fixtures,value_per_m,no_jp_data,jp_placeholder"
+    "availability,uncalled,value_per_m,no_jp_data,jp_placeholder"
 )
 
 
@@ -505,7 +505,7 @@ def test_load_ranks_on_the_blend_and_keeps_jp_beside_it(tmp_path):
     then judges."""
     path = _ranked(
         tmp_path,
-        "1,A,X,DL,DL,2000000,400,460,True,plays,False,fácil 30,200,False,False",
+        "1,A,X,DL,DL,2000000,400,460,True,plays,False,200,False,False",
     )
     (row,), _, _ = archetypes.load(path, exclude=())
     assert row["sf"] == 460 and row["sf_jp"] == 400
@@ -525,8 +525,8 @@ def test_load_reads_an_old_csv_on_jp_alone(tmp_path):
 def test_load_drops_who_cannot_play_unless_kept(tmp_path):
     path = _ranked(
         tmp_path,
-        "1,Fit,X,DL,DL,2000000,400,400,False,plays,False,—,200,False,False",
-        "2,Hurt,X,DL,DL,2000000,500,500,False,out,False,—,250,False,False",
+        "1,Fit,X,DL,DL,2000000,400,400,False,plays,False,200,False,False",
+        "2,Hurt,X,DL,DL,2000000,500,500,False,out,False,250,False,False",
     )
     kept, _, _ = archetypes.load(path, exclude=())
     assert [r["name"] for r in kept] == ["Fit"]
@@ -540,11 +540,10 @@ def test_the_projection_column_is_filled_without_real_points(tmp_path):
     fetched, so the sheet hid the one number it always had."""
     path = _ranked(
         tmp_path,
-        "1,A,X,DL,DL,2000000,400,460,True,plays,False,fácil 30,200,False,False",
+        "1,A,X,DL,DL,2000000,400,460,True,plays,False,200,False,False",
     )
     (row,), _, _ = archetypes.load(path, exclude=())
     assert archetypes.data_cells(row).startswith("| 460 ")
-    assert row["fixtures"] == "fácil 30"
 
 
 def test_the_club_cap_defaults_to_production_s():
@@ -553,7 +552,7 @@ def test_the_club_cap_defaults_to_production_s():
     assert archetypes.DEFAULT_MAX_PER_TEAM == config.MAX_PLAYERS_PER_CLUB
 
 
-def test_rank_carries_the_blend_availability_and_the_fixtures(tmp_path):
+def test_rank_carries_the_blend_and_the_availability(tmp_path):
     import draft_ranking as dr
 
     csv_path = tmp_path / "market.csv"
@@ -601,13 +600,12 @@ def test_rank_carries_the_blend_availability_and_the_fixtures(tmp_path):
         str(csv_path),
         jp,
         competition=competition,
-        upcoming={3: [30, 40, 50]},
         rises={7: 0.25},
     )
     by = {r["name"]: r for r in rows}
     assert by["Ana"]["id"] == 7 and by["Ana"]["alt_positions"] == "DL/MC"
     assert by["Ana"]["projection"] == 450 and by["Ana"]["oraculo"] is False
-    assert by["Ana"]["availability"] == "plays" and by["Ana"]["fixtures"] == "fácil 40"
+    assert by["Ana"]["availability"] == "plays" and "fixtures" not in by["Ana"]
     assert by["Bea"]["availability"] == "out" and by["Bea"]["uncalled"] is True
     assert by["Ana"]["rise"] == 0.25 and by["Bea"]["rise"] is None
 
@@ -639,8 +637,8 @@ def test_load_skips_a_row_without_a_known_line(tmp_path):
     calibration, which keys its factors by line."""
     path = _ranked(
         tmp_path,
-        "1,A,X,DL,DL,2000000,400,400,False,plays,False,—,200,False,False",
-        "2,B,X,,,2000000,400,400,False,plays,False,—,200,False,False",
+        "1,A,X,DL,DL,2000000,400,400,False,plays,False,200,False,False",
+        "2,B,X,,,2000000,400,400,False,plays,False,200,False,False",
     )
     kept, _, _ = archetypes.load(path, exclude=())
     assert [r["name"] for r in kept] == ["A"]
@@ -698,8 +696,8 @@ def test_the_strong_keeper_is_the_best_scorer_under_the_cap():
 def test_ranked_csv_carries_the_price_rise_into_the_rows(tmp_path):
     path = _ranked(
         tmp_path,
-        "1,A,X,DL,DL,2000000,400,400,False,plays,False,—,0.125,200,False,False",
-        header=_RANKED_COLS.replace("fixtures,", "fixtures,rise,"),
+        "1,A,X,DL,DL,2000000,400,400,False,plays,False,0.125,200,False,False",
+        header=_RANKED_COLS.replace("uncalled,", "uncalled,rise,"),
     )
     (row,), _, _ = archetypes.load(path, exclude=())
     assert row["rise"] == 0.125

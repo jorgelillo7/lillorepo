@@ -731,7 +731,7 @@ def test_a_rival_squad_keeps_its_type_size_and_every_cell_fits():
         build_table_image(
             rows,
             "Unión deportiva la paja en el ojo",
-            extra_cols=["Clausulable", "Cláusula", "Calendario (5)"],
+            extra_cols=["Clausulable", "Cláusula"],
         )
 
     smallest, spilled = drawn[-1]
