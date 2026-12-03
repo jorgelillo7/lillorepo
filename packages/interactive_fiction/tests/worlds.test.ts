@@ -1,5 +1,20 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { hashedName, lightPath, MAX_FILE_BYTES, rounded, scenesWithoutWorld, servedWorld, worldProblems, type WorldSource } from "../scripts/worlds.ts";
+import {
+  hashedName,
+  inWorldsDir,
+  lightPath,
+  MAX_FILE_BYTES,
+  rounded,
+  scenesWithoutWorld,
+  servedWorld,
+  worldFile,
+  worldProblems,
+  worldsDir,
+  type WorldSource,
+} from "../scripts/worlds.ts";
 
 const world: WorldSource = {
   splats: "worlds/room-500k.spz",
@@ -46,6 +61,35 @@ describe("what the site serves of a series' worlds", () => {
 
   test("a baked place keeps a tenth of a millimetre", () => {
     expect(rounded({ x: 1.234567, y: -0.00004, z: 2 })).toEqual([1.2346, 0, 2]);
+  });
+});
+
+describe("where a world's files are read from", () => {
+  test("the worlds folder is IF_WORLDS_DIR, else the Drive folder synced to this machine, else none", () => {
+    const home = mkdtempSync(join(tmpdir(), "if-home-"));
+    expect(worldsDir({}, home)).toBeNull();
+    const drive = join(home, "Library/CloudStorage/GoogleDrive-someone@example.com/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/marble-worlds");
+    mkdirSync(drive, { recursive: true });
+    expect(worldsDir({}, home)).toBe(drive);
+    expect(worldsDir({ IF_WORLDS_DIR: "/elsewhere" }, home)).toBe("/elsewhere");
+  });
+
+  test("a file is the series' own copy, else the worlds folder's, kept one folder per scene", () => {
+    expect(inWorldsDir("worlds/pasillo-p3-100k.spz")).toEqual(["pasillo-p3/pasillo-p3-100k.spz", "pasillo-p3-100k.spz"]);
+    expect(inWorldsDir("worlds/room-collider.glb")[0]).toBe("room/room-collider.glb");
+    expect(inWorldsDir("worlds/someone-cutout.png")).toEqual(["someone-cutout.png"]);
+
+    const root = mkdtempSync(join(tmpdir(), "if-worlds-"));
+    const [art, dir] = [join(root, "3d"), join(root, "kept")];
+    mkdirSync(join(art, "worlds"), { recursive: true });
+    mkdirSync(join(dir, "room"), { recursive: true });
+    writeFileSync(join(art, "worlds/room-500k.spz"), "author");
+    writeFileSync(join(dir, "room/room-500k.spz"), "kept");
+    writeFileSync(join(dir, "room/room-100k.spz"), "kept");
+    expect(worldFile(art, "worlds/room-500k.spz", dir)).toBe(join(art, "worlds/room-500k.spz"));
+    expect(worldFile(art, "worlds/room-100k.spz", dir)).toBe(join(dir, "room/room-100k.spz"));
+    expect(worldFile(art, "worlds/room-100k.spz", null)).toBeNull();
+    expect(worldFile(art, "worlds/attic-500k.spz", dir)).toBeNull();
   });
 });
 

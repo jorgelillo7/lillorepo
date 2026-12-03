@@ -3,7 +3,7 @@
 ## Why
 
 Chapters 1 and 2 play fully in 3D in an experiment beside the reader
-(`experiments/draft3d`, its own preview Worker): every room a World Labs world
+(`experiments/draft3d`, now retired, on its own preview Worker): every room a World Labs world
 grown from its picture, characters as sharp cut-outs. The owner decided, and
 the author agreed, that the game ships as **3D only**. An earlier version of
 this change kept the 2D point-and-click reader as a fallback and as a setting
@@ -59,19 +59,18 @@ place.
    juego"), which is less code still but strands a reader with a saved game on
    an old phone, and leaves the failed-download and lost-context cases as a
    black screen to design separately.
-2. **When the main URL switches, and the preview Worker.** Nothing in this
-   change deploys. The switch is one `npm run deploy` of the main Worker, on
-   the owner's word. The preview Worker
-   `interactive-fiction-draft3d.jorgelillo.workers.dev` is then deleted by the
-   owner in Cloudflare; its configuration is already gone from the repository.
-3. **Where the light worlds live.** The reader shows a room at 100k splats
-   first and sharpens to 500k when a `-100k.spz` sits beside the `-500k.spz`.
-   The sixteen light files exist only on this Mac, in the gitignored
-   workbench (`experiments/draft3d/worlds/`), where a local build finds them.
-   A public deploy takes the story from the author's default branch, so until
-   they have a home there (his repository, a bucket, LFS — the owner is
-   deciding) a deploy made from another machine serves every room at 500k
-   (about 7.5 MB), which the loader handles.
+2. **One URL, the original one — decided.** The game is served at
+   `interactive-fiction.jorgelillo.workers.dev` and nowhere else. Nothing in
+   this change deploys: the switch is one `npm run deploy` of the main Worker,
+   and once the live site is verified the preview Worker
+   `interactive-fiction-draft3d` is deleted in Cloudflare. Its configuration
+   is already gone from the repository.
+3. **Where the worlds live — decided.** Every world's binaries (full, 500k,
+   100k, collider) are kept in the owner's Google Drive, one folder per scene,
+   not in a repository: they are gigabytes and growing. The build reads them
+   through one setting, `IF_WORLDS_DIR`, which defaults to the Drive folder
+   synced to this Mac; a file the author's `web/3d/` holds is read from there
+   first. Without the folder a build still works, every room at 500k.
 4. **Phones held upright.** The game stays landscape-only on a phone, with the
    screen that asks to turn it, as in the draft. Supporting portrait is a
    separate change.

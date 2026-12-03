@@ -1,4 +1,4 @@
-# The world workbench
+# The world tools
 
 The tools that turn a scene's picture into the 3D room the reader plays it in.
 They are not part of the site: the reader is `src/app/`, and the stories build
@@ -8,7 +8,7 @@ fits it; the whole procedure, with its traps, is the
 
 | Tool | What it does |
 |---|---|
-| `generate.ts <scene> [--full] [--dry-run]` | A World Labs world from the scene's picture, its splats and collider downloaded into `worlds/` |
+| `generate.ts <scene> [--full] [--dry-run]` | A World Labs world from the scene's picture, its splats and collider downloaded into `worlds/` here, a scratch folder |
 | `fetch.ts <scene> <world id>` | Downloads again a world World Labs already holds |
 | `view.ts <name> <prompt-file> <references…>` | Paints another view of a room with Gemini, when the scene's own picture is wrong for 3D |
 | `fit.ts <scene>` (`npm run fit -- <scene>` in the package) | Finds the field of view and pitch that make the world reproduce the picture |
@@ -22,7 +22,9 @@ fits it; the whole procedure, with its traps, is the
 3. **World** — `node generate.ts <scene> [--full] [--dry-run]` here: World
    Labs Marble, a paid key (`WORLDLABS_API_KEY`). It trims the picture's dark
    frame first — a framed picture comes back as a painting hung in an invented
-   room — and downloads the splats and the collider mesh into `worlds/`.
+   room — and downloads the splats and the collider mesh into `worlds/` here,
+   a gitignored scratch folder. Once the world is right, move its files into
+   `<scene>/` in the worlds folder (below) and delete the scratch copy.
 4. **Fit** — the world's starting camera is usually the picture's camera. Add
    the scene to `web/3d/worlds.json` in the author's clone with the vertical
    field of view and downward pitch that reproduce the picture, as `npm run
@@ -58,12 +60,17 @@ fits it; the whole procedure, with its traps, is the
   colliders, the pictures worlds grow from, the cut-outs and their masks, the
   icon, and `prompts/`. It derives from his art, so it is never committed to
   this public repository.
-- **`worlds/` here is the workbench** (gitignored): `generate.ts`, `fetch.ts`,
-  `view.ts` and `fit.ts --around` write there. A world being tried can be
-  listed in his `worlds.json` while its files are still only here — the build
-  reads a file from `web/3d/` first and falls back to `worlds/`. World Labs
-  keeps every world: `node fetch.ts <scene> <world id>` downloads one again
-  (the ids are in `worlds.json`).
+- **Every world's binaries are kept in the owner's Google Drive**, one folder
+  per scene (`<scene>/<scene>-{full,500k,100k}.spz`, `<scene>-collider.glb`),
+  not in this repository and not beside it: they are gigabytes. The tools and
+  the stories build find them through `IF_WORLDS_DIR`, which defaults to the
+  Drive folder synced to this Mac
+  (`~/Library/CloudStorage/GoogleDrive-<account>/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/marble-worlds/`);
+  Drive must be running, and fetches a file when it is first read. A file is
+  read from the author's `web/3d/` first, then from that folder, then from
+  the scratch `worlds/` here. World Labs keeps every world too: `node
+  fetch.ts <scene> <world id>` downloads one again (the ids are in
+  `worlds.json`).
 - A scene is in 3D when `web/3d/worlds.json` has an entry under its id, in any
   chapter. Two entries may point at the same files (one room, two pictures of
   it from the same camera, say with and without a character): the page

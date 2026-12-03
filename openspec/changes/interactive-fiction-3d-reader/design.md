@@ -21,8 +21,9 @@ this repository. A series with no `3d/` folder is still built — the fixture
 series CI plays has none — and every one of its scenes is then a picture.
 
 The tools that make worlds (`generate`, `fit`, `fetch`, `view`, `cutout`)
-stay in `experiments/draft3d/` for now: the generator and the fitter are being
-reworked in another change, and moving them under it would lose that work.
+move as they are to `tools/worlds/`, and `experiments/draft3d/` is gone. The
+world binaries are kept outside any repository, in the owner's Drive, and
+found through `IF_WORLDS_DIR`.
 
 ## Trade-offs the behaviour depends on
 

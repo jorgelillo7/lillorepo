@@ -182,6 +182,38 @@ to the public one.
 account id as GitHub secrets. CI cannot build the stories (not in the repo), so
 it would pull `stories/` from the private bucket first. Not set up.
 
+## Where the worlds are kept
+
+The world binaries — each room's full splats, its 500k and 100k, and its
+collider mesh — live in the owner's Google Drive, one folder per scene, with
+their `worlds.json` and a `README.txt` at the top:
+
+```
+~/Library/CloudStorage/GoogleDrive-<account>/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/marble-worlds/
+├── worlds.json
+├── README.txt
+└── <scene>/<scene>-{full,500k,100k}.spz, <scene>-collider.glb
+```
+
+- **`IF_WORLDS_DIR`** names that folder for `npm run stories`, `npm run fit`
+  and everything built on them; unset, it is the Drive folder above, found
+  under whichever Google account this Mac syncs.
+- **Drive must be synced.** Google Drive for desktop has to be running and
+  signed in. Files stream on demand: a build downloads the ones it reads the
+  first time, and Drive may free them again later.
+- **What a build takes.** For each world of the series' `3d/worlds.json`: the
+  500k splats and, when there is one, the 100k (served), and the collider
+  (read to place the hotspots, never served). A file the author's `web/3d/`
+  holds is read from there first. Nothing else leaves Drive, and what is
+  copied goes only to `public/stories/` and `dist/`, both gitignored.
+- **Without the folder** (another machine, Drive signed out) the build still
+  works on what the author's repository holds: every room at 500k, no light
+  copies. `npm run stories` says how many worlds have a light file.
+- **A new world** is downloaded by `tools/worlds/generate.ts` or `fetch.ts`
+  into `tools/worlds/worlds/`, a gitignored scratch folder: move its files
+  into `<scene>/` in the Drive folder once the world is right, and delete the
+  scratch copy.
+
 ## Saved games
 
 A reader's progress is in their browser, under this site's address

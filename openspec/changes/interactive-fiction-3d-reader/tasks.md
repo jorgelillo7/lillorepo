@@ -1,7 +1,7 @@
 # Tasks
 
 Outcomes, not a plan. The spec deltas are folded into `openspec/specs/interactive_fiction/`
-(`rooms3d` is new); this folder goes once the two open items below are done.
+(`rooms3d` is new); this folder goes once the open item below is done.
 
 - [x] The package's build is the 3D reader, at the main Worker's paths (`stories/library.json`, `stories/<series>/<chapter>.json`)
 - [x] Worlds, `worlds.json` and cut-outs read from the author's `web/3d/`, checked and baked by the stories build; a series without them still builds
@@ -17,7 +17,7 @@ Outcomes, not a plan. The spec deltas are folded into `openspec/specs/interactiv
 - [x] A published chapter with a scene that has no world stops the build
 - [x] README, OPERATIONS, the `scene-3d` skill and the release notes describe one reader
 - [x] Light worlds first, then full, with the full one alone where there is no light file
-- [ ] The `-100k.spz` files have a home a public deploy can read (the owner is deciding: the author's repository, a bucket, LFS)
+- [x] World binaries read from the worlds folder (`IF_WORLDS_DIR`, the owner's Drive by default); `experiments/draft3d/` retired, its tools in `tools/worlds/`
 - [ ] The main URL switched and the preview Worker deleted (the owner's)
 
 Tests, by exact name:

@@ -111,8 +111,8 @@ rate is unmeasured; Cloudflare Workers serve at most 25 MiB per file, so the
   iPhone 14.
 
 The draft became the reader: its page is the package's `src/app/`, the worlds
-are published by the stories build, and [`experiments/draft3d`](../../packages/interactive_fiction/experiments/draft3d/README.md)
-keeps only the tools that make a world. As a spike, chapter 1 played to its
+are published by the stories build, and [`tools/worlds`](../../packages/interactive_fiction/tools/worlds/README.md)
+keeps the tools that make a world. As a spike, chapter 1 played to its
 end there with its three rooms in 3D (full-model worlds from one picture each, the character as a separate cut-out; about US$10.50 of World Labs credits and US$2 of Gemini pictures in all, a failed four-wall attempt included). The worlds stay out of git.
 The decision and what it left open are in `openspec/changes/interactive-fiction-3d-reader/`.
 
@@ -135,7 +135,7 @@ on 2027-02-28; unused credits are refunded after 8 January.
 - **The published site is safe.** The chapter-2 worlds in the author's repository
   (`web/3d/worlds.json`) have their `.spz` and `.glb` tracked in git; nothing loads
   from Marble's CDN.
-- **What breaks** is generating new rooms: `experiments/draft3d/generate.ts` and
+- **What breaks** is generating new rooms: `tools/worlds/generate.ts` and
   `fetch.ts`, the scene-3d skill and `.claude/plans/interactive-fiction-ch2-3d.md` all
   assume Marble.
 

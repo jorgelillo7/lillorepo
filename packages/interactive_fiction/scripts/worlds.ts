@@ -4,11 +4,16 @@
  * digest of its content so it can be cached for good, and the places of every
  * hotspot and cut-out worked out here, so the page never downloads a collider
  * mesh. A series with no `3d/worlds.json` serves an empty manifest.
+ *
+ * A file the manifest names is read from the series' `3d/` folder, else from
+ * the worlds folder (IF_WORLDS_DIR, by default the owner's synced Drive
+ * folder), where every world is kept at full, 500k and 100k with its collider.
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, join } from "node:path";
 import sharp from "sharp";
 import type { ChapterData, Point, Served, ServedWorld } from "../src/contract.ts";
 
@@ -95,8 +100,34 @@ export function rounded(p: { x: number; y: number; z: number }): Point {
   return [r(p.x), r(p.y), r(p.z)];
 }
 
-/** Worlds being tried before they reach the series' own folder (the tools in experiments/draft3d write here). */
-const WORKBENCH = new URL("../experiments/draft3d/", import.meta.url).pathname;
+/** The worlds folder inside a Google Drive synced to this Mac. */
+const DRIVE_FOLDER = "Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/marble-worlds";
+
+/**
+ * The folder that keeps every world's binaries, one folder per scene
+ * (`<scene>/<scene>-{full,500k,100k}.spz`, `<scene>/<scene>-collider.glb`): IF_WORLDS_DIR, else the
+ * synced Drive folder of whichever Google account this Mac has. Null when neither is there.
+ */
+export function worldsDir(env: Record<string, string | undefined> = process.env, home = homedir()): string | null {
+  if (env.IF_WORLDS_DIR) return env.IF_WORLDS_DIR;
+  const cloud = join(home, "Library/CloudStorage");
+  if (!existsSync(cloud)) return null;
+  const drives = readdirSync(cloud).filter((name) => name.startsWith("GoogleDrive-")).sort();
+  return drives.map((name) => join(cloud, name, DRIVE_FOLDER)).find((dir) => existsSync(dir)) ?? null;
+}
+
+/** Where a file the manifest names (`worlds/room-500k.spz`) is in the worlds folder: `room/room-500k.spz`, else flat. */
+export function inWorldsDir(path: string): string[] {
+  const name = basename(path);
+  const scene = /^(.+)-(?:full|500k|100k|collider)\.[^.]+$/.exec(name)?.[1];
+  return scene ? [join(scene, name), name] : [name];
+}
+
+/** The file a manifest path names: the series' own copy, else the worlds folder's; null when neither has it. */
+export function worldFile(art: string, path: string, dir: string | null = worldsDir()): string | null {
+  const candidates = [join(art, path), ...(dir ? inWorldsDir(path).map((p) => join(dir, p)) : [])];
+  return candidates.find((p) => existsSync(p)) ?? null;
+}
 
 export interface PublishedWorlds {
   served: Served;
@@ -123,7 +154,8 @@ export async function publishWorlds(
   const manifest = join(art, "worlds.json");
   if (!existsSync(manifest)) return { served: { worlds: {}, rooms: {} }, problems: [] };
   const worlds = JSON.parse(readFileSync(manifest, "utf8")) as Record<string, WorldSource>;
-  const file = (path: string): string | null => [art, WORKBENCH].map((dir) => join(dir, path)).find((p) => existsSync(p)) ?? null;
+  const dir = worldsDir();
+  const file = (path: string): string | null => worldFile(art, path, dir);
   const sceneIds = (c: { data: ChapterData }) => Object.keys(c.data.scenes?.scenes ?? {});
   const problems = [
     ...worldProblems(worlds, knownScenes, (path) => {

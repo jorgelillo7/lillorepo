@@ -13,7 +13,7 @@ is placed by hand unless the world forces it.
 
 The rooms are the game: the reader plays every scene in its world, and a
 published chapter ships only when each of its scenes has one. The tools that
-make a world are in `experiments/draft3d/` — read its `README.md` first, and
+make a world are in `tools/worlds/` — read its `README.md` first, and
 `docs/technical/parked-work.md` § "a 3D draft of chapter 1" for what was
 measured. The reader itself is `src/app/`, and the stories build
 (`scripts/worlds.ts`) publishes the worlds.
@@ -25,7 +25,7 @@ author's text  →  picture (Gemini, scene-art)  →  world (World Labs)  →  f
    his repo          npm run art                    generate.ts            fit.ts   npm run play
 ```
 
-| Step | Tool (in `experiments/draft3d/`) | Cost |
+| Step | Tool (in `tools/worlds/`) | Cost |
 |---|---|---|
 | A room's picture | `npm run art` in the package (`scene-art`) | ≈ US$0.12 |
 | Another view of a room, when its picture is wrong for 3D | `node view.ts <name> <prompt-file> <references…>` | ≈ US$0.12 |
@@ -109,9 +109,10 @@ node generate.ts <scene> [--trim X,Y] [--image worlds/<view>.jpg] --prompt "Inte
 ```
 
 It downloads the full, 500k and 100k splats and the collider into
-`experiments/draft3d/worlds/`, the workbench (never committed: they derive
-from the author's art) and prints the `crop` to
-record. A full-model world's full resolution is ~27 MiB, over Cloudflare's
+`tools/worlds/worlds/`, a gitignored scratch folder, and prints the `crop` to
+record. They are kept in the owner's Google Drive, one folder per scene
+(`IF_WORLDS_DIR`; `OPERATIONS.md` § "Where the worlds are kept"): once the
+world is right, move its files there and delete the scratch copy. A full-model world's full resolution is ~27 MiB, over Cloudflare's
 25 MiB per file: the page shows the 500k (~7 MiB, already sharp at full
 quality), after the 100k when that file sits beside it.
 `node fetch.ts <scene> <operation-or-world-id>` downloads a world started some
@@ -163,8 +164,9 @@ the rule.
 
 # Step 5 — The author
 
-The build reads the 3D art from the author's `web/3d/`, falling back to
-`experiments/draft3d/worlds/` for a world not handed over yet. Once a world is
+The build reads the 3D art from the author's `web/3d/`, falling back to the
+worlds folder in Drive (`IF_WORLDS_DIR`) for a file his repository does not
+hold — the 100k splats, a world not handed over yet. Once a world is
 right, copy what the build reads (the 500k and 100k splats, the collider —
 read at build to place the hotspots, never served — the cut-outs, the picture
 it grew from) and its Gemini prompts into his `web/3d/`, and open a PR to his

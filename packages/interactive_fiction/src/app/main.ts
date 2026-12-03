@@ -101,8 +101,11 @@ function showProgress(): void {
 }
 
 let room3d: Promise<Room3d | null> | null = null;
-/** The renderer, fetched the first time a room is to be shown; null where it cannot start. */
+/** The renderer if a room has ever been asked for, else nothing: telling it something must never be what fetches it. */
+const started = (): Promise<Room3d | null> => room3d ?? Promise.resolve(null);
+/** The renderer, fetched the first time a room is to be shown; null where it cannot start, and never fetched without WebGL2. */
 function renderer(): Promise<Room3d | null> {
+  if (!device.webgl2) return Promise.resolve(null);
   room3d ??= import("./room3d.ts")
     .then(({ createRoom3d }) =>
       createRoom3d({
@@ -225,7 +228,7 @@ function ambienceFor(scene: Scene | undefined, tags: string[]): Ambience {
 
 /** Touching something: its choices in the bar, the view moving towards it. */
 function inspect(s: ShownHotspot, at: Placed["at"], from: HTMLElement): void {
-  void renderer().then((r) => r?.inspect(at ?? null));
+  void started().then((r) => r?.inspect(at ?? null));
   spots.classList.add("quiet");
   subs.hidden = true;
   reopen.hidden = true;
@@ -247,7 +250,7 @@ function inspect(s: ShownHotspot, at: Placed["at"], from: HTMLElement): void {
 let inspected: HTMLElement | null = null;
 
 function leaveInspect(): void {
-  void renderer().then((r) => r?.inspect(null));
+  void started().then((r) => r?.inspect(null));
   prompt.hidden = true;
   spots.classList.remove("quiet");
   reopen.hidden = false;
@@ -267,7 +270,7 @@ function spotButton(s: ShownHotspot, at: Placed["at"]): HTMLButtonElement {
   });
   // Reached by key while out of view, it is brought into view.
   b.addEventListener("focus", () => {
-    if (at && b.matches(":focus-visible")) void renderer().then((r) => r?.turnTo(at));
+    if (at && b.matches(":focus-visible")) void started().then((r) => r?.turnTo(at));
   });
   return b;
 }
@@ -330,7 +333,7 @@ async function setScene(c: Chapter, id: string | undefined, actions: Action[]): 
       showing = "picture";
     }
   }
-  const r = showing === "room" || room3d ? await renderer() : null;
+  const r = showing === "room" ? await renderer() : await started();
   if (showing !== "room") {
     await r?.place(null);
     r?.show([]);
@@ -375,7 +378,7 @@ function openSubs(): void {
   subs.hidden = false;
   reopen.hidden = true;
   prompt.hidden = true;
-  void renderer().then((r) => r?.inspect(null));
+  void started().then((r) => r?.inspect(null));
   showSegment(shownSegment);
 }
 
@@ -756,7 +759,7 @@ function showTitle(): void {
   heartbeat(null);
   setAmbience(series.game.audio?.default ?? "silence");
   subs.hidden = prompt.hidden = reopen.hidden = hint.hidden = bar.hidden = true;
-  void renderer().then((r) => r?.inspect(null));
+  void started().then((r) => r?.inspect(null));
   title.inert = false;
   title.classList.remove("gone");
   document.title = series.title;
@@ -819,8 +822,9 @@ addEventListener("keydown", (ev) => {
     return;
   }
   if (ev.key.startsWith("Arrow")) {
-    if (t.closest?.("input, select, textarea, .subs-text") || !session) return;
-    void renderer().then((r) => r?.key(ev.key));
+    // Text longer than its box keeps the arrows, to scroll it.
+    if (t.closest?.("input, select, textarea") || (t.closest?.(".subs-text") && subsText.scrollHeight > subsText.clientHeight) || !session) return;
+    void started().then((r) => r?.key(ev.key));
     if (stage.dataset.showing === "room") {
       ev.preventDefault();
       hint.hidden = true;

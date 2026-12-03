@@ -65,7 +65,7 @@ package is only the reader. Both are cloned side by side
    bible into each room's picture (about US$0.12 an image). It is what the
    world grows from, and what a device without 3D shows.
 3. **World Labs (paid key)** — that picture becomes a 3D room: the tools in
-   [`experiments/draft3d`](experiments/draft3d/README.md) generate the world
+   [`tools/worlds`](tools/worlds/README.md) generate the world
    and fit its camera to the picture; the stories build then casts the scene
    file's hotspots onto it (about US$0.18 a draft world, US$1.26 a full one).
 
@@ -193,10 +193,20 @@ writes what the page loads to `public/stories/<series>/`:
 - `icon-*.png` and `manifest.webmanifest` from `3d/worlds/icon-1024.png`: added
   to a phone's home screen, the game opens full screen, in landscape.
 
-A file not in the author's `3d/` yet is taken from
-`experiments/draft3d/worlds/`, the workbench where a world is tried first.
-A series with no `3d/` folder builds and plays on its pictures (the fixture
-series the tests use is one).
+**Where the world files are kept.** Every world — its full splats, the 500k
+and 100k the page shows, and its collider — is kept in the owner's Google
+Drive, one folder per scene (`<scene>/<scene>-{full,500k,100k}.spz`,
+`<scene>/<scene>-collider.glb`), not in this repository and not on disk
+beside it: they are gigabytes and growing. The build reads a file the
+manifest names from the series' own `3d/` folder first and, when it is not
+there, from that worlds folder — `IF_WORLDS_DIR`, which defaults to the Drive
+folder synced to this Mac
+(`~/Library/CloudStorage/GoogleDrive-<account>/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/marble-worlds/`).
+Google Drive for desktop must be running and signed in: files stream on
+demand, so the first build after a change downloads what it reads. Only what
+a build serves is copied, into `public/stories/` and `dist/`, both
+gitignored. A series with no `3d/` folder builds and plays on its pictures
+(the fixture series the tests use is one).
 
 Only media files (images, audio) under `scenes/` and `resources/` are
 published; prompts, scripts and originals kept beside them stay local.
@@ -348,7 +358,7 @@ The main files, not every one.
 | `scripts/images.ts`, `scripts/source-guard.ts` | AVIF/WebP encoding; the refusal of an unpublished author clone |
 | `scripts/parity.ts`, `scripts/chrome.ts` | Every page compared with real Harlowe in headless Chrome; the Chrome driver it shares with `play` |
 | `tests/` | Vitest, on `tests/fixtures/mini.twee` — a story written for the tests — and the fixture series in `tests/fixtures/stories` that CI verifies |
-| `experiments/draft3d/` | The tools that make a world — `generate`, `fetch`, `view`, `fit`, `cutout` — and `worlds/`, their gitignored workbench |
+| `tools/worlds/` | The tools that make a world — `generate`, `fetch`, `view`, `fit`, `cutout`; the worlds themselves are kept in the Drive folder (`IF_WORLDS_DIR`) |
 
 ## Commands
 

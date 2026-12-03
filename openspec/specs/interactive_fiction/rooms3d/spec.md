@@ -11,7 +11,8 @@ what the build checks and serves of a series' worlds.
   pure), `packages/interactive_fiction/src/app/room3d.ts` (three.js + Spark),
   `packages/interactive_fiction/src/app/main.ts`,
   `packages/interactive_fiction/scripts/worlds.ts`, `bake.ts`,
-  `room-geometry.ts`
+  `room-geometry.ts`; the tools that make a world in
+  `packages/interactive_fiction/tools/worlds/`
 - **Verified by:** `packages/interactive_fiction/tests/rooms3d.test.ts`,
   `packages/interactive_fiction/tests/worlds.test.ts`; the rooms on screen by
   `npm run play`, which plays every ending in a Chrome with a GPU and fails
@@ -122,12 +123,22 @@ A world is useless if its scene, its splats or a cut-out is gone, and the host
 refuses a file over 25 MiB. The stories build SHALL fail, naming each problem
 by scene, when `worlds.json` names a scene no chapter of the series has, a
 file that is missing, a file over 25 MiB, or a cut-out without a rectangle. A
-series with no worlds manifest SHALL build without one.
+series with no worlds manifest SHALL build without one. The world binaries are
+gigabytes and are kept outside any repository: a file the manifest names SHALL
+be read from the series' own `3d/` folder, else from the worlds folder —
+`IF_WORLDS_DIR`, by default the owner's synced Drive folder, one folder per
+scene — and only what the site serves SHALL be copied into the build.
 
 #### Scenario: a broken manifest
 - **WHEN** any of those is wrong
 - **THEN** the build reports each one by scene
 - *Verifies:* `worlds.test.ts: a world naming a missing scene, a missing file, a file over 25 MiB or a cut-out without a rectangle is an error`
+
+#### Scenario: where a file is read from
+- **WHEN** the manifest names a file
+- **THEN** it is the series' own copy, else the one in the worlds folder under its scene, and the worlds folder is the setting's, else the synced Drive one, else none
+- *Verifies:* `worlds.test.ts: the worlds folder is IF_WORLDS_DIR, else the Drive folder synced to this machine, else none`,
+  `worlds.test.ts: a file is the series' own copy, else the worlds folder's, kept one folder per scene`
 
 ### Requirement: A chapter ships in 3D or not at all
 
