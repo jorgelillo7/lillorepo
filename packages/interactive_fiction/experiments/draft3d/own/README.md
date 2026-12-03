@@ -93,10 +93,13 @@ Python 3.12 in a throwaway venv (about 1.1 GB, plus 0.4 GB of weights in
 
 ```bash
 python3.12 -m venv venv
-venv/bin/pip3 install torch torchvision opencv-python-headless scipy huggingface-hub trimesh click tqdm requests pillow playwright
+venv/bin/pip3 install torch==2.15.0 torchvision==0.29.2 numpy==2.5.5 opencv-python-headless==5.1.0.95 \
+  scipy==1.18.1 huggingface-hub==2.5.0 trimesh==5.2.2 pillow==13.0.0 playwright==1.65.3 click tqdm requests
 venv/bin/pip3 install "utils3d_moge @ git+https://github.com/EasternJournalist/utils3d-moge.git@62f09d58509485564e24d5d9f6aac9ee9ebc0c37"
-venv/bin/pip3 install --no-deps "moge @ git+https://github.com/microsoft/MoGe.git"
+venv/bin/pip3 install --no-deps "moge @ git+https://github.com/microsoft/MoGe.git@74fbce054ebed49800de42d0ad0e83495065719a"
 ```
+
+Those are the versions the spike ran with.
 
 `--no-deps` leaves out what MoGe's newer models and its demo need (a sparse
 convolution library, Gradio); the MoGe-2 model used here runs without them.
@@ -121,17 +124,30 @@ and Large weights are non-commercial. It was not needed: MoGe-2 ran on the
 
 ## What room 207 showed
 
-Measured at 1280×720, the draft's camera rules, against Marble's 500k world
-(7.2 MiB):
+Shot at 1280×720 with the draft's camera rules (`compare.ts` repeats
+`main.ts`'s field of view, bounds and dolly; not its night grade, grain or
+cut-outs), against Marble's 500k world (7.2 MiB):
 
 | | Marble 500k | Ours, splats | Ours, mesh |
 |---|---|---|---|
 | File | 7.2 MiB | 10.7 MiB (1.5 M splats; 500 k is 3.4 MiB) | 7.3 MiB |
-| Works in the draft as it is | yes | yes (same SPZ layout and axes) | no: the draft loads splats only |
+| Loads in the draft | yes | should, untried: same SPZ layout and axes, and the GLB serves as `collider` | no: the draft loads splats only |
 | Head-on | sharp, relit: brighter and redder than the picture | the picture itself, a little soft | the picture itself, sharp |
 | Edges of the bounds | invented wall, coherent | Gemini's wall, coherent; no seam seen in the shots | same, sharper |
+| Edges, looking fully up | ceiling | a black strip along the top: thin at 16:9, a wedge a fifth of the height at 4:3 | same |
+| Edges, looking fully down | floor | floor; a notch of black at the very bottom | same |
 | Dolly to a hotspot | clean | outlines of thin things (bed rails, chair legs) fray into dots | thin things smear into what is behind |
 | Hotspots | 5 of 6 on the collider; the window's ray missed it | 6 of 6, by construction | same |
+
+- **Splat for splat, Marble's are better.** At 500 k ours is plainly blurred
+  where Marble's 500 k is sharp: Marble places flat, stretched splats where
+  the detail is, ours are round and evenly spread. It takes 1.5 M of ours to
+  come close, and the mesh to match it.
+- **The mesh works as the draft's collider.** Casting the hotspots onto
+  `NAME.glb` the way `bake.ts` does gives the same places as `build.py`'s own
+  for four of six, and 16–18 cm nearer for the bed and the desk, where the
+  single ray lands on a rail or the desk's edge. Loading the room in the draft
+  itself was not tried.
 
 - **Hotspots agree with Marble's.** The five that Marble's collider caught sit
   0.83–0.88 times as far in ours: one scale, which a proportional dolly does
@@ -164,11 +180,15 @@ Measured at 1280×720, the draft's camera rules, against Marble's 500k world
 - **The mesh is one sheet**: it stretches from a thing to the wall behind it.
   Cutting it there was tried and looked worse at this grid (0.3°): the cuts are
   wider than the rails.
-- **Glass and mirrors** were not in this room. A depth model reads a mirror as
-  a hole in the wall or as the wall, picture by picture; expect the bathroom to
-  need its mirror's depth flattened by hand.
-- **Looking far up or down**: the views reach 35° up and 55° down, which
-  covers the draft's ±20° of pitch; a bigger range needs a view more.
+- **Looking up**: the views reach 35° above the horizon, a few degrees
+  short of what the draft's tilt shows at the edges of the bounds, and well
+  short on a 4:3 screen. One more view, turned up, or a smaller tilt for these
+  rooms.
+- **A thing hanging in mid-air** (the bulb): on a dolly that passes it, it
+  tears and leaves a black hole, because the furniture-less picture still has
+  it. Remove it in `paint.py empty --things` too.
+- **Glass**: the barred window held, because the model read it as part of the
+  wall. A mirror is untested.
 - **People** are untested; the draft's cut-outs (`figures`) should work as
   they do now, since the camera is the same.
 - **1.5 M splats on a phone** were not measured. If that is too many, the mesh
@@ -179,16 +199,19 @@ Measured at 1280×720, the draft's camera rules, against Marble's 500k world
 About ten rooms: US$5–10 of Gemini and under an hour of machine time. The work
 is elsewhere:
 
-1. Teach the draft to load a mesh (`GLTFLoader`, an unlit material — the
+1. Load one of these rooms in the draft itself, on a phone: 1.5 M splats
+   there is the open question.
+2. Teach the draft to load a mesh (`GLTFLoader`, an unlit material — the
    comparison page does it in a dozen lines), or accept the splats as they
    are, which need no change.
-2. Write `anchors` into the served `worlds.json` from `build.py` instead of
+3. Write `anchors` into the served `worlds.json` from `build.py` instead of
    `bake.ts` casting onto a collider, and drop `fit.ts` for these rooms.
-3. One command per room instead of eight, with the views it paints shown for
+4. One command per room instead of eight, with the views it paints shown for
    a yes or a retry before depth runs.
-4. Sharper outlines: depth at the picture's full size, or the outline taken
-   from the picture rather than from the depth.
-5. A lock for the Python side, if it stops being a throwaway venv.
+5. Sharper outlines: depth at the picture's full size, or the outline taken
+   from the picture rather than from the depth. And a view turned up, for the
+   ceiling.
+6. A lock for the Python side, if it stops being a throwaway venv.
 
 ## Files
 
@@ -201,7 +224,7 @@ is elsewhere:
 | `build.py` | Views → atlas → `NAME.spz`, `NAME.glb`, hotspot anchors, room files |
 | `spz.py` | SPZ version 2 reader and writer (checked against Marble's files) |
 | `compare.html`, `compare.ts`, `vite.config.ts` | One room at the draft's poses; `?room=<room file>` |
-| `shots.py` | Headless Chrome screenshots of rooms at the same poses |
+| `shots.py` | Headless Chrome screenshots of rooms at the same poses, tilted too with `--tilt` |
 
 A room file is JSON beside the world: `name`, `splats` or `mesh` (paths
 relative to the room file), `fovY`, `pitch`, `crop`, `aspect`, `bounds`,

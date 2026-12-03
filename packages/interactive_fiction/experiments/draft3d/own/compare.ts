@@ -35,6 +35,8 @@ type Pose = "head" | "right" | "left" | "dolly";
 const OPENCV_TO_THREE = new THREE.Quaternion(1, 0, 0, 0);
 const DOLLY = 0.12;
 const SETTLE_FRAMES = 24;
+/** How far the draft lets the view tilt up or down, in radians. */
+const PITCH_RANGE = 0.35;
 
 const params = new URLSearchParams(location.search);
 const status = document.getElementById("status") as HTMLOutputElement;
@@ -159,11 +161,14 @@ const frames = (n: number) =>
     requestAnimationFrame(tick);
   });
 
-/** Take a pose and wait until the splats have sorted for it. `label` names the hotspot a dolly moves towards. */
-async function pose(name: Pose, label?: string): Promise<string> {
+/**
+ * Take a pose and wait until the splats have sorted for it. `label` names the hotspot a dolly moves
+ * towards; `tilt` is how far the view looks up (1) or down (−1) of what the draft allows.
+ */
+async function pose(name: Pose, label?: string, tilt = 0): Promise<string> {
   const [lo, hi] = yawRange();
   focus = null;
-  pitch = 0;
+  pitch = tilt * PITCH_RANGE;
   if (name === "head") yaw = 0;
   if (name === "right") yaw = lo;
   if (name === "left") yaw = hi;
@@ -197,7 +202,7 @@ canvas.addEventListener("pointermove", (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   const k = rad(camera.fov) / canvas.clientHeight;
   yaw += (e.clientX - drag.x) * k;
-  pitch = THREE.MathUtils.clamp(pitch + (e.clientY - drag.y) * k, -0.35, 0.35);
+  pitch = THREE.MathUtils.clamp(pitch + (e.clientY - drag.y) * k, -PITCH_RANGE, PITCH_RANGE);
   drag.x = e.clientX;
   drag.y = e.clientY;
 });

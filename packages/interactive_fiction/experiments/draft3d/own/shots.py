@@ -1,10 +1,12 @@
 """Screenshot rooms at the draft's poses with headless Chrome: a PNG per room and pose.
 
     python3 shots.py --out DIR --room NAME=ROOM.json [--room ...] [--dolly LABEL ...]
+                     [--tilt] [--viewport WIDTHxHEIGHT]
 
 Starts the comparison page's Vite server, opens each room file (see README.md)
 and saves DIR/NAME-<pose>.png for head-on, both edges of the bounds and a dolly
-towards each LABEL. Also writes DIR/anchors.json: every room's hotspot centres,
+towards each LABEL; with `--tilt`, both edges again looking as far up and down
+as the draft allows. Also writes DIR/anchors.json: every room's hotspot centres,
 to compare where two worlds place the same hotspot. Needs Google Chrome with a
 GPU (the splats do not draw without one) and `playwright`.
 """
@@ -23,7 +25,6 @@ from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
 PORT = 5320
-VIEWPORT = {"width": 1280, "height": 720}
 
 
 def wait_for(url: str) -> None:
@@ -47,6 +48,8 @@ def main() -> None:
         "--room", action="append", required=True, metavar="NAME=ROOM.json"
     )
     parser.add_argument("--dolly", action="append", default=[], metavar="LABEL")
+    parser.add_argument("--tilt", action="store_true")
+    parser.add_argument("--viewport", default="1280x720", metavar="WIDTHxHEIGHT")
     args = parser.parse_args()
     rooms = {
         name: Path(path).resolve()
@@ -71,7 +74,9 @@ def main() -> None:
                 headless=True,
                 args=["--enable-gpu", "--use-angle=metal"],
             )
-            page = browser.new_page(viewport=VIEWPORT, device_scale_factor=1)
+            width, height = (int(n) for n in args.viewport.split("x"))
+            viewport = {"width": width, "height": height}
+            page = browser.new_page(viewport=viewport, device_scale_factor=1)
             errors: list[str] = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page_url = f"http://localhost:{PORT}/compare.html"
@@ -79,17 +84,18 @@ def main() -> None:
                 page.goto(f"{page_url}?bare&room={quote(f'/@fs{path}')}")
                 page.wait_for_function("window.ready === true", timeout=120_000)
                 anchors[name] = page.evaluate("window.anchors")
-                poses = [("head", None), ("right", None), ("left", None)] + [
-                    ("dolly", d) for d in args.dolly
-                ]
-                for pose, label in poses:
+                poses = [("head", "", 0), ("right", "", 0), ("left", "", 0)]
+                poses += [("dolly", label, 0) for label in args.dolly]
+                if args.tilt:
+                    poses += [(e, "", t) for e in ("right", "left") for t in (1, -1)]
+                for pose, label, tilt in poses:
                     where = page.evaluate(
-                        "([p, l]) => window.pose(p, l ?? undefined)", [pose, label]
+                        "([p, l, t]) => window.pose(p, l || undefined, t)",
+                        [pose, label, tilt],
                     )
-                    shot = (
-                        args.out
-                        / f"{name}-{pose}{'-' + slug(label) if label else ''}.png"
-                    )
+                    suffix = "-" + slug(label) if label else ""
+                    suffix += {1: "-up", -1: "-down"}.get(tilt, "")
+                    shot = args.out / f"{name}-{pose}{suffix}.png"
                     page.locator("canvas").screenshot(path=str(shot))
                     print(f"{shot}  ({where})")
             browser.close()
