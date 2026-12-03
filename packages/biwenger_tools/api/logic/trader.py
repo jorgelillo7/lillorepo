@@ -483,12 +483,17 @@ def _eur(amount: int) -> str:
 
 
 def report(result: Plan, live: bool, keeper_dry_run: bool = False) -> str:
-    """The Telegram summary, in Spanish, HTML-escaped. `keeper_dry_run` says
-    the advised spare keeper would be sold once keeper sales go live."""
+    """The Telegram summary, in Spanish, HTML-escaped: one line when nothing
+    moves. `keeper_dry_run` says the advised spare keeper would be sold once
+    keeper sales go live."""
     title = "🤖 <b>Mercado automático</b>" + (
         "" if live else " — <i>simulación, no se ha tocado nada</i>"
     )
     verb_sell, verb_buy = ("Vendo", "Pujo") if live else ("Vendería", "Pujaría")
+    if not (result.sells or result.waiting or result.advised or result.buys):
+        # Nothing moves: one line, not the list of who stays and why.
+        idle = "hoy ni vendo ni pujo" if live else "hoy no vendería ni pujaría"
+        return f"{title}: {idle} · saldo {_eur(result.cash)}"
     lines = [title, ""]
     if result.round_eve:
         lines.append(

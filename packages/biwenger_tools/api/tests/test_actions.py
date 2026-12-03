@@ -366,14 +366,14 @@ def test_the_clause_summary_reads_nothing_more_when_no_clause_can_be_paid_soon()
     assert result == {"payable": 0, "sent": 0}
 
 
-def test_the_clause_summary_names_who_can_pay_and_what_to_raise():
+def test_the_clause_summary_says_what_to_raise():
     import time
 
     ctx = _clauses_ctx(my_lock=int(time.time()) + 3_600)
     result, mock_send = _clauses(ctx)
     text = mock_send.call_args.kwargs["text"]
     assert "Cláusulas" in text and "Se acaba la protección" not in text
-    assert "Estrella" in text and "Rival Rico" in text and "1.50× valor" in text
+    assert "Con saldo" not in text and "valor" not in text
     assert "⬆️ Sube <b>Estrella</b> +41.010.000 €" in text
     assert result == {"payable": 1, "sent": 1}
     ctx.biwenger.raise_clause.assert_not_called()

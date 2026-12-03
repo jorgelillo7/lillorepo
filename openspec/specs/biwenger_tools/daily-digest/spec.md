@@ -163,6 +163,26 @@ manager for a number that barely moves from one day to the next.
 - *Verifies:* `test_run_daily_sends_no_league_value_snapshot`,
   `test_run_daily_chains_offers_inbox_after_auto_bid`
 
+Each message SHALL lead with its conclusion, and a step with nothing to do
+SHALL say so in one line rather than list why. The lineup message leaves the
+clause freeze to the "Cláusulas" message (`league-cash`), which carries it.
+An auto-bid run that bids nothing is one line: who did not fit in the cash,
+from what bid, and how many more were left out. A trading plan that moves
+nothing is one line with the cash; one that sells, buys, waits or advises the
+keeper sale keeps its full report, since those are the reports watched before
+a switch goes `live`. The on-demand commands keep their full detail.
+
+#### Scenario: a morning with nothing to do reads in four short messages
+- **WHEN** the digest sets the lineup **THEN** its header names the round and
+  the next one, without the clause freeze
+- **WHEN** auto-bid bids nothing in the digest **THEN** it sends one line;
+  when it bids, the full summary
+- **WHEN** the trading plan moves nothing **THEN** it sends one line with the cash
+- *Verifies:* `test_the_digest_s_line_leaves_the_freeze_to_the_clauses_message`,
+  `test_a_digest_run_that_bids_nothing_is_one_line`,
+  `test_a_digest_run_that_bids_keeps_the_full_summary`,
+  `test_a_morning_with_no_move_is_one_line`
+
 ### Requirement: A squad image carries what the squad is worth
 
 `build_table_image` SHALL add the summed cf-base price of its rows to the
