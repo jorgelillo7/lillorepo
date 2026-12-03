@@ -297,7 +297,9 @@ all use, so none of them can follow a link the reader would divert.
 #### Scenario: a link the page hides
 - **WHEN** a link is written inside an element with the `hidden` attribute
 - **THEN** it is in the page's markup and is not a choice, so a diverted passage with no link of its own is a dead end
-- *Verifies:* `gameover.test.ts: a link inside an element the page hides is not a choice: a diverted passage with no link of its own is a dead end`
+- *Verifies:* `gameover.test.ts: a link inside an element the page hides is not a choice: a diverted passage with no link of its own is a dead end`,
+  `gameover.test.ts: only a link inside an element with the hidden attribute is left out, and the links after it are choices again`,
+  `gameover.test.ts: a class or a title that says hidden, and an element with no content, hide nothing`
 
 #### Scenario: the explorer and the ship gate
 - **WHEN** a chapter is explored under the rule
@@ -412,9 +414,13 @@ record.
 
 The author compiles text of his own into his chapters — a content warning
 before the first screen — and the owner decides which chapters of the site
-show it. A chapter in `series.json` MAY set `"start"`, the passage it opens on
+show it. A chapter MAY set `"start"`, the passage it opens on
 here whatever its story names, and `"skip"`, passages left out of it here. The
-settings are applied where a series is read, so the build, the explorer, the
+settings are kept in this package, in `chapter-settings.json` (series →
+chapter id), and SHALL win over any a chapter's entry in `series.json`
+carries: the series folder is the author's repository, and what the site
+shows must not depend on what that file lists. They are applied where a
+series is read, so the build, the explorer, the
 Harlowe comparison and the played run see the same chapter. The result SHALL
 be the same whatever the chapter's sources hold: the passage compiled in and
 the story opening on it, the story opening on it without the passage, or
@@ -426,6 +432,12 @@ link. A chapter without the settings is the story as written.
 - **WHEN** a chapter sets where it opens and skips a passage, with that passage in its sources and its story opening on it, with the story opening on it and the passage absent, or with neither
 - **THEN** in each case the chapter opens on the passage it set and does not hold the skipped one
 - *Verifies:* `source.test.ts: a skipped passage is left out and the chapter opens on its own start, whatever the sources hold`
+
+#### Scenario: whose settings decide
+- **WHEN** the package keeps settings for a chapter, and when it keeps none
+- **THEN** the package's are used whatever the series file says, and a chapter it sets nothing for keeps the series file's, or none
+- *Verifies:* `series.test.ts: the package's own settings decide, whatever the series folder's file says for the chapter`,
+  `series.test.ts: a chapter the package sets nothing for keeps the settings of its series file, or none`
 
 #### Scenario: a chapter that keeps it
 - **WHEN** a chapter has no settings

@@ -88,11 +88,15 @@ describe("where a world's files are read from", () => {
     writeFileSync(join(dir, "first/room/room-100k.spz"), "first");
     writeFileSync(join(dir, "second/room/room-100k.spz"), "second");
     writeFileSync(join(dir, "hall/hall-collider.glb"), "flat");
+    writeFileSync(join(dir, "second/room/room.spz"), "named otherwise");
 
     expect(foldersHolding(dir, "worlds/room-100k.spz")).toEqual(["first/room", "second/room"]);
     expect(foldersHolding(dir, "worlds/room-500k.spz")).toEqual(["first/room"]);
     expect(foldersHolding(dir, "worlds/hall-collider.glb")).toEqual(["hall"]);
     expect(foldersHolding(dir, "worlds/someone-cutout.png")).toEqual([]);
+    expect(foldersHolding(dir, "worlds/room.spz")).toEqual([]);
+    expect(foldersHolding(dir, "worlds/room.spz", "room")).toEqual(["second/room"]);
+    expect(worldFile(art, "worlds/room.spz", dir, "second/room")).toBe(join(dir, "second/room/room.spz"));
     expect(foldersHolding(join(root, "gone"), "worlds/room-100k.spz")).toEqual([]);
 
     expect(worldFile(art, "worlds/room-500k.spz", dir)).toBe(join(art, "worlds/room-500k.spz"));

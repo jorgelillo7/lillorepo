@@ -73,19 +73,24 @@ async function main(): Promise<number> {
   const gameOver = series.game.gameOver;
   const rt = new Runtime(series.stories[index], { gameOver });
   const links = new Map<string, Link[]>();
-  exploreSeries(series.stories.slice(0, index + 1), series.manifest.carry, (ch, passage, vars) => {
-    if (ch !== index) return;
-    try {
-      const page = rt.visit(vars, passage);
-      const known = links.get(page.passage) ?? [];
-      for (const a of page.actions) {
-        if (a.kind === "link" && !known.some((k) => k.target === a.target)) known.push({ label: a.label, target: a.target });
+  exploreSeries(
+    series.stories.slice(0, index + 1),
+    series.manifest.carry,
+    (ch, passage, vars) => {
+      if (ch !== index) return;
+      try {
+        const page = rt.visit(vars, passage);
+        const known = links.get(page.passage) ?? [];
+        for (const a of page.actions) {
+          if (a.kind === "link" && !known.some((k) => k.target === a.target)) known.push({ label: a.label, target: a.target });
+        }
+        links.set(page.passage, known);
+      } catch {
+        // Runtime errors are the explorer's report.
       }
-      links.set(page.passage, known);
-    } catch {
-      // Runtime errors are the explorer's report.
-    }
-  });
+    },
+    gameOver,
+  );
 
   const rooms = new Map<string, string>();
   for (const c of series.manifest.chapters) {

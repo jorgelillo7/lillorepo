@@ -31,16 +31,18 @@ files, the art bible, `game.json`, the generated art.
 **The content warning.** His build puts a shared warning passage in front of
 every chapter (his `shared/aviso/`, his `docs/JUEGO.md` §6). The owner decided
 the site shows it from chapter 3 on, never in chapters 1–2. That is set in
-`web/series.json`, on each chapter that must not show it:
+this package's `chapter-settings.json`, for each chapter that must not show it:
 
 ```json
-{ "id": "01", "source": ["…"], "start": "Inicio", "skip": ["Aviso de contenido"] }
+{ "samantha": { "01": { "start": "Inicio", "skip": ["Aviso de contenido"] } } }
 ```
 
 `start` is the chapter's own first screen and `skip` the warning's passage.
-With both, the chapter builds the same whether its sources list the warning's
-folder or not, and whether his `_historia.twee` opens on it or not. Chapter 3
-sets neither and lists the folder. The line under the title (`title.warning`
+With both, the chapter builds the same whether `web/series.json` lists the
+warning's folder or not, and whether his `_historia.twee` opens on it or not;
+the file wins over the same keys in `series.json`. Chapter 3 has no entry: it
+shows the warning once its sources list the folder. A chapter of his renamed
+or a first screen renamed means editing the file here. The line under the title (`title.warning`
 in `game.json`) is the site's own and is not part of this.
 
 **What we send back after each delivery**

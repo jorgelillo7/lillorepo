@@ -61,6 +61,23 @@ describe("an address into the story's state", () => {
   });
 });
 
+describe("a link the page hides", () => {
+  const actions = (text: string) => {
+    const rt = new Runtime(parseTwee(`:: Start\n${text}\n\n:: B\nEnd.`));
+    return rt.visit(rt.start(), "Start").actions.map((a) => a.label);
+  };
+
+  test("only a link inside an element with the hidden attribute is left out, and the links after it are choices again", () => {
+    expect(actions('<span hidden>[[In|B]]</span> [[After|B]]')).toEqual(["After"]);
+    expect(actions('<div hidden="until-found"><div>[[In|B]]</div>[[Still in|B]]</div>[[After|B]]')).toEqual(["After"]);
+  });
+
+  test("a class or a title that says hidden, and an element with no content, hide nothing", () => {
+    expect(actions('<span class="a hidden b" title=\'so hidden \'>[[Shown|B]]</span>')).toEqual(["Shown"]);
+    expect(actions('<img hidden src="x.png"> [[One|B]] <br hidden> [[Two|B]]')).toEqual(["One", "Two"]);
+  });
+});
+
 describe("the Game Over rule", () => {
   test("below the threshold the passage shows in full, and every kind of link leads to the Game Over passage", () => {
     const rt = new Runtime(story, { gameOver: rule });

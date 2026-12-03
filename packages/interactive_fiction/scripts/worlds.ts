@@ -122,15 +122,18 @@ export function worldsDir(env: Record<string, string | undefined> = process.env,
 
 /**
  * The folders of the worlds folder `dir` that hold the file a manifest path names
- * (`worlds/room-500k.spz`), relative to it and sorted: its scene's folder, straight in `dir` or
- * under a generator's (`marble-worlds/room`).
+ * (`worlds/room-500k.spz`), relative to it and sorted: a scene's folder, straight in `dir` or
+ * under a generator's (`marble-worlds/room`, `own-worlds/room`). The scene is the one the file is
+ * named after and, when given, the one asking — a generator may name its files otherwise.
  */
-export function foldersHolding(dir: string, path: string): string[] {
+export function foldersHolding(dir: string, path: string, scene?: string): string[] {
   const name = basename(path);
-  const scene = /^(.+)-(?:full|500k|100k|collider)\.[^.]+$/.exec(name)?.[1];
-  if (!scene || !existsSync(dir)) return [];
+  const named = /^(.+)-(?:full|500k|100k|collider)\.[^.]+$/.exec(name)?.[1];
+  const scenes = [...new Set([named, scene].filter((x): x is string => !!x))];
+  if (!scenes.length || !existsSync(dir)) return [];
   const generators = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => d.name);
-  return [scene, ...generators.sort().map((g) => join(g, scene))].filter((folder) => existsSync(join(dir, folder, name)));
+  const folders = scenes.flatMap((x) => [x, ...generators.map((g) => join(g, x))]);
+  return [...new Set(folders)].filter((folder) => existsSync(join(dir, folder, name))).sort();
 }
 
 /**

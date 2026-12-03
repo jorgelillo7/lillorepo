@@ -108,7 +108,9 @@ here whatever its story names, and `"skip": ["Content warning"]`, passages
 left out of it here. That is how a text the author compiles into every
 chapter — his content warning — is shown from one chapter on and not before:
 the chapters that must not show it set both, and build the same whether or
-not their sources hold it.
+not their sources hold it. These settings are the site's, so they are kept
+here, in [`chapter-settings.json`](chapter-settings.json) (series → chapter
+id), and win over the same keys in a chapter's `series.json` entry.
 
 An optional `"credits"` list — `{ "name", "role", "links": { "GitHub": "https://…" } }`
 per person — shows who made the series on "Acerca de" and under the title
@@ -400,6 +402,7 @@ The main files, not every one.
 | `worlds.lock.json`, `scripts/worlds-lock.ts` | The worlds this code is built with — each scene's folder in the worlds folder and the sha256 of its files — and the command that refreshes them |
 | `scripts/play.ts` | Plays each chapter's shortest path to every ending in a real Chrome — each choice on its thing in the room, else in the text, codes typed, or found already in their field when the previous chapter ends with them — and fails on a missing choice, an unplaced hotspot, no ending, a console error, or a scene with a world shown as its picture |
 | `scripts/serve.ts` | Serves `dist/` with the headers of `_headers`, the CSP among them; `play` and `npm run preview` use it |
+| `chapter-settings.json` | Per series and chapter, where the chapter opens here and which passages it leaves out |
 | `scripts/series.ts` | Reads a series: its manifest, its chapters (one file, or Tweego-style folders), its `game.json`, where its sources live |
 | `scripts/art-bible.ts`, `scripts/prompts.ts` | The art bible's checks, and the prompts composed from it |
 | `scripts/art.ts` | Generates planned images through the Gemini API and registers them in the bible |

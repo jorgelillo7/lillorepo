@@ -42,7 +42,7 @@ function main(): number {
     };
     try {
       lock[id] = pinsFor(worlds, lock[id], (scene, path) => ({
-        folders: foldersHolding(dir, path),
+        folders: foldersHolding(dir, path, scene),
         sha256: (folder) => {
           const kept = digestOf(join(dir, folder, basename(path)));
           const own = join(art, path);

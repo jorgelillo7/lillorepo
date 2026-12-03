@@ -7,6 +7,22 @@ import type { Carry, Credit } from "../src/contract.ts";
 import type { GameConfig } from "../src/engine/game.ts";
 import { parseStory, parseTwee, withSettings, type ChapterSettings, type Story } from "../src/engine/source.ts";
 
+/** `chapter-settings.json`: series → chapter id → what the reader sets for that chapter. */
+export type SettingsFile = Record<string, Record<string, ChapterSettings>>;
+
+export const SETTINGS_FILE = new URL("../chapter-settings.json", import.meta.url).pathname;
+
+/**
+ * A chapter's settings: the ones this package keeps for it, over any its `series.json` entry
+ * carries. The package's win, so what the site shows does not depend on the series folder.
+ */
+export function settingsFor(series: string, entry: ChapterEntry, file: SettingsFile): ChapterSettings {
+  const ours = file[series]?.[entry.id] ?? {};
+  const start = ours.start ?? entry.start;
+  const skip = ours.skip ?? entry.skip;
+  return { ...(start !== undefined ? { start } : {}), ...(skip !== undefined ? { skip } : {}) };
+}
+
 export interface ChapterEntry extends ChapterSettings {
   id: string;
   /**
@@ -112,9 +128,10 @@ export function loadSeries(id: string): Series {
   const manifest = JSON.parse(readFileSync(join(dir, "series.json"), "utf8")) as SeriesManifest;
   const sourceDir = sourceDirOf(dir, manifest.sourceRoot);
   if (!existsSync(sourceDir)) throw new Error(`${id}: sourceRoot ${sourceDir} not found — clone the author's repository there.`);
+  const settings = existsSync(SETTINGS_FILE) ? (JSON.parse(readFileSync(SETTINGS_FILE, "utf8")) as SettingsFile) : {};
   const stories = manifest.chapters.map((c) => {
     try {
-      return withSettings(readChapter(sourceDir, c.source), c);
+      return withSettings(readChapter(sourceDir, c.source), settingsFor(id, c, settings));
     } catch (e) {
       throw new Error(`${id}/${c.id}: ${(e as Error).message}`);
     }

@@ -97,6 +97,8 @@ class Restart {}
 
 const MAX_GOTOS = 100;
 
+const VOID_ELEMENTS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+
 /**
  * Temp variables as Harlowe scopes them: a hook, a lambda or a displayed passage reads and sets
  * the ones around it, and the ones it creates end with it.
@@ -324,16 +326,17 @@ export class Runtime {
     }
   }
 
-  /** Follow raw HTML into and out of an element with the `hidden` attribute. */
+  /** Follow raw HTML into and out of an element with the `hidden` attribute; an element with no content hides nothing. */
   private trackHidden(tag: string, ctx: Ctx): void {
     const m = /^<(\/?)([A-Za-z][\w-]*)/.exec(tag);
     if (!m || tag.endsWith("/>")) return;
     const name = m[2].toLowerCase();
+    if (VOID_ELEMENTS.has(name)) return;
     const hidden = ctx.page.hidden;
     if (hidden) {
       if (name === hidden.tag) hidden.depth += m[1] ? -1 : 1;
       if (hidden.depth === 0) ctx.page.hidden = null;
-    } else if (!m[1] && /\shidden(?=[\s=>])/i.test(tag)) ctx.page.hidden = { tag: name, depth: 1 };
+    } else if (!m[1] && /\shidden(?=[\s=>])/i.test(tag.replace(/"[^"]*"|'[^']*'/g, '""'))) ctx.page.hidden = { tag: name, depth: 1 };
   }
 
   private linkHtml(ctx: Ctx, action: Action): string {
