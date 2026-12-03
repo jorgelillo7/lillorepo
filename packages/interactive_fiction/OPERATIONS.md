@@ -238,8 +238,14 @@ which room a scene has. To see ours in the game first:
 ```bash
 IF_WORLDS_PREVIEW=own npm run build     # also writes stories/<series>/worlds.preview.json
 npm run preview                         # then open http://127.0.0.1:4173/?rooms=preview
-PLAY_ROOMS=preview PLAY_PORT=4391 PLAY_CDP_PORT=9491 node scripts/play.ts   # every ending, in those rooms
+SERVE_LAN=1 npm run preview             # the same, also for a phone on this Wi-Fi: it prints the address
+IF_WORLDS_PREVIEW=own npm run verify    # the gate, with every ending played a second time in those rooms
 ```
+
+`npm run preview` answers this Mac only; `SERVE_LAN=1` opens it to the local
+network for as long as it runs, which is how a phone sees a room before
+anything is deployed. The author, who is not on this network, sees it only
+once it is published (below).
 
 - **What the variable does.** `own` reads `own-worlds/worlds.json`; a path
   reads that file. Each entry takes the place of the series' entry for the
@@ -249,13 +255,15 @@ PLAY_ROOMS=preview PLAY_PORT=4391 PLAY_CDP_PORT=9491 node scripts/play.ts   # ev
   `worlds.json` and every file it names are the same bytes. With it, the page
   reads `worlds.preview.json`; where there is none (a build made without the
   variable), it reads the series' own.
-- **On the live site.** `IF_WORLDS_PREVIEW=own npm run deploy` would publish
-  the preview at the one address: it uploads the usual site plus
+- **On the live site.** `IF_WORLDS_PREVIEW=own npm run deploy` publishes the
+  preview at the one address: it uploads the usual site plus
   `worlds.preview.json` and the preview rooms' files (for room 207, two
   meshes, 9.2 MiB), and `…workers.dev/?rooms=preview` then shows them to
-  whoever has the link. It is a deploy like any other — the gate runs, the
-  author's repository must be on its published branch — and the next plain
-  `npm run deploy` takes the preview away again.
+  whoever has the link. It is a deploy like any other: it ships the reader as
+  this checkout has it, the gate runs — with the variable set it also plays
+  every ending in the preview rooms — and the author's repository must be on
+  its published branch. The next plain `npm run deploy` takes the preview
+  away again.
 - **Making it the room.** Copy the scene's entry from `own-worlds/worlds.json`
   into the author's `web/3d/worlds.json` in place of its splats entry, through
   a PR to his repository.

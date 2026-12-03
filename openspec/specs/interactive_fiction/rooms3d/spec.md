@@ -146,7 +146,9 @@ SHALL ignore an entry for a scene the series does not show in 3D. The page
 SHALL read that manifest only when its address carries `?rooms=preview`, and
 SHALL show the series' own rooms when there is none. Without the variable the
 build SHALL write nothing more, and the series' own manifest and files SHALL
-be the same either way.
+be the same either way. What a preview shows ships with the site, so the
+gate before a deploy (`npm run verify`) SHALL play every ending a second
+time in the preview rooms when the build has them.
 
 #### Scenario: a build with rooms to try
 - **WHEN** `IF_WORLDS_PREVIEW` names rooms for scenes the series has worlds for

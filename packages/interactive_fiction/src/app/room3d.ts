@@ -129,6 +129,8 @@ export function createRoom3d(o: Room3dOptions) {
     texture.flipY = false;
     texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
     texture.needsUpdate = true;
+    // Once the picture is on the graphics card its decoded copy, some 50 MB, is only weight on a phone.
+    texture.onUpdate = () => bitmap.close();
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(room.positions, 3));
     geometry.setAttribute("uv", new THREE.BufferAttribute(room.uvs, 2));
@@ -144,6 +146,7 @@ export function createRoom3d(o: Room3dOptions) {
         geometry.dispose();
         material.dispose();
         texture.dispose();
+        // A room freed before it was ever drawn still holds its picture.
         bitmap.close();
       },
     };

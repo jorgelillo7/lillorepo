@@ -110,9 +110,12 @@ def mark(views: Path, name: str, state: str) -> None:
 def look(views: Path, name: str, scene_id: str) -> bool:
     """Ask whether a painted view is kept; exits when there is no one to ask."""
     sheet = views / f"{name}-review.jpg"
+    if not sheet.exists():
+        sheet = views / f"{name}.png"
     if not sys.stdin.isatty():
         raise SystemExit(
-            f"\nLook at {sheet}\n(left: what Gemini was given; right: the view)."
+            f"\nLook at {sheet}\n(a review sheet shows what Gemini was given, left,"
+            " and the view, right)."
             f" Then run again with:\n  --accept {name}   to keep it\n"
             f'  --retry {name} [--note "…"] --pay   to paint it again'
         )
@@ -160,6 +163,8 @@ def main() -> None:
         start.start(picture, scene, views)
     for name in args.accept:
         mark(views, name, "accepted")
+    if args.retry:
+        mark(views, args.retry, "candidate")
 
     pitch = scene["pitch"]
     right, left = scene.get("bounds", [-SIDE_TURN, SIDE_TURN])
