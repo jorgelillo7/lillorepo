@@ -1,0 +1,141 @@
+{
+  "samantha": {
+    "bano": {
+      "folder": "marble-worlds/bano",
+      "files": {
+        "bano-100k.spz": "7a4cd5fb7d532614e1b386193b5d8a968c0bbabea1be4790143a9e75cf848ffc",
+        "bano-500k.spz": "09ec20f1b302e8657731e663424465341258b9e4826ed5630895791d5376f7c9",
+        "bano-collider.glb": "c701bd678b22ef1b1f8edad9d1eab5d17326d4f96092e9b04d23460473718968"
+      }
+    },
+    "bano-sucio": {
+      "folder": "marble-worlds/bano-sucio",
+      "files": {
+        "bano-sucio-100k.spz": "f6d37d1f1dfc79df0cf0535ded5b9db71d0201a5507da9d379b1bfb55a955cb4",
+        "bano-sucio-500k.spz": "a06924d85250c84a91c6211583ac70e13545ba305f31e1931cc634b1b9ec6f5b",
+        "bano-sucio-collider.glb": "75898b4111907475a2d2ba3a46304065eddf2bca0b886215a0306ffc35a94331"
+      }
+    },
+    "consulta": {
+      "folder": "marble-worlds/consulta",
+      "files": {
+        "consulta-100k.spz": "8613c034644d29fd50a33ab6db6de8520fecd95dabfa8bbbb7c6b5977910a297",
+        "consulta-500k.spz": "aa740db4ef03154350f6cd5843a911ede916f05c9dcd791f22c38d6ec0d9933e",
+        "consulta-collider.glb": "e7306a86588d2747217a37f162036fb41ed6ea4d73c6bb49bcea1d698ab460eb"
+      }
+    },
+    "escalera": {
+      "folder": "marble-worlds/escalera",
+      "files": {
+        "escalera-100k.spz": "b0bcc6181ccf9d5df4d974e91422b56fc4e3c3e72f3f1810c6e45e78ac1be171",
+        "escalera-500k.spz": "4cbe7bc8509a2c03460491b084b3f3880dd8b51397e1bdb5b9bf74715b676d1d",
+        "escalera-collider.glb": "73299956cf21bd353cab337f5c09fdc162ef6a783766becd315f38256203130d"
+      }
+    },
+    "fin": {
+      "folder": "marble-worlds/fin",
+      "files": {
+        "fin-100k.spz": "937beb2810eff5dedc5f2c572aa6e1bf4659e46663db2e6d48400305e3372db1",
+        "fin-500k.spz": "54652bdcb36c334626c366cd7ae228cfaf4e959a7342ffe106221aedd52173f5",
+        "fin-collider.glb": "232dde6ed9d1967d15e79c9a0e3b5e07a15a92dd0bc2e87ad8c91d0bbbc7afc1"
+      }
+    },
+    "habitacion": {
+      "folder": "marble-worlds/habitacion",
+      "files": {
+        "habitacion-100k.spz": "8b27487f7fc9fad0bac55ae02ec4cbc3791edadbafaaa39d90d75b7decab5662",
+        "habitacion-500k.spz": "15ff31eefcbaf3d2fe4cebdab222c9604770881e0e5b3a282e331661c949e97f",
+        "habitacion-collider.glb": "78a460eb43b43c4a220c45fa4b6d601fda7f0e31fc0aef093ba11423bbf9dda4"
+      }
+    },
+    "habitacion-amarilla": {
+      "folder": "marble-worlds/habitacion-amarilla",
+      "files": {
+        "habitacion-amarilla-100k.spz": "99913b3b648fd37d8813160691c080cef0b4e71f6aad9e9e46ab7df27ead6772",
+        "habitacion-amarilla-500k.spz": "8dac27c70b638e6c6a5d704ed52e4bef353bcbe9ab8d3807fd2bac9314575f7c",
+        "habitacion-amarilla-collider.glb": "bd094c561356f3859931380cec38dc86dbbb8011d378f67bcca91e34db964d5a"
+      }
+    },
+    "habitacion-cheshire": {
+      "folder": "marble-worlds/habitacion-cheshire",
+      "files": {
+        "habitacion-cheshire-100k.spz": "5c3fc5247496356da12da61f17726178cfd180f3ad252c06788f11c7afc46886",
+        "habitacion-cheshire-500k.spz": "17f737aceb18f8f3bc1506d096c748f8310ee8a4e2c2756f8027e94dc760db40",
+        "habitacion-cheshire-collider.glb": "7d28a3bc57c2eba7b669093a603ad851ac281a49e0883d1aba8bef35b7146a24"
+      }
+    },
+    "habitacion-p3": {
+      "folder": "marble-worlds/habitacion-p3",
+      "files": {
+        "habitacion-p3-100k.spz": "8d4eb478117a87541f4b49f2189abe23570b71230b05e799841753f16ff2f989",
+        "habitacion-p3-500k.spz": "c08893a5b40aab67c32100e3848e4b6fcaa549c717c59c17800a630acd8a96ab",
+        "habitacion-p3-collider.glb": "ed9f9e57008a496ce8e06611078b2a4cfa4234e9f1cac016c8a75a42be3abe8f"
+      }
+    },
+    "habitacion-ruido": {
+      "folder": "marble-worlds/habitacion-ruido",
+      "files": {
+        "habitacion-ruido-100k.spz": "e05668eb1a75fc4cabb661eb3438c560d168a78746a1d2d2cdfb944156fb42ac",
+        "habitacion-ruido-500k.spz": "fb5c49c1491aa8697b59ec9e32c5459d833398ed0eecbe468a289344d5d4af27",
+        "habitacion-ruido-collider.glb": "0d82af2406c35ed5e9bd86df06618de30c982b90d1ada114526e84af19e8b13d"
+      }
+    },
+    "pasillo-derecho-p2": {
+      "folder": "marble-worlds/pasillo-derecho-p2",
+      "files": {
+        "pasillo-derecho-p2-100k.spz": "882b3fc3880f92ff97e7702d6a8792535247da0992e1c5568cb3fa4f0a114ffb",
+        "pasillo-derecho-p2-500k.spz": "03eb27ff635d0d160dad0893722b202c20d023d04baf91f96035a12b9854d319",
+        "pasillo-derecho-p2-collider.glb": "9fc17f965efa5ce0c2ecf242f7ca8d8092f20a3f477aa03da5ec6b5479474c02"
+      }
+    },
+    "pasillo-p2": {
+      "folder": "marble-worlds/pasillo-p2",
+      "files": {
+        "pasillo-p2-100k.spz": "5308f736c9358f682dbe8d1d8cf8bab49baeba60ce7157f2f45351131e20fd00",
+        "pasillo-p2-500k.spz": "c2a9cbc97222b93792200cd2095379d98150b40b74049fa95c21aada1eabd79a",
+        "pasillo-p2-collider.glb": "dc312945703530f9213f48d8a50d79e512bca99205a72d3b7acd46012d104685"
+      }
+    },
+    "pasillo-p3": {
+      "folder": "marble-worlds/pasillo-p3",
+      "files": {
+        "pasillo-p3-100k.spz": "ad74f5d26609489124f93407e226b82be05748189471f8bb27aadcbe48681710",
+        "pasillo-p3-500k.spz": "b23a2dd8e33b9c7d7fa58a73945e123dcbb17023f1b65e280f55dec84a6b4629",
+        "pasillo-p3-collider.glb": "26becea82e321f61863c7cedd2fadc3dcc18d80eb5efbf60e8fb25996397b25d"
+      }
+    },
+    "pasillo-p3-enfermera": {
+      "folder": "marble-worlds/pasillo-p3",
+      "files": {
+        "pasillo-p3-100k.spz": "ad74f5d26609489124f93407e226b82be05748189471f8bb27aadcbe48681710",
+        "pasillo-p3-500k.spz": "b23a2dd8e33b9c7d7fa58a73945e123dcbb17023f1b65e280f55dec84a6b4629",
+        "pasillo-p3-collider.glb": "26becea82e321f61863c7cedd2fadc3dcc18d80eb5efbf60e8fb25996397b25d"
+      }
+    },
+    "planta1": {
+      "folder": "marble-worlds/planta1",
+      "files": {
+        "planta1-100k.spz": "4e6155f125703d90372a3167941cb68d72190be3253a44278637f245df559f57",
+        "planta1-500k.spz": "e41c3a30538892d50a13c51846c4d97c3224d47b3284a515ca009a2d3037561b",
+        "planta1-collider.glb": "60a1041315e044fa707b5ec81fad281dba84c521228598b57ed91aad632f7c34"
+      }
+    },
+    "sala-blanca": {
+      "folder": "marble-worlds/sala-blanca",
+      "files": {
+        "sala-blanca-100k.spz": "ea186a3ca012dd650d63c594c6087681c52d2d03af75bfc57ed79ffe5fbc8db6",
+        "sala-blanca-500k.spz": "08934744c12e919806d5f60be5002dda2f5201a4c6fd6ffa918bdda66c5cdeaf",
+        "sala-blanca-collider.glb": "4daca3d77f23b1553ef0c656df2763ea055974cfd0cf3bce0bf4ca0db278d924"
+      }
+    }
+  },
+  "samantha:preview": {
+    "habitacion": {
+      "folder": "own-worlds/habitacion",
+      "files": {
+        "habitacion-mesh-light.glb": "4d1cc23bbf20001d5a8761cac7c3955edd80d85831ead2ba588848d446eb2186",
+        "habitacion-mesh.glb": "fcea8310138b0d782b548ca83648439bda33940dde52f0e049566f85a18b0976"
+      }
+    }
+  }
+}

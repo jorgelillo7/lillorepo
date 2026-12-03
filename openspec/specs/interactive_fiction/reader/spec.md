@@ -10,7 +10,7 @@ that: the import, the runtime, the checks, the saves and how the page is
 served and operated.
 
 - **Source:** `packages/interactive_fiction/src/engine/` (`source`, `markup`,
-  `expr`, `runtime`, `validate`, `explore`), `packages/interactive_fiction/src/app/`,
+  `expr`, `runtime`, `address`, `validate`, `explore`), `packages/interactive_fiction/src/app/`,
   `packages/interactive_fiction/scripts/build-stories.ts`,
   `packages/interactive_fiction/scripts/explore.ts`,
   `packages/interactive_fiction/public/_headers`
@@ -20,16 +20,22 @@ served and operated.
 
 ---
 
-### Requirement: Both Twine formats are read, and story JavaScript is refused
+### Requirement: Both Twine formats are read, and story JavaScript is never run
 
 The importer SHALL read a Twee 3 file and a published Twine 2 HTML build into
 the same story shape (title, start passage, tags, stylesheet), and — as Tweego
-takes them — a list of folders and files whose `.twee` passages, `.css`
-stylesheets and `.js` scripts make one chapter, so an author who splits a
+takes them — a list of folders and files whose `.twee` passages and `.css`
+stylesheets make one chapter, so an author who splits a
 chapter by scene publishes his source as written, with no generated copy to
-keep in step. A story that
-carries JavaScript SHALL be refused, because the reader cannot run it and a
-story missing its script misbehaves silently.
+keep in step.
+
+The reader runs no story JavaScript. A Twee passage tagged `script` SHALL be
+left out of the story and named by the build: the author keeps such a passage
+for his own Harlowe build, and what it does there the reader does itself (the
+Game Over rule below is the one case so far). A `.js` file among a chapter's
+sources and a published HTML build that carries a script SHALL still be
+refused: nothing was agreed about them, and a story missing its script
+misbehaves silently.
 
 #### Scenario: Twee source
 - **WHEN** a Twee 3 file is imported
@@ -39,19 +45,24 @@ story missing its script misbehaves silently.
 
 #### Scenario: Tweego sources
 - **WHEN** a chapter is a list of folders and files
-- **THEN** their passages and stylesheets make one story in the order given, and a script among them is refused
+- **THEN** their passages and stylesheets make one story in the order given, and a script file among them is refused
 - *Verifies:* `series.test.ts: passages, stylesheets and scripts from several files make one story, in the order given`,
-  `series.test.ts: a script among the sources is refused, as story JavaScript always is`
+  `series.test.ts: a script file among the sources is refused: only a script passage is left out`
 
 #### Scenario: published HTML
 - **WHEN** a published HTML build is imported
 - **THEN** passages are unescaped and the start is found by its pid
 - *Verifies:* `source.test.ts: unescapes passages and finds the start by pid`
 
-#### Scenario: story JavaScript
-- **WHEN** a story has a non-empty script passage
+#### Scenario: a script passage
+- **WHEN** a Twee story has a non-empty passage tagged `script`
+- **THEN** the passage is not part of the story, and its name is kept for the build to report
+- *Verifies:* `source.test.ts: a script passage is left out and named, so the build can say the reader does not run it`
+
+#### Scenario: a published build with a script
+- **WHEN** a published HTML build carries story JavaScript
 - **THEN** the import fails
-- *Verifies:* `source.test.ts: a story with JavaScript is refused rather than run without it`
+- *Verifies:* `source.test.ts: a published build that carries JavaScript is refused rather than run without it`
 
 ### Requirement: What the reader cannot run fails the build, by passage
 
@@ -236,6 +247,72 @@ missed paragraphs run together in the author's chapter 2; this one finds them
 - **THEN** every value is written as the Harlowe literal that sets it back
 - *Verifies:* `parity.test.ts: every story value becomes the Harlowe literal that sets it back`
 
+### Requirement: Below the Game Over threshold, every link leads to the Game Over passage
+
+A series MAY name a Game Over rule in its `game.json` — `"gameOver": {
+"variable": "state's sanity", "below": 1, "passage": "Game Over" }`: the
+number that ends the game, the value it must fall below, and the passage that
+ends it. `variable` is a story variable or a key inside its datamaps, written
+as the story writes it. The author's Harlowe build does this with a footer
+passage and a script; the reader runs no script, so the rule is its own.
+
+When a passage has rendered and the number is below the threshold, the reader
+SHALL show the passage in full and send every click on it — a `[[ ]]` link, a
+`(link-goto:)`, a `(link:)` — to the Game Over passage, without running what
+the link would have done (a `(set:)` in its hook, its own target). The links
+keep the targets the story wrote, so a room still shows its things; only the
+click is diverted.
+
+- The rule SHALL NOT apply on the Game Over passage itself: its own links (a
+  `(restart:)`) run as written.
+- It SHALL NOT apply where the story does not keep the variable: a chapter
+  written before the rule is played as before.
+- It is decided when the passage renders, as the author's build decides it. A
+  `(link:)` that lowers the number and stays on the page diverts nothing until
+  the next passage is shown.
+- A link inside a raw HTML element with the `hidden` attribute SHALL be
+  written, as Harlowe writes it, and SHALL NOT be offered as a choice: nobody
+  can click it. The author's footer keeps such a link for his script, and
+  without this a passage with no link of its own would never end.
+- A story that falls below the threshold in a chapter without the Game Over
+  passage SHALL fail loudly, as a runtime error.
+
+Where a click leads is decided in one function (`destinationOf`), which the
+page, the explorer, the ship gate, the Harlowe comparison and the played run
+all use, so none of them can follow a link the reader would divert.
+
+#### Scenario: below the threshold
+- **WHEN** a passage renders with the number below the threshold
+- **THEN** its text is whole, its links keep their targets, and each of them leads to the Game Over passage without running
+- *Verifies:* `gameover.test.ts: below the threshold the passage shows in full, and every kind of link leads to the Game Over passage`,
+  `gameover.test.ts: the targets a diverted page renders are the story's own, so the room keeps its things`,
+  `gameover.test.ts: a diverted link's own effects do not run`
+
+#### Scenario: where the rule does not apply
+- **WHEN** the passage is the Game Over passage, the number is at the threshold, the series has no rule, or the story does not keep the variable
+- **THEN** every link goes where it says
+- *Verifies:* `gameover.test.ts: the rule does not apply inside the Game Over passage: its restart link still runs`,
+  `gameover.test.ts: at the threshold, with no rule, or where the story does not keep the variable, links go where they say`
+
+#### Scenario: a link the page hides
+- **WHEN** a link is written inside an element with the `hidden` attribute
+- **THEN** it is in the page's markup and is not a choice, so a diverted passage with no link of its own is a dead end
+- *Verifies:* `gameover.test.ts: a link inside an element the page hides is not a choice: a diverted passage with no link of its own is a dead end`,
+  `gameover.test.ts: only a link inside an element with the hidden attribute is left out, and the links after it are choices again`,
+  `gameover.test.ts: a class or a title that says hidden, and an element with no content, hide nothing`
+
+#### Scenario: the explorer and the ship gate
+- **WHEN** a chapter is explored under the rule
+- **THEN** the Game Over passage is reached through it, and a chapter that can fall below the threshold without that passage reports an error
+- *Verifies:* `gameover.test.ts: the explorer follows the rule: the Game Over passage is reached only through it, and the chapter may ship`,
+  `gameover.test.ts: a story that falls below the threshold without the Game Over passage fails loudly`
+
+#### Scenario: where the number is kept
+- **WHEN** the rule, the condition or the inventory names a variable or a key inside its datamaps
+- **THEN** the value is read there, and a variable never set, a missing key or a key asked of something that is not a datamap reads as nothing
+- *Verifies:* `gameover.test.ts: a variable, or a key inside its datamaps, is named as the story writes it`,
+  `gameover.test.ts: a variable never set, a key the datamap lacks and a key asked of something else read as nothing`
+
 ### Requirement: Every path is played before a chapter ships
 
 The explorer SHALL play a chapter breadth-first over (passage, state) and
@@ -333,6 +410,45 @@ record.
   the series folder
 - *Verifies:* `series.test.ts: a sourceRoot may be relative to the series folder, absolute, or under the home folder`
 
+### Requirement: A series decides, per chapter, where it opens and what it leaves out
+
+The author compiles text of his own into his chapters — a content warning
+before the first screen — and the owner decides which chapters of the site
+show it. A chapter MAY set `"start"`, the passage it opens on
+here whatever its story names, and `"skip"`, passages left out of it here. The
+settings are kept in this package, in `chapter-settings.json` (series →
+chapter id), and SHALL win over any a chapter's entry in `series.json`
+carries: the series folder is the author's repository, and what the site
+shows must not depend on what that file lists. They are applied where a
+series is read, so the build, the explorer, the
+Harlowe comparison and the played run see the same chapter. The result SHALL
+be the same whatever the chapter's sources hold: the passage compiled in and
+the story opening on it, the story opening on it without the passage, or
+neither. A chapter that would open on a passage it skips SHALL be refused,
+and a link left pointing at a skipped passage fails the build like any broken
+link. A chapter without the settings is the story as written.
+
+#### Scenario: a passage skipped in one chapter
+- **WHEN** a chapter sets where it opens and skips a passage, with that passage in its sources and its story opening on it, with the story opening on it and the passage absent, or with neither
+- **THEN** in each case the chapter opens on the passage it set and does not hold the skipped one
+- *Verifies:* `source.test.ts: a skipped passage is left out and the chapter opens on its own start, whatever the sources hold`
+
+#### Scenario: whose settings decide
+- **WHEN** the package keeps settings for a chapter, and when it keeps none
+- **THEN** the package's are used whatever the series file says, and a chapter it sets nothing for keeps the series file's, or none
+- *Verifies:* `series.test.ts: the package's own settings decide, whatever the series folder's file says for the chapter`,
+  `series.test.ts: a chapter the package sets nothing for keeps the settings of its series file, or none`
+
+#### Scenario: a chapter that keeps it
+- **WHEN** a chapter has no settings
+- **THEN** it is the story as written, the passage included
+- *Verifies:* `source.test.ts: a chapter with no settings is the story as written, the passage included`
+
+#### Scenario: nowhere to open
+- **WHEN** a chapter skips the passage it opens on and sets no other start
+- **THEN** reading the series fails and says to set its start
+- *Verifies:* `source.test.ts: a chapter that would open on a passage it skips is refused`
+
 ### Requirement: A public deploy publishes only what the author's repository publishes
 
 `npm run deploy` SHALL build with `STORIES_PUBLISH=1`, and that build SHALL
@@ -372,7 +488,10 @@ at their starting value, in every undo step too, rather than failing on the
 first passage that reads one. An end
 code, once earned, SHALL be kept apart from progress so undo never loses it,
 and SHALL be written into the next chapter's code field while that field is
-empty. A link-less passage before the end code is set SHALL read as a path not
+empty. The code is carried, never typed for the reader past its passage: the
+passage that asks for it SHALL still be shown, its field already holding the
+code, and the reader goes on from there — also when the chapter starts again
+after a `(restart:)`. A link-less passage before the end code is set SHALL read as a path not
 yet written, not as the end of the chapter. Restart SHALL ask for confirmation
 inside the page, since embedded viewers block browser dialogs. A chapter that
 cannot be loaded SHALL say so instead of leaving the page blank. These rules
@@ -406,6 +525,13 @@ a browser.
 - **WHEN** a chapter opens after the previous one ended with a code
 - **THEN** the code fills its code field only while that field is empty
 - *Verifies:* `progression.test.ts: fills the code field while it is empty, and only then`
+
+#### Scenario: the passage that asks for the code
+- **WHEN** a chapter that asks for the previous one's code is started, or started again
+- **THEN** its code variable holds the carried code, the passage's field shows it, and the passage waits for the reader instead of being passed over
+- *Verifies:* `progression.test.ts: a chapter started again holds the carried code again, and the passage that asks for it waits for the reader`,
+  `runtime.test.ts: an input is bound to its variable and shows its current value`;
+  on screen by `npm run play`, which gives a path's first code by finding it already in the field
 
 #### Scenario: a save older than the chapter
 - **WHEN** a saved game is resumed after the chapter added variables to its startup passages

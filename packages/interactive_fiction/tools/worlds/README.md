@@ -80,9 +80,14 @@ Mac, as a textured mesh. The reader plays either, chosen per scene in
   `-mesh-light.glb`; and `pictures/` for what `view.ts` paints and `fit.ts
   --around` draws. Drive must be running, and fetches a file when it is first
   read. A file is read from the author's `web/3d/` first, then from that
-  folder. Nothing is written under `tools/worlds/`. World Labs keeps every
-  world too: `node fetch.ts <scene> <world id>` downloads one again (the ids
-  are in `worlds.json`).
+  folder — the scene's pinned folder, when it has one. Nothing is written
+  under `tools/worlds/`.
+- **The package pins the worlds it is built with** in `worlds.lock.json`. A
+  world added or replaced in Drive must be pinned with `npm run worlds:lock`
+  (run in the package) and the lock committed, or `npm run stories` stops.
+  The rooms `own/` built are pinned too, as the series' preview rooms. World
+  Labs keeps every world too: `node fetch.ts <scene> <world id>` downloads one
+  again (the ids are in `worlds.json`).
 - A scene is in 3D when `web/3d/worlds.json` has an entry under its id, in any
   chapter. Two entries may point at the same files (one room, two pictures of
   it from the same camera, say with and without a character): the page

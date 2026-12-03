@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-import { existsSync, mkdirSync, mkdtempSync, statSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { describe, expect, test } from "vitest";
-import { encodeImages, variantPath, widthsFor } from "../scripts/images.ts";
+import { copyMedia, encodeImages, variantPath, widthsFor } from "../scripts/images.ts";
 import { picture, titlePreload, upgradeImages } from "../src/app/picture.ts";
 import type { ImageSet } from "../src/contract.ts";
 
@@ -88,5 +88,33 @@ describe("pictures are encoded at build and offered lightest first", () => {
     expect(root.querySelector('img[src="s/unknown.png"]')!.parentElement).toBe(root);
     upgradeImages(root, { "s/room.jpg": room }, "640px");
     expect(root.querySelectorAll("picture")).toHaveLength(1);
+  });
+});
+
+describe("a build never writes into a story's own folder", () => {
+  test("media reached through a link is copied as files, so the encoded pictures land in the build and the source keeps only its own", async () => {
+    const root = mkdtempSync(join(tmpdir(), "if-media-"));
+    const [real, series, out] = [join(root, "author/scenes"), join(root, "series"), join(root, "out")];
+    mkdirSync(join(real, "inner-real"), { recursive: true });
+    mkdirSync(series);
+    mkdirSync(out);
+    await sharp({ create: { width: 800, height: 450, channels: 3, background: "#223" } }).jpeg().toFile(join(real, "room.jpg"));
+    await sharp({ create: { width: 800, height: 450, channels: 3, background: "#322" } }).jpeg().toFile(join(real, "inner-real/hall.jpg"));
+    writeFileSync(join(real, "prompt.txt"), "not media");
+    symlinkSync(real, join(series, "scenes"));
+    symlinkSync(join(real, "inner-real"), join(real, "inner"));
+
+    copyMedia(join(series, "scenes"), join(out, "scenes"));
+    copyMedia(join(series, "nothing"), join(out, "nothing"));
+    expect(lstatSync(join(out, "scenes")).isSymbolicLink()).toBe(false);
+    expect(lstatSync(join(out, "scenes/inner")).isSymbolicLink()).toBe(false);
+    expect(existsSync(join(out, "scenes/prompt.txt"))).toBe(false);
+    expect(existsSync(join(out, "nothing"))).toBe(false);
+
+    await encodeImages(out, "s/");
+    expect(existsSync(join(out, "scenes/room.w640.avif"))).toBe(true);
+    expect(existsSync(join(out, "scenes/inner/hall.w640.webp"))).toBe(true);
+    expect(readdirSync(real).sort()).toEqual(["inner", "inner-real", "prompt.txt", "room.jpg"]);
+    expect(readdirSync(join(real, "inner-real"))).toEqual(["hall.jpg"]);
   });
 });

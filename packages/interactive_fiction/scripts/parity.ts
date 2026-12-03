@@ -160,17 +160,23 @@ async function compareSeries(series: Series, engine: string): Promise<{ pages: n
 
   // One page per distinct (shown passage, rendered text): states that render alike are compared once.
   const pages = series.stories.map(() => new Map<string, { passage: string; vars: Vars; html: string }>());
-  const runtimes = series.stories.map((s) => new Runtime(s));
-  exploreSeries(series.stories, series.manifest.carry, (ch, passage, vars) => {
-    if (pages[ch].size >= max) return;
-    try {
-      const page = runtimes[ch].visit(structuredClone(vars), passage);
-      const key = `${page.passage}\u0000${page.html}`;
-      if (!pages[ch].has(key)) pages[ch].set(key, { passage, vars, html: page.html });
-    } catch {
-      // Runtime errors are the explorer's report, not this one.
-    }
-  });
+  const gameOver = series.game.gameOver;
+  const runtimes = series.stories.map((s) => new Runtime(s, { gameOver }));
+  exploreSeries(
+    series.stories,
+    series.manifest.carry,
+    (ch, passage, vars) => {
+      if (pages[ch].size >= max) return;
+      try {
+        const page = runtimes[ch].visit(structuredClone(vars), passage);
+        const key = `${page.passage}\u0000${page.html}`;
+        if (!pages[ch].has(key)) pages[ch].set(key, { passage, vars, html: page.html });
+      } catch {
+        // Runtime errors are the explorer's report, not this one.
+      }
+    },
+    gameOver,
+  );
 
   const dir = mkdtempSync(join(tmpdir(), "if-parity-"));
   const file = join(dir, "page.html");

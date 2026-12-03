@@ -123,7 +123,8 @@ It downloads the full, 500k and 100k splats and the collider into
 (`IF_WORLDS_DIR`; `OPERATIONS.md` § "Where the worlds are kept"), where the
 build finds them — and prints the `crop` to record. A picture `view.ts`
 painted is in that folder's `pictures/`, and `--image` finds it there by its
-name. A full-model world's full resolution is ~27 MiB, over Cloudflare's
+name. Then pin the world — `npm run worlds:lock`, and commit
+`worlds.lock.json` — or the stories build stops on a world nobody pinned. A full-model world's full resolution is ~27 MiB, over Cloudflare's
 25 MiB per file: the page shows the 500k (~7 MiB, already sharp at full
 quality), after the 100k when that file sits beside it.
 `node fetch.ts <scene> <operation-or-world-id>` downloads a world started some

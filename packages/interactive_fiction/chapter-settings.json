@@ -1,0 +1,6 @@
+{
+  "samantha": {
+    "01": { "start": "Inicio", "skip": ["Aviso de contenido"] },
+    "02": { "start": "Inicio", "skip": ["Aviso de contenido"] }
+  }
+}

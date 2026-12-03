@@ -179,8 +179,8 @@ file that is missing, a file over 25 MiB, or a cut-out without a rectangle. A
 series with no worlds manifest SHALL build without one. The world binaries are
 gigabytes and are kept outside any repository: a file the manifest names SHALL
 be read from the series' own `3d/` folder, else from the worlds folder —
-`IF_WORLDS_DIR`, by default the owner's synced Drive folder, one folder per
-scene under the generator that made it (`marble-worlds/`, `own-worlds/`) and
+`IF_WORLDS_DIR`, by default the owner's synced Drive folder, which holds a
+folder per generator (`marble-worlds/`, `own-worlds/`), in it one per scene, and
 `pictures/` for what was painted for a world — and only what the site serves
 SHALL be copied into the build. The tools that make a world SHALL write into
 that folder, never into the repository.
@@ -192,9 +192,57 @@ that folder, never into the repository.
 
 #### Scenario: where a file is read from
 - **WHEN** the manifest names a file
-- **THEN** it is the series' own copy, else the one in the worlds folder under its scene, and the worlds folder is the setting's, else the synced Drive one, else none
+- **THEN** it is the series' own copy, else the one in the worlds folder — in the folder its scene is pinned to, else under its scene wherever that is — and the worlds folder is the setting's, else the synced Drive one, else none
 - *Verifies:* `worlds.test.ts: the worlds folder is IF_WORLDS_DIR, else the Drive folder synced to this machine, else none`,
-  `worlds.test.ts: a file is the series' own copy, else the worlds folder's, kept one folder per scene under the generator that made it`
+  `worlds.test.ts: a file is the series' own copy, else the worlds folder's: in the folder its scene is pinned to, else wherever its scene's folder holds it`
+
+### Requirement: The repository pins the worlds it is built with
+
+The worlds live outside every repository, so nothing in git says which worlds
+a given commit of the reader was made for: a room regenerated in the worlds
+folder would change where its hotspots land without a line of code changing.
+The package SHALL therefore keep `worlds.lock.json`, committed: for each
+series and each scene with a world, the folder of the worlds folder that holds
+it (relative, so no account name is written down) and the sha256 of each file
+a build reads — the splats, the light splats when the world has them, and the
+collider the hotspots are cast on; or, for a mesh room, its mesh and its light
+mesh. The rooms a build is given to try SHALL be pinned the same way, beside
+the series' own, and a build that carries them SHALL be held to those pins.
+
+The stories build SHALL fail, naming the scene and the file, when a pinned
+file is missing, when the file it would read is not the one pinned, when a
+world or one of its files has no pin, and when a pin names a world or a file
+the series no longer has. A series with no worlds manifest has nothing to pin.
+`npm run worlds:lock` SHALL rewrite the pins from the worlds folder; it keeps
+the folder a scene is pinned to while its files are there, and stops without
+writing when a file is not in the worlds folder, when a scene's files sit in
+several folders and no pin says which, or when the series' own copy of a file
+differs from the worlds folder's.
+
+#### Scenario: the pinned worlds
+- **WHEN** every file a build reads is the one pinned
+- **THEN** there is nothing to report, for a world with light splats and for one without
+- *Verifies:* `worlds.test.ts: worlds that are the ones pinned pass, with or without light splats`
+
+#### Scenario: a world that drifted
+- **WHEN** a pinned file is missing or its content is not the one pinned
+- **THEN** the scene, the file and the two digests are named
+- *Verifies:* `worlds.test.ts: a pinned file that is missing, or is not the one pinned, is named`
+
+#### Scenario: pins and worlds out of step
+- **WHEN** a world or a file has no pin, or a pin names a world or a file the series does not have
+- **THEN** each is named, with the command that refreshes the pins
+- *Verifies:* `worlds.test.ts: a world or a file nobody pinned, and a pin the series no longer has, are named`
+
+#### Scenario: refreshing the pins
+- **WHEN** the pins are rewritten from the worlds folder
+- **THEN** each scene records its folder and the sha256 of what a build reads, keeps the folder it was pinned to, and a scene found in several folders with no pin, or missing a file, stops the refresh
+- *Verifies:* `worlds.test.ts: pinning records each scene's folder and the sha256 of what a build reads, and keeps the folder a scene was pinned to`
+
+#### Scenario: a mesh room, and the rooms to try
+- **WHEN** a world is a mesh room, or a series has preview rooms
+- **THEN** the mesh and its light mesh are what is pinned, and the preview rooms are pinned under a key of their own
+- *Verifies:* `worlds.test.ts: a mesh room is pinned by its mesh and its light mesh, and a series' preview rooms are pinned beside its own`
 
 ### Requirement: A chapter ships in 3D or not at all
 

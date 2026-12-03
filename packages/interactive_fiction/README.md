@@ -103,6 +103,15 @@ When the author keeps the chapters in his own repository, `"sourceRoot":
 resolve inside his clone, read in place — see OPERATIONS.md, "The author
 hand-off".
 
+A chapter may also set `"start": "First screen"`, the passage it opens on
+here whatever its story names, and `"skip": ["Content warning"]`, passages
+left out of it here. That is how a text the author compiles into every
+chapter — his content warning — is shown from one chapter on and not before:
+the chapters that must not show it set both, and build the same whether or
+not their sources hold it. These settings are the site's, so they are kept
+here, in [`chapter-settings.json`](chapter-settings.json) (series → chapter
+id), and win over the same keys in a chapter's `series.json` entry.
+
 An optional `"credits"` list — `{ "name", "role", "links": { "GitHub": "https://…" } }`
 per person — shows who made the series on "Acerca de" and under the title
 screen's menu; links must be https.
@@ -220,6 +229,14 @@ a build serves is copied, into `public/stories/` and `dist/`, both
 gitignored. A series with no `3d/` folder builds and plays on its pictures
 (the fixture series the tests use is one).
 
+**Which worlds this code is built with.** [`worlds.lock.json`](worlds.lock.json),
+committed here, pins them: per scene, its folder in the worlds folder and the
+sha256 of each file a build reads (the splats, the light splats, the
+collider). `npm run stories` stops on a file that is missing or is not the
+one pinned, so the reader and the worlds cannot drift apart unnoticed;
+`npm run worlds:lock` refreshes the pins from the worlds folder (OPERATIONS.md,
+"The pinned worlds").
+
 Only media files (images, audio) under `scenes/` and `resources/` are
 published; prompts, scripts and originals kept beside them stay local.
 
@@ -239,16 +256,21 @@ chapters, like the scenes:
   },
   "documents": [{ "chapter": "02", "passage": "Diary", "title": "Diario" }],
   "condition": {
-    "variable": "sanity",
+    "variable": "state's sanity",
     "states": [{ "value": 4, "label": "Normal", "level": "fine" }, { "value": 1, "label": "Pánico", "level": "critical" }],
     "hideAuthorHud": "#hud"
   },
   "inventory": {
-    "variable": "items",
+    "variable": "state's items",
     "items": { "Knife": { "quote": { "chapter": "02", "passage": "Room", "text": "A sentence from the story." } } }
-  }
+  },
+  "gameOver": { "variable": "state's sanity", "below": 1, "passage": "Game Over" }
 }
 ```
+
+A `variable` is a story variable (`sanity`) or a key inside its datamaps,
+written as the story writes it (`state's sanity`). A chapter that does not
+keep it shows no status and follows no Game Over rule.
 
 What it gives the reader:
 
@@ -267,6 +289,11 @@ What it gives the reader:
   to know its endings.
 - **In a chapter**: back to the menu at any time (the game is saved at every
   passage), undo, and restart with a second tap.
+- **Game Over**, when the series names its rule: once the number is below the
+  threshold, the passage on screen still shows whole, and whatever the reader
+  touches next — a link in the text, a thing in the room — leads to the Game
+  Over passage, without doing what it would have done. The explorer, the ship
+  gate and the played run follow the same rule.
 
 ## How it looks, and how it is operated
 
@@ -359,8 +386,14 @@ the build with the passage name, so nothing renders silently wrong.
 - **Shared code:** a passage that two chapters of a series both have is not
   reported as unreachable in the one that does not use it.
 
+- **Hidden links:** a link inside an HTML element with the `hidden` attribute
+  is written and is not a choice.
+
 Not supported: story JavaScript, `(either:)`/`(random:)`, named hooks,
-`(history:)`, save macros, audio. Add them when a story needs them.
+`(history:)`, save macros, audio. Add them when a story needs them. A Twee
+passage tagged `script` is left out and named by the build — the author may
+need it for his own Harlowe build — while a `.js` source file or a published
+HTML build with a script is refused.
 
 ## Layout
 
@@ -368,7 +401,7 @@ The main files, not every one.
 
 | Path | What |
 |---|---|
-| `src/engine/` | Pure TypeScript, no DOM: `source` (Twee/HTML), `macros` (the supported list), `markup` and `expr` (parsers), `runtime`, `validate`, `explore`, `scenes`, `game`, `discoveries`, `text` |
+| `src/engine/` | Pure TypeScript, no DOM: `source` (Twee/HTML), `macros` (the supported list), `markup` and `expr` (parsers), `runtime`, `address` (a variable or a datamap key named by a series' config), `validate`, `explore`, `scenes`, `game`, `discoveries`, `text` |
 | `src/app/` | The site: `main` (the session, the title, the keys), `room3d` (three.js + Spark, fetched only where WebGL2 runs), `rooms` (pure: how a scene is shown, what stays in memory, which file loads first), `panels` (the menu's dialogs), `progression` (pure: moving, undo, endings), `pacing` (the paragraph split), `hud`, `audio`, `settings`, `picture`, `contrast`, `save`/`storage` (localStorage, in the keys and shape the 2D reader wrote) |
 | `src/app/styles/game.css` | The one stylesheet |
 | `public/_headers` | The response headers every file is served with: a CSP that allows only this origin plus WebAssembly and the renderer's blob workers, no framing, nosniff, a referrer and permissions policy, HSTS, and a year's cache for hashed files. Cloudflare reads it from `dist/` |
@@ -376,10 +409,12 @@ The main files, not every one.
 | `src/contract.ts` | The shapes of `public/stories/`, shared by the build and the app |
 | `scripts/build-stories.ts` | Validates every series and writes `public/stories/` |
 | `scripts/explore.ts` | Plays every path; the report for the author |
-| `scripts/worlds.ts`, `bake.ts`, `room-geometry.ts` | A series' worlds: the manifest checked, the files hashed, every hotspot and cut-out cast onto its collider |
-| `scripts/play.ts` | Plays each chapter's shortest path to every ending in a real Chrome — each choice on its thing in the room, else in the text, codes typed — and fails on a missing choice, an unplaced hotspot, no ending, a console error, or a scene with a world shown as its picture |
+| `scripts/worlds.ts`, `bake.ts`, `room-geometry.ts` | A series' worlds: the manifest checked, the files checked against their pins and hashed, every hotspot and cut-out cast onto its collider |
+| `worlds.lock.json`, `scripts/worlds-lock.ts` | The worlds this code is built with — each scene's folder in the worlds folder and the sha256 of its files — and the command that refreshes them |
+| `scripts/play.ts` | Plays each chapter's shortest path to every ending in a real Chrome — each choice on its thing in the room, else in the text, codes typed, or found already in their field when the previous chapter ends with them — and fails on a missing choice, an unplaced hotspot, no ending, a console error, or a scene with a world shown as its picture |
 | `scripts/serve.ts` | Serves `dist/` with the headers of `_headers`, the CSP among them; `play` and `npm run preview` use it |
-| `scripts/series.ts` | Reads a series: its manifest, its chapters (one file, or Tweego-style folders), where its sources live |
+| `chapter-settings.json` | Per series and chapter, where the chapter opens here and which passages it leaves out |
+| `scripts/series.ts` | Reads a series: its manifest, its chapters (one file, or Tweego-style folders), its `game.json`, where its sources live |
 | `scripts/art-bible.ts`, `scripts/prompts.ts` | The art bible's checks, and the prompts composed from it |
 | `scripts/art.ts` | Generates planned images through the Gemini API and registers them in the bible |
 | `scripts/scene-draft.ts` | A chapter's first scene file from the art bible, hotspots still to place |
@@ -407,6 +442,7 @@ npm run explore        # path report for every series (or: npm run explore -- <s
 npm run prompts -- <series>   # image prompts for the planned images, from the art bible
 npm test               # engine and reader tests
 npm run play           # drafts included: every ending of each published chapter played in headless Chrome, in 3D where it has a GPU (needs Chrome)
+npm run worlds:lock [-- <series>]              # pin the worlds in the worlds folder into worlds.lock.json (after adding or replacing one)
 npm run fit -- <scene>                         # find the camera that makes a world reproduce its picture
 npm run parity [-- <series> --harlowe <Twine build.html>]   # every page compared with real Harlowe, line breaks included
 npm run scenes:draft -- <series> <chapter>    # a first scene file from the art bible, hotspots still to place

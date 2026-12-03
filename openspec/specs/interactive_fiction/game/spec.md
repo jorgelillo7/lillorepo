@@ -15,16 +15,19 @@ git) and is validated at build like the scenes.
 ### Requirement: The game config is checked against the story at build
 
 The build SHALL fail when the config names a passage that does not exist, a
-condition or inventory variable no chapter sets, an ambience the reader cannot
+condition, inventory or Game Over variable no chapter sets, a Game Over
+passage no chapter has or a threshold that is not a number, an ambience the reader cannot
 play, a title image that is missing, or an item description whose quote is no
-longer in the text. Descriptions shown to the reader SHALL be sentences quoted
+longer in the text. Of a variable named as a key inside a datamap (`state's
+sanity`) only the variable can be checked at build: its keys exist at run time. Descriptions shown to the reader SHALL be sentences quoted
 from the story, never invented prose.
 
 #### Scenario: a broken config
 - **WHEN** any of those is wrong
 - **THEN** the build reports each one
 - *Verifies:* `game.test.ts: missing passages, unset variables, unknown sounds, changed quotes and missing art are errors`,
-  `game.test.ts: a consistent config passes`
+  `game.test.ts: a consistent config passes`,
+  `game.test.ts: an address into a datamap is checked by its variable, and a Game Over rule by its passage`
 
 ### Requirement: Sound is synthesized, follows the room, and waits for the reader
 
@@ -44,16 +47,19 @@ audio is suspended while the page is hidden.
 
 ### Requirement: Condition and inventory are the author's own
 
-The condition SHALL be read from the story variable the config names and
+The condition SHALL be read from where the config says the story keeps it — a
+story variable, or a key inside its datamaps (`state's sanity`) — and
 shown with the author's own word for each value; an unknown value shows none.
-The inventory SHALL be the story's own array of item names, absent in chapters
-that do not track one.
+The inventory SHALL be the story's own array of item names, read the same way,
+absent in chapters that do not track one. A chapter that does not keep the
+variable, or whose datamap lacks the key, has neither, and nothing fails.
 
 #### Scenario: reading them from the story
 - **WHEN** the variables hold a value
 - **THEN** the condition label and the item list come from them unchanged
 - *Verifies:* `game.test.ts: the condition is the author's own state for the variable's value`,
-  `game.test.ts: the inventory is read from the story's array, and absent when the chapter has none`
+  `game.test.ts: the inventory is read from the story's array, and absent when the chapter has none`,
+  `game.test.ts: the condition and the inventory may live inside a datamap, and a chapter without it has neither`
 
 ### Requirement: Text is read paragraph by paragraph, and nothing is ever hidden for good
 
