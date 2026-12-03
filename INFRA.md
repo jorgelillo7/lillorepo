@@ -21,7 +21,7 @@ The Biwenger league platform (packages `biwenger_tools` + `chucknorris_bot`).
 |---|---|---|
 | Cloud Run (services) | `biwenger-api` · `biwenger-bot` · `biwenger-summary` (web) · `chucknorris-bot` | All minScale=0 |
 | Cloud Run (jobs) | `biwenger-scraper-data` | Sundays 22:00 via Scheduler |
-| Firestore | `(default)` — `europe-southwest1` | comunicados, clausulazos, participacion, tabla_justicia, palmares, auto_bid_log, price_snapshots (the trader's daily prices, kept 400 days) |
+| Firestore | `(default)` — `europe-southwest1` | Top-level collections: auto_bid_log, board_archive, clausulazos, comunicados, digest_runs, draft, pactos, palmares, participacion, price_snapshots (the trader's daily prices, kept 400 days), proyecciones, public_cache, public_members, tabla_justicia |
 | Cloud Storage | `biwenger` — **`us-central1`** | public read; the newspaper, the draft market CSV and the cup-winner images. Written by `run-biwenger-api`; one league member may upload under `special-tournaments/` only. US for the always-free tier, as `be-water-photos` |
 | Cloud Storage | `lillorepo-tfstate` — **`us-central1`** | private, versioned Terraform state for both projects ([`infra/`](infra/README.md)); created by hand, not by Terraform |
 | Artifact Registry | `biwenger-docker` | service images + shared `python-base` (linux/amd64 only, bytecode compiled in) |
@@ -39,7 +39,7 @@ The Be Water catalog (package `be_water`).
 | Product | In use | Notes |
 |---|---|---|
 | Cloud Run (services) | `be-water` | minScale=0, public |
-| Firestore | `(default)` — `europe-southwest1` | waters, users, water_revisions (created on the first composition overwrite) |
+| Firestore | `(default)` — `europe-southwest1` | Top-level collections: users, water_analyses, water_revisions, waters |
 | Cloud Storage | `be-water-photos` — **`us-central1`** | bottle photos, public read. Deliberately US: Storage's 5 GB always-free tier only exists in US regions; Madrid would bill from byte one |
 | Artifact Registry | `be-water-docker` | `web` image (base pulled from `biwenger-docker`) |
 | Secret Manager | 1 secret ×1 version | `be-water-secrets` (JSON: flask key + Telegram bot + Gemini key — consolidated on purpose) |
@@ -57,7 +57,7 @@ repo so the CI cleanup job can delete old digests.
 |---|---|---|
 | Gemini API keys | free: `gen-lang-client-0434934257` · paid fallback: `gen-lang-client-0059905191` ("Be Water") | paid project: billing linked + €1 budget + a **daily cap** of 200 text / 50 image requests (`packages/be_water/OPERATIONS.md`) |
 | Telegram bots | `@be_water_app_bot` (catalog notifications) · biwenger league bot · Chuck Norris bot | tokens in Secret Manager |
-| GitHub secrets | 2 | `COMPETICIONES_SHEET_IDS_25_26`, `COMPETICIONES_SHEET_IDS_26_27` — one per season, `;`-separated ids (+ WIF needs none) |
+| GitHub secrets | 3 | `COMPETICIONES_SHEET_IDS_25_26`, `COMPETICIONES_SHEET_IDS_26_27` — one per season, `;`-separated ids — and `TF_BILLING_ACCOUNT` for `infra.yml` (+ WIF needs none) |
 
 ## Cost guardrails
 
@@ -65,7 +65,7 @@ repo so the CI cleanup job can delete old digests.
   quota is per billing account, not per project — the next cron needs a paid
   job or a consolidation), and photo storage rides
   the US always-free tier.
-- **Secret Manager sits at 3/6** (one JSON secret per package). The free tier is 6 *active*
+- **Secret Manager sits at 5/6** (`biwenger_tools` split by consumer into three secrets; one each for `chucknorris_bot` and `be_water`). The free tier is 6 *active*
   versions per billing account, and "active" counts **Enabled and Disabled
   alike** — disabling a version does not stop it billing, only destroying it
   does. The account reached 8 once, because rotating a secret adds a version
@@ -73,7 +73,7 @@ repo so the CI cleanup job can delete old digests.
   "Updating a secret" in `docs/operations.md`, which now does. Overage is
   $0.06 per version per month. Nothing prunes automatically —
   `scripts/check-gcp-costs.sh` reports, it does not clean. A new package
-  should keep to one JSON secret, as the three existing ones do.
+  should keep to one JSON secret, and split it by consumer only when two services need different values.
 - **Artifact Registry's 0.5 GB is per billing account too.** Steady state is
   well under it (a 127 MB amd64 base shared by every service image, plus each
   package's thin layers); a base rebuild adds a full copy until the CI cleanup

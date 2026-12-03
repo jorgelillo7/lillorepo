@@ -21,7 +21,8 @@ everything, so nothing reaches production having been tested selectively.
 
 Four parallel jobs, all required by branch protection: `Lint`, `Test`, and one
 per Node package outside Bazel, `Interactive fiction` and `Wishlist`. The Node
-jobs always run and succeed; their steps (`npm ci`, typecheck, `npm test`) run
+jobs always run and succeed; their steps (`npm ci`, typecheck, `npm test`, and the story verifier for
+`interactive_fiction`) run
 only when the pull request touches the package.
 
 **Lint** runs `scripts/lint.sh`: Ruff's format check and lint (import order
@@ -74,7 +75,8 @@ required check permanently pending and block every documentation PR.
 
 Runs on a push to `master` that touches `core/`, `tools/`, `docker/`,
 `MODULE.bazel`, `.github/workflows/deploy.yml`, or a deployable package:
-`packages/biwenger_tools/{web,scraper_job,bot,api}/`, `packages/chucknorris_bot/`,
+`packages/biwenger_tools/{web,scraper_job,bot,api,sdk,domain}/`, the `.py` files
+directly under `packages/biwenger_tools/`, `packages/chucknorris_bot/`,
 `packages/be_water/`. A merge touching nothing else — docs, skills, `scripts/`,
 `openspec/` — deploys nothing, and that is expected.
 
@@ -89,7 +91,7 @@ Lint → Detect changed modules → Run tests ─┬→ Deploy web ────�
                                             └→ Deploy be_water ───────┘
 ```
 
-1. **Lint** — Ruff: format check, lint and import order.
+1. **Lint** — `scripts/lint.sh`, the same as `ci.yml`'s Lint.
 2. **Detect changed modules** — `paths-filter` per service decides which deploys to run. `core/`, `tools/`, `docker/` or `MODULE.bazel` triggers all of them; a package-only change only its own deploy.
 3. **Run tests** — `//...`, the full sweep. Unlike `ci.yml`, master never scopes.
 4. **Deploy (parallel)** — each service builds and pushes its OCI image, then deploys/updates the matching Cloud Run resource:
@@ -114,7 +116,7 @@ wider filter here dispatches a full deploy of all six services for a change
 `deploy.yml` ignores, which is how a `release-notes.md` merge once redeployed
 everything.
 
-GitHub starts scheduled runs hours late — the cron says 09:47 Madrid, the run
+GitHub starts scheduled runs hours late — the cron says 07:47 UTC (08:47 or 09:47 Madrid), the run
 usually begins mid-afternoon. It only has to run once a day, so that is fine.
 
 ## Required GitHub secrets
@@ -123,6 +125,7 @@ usually begins mid-afternoon. It only has to run once a day, so that is fine.
 |--------|-------------|
 | `COMPETICIONES_SHEET_IDS_25_26` | Competitions workbook ids for 25-26, **`;`-separated** (a comma breaks `gcloud run deploy`) |
 | `COMPETICIONES_SHEET_IDS_26_27` | Competitions workbook ids for 26-27, **`;`-separated** |
+| `TF_BILLING_ACCOUNT` | Billing account id for the Terraform plan in `infra.yml` |
 
 Other credentials (Biwenger login, Telegram bot tokens, JP token, Flask
 `secret_key`/`admin_password`) live in Secret Manager — one secret per consumer:
@@ -150,6 +153,7 @@ Service account: `biwenger-tools-sa@biwenger-tools.iam.gserviceaccount.com`
 | Resource | Role | Why |
 |----------|------|-----|
 | repo `biwenger-docker` | `roles/artifactregistry.repoAdmin` | Cleanup job deletes old digests (writer cannot delete) |
+| secrets `biwenger-telegram`, `chucknorris-secrets` | `roles/secretmanager.secretAccessor` | The deploy reads the bot tokens to register the Telegram webhooks |
 | each `run-*@biwenger-tools.iam.gserviceaccount.com` (api, bot, web, scraper, chucknorris) | `roles/iam.serviceAccountUser` | Allow the deploy SA to act as each service's runtime SA (`actAs`, required by `gcloud run deploy --service-account`) |
 
 ### Cross-project grants on `be-water-app`
@@ -165,8 +169,9 @@ The same SA deploys Be Water to its own project:
 
 ### Where these grants live
 
-Every grant above is declared in [`infra/iam.tf`](../../infra/iam.tf) and
-[`infra/artifact_registry.tf`](../../infra/artifact_registry.tf). Change them
+Every grant above is declared in [`infra/iam.tf`](../../infra/iam.tf),
+[`infra/artifact_registry.tf`](../../infra/artifact_registry.tf) and
+[`infra/secrets.tf`](../../infra/secrets.tf). Change them
 there, in a PR, and apply locally — a grant added with `gcloud` shows up as
 drift in the next plan and is reverted by the next apply.
 

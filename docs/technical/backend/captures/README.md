@@ -24,11 +24,11 @@ not, and this repository is public.
 An OpenAPI DevTools export (a browser extension whose GitHub repository is gone):
 `leafMap` of host → path → inferred request/response schema.
 
-25 hosts, of which 22 are ad-tech noise picked up while browsing. The one that
-matters is `server.analiticafantasy.com` — Oráculo is a tool inside that site,
-so this is the host the whole investigation is about. Checked before committing: 2211
-distinct string values, none of them a credential — paths, type names, header
-names and numeric enums only.
+Distilled like the second export: the browser captured 25 hosts, and only
+`server.analiticafantasy.com` is kept — Oráculo is a tool inside that site, so
+this is the host the whole investigation is about. The other 24 were ad-tech
+noise. What remains holds no credential: paths, type names, header names and
+numeric enums only.
 
 What it does and does not establish is in the linked doc. Short version: it
 found the host, not the projections.
@@ -51,4 +51,5 @@ session — session data with no place in a public repo. The raw export stays on
 the author's machine.
 
 **Recording an endpoint is not permission to call it.** `robots.txt` disallows
-`/api/`, and nothing in this repo reads it.
+`/api/`; the repo reads it under the owner's decision recorded in
+[`docs/external/README.md`](../../external/README.md) (Terms of use).

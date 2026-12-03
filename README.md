@@ -24,6 +24,8 @@ graph TD
     USR -->|public chats: /saldos /top ...| BOT
     BOT -->|HTTP + ID token| API
     SCH[Cloud Scheduler] -->|daily digest + auto-bid| API
+    SCH -->|kick-off lineup tick| API
+    SCH -->|weekly| SJ
     USR -->|/random /science ...| CBOT[chucknorris_bot<br/>Cloud Run Service]
     CN[chucknorris.io] --> CBOT
     USR -->|browse + add waters| BW[be_water/web<br/>Cloud Run Service]
@@ -155,7 +157,7 @@ allows it.
 | `scheduler-invoker` | the three Cloud Scheduler jobs | call `biwenger-api` · run the scraper job |
 | `run-chucknorris-bot` | `chucknorris-bot` | read `chucknorris-secrets` |
 | `run-be-water` (project `be-water-app`) | `be-water` | read/write Firestore · read/write objects in `gs://be-water-photos` · read `be-water-secrets` |
-| `biwenger-tools-sa` | CI (`deploy.yml`) | push images · deploy Cloud Run in both projects · act as the `run-*` accounts · project Viewer on `biwenger-tools` — keyless through Workload Identity, `master` only |
+| `biwenger-tools-sa` | CI (`deploy.yml`) | push images · deploy Cloud Run in both projects · act as the `run-*` accounts · project Viewer on `biwenger-tools` · read `biwenger-telegram` and `chucknorris-secrets` · prune both registries — keyless through Workload Identity, `master` only |
 | `terraform-plan` | CI (`infra.yml`) | **read** configuration and IAM in both projects, the budgets and the Terraform state — keyless, its own WIF pool, any ref |
 
 The accounts in `biwenger-tools` are `…@biwenger-tools.iam.gserviceaccount.com`.
@@ -170,7 +172,7 @@ step 7). The rationale is in [`docs/gcp.md`](docs/gcp.md).
 
 The GCP services deploy from CI on every push to `master`. The two Cloudflare Workers, `interactive_fiction` and `wishlist`, are deployed by hand with Wrangler (`npm run deploy` in the package; see its `OPERATIONS.md`). Per-service `paths-filter` only deploys what changed (`core/`, `tools/`, `docker/`, `MODULE.bazel` or the package itself triggers that service):
 
-1. **Lint** — Ruff (format check, lint and import order) on `core/` and `packages/` (see [`docs/setup/linter.md`](docs/setup/linter.md))
+1. **Lint** — `scripts/lint.sh`: Ruff (format, lint, imports) and mypy on `core/` and `packages/`, then the repo's stdlib guards (see [`docs/setup/linter.md`](docs/setup/linter.md))
 2. **Test** — runs all test suites in parallel (gated on lint passing)
 3. **Deploy** (selective, in parallel):
    - **web** → `biwenger-summary` Cloud Run Service
@@ -179,4 +181,4 @@ The GCP services deploy from CI on every push to `master`. The two Cloudflare Wo
    - **bot** → `biwenger-bot` Cloud Run Service
    - **chucknorris_bot** → `chucknorris-bot` Cloud Run Service
    - **be_water/web** → `be-water` Cloud Run Service (cross-project deploy to `be-water-app`)
-4. **Cleanup** — removes old images from Artifact Registry (keeps the digest currently tagged `latest` for each repo)
+4. **Cleanup** — removes old images from Artifact Registry (keeps only the newest digest of each service image; for `python-base`, the tagged manifest and its recent children)

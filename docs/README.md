@@ -15,6 +15,8 @@ One entry per document. Runbooks first, then setup, then deep dives.
 | Doc | What's in it |
 |---|---|
 | [`setup/mac-setup.md`](setup/mac-setup.md) | Dev machine bootstrap (bazelisk, gcloud, Python) |
+| [`setup/long-running-sessions.md`](setup/long-running-sessions.md) | Keeping a Claude Code session alive through a dropped connection, a closed window and the Mac sleeping |
+| [`setup/Brewfile`](setup/Brewfile) | The Homebrew packages the dev machine needs |
 | [`setup/linter.md`](setup/linter.md) | Ruff (format, lint, import order), mypy, and editor wiring |
 | [`setup/ai/claude-code-setup.md`](setup/ai/claude-code-setup.md) | Claude Code config for this repo (skills, hooks, memory) |
 | [`setup/ai/mcp-setup.md`](setup/ai/mcp-setup.md) | MCP servers |
@@ -30,6 +32,10 @@ One entry per document. Runbooks first, then setup, then deep dives.
 | [`technical/backend/second-projection-source.md`](technical/backend/second-projection-source.md) | Adding a second projection provider beside Jornada Perfecta: why, the division of labour, and the shadow-mode sequencing |
 | [`technical/backend/container-strategy.md`](technical/backend/container-strategy.md) | How service images are built, the two dependency universes, and why not distroless |
 | [`technical/reverse-engineering/frida-android-intercept.md`](technical/reverse-engineering/frida-android-intercept.md) | How the JP token was captured (Frida + Android JS bundle); scripts alongside |
+| [`technical/backend/measurements.md`](technical/backend/measurements.md) | The open questions `biwenger_tools` answers with data: what each asks and what has been learnt |
+| [`technical/backend/projection-ledger.md`](technical/backend/projection-ledger.md) | How to read the projection ledger that compares the Oráculo blend with Jornada Perfecta alone |
+| [`technical/backend/biwenger-official-rules.md`](technical/backend/biwenger-official-rules.md) | Biwenger's rules as the app's own `REGLAS` screen states them |
+| [`technical/backend/captures/README.md`](technical/backend/captures/README.md) | Raw API-discovery exports kept beside the investigation that produced them |
 | [`technical/web-guidance.md`](technical/web-guidance.md) | The standard every web interface follows (Chrome's Modern Web Guidance, vendored as a skill) and the last review of each site with what is still open |
 | [`technical/migration/retrofit-patterns.md`](technical/migration/retrofit-patterns.md) | Legacy-modernisation patterns (Strangler Fig, Branch by Abstraction…) |
 | [`technical/ai/claude-code-roadmap.md`](technical/ai/claude-code-roadmap.md) | Claude Code adoption roadmap for this repo |
@@ -41,7 +47,10 @@ One entry per document. Runbooks first, then setup, then deep dives.
 | Doc | What's in it |
 |---|---|
 | [`external/biwenger-api.yaml`](external/biwenger-api.yaml) | Reverse-engineered Biwenger API (OpenAPI) |
-| [`external/jp-api.md`](external/jp-api.md) | Jornada Perfecta private API notes |
+| [`external/README.md`](external/README.md) | Index of the external API specs: terms of use, how they are verified |
+| [`external/jornada-perfecta-api.yaml`](external/jornada-perfecta-api.yaml) | Jornada Perfecta API and website routes (OpenAPI) |
+| [`external/analitica-fantasy-api.yaml`](external/analitica-fantasy-api.yaml) | Analítica Fantasy (Oráculo) API (OpenAPI) |
+| [`external/jp-api.md`](external/jp-api.md) | Jornada Perfecta private API notes: the request recipe |
 
 ## Elsewhere in the repo
 

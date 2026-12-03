@@ -11,6 +11,8 @@ code they operate:
 | `biwenger_tools` (web · scraper · api · bot) | [`packages/biwenger_tools/OPERATIONS.md`](../packages/biwenger_tools/OPERATIONS.md) |
 | `be_water` (public waters catalog) | [`packages/be_water/OPERATIONS.md`](../packages/be_water/OPERATIONS.md) |
 | `chucknorris_bot` | [`packages/chucknorris_bot/OPERATIONS.md`](../packages/chucknorris_bot/OPERATIONS.md) |
+| `interactive_fiction` (Node, outside Bazel) | [`packages/interactive_fiction/OPERATIONS.md`](../packages/interactive_fiction/OPERATIONS.md) |
+| `wishlist` (Node, outside Bazel) | [`packages/wishlist/OPERATIONS.md`](../packages/wishlist/OPERATIONS.md) |
 
 Season rollover and Firestore maintenance scripts (biwenger-specific) live in
 the `biwenger_tools` runbook above. For the Firestore data model itself, see
@@ -20,11 +22,14 @@ the `biwenger_tools` runbook above. For the Firestore data model itself, see
 
 - [📋 Prerequisites](#-prerequisites)
 - [🧪 Core (shared library) tests](#-core-shared-library-tests)
+- [📊 Test coverage](#-test-coverage)
 - [📦 How to Add or Update Python Dependencies](#-how-to-add-or-update-python-dependencies)
 - [🔐 Secrets Management](#-secrets-management)
 - [💅 Linter and Auto-formatter](#-linter-and-auto-formatter)
 - [🎯 Which tests CI runs](#-which-tests-ci-runs)
+- [🔍 Security sweep](#-security-sweep)
 - [🧹 GCP Cleanup and Cost Control](#-gcp-cleanup-and-cost-control)
+- [🌐 Checking the web pages in a browser](#-checking-the-web-pages-in-a-browser)
 - [⚠️ Important Notes](#️-important-notes)
 
 ---
@@ -68,8 +73,8 @@ covers keeping them alive across a dropped connection or an idle Mac.
 
 ## 🧪 Core (shared library) tests
 
-`core` is shared by every package (Biwenger/JP SDKs, GCP, Telegram, Gemini,
-domain models, utils). Run its suite with:
+`core` is shared by every package (Firestore, GCP, Telegram, Gemini, HTTP
+retry, serving, web helpers, utils). Run its suite with:
 
 ```bash
   bazel test //core:core_tests --test_output=streamed --test_arg=-v
@@ -263,7 +268,10 @@ way before anyone noticed.
 
 ## 💅 Linter and Auto-formatter
 
-Ruff — formatter, linter and import sorter in one tool — runs as the
+`scripts/lint.sh` — Ruff (formatter, linter and import sorter), mypy and the
+repo's stdlib guards (`check_base_sync`, `check_specs` and
+`check_import_paths` below; the others in
+[`.github/workflows/README.md`](../.github/workflows/README.md)) — runs as the
 required **`Lint`** check on
 every pull request (`.github/workflows/ci.yml`) and again on every push to
 `master`, where the `lint` job in `.github/workflows/deploy.yml` blocks `test`
@@ -324,7 +332,7 @@ python3 scripts/affected_tests.py origin/master   # prints the targets CI would 
 
 It maps each changed file to its Bazel label and asks
 `rdeps` which tests reach it. So a change under `packages/be_water/` runs
-be_water's suite alone, a change under `core/` runs all of them, and a
+be_water's suite alone, a change under `core/` runs every suite that links the changed slice, and a
 documentation change runs none.
 
 Two things it cannot see, both falling back to `//...`:
@@ -425,7 +433,7 @@ secret or a critical advisory that is not allowlisted.
 
 ## 🌐 Checking the web pages in a browser
 
-Three Playwright scripts, for what tests cannot see (the `webapp-testing`
+Four Playwright scripts and an image-import check, for what tests cannot see (the `webapp-testing`
 skill's approach). Playwright stays outside the lock: install it once with
 `pip3 install playwright pillow && python3 -m playwright install chromium`.
 
@@ -435,6 +443,7 @@ skill's approach). Playwright stays outside the lock: install it once with
 | `scripts/web_fit_check.py URL [--dark]` | Whether a header fits phones from 320 to 430 px with 16 px to spare, and a bottom tab bar stays inside the screen | a header control reaches the edge, a tab-bar item leaves the screen or the page scrolls sideways |
 | `scripts/web_shots.py BASE OUT name=/path… [--check] [--auth USER:PASSWORD]` | Screenshots of a local site, or `--check`: every page at 320–1440 px in both schemes; `--auth` for Basic-auth pages (Wishlist `/admin`) | `--check`: a sideways scroll or a console error |
 | `scripts/check_image_imports.py packages/<pkg>/<module>…` | Whether every `core.*`/`packages.*` import resolves inside the module's built image (after moving code or editing `package_srcs`) | an import the image cannot resolve |
+| `scripts/biwenger_web_shots.py OUT_DIR [--check]` | Screenshots, or a layout and console check, of every Biwenger web page on invented data (start `scripts/biwenger_web_fixture.py` first) | `--check`: a sideways scroll, an app-bar control outside the screen or a console error |
 | `scripts/web_visual_diff.py BEFORE AFTER PATH…` | Whether a CSS change moved any pixel, before vs after, per width | any page differs (lazy photos differ too: read the box) |
 
 ## ⚠️ Important Notes
@@ -442,6 +451,6 @@ skill's approach). Playwright stays outside the lock: install it once with
   * **No service-account keys.** Everything authenticates with ADC or
     Workload Identity — the web included, which reads Google Sheets as the
     Cloud Run service account (see `docs/gcp.md`).
-  * If a deployment fails, check the **logs in the GCP console** (Cloud Run, Cloud Build, etc.).
+  * If a deployment fails, check the **Cloud Run logs in the GCP console** and the `deploy.yml` run in GitHub Actions.
   * Local runs read a gitignored `.env` in each module; the repo ships no
     template, so each package's runbook lists the keys it needs.

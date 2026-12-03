@@ -55,7 +55,7 @@ minutes of the owner's console clicks each.
 5. **CI that reasons about the graph.** Pull requests run only the suites a
    change can break, derived from `rdeps` rather than a list that would rot;
    `master` always runs everything. A docs PR's test job: 89s → 21s. Lint is
-   one tool, Ruff (format, lint, import order), plus mypy over every package,
+   one tool, Ruff (format, lint, import order), plus mypy over every service,
    in ~30–55 s where black and flake8 alone took 58–106 s; every PR's test job shows a coverage summary —
    78.5 % of the lines in tested files — and lists the files no test imports
    instead of hiding them.
@@ -84,8 +84,8 @@ Infrastructure inventory lives in `INFRA.md`; this is the capability list.
   +5 %, re-measured monthly with `calibrate.py`), a keeper only when he would
   start, at most three starters per club, jitter and Firestore idempotency.
 - **Market trader** — live: every morning it lists the squad, sells bench
-  fallers, long absences and a spare keeper (never a signing under 7 days,
-  never below 16 players — an eleven, three reserves and two spare) and bids on risers, ending at
+  fallers and long absences, and names the spare keeper it would sell (the keeper sale is still a dry run), never a signing under 7 days,
+  never below 16 players — an eleven, three reserves and two spare — and bids on risers, ending at
   most 1M below zero and never below it in the two days before a round. It runs before the offers inbox, which treats its sells as
   gone.
 - **Lineup optimizer** — memoised backtracking over 14 formations, captain MV
@@ -145,7 +145,7 @@ and facts merely believed. The second table is the useful one.
 | Problem | Cost |
 |---|---|
 | **Unverified provider facts** (table above). Three shipped defects: a legal pick rejected mid-draft, a legal XI declared impossible, and a status branch that never fired because JP spells it `sanctioned`, not `suspended`. All three were the code holding a rule the game does not have. The 2026-08-09 audit closed most of the class by reading the league settings and the live JP payload, and Biwenger's statuses are now read and compared; what remains is the two assumptions above. | **−0.05** |
-| **No revision rollback.** `clean-images-artifact.sh` keeps one digest per service, so the images older Cloud Run revisions point at are gone (verified: 96 `biwenger-api` revisions, 1 surviving image). Deliberate — free-tier headroom was preferred. Recovery from a bad deploy is revert + wait for CI, ~10 min. | **−0.10** |
+| **No revision rollback.** `clean-images-artifact.sh` keeps one digest per service, so the images older Cloud Run revisions point at are gone (verified: one surviving `biwenger-api` image against hundreds of revisions). Deliberate — free-tier headroom was preferred. Recovery from a bad deploy is revert + wait for CI, ~10 min. | **−0.10** |
 | **Boundaries assumed, not enforced.** Input from outside taken as the app's own: `be_water` promoted any object name the add form handed back, gated its paid studio on a typed nickname and sent the Gemini key in the query string — one of them with a test asserting the behaviour as correct. Closed in #728 (names accepted only in the shape the app mints, the studio behind Google Sign-In, a counted daily cap). What remains is that no review step or check looks for the class. | **−0.15** |
 | **Runtime dependencies wait on a hand-built image.** The lock and the base image move together and by hand, so a security release reaches production when someone rebuilds `python-base`. In November 2026 the lock was four packages behind their fixes. | **−0.10** |
 | **Bus factor 1.** Every service, SDK and runbook has one author and one operator. Not fixable with engineering. | caps the rest |
@@ -154,7 +154,7 @@ and facts merely believed. The second table is the useful one.
 
 | Gap | Why |
 |---|---|
-| Real observability (alerts, SLI dashboards) | A failing digest already posts to Telegram ("Digest diario falló"), and the owner reads the chat every morning; Cloud Logging suits that human-driven workflow. Alerting is free until at least September 2027, then $0.35 a month per metric referenced, so cost is not the reason — what Telegram cannot report is a digest that never ran, and a missing morning message says that too |
+| Real observability (SLI dashboards, alerting beyond the run alarm) | A failing digest already posts to Telegram ("Digest diario falló"), and the owner reads the chat every morning; Cloud Logging suits that human-driven workflow. Alerting is free until at least September 2027, then $0.35 a month per metric referenced, so cost is not the reason. One alert policy already emails when the daily digest is overdue or a kick-off tick fails |
 | Staging environment | Local + prod is enough for one user |
 | Integration tests against a Firestore emulator / Biwenger sandbox | Heavy setup for the marginal value at this traffic. A cheaper in-process bot↔api suite covers the contract that actually broke |
 
