@@ -80,9 +80,8 @@ export function createRoom3d(o: Room3dOptions) {
   function splatFrom(url: string, onProgress?: (done: number | null) => void): Promise<SplatMesh> {
     const splat = new SplatMesh({
       url,
-      onProgress: (e) => {
-        if (e.lengthComputable && e.total) onProgress?.(e.loaded / e.total);
-      },
+      // Every event is a sign of life, also from a host that does not say how long the file is.
+      onProgress: (e) => onProgress?.(e.lengthComputable && e.total ? e.loaded / e.total : null),
     });
     splat.quaternion.copy(OPENCV_TO_THREE);
     return splat.initialized.then(() => splat);
@@ -92,14 +91,15 @@ export function createRoom3d(o: Room3dOptions) {
     let p = assets.get(world.splats);
     if (!p) {
       const plan = qualityPlan(world, o.slow);
+      // A missing or broken light file must not cost the room: the full one is tried in its place, on any connection.
+      const instead = plan.first === world.splats ? undefined : world.splats;
       o.onProgress(world.splats, null);
       p = (async () => {
         const first = await splatFrom(plan.first, (done) => o.onProgress(world.splats, done)).catch((e) => {
-          // A missing or broken light file must not cost the room: the full one is tried in its place.
-          if (!plan.then) throw e;
+          if (!instead) throw e;
           return null;
         });
-        const asset: Asset = { splat: first ?? (await splatFrom(plan.then!, (done) => o.onProgress(world.splats, done))), dropped: false };
+        const asset: Asset = { splat: first ?? (await splatFrom(instead!, (done) => o.onProgress(world.splats, done))), dropped: false };
         o.onProgress(world.splats, 1);
         if (first && plan.then) void sharpen(asset, plan.then);
         return asset;
@@ -293,10 +293,17 @@ export function createRoom3d(o: Room3dOptions) {
   };
   stage.addEventListener("pointerup", endDrag);
   stage.addEventListener("pointercancel", endDrag);
+  stage.addEventListener("lostpointercapture", endDrag);
 
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     lost = true;
+    // What the renderer was still reading back goes with the context and rejects with nothing: not an error of the page.
+    const dropped = (ev: PromiseRejectionEvent) => {
+      if (ev.reason === undefined) ev.preventDefault();
+    };
+    addEventListener("unhandledrejection", dropped);
+    setTimeout(() => removeEventListener("unhandledrejection", dropped), 5000);
     o.onLost();
   });
 

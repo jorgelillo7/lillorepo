@@ -165,7 +165,11 @@ or image needs that origin added to `font-src` or `img-src` in `public/_headers`
 forbids, and `npm run play` runs the built site under these headers, so a room the
 policy blocks fails before a deploy. Hashed files — `/assets/*` and a series'
 `worlds/*` — are cached for a year. Check a deploy with
-`curl -sI https://interactive-fiction.jorgelillo.workers.dev/`.
+`curl -sI https://interactive-fiction.jorgelillo.workers.dev/`. The worlds'
+rule (`/stories/:series/worlds/*`) is checked here only against
+`scripts/serve.ts`'s reading of `_headers`, and `check:live` does not look at
+it: after the first deploy with worlds, `curl -sI` one `.spz` named in
+`stories/<series>/worlds.json` and confirm its `Cache-Control`.
 To try it locally: `npm run build`, then `npm run preview`
 (`scripts/serve.ts` applies `_headers` as Cloudflare does), or
 `deploy/node_modules/.bin/wrangler dev --local --compatibility-date 2026-10-30`

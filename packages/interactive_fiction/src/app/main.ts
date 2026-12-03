@@ -182,6 +182,8 @@ async function waitingOn<T>(file: string, ready: Promise<T>): Promise<T> {
 async function keepAround(c: Chapter, sceneId: string | undefined, page: Action[]): Promise<void> {
   if (showingFor({ world: true }, device) !== "room") return;
   const near = roomsToKeep(sceneId, page, c.scenes.passages, served.worlds);
+  // Nothing to hold and nothing held: the renderer is not started for a chapter without rooms.
+  if (!near.size && !room3d) return;
   const r = await renderer();
   if (!r) return;
   r.keepOnly(new Set([...near].map((s) => served.worlds[s].splats)));
@@ -226,10 +228,16 @@ function ambienceFor(scene: Scene | undefined, tags: string[]): Ambience {
   return audio.default ?? "silence";
 }
 
+/** While the text is being read, or a thing's choices are listed, the things in the room neither show nor take the focus. */
+function quiet(on: boolean): void {
+  spots.classList.toggle("quiet", on);
+  spots.inert = on;
+}
+
 /** Touching something: its choices in the bar, the view moving towards it. */
 function inspect(s: ShownHotspot, at: Placed["at"], from: HTMLElement): void {
   void started().then((r) => r?.inspect(at ?? null));
-  spots.classList.add("quiet");
+  quiet(true);
   subs.hidden = true;
   reopen.hidden = true;
   hint.hidden = true;
@@ -252,7 +260,7 @@ let inspected: HTMLElement | null = null;
 function leaveInspect(): void {
   void started().then((r) => r?.inspect(null));
   prompt.hidden = true;
-  spots.classList.remove("quiet");
+  quiet(false);
   reopen.hidden = false;
   if (inspected?.isConnected) inspected.focus();
   inspected = null;
@@ -369,7 +377,7 @@ function showSegment(n: number, read = false): void {
   subsNext.hidden = lastOne;
   subsClose.hidden = !lastOne || spots.childElementCount === 0;
   subsEnd.hidden = !lastOne || !atEnd;
-  spots.classList.toggle("quiet", !lastOne);
+  quiet(!lastOne);
   subsText.scrollTop = 0;
   if (read) announce((segments[n]?.textContent ?? "").replace(/\s+/g, " ").trim());
 }
@@ -386,7 +394,7 @@ subsNext.addEventListener("click", () => showSegment(shownSegment + 1, true));
 subsClose.addEventListener("click", () => {
   subs.hidden = true;
   reopen.hidden = false;
-  spots.classList.remove("quiet");
+  quiet(false);
   hint.hidden = stage.dataset.showing !== "room";
   (spots.querySelector<HTMLElement>(".spot") ?? reopen).focus();
 });
@@ -612,7 +620,8 @@ function showEnd(s: Session, outcome: Outcome): void {
   nextButton.hidden = !ended || !next;
   if (next) {
     nextButton.textContent = `${chapterLabel(next)} ›`;
-    nextButton.onclick = () => void begin(next.id);
+    // Where it was left, if the reader has been there already: never over a game under way.
+    nextButton.onclick = () => void resume(next.id);
   }
   $("subs-path").hidden = !ended || !s.chapter.data.discoveries;
   $("subs-share").hidden = !ended;
