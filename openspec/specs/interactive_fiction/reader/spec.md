@@ -60,6 +60,17 @@ show something the author did not write, and nobody would know. The supported
 macros and their aliases are listed once (`src/engine/macros.ts`); parser,
 validator and runtime all read that list.
 
+The supported macros SHALL be:
+
+- **changers:** `if`, `unless`, `else`, `else-if`, `for`, `link`, `text-colour`;
+- **commands:** `set`, `display`, `goto`, `print`, `verbatim-print`, `input`,
+  `link-goto`, `restart`;
+- **values:** `a`, `str`, `uppercase`, `cond`, `find`, `dm`, `dm-names`,
+  `dm-values`, `min`, `max`, `range`, `subarray`, `split`, `joined`,
+  `str-replaced`, `folded`, `passages`, `passage`.
+
+A `(link-goto:)` SHALL count as a link: its target is checked like any other.
+
 #### Scenario: unsupported syntax and broken links
 - **WHEN** a chapter uses an unsupported macro, a hookless changer, or links to a missing passage
 - **THEN** validation reports an error naming it
@@ -68,12 +79,14 @@ validator and runtime all read that list.
   `validate.test.ts: aliases are the same macro as their main name`,
   `validate.test.ts: a changer with no hook is an error`,
   `validate.test.ts: a link to a missing passage is an error, including links inside strings`,
+  `validate.test.ts: a (link-goto:) to a missing passage is an error`,
   `validate.test.ts: the fixture story is clean`
 
 #### Scenario: a typo in a variable
-- **WHEN** a variable is read and never set
+- **WHEN** a variable is read and never set, also inside a lambda
 - **THEN** validation reports an error
-- *Verifies:* `validate.test.ts: a variable read but never set is an error`
+- *Verifies:* `validate.test.ts: a variable read but never set is an error`,
+  `validate.test.ts: lambdas, type checks and position names validate, and a variable read inside a lambda still counts`
 
 ### Requirement: The runtime follows Harlowe on the supported subset
 
@@ -88,6 +101,47 @@ click, `display` sharing state, `(input: bind)` bound to its variable, and
 datamaps read and set by key with `'s`, copied on assignment so that setting a
 key changes only that variable. An unset variable, or a key the datamap does
 not have, SHALL fail loudly rather than print nothing.
+
+What a story computes with SHALL give Harlowe 3's results, edge cases included,
+because a chapter's shared logic (its end code, what it inherits from the
+previous one) is built from them:
+
+- `min` and `max` take numbers only; `range` counts up between its two whole
+  numbers whichever comes first; `subarray` takes positions from 1 or, negative,
+  from the end, and never 0.
+- `split` keeps the piece before a leading separator and drops the one after a
+  trailing separator; `joined` puts its first string between the others;
+  `str-replaced` replaces every match, or the first n when it starts with a
+  number. The `whitespace` pattern is one whitespace character.
+- `folded` starts from its first value and feeds each of the others to a
+  `_item making _total via …` lambda. A `where` lambda needs no temp variable:
+  `it` and `its name` are the item.
+- `dm-names` and `dm-values` list a datamap in one order: numbers by value,
+  then letters whatever their case. `+` on two datamaps gives one where the
+  right side wins.
+- `'s 1st`, `'s 2ndlast`, `'s last` and `'s length` read arrays and strings.
+- `is a` and `is not a` tell a value's type (`datamap`, `array`, `string`,
+  `number`, `boolean` and their short names). On a story variable never set they
+  answer as for Harlowe's default 0, since that is how a story asks whether a
+  variable was set yet; every other read of an unset variable still fails.
+- Temp variables are scoped as in Harlowe: a hook, a lambda or a displayed
+  passage reads and sets the ones around it, and the ones it creates end with
+  it. Header, passage and footer share one scope.
+- `(passages:)` gives every passage as a datamap of `name`, `source` and
+  `tags`, in that same order by name, filtered by a `where` lambda;
+  `(passage:)` is the passage being visited — not the header, footer or
+  displayed passage that asks.
+- `verbatim-print` shows its value as written, with no markup read from it;
+  `link-goto` is a link to a passage; a `footer` passage is rendered below
+  every passage.
+- `(restart:)` inside a clicked `(link:)` SHALL tell the caller to start the
+  story over with nothing kept of its state; anywhere else it is refused. The
+  explorer follows it back to the first passage.
+
+Known differences, each failing or printing rather than mis-rendering silently:
+a datamap name that is a number and the same name as a string are one name
+(Harlowe keeps them apart), and `_word` straight after a letter in printed text
+is text here and a temp variable in Harlowe.
 
 `npm run parity` SHALL compare the reader with a real Harlowe build page by
 page: every distinct page the explorer reaches is rendered by both in headless
@@ -131,7 +185,47 @@ missed paragraphs run together in the author's chapter 2; this one finds them
   `runtime.test.ts: a (link:) runs its hook on click, and a goto inside it navigates`,
   `runtime.test.ts: display renders another passage inline with the same state`,
   `runtime.test.ts: a header passage is rendered above every passage`,
-  `runtime.test.ts: an input is bound to its variable and shows its current value`
+  `runtime.test.ts: an input is bound to its variable and shows its current value`,
+  `runtime.test.ts: link-goto is a link to a passage, with its label or the passage name`,
+  `runtime.test.ts: a footer passage is rendered below every passage`
+
+#### Scenario: numbers, arrays and strings
+- **WHEN** a passage computes with `min`, `max`, `range`, `subarray`, `split`, `joined`, `str-replaced`, `folded`, `dm-names` or `dm-values`
+- **THEN** the value is the one Harlowe gives, and arguments Harlowe refuses fail loudly
+- *Verifies:* `runtime.test.ts: min and max take numbers, spread arrays included, and refuse anything else`,
+  `runtime.test.ts: range counts up between its two numbers, whichever comes first`,
+  `runtime.test.ts: subarray takes positions from 1 or from the end, and never 0`,
+  `runtime.test.ts: split keeps a piece before a leading separator and drops the one after a trailing separator, as Harlowe does`,
+  `runtime.test.ts: joined puts its first string between the others`,
+  `runtime.test.ts: str-replaced replaces every match, the first n when given a number, and whitespace one character at a time`,
+  `runtime.test.ts: folded starts from its first value and feeds each of the others to the lambda`,
+  `runtime.test.ts: dm-names and dm-values list a map in Harlowe's order, numbers before letters and case ignored`
+
+#### Scenario: lambdas, types, positions and temp variables
+- **WHEN** a passage filters with `where`, asks a value's type, reads a position, adds two datamaps, or sets a temp variable inside a hook or a displayed passage
+- **THEN** the result and the scope of each temp variable are Harlowe's
+- *Verifies:* `runtime.test.ts: where works without a temp variable: it and its name the item`,
+  `runtime.test.ts: is a tells a value's type, and is not a its opposite`,
+  `runtime.test.ts: is a on a story variable never set answers as for Harlowe's 0, where any other read fails`,
+  `runtime.test.ts: 1st, 2ndlast, last and length read arrays and strings`,
+  `runtime.test.ts: adding two datamaps gives one map where the right side wins`,
+  `runtime.test.ts: a temp variable set in a (for:) hook changes the one outside, and one first set in a hook stays there`,
+  `runtime.test.ts: a displayed passage reads and sets its caller's temp variables, and keeps its own`,
+  `runtime.test.ts: a (link:) hook keeps the temp variables of where it was written`
+
+#### Scenario: the story's own passages
+- **WHEN** a passage asks for the story's passages or for the one being visited
+- **THEN** it gets their name, source and tags, and a name the story does not have fails loudly
+- *Verifies:* `runtime.test.ts: (passages:) lists every passage as a datamap of name, source and tags, sorted by name, and filters with where`,
+  `runtime.test.ts: (passage:) is the passage being visited, also inside a header, a displayed passage or a clicked link`,
+  `runtime.test.ts: (passage:) with a name gives that passage, and a name the story does not have fails loudly`
+
+#### Scenario: printing as written, and starting over
+- **WHEN** a passage prints with `verbatim-print`, or a clicked link runs `(restart:)`
+- **THEN** the text is shown with no markup read from it, and the caller is told to start the story over
+- *Verifies:* `runtime.test.ts: verbatim-print shows a string as written, where print would read _word as a temp variable`,
+  `runtime.test.ts: restart inside a clicked link asks for the story to start over, and anywhere else is refused`,
+  `explore.test.ts: a (restart:) leads back to the first passage with the state of a fresh start`
 
 #### Scenario: comparing with real Harlowe
 - **WHEN** a page's state is handed to Harlowe
@@ -168,7 +262,10 @@ uploading. Strict exploration SHALL fail on an unreachable passage, a runtime
 error, an exploration cut short, a chapter with no ending, a page with nothing
 to click and no end code in a chapter that ends with codes, a code of the
 previous chapter treated like a wrong one, and on having no published chapter
-to check; a draft is reported and never fails. After the upload,
+to check; a draft is reported and never fails. A passage another chapter of
+the series also has, name and text alike, is code the author shares between
+chapters: a chapter that does not use it SHALL still ship, and the report lists
+it apart from the unreachable ones. After the upload,
 `npm run check:live` SHALL compare the live site with the build, read-only.
 
 #### Scenario: A chapter ready to ship
@@ -180,6 +277,11 @@ to check; a draft is reported and never fails. After the upload,
 - **WHEN** a passage is unreachable, a passage fails at runtime, exploration is cut short, or an ending has no code
 - **THEN** each is named and the gate fails
 - *Verifies:* `explore.test.ts: an unreachable passage, a runtime error, a cut-off exploration and an ending without a code each stop a chapter shipping`
+
+#### Scenario: Code shared between chapters
+- **WHEN** a chapter does not reach a passage that another chapter also has, name and text alike
+- **THEN** it is not counted as unreachable, while a passage only this chapter has still is
+- *Verifies:* `explore.test.ts: a passage another chapter also has is shared code: a chapter that does not use it may still ship`
 
 #### Scenario: A code the next chapter rejects
 - **WHEN** the next chapter treats a code of the previous one like a wrong code

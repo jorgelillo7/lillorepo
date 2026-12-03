@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { explore, exploreSeries, rejectedCodes, shipProblems } from "../src/engine/explore.ts";
+import { explore, exploreSeries, rejectedCodes, sharedPassages, shipProblems } from "../src/engine/explore.ts";
 import { parseTwee } from "../src/engine/source.ts";
 
 const mini = parseTwee(readFileSync(new URL("./fixtures/mini.twee", import.meta.url), "utf8"));
@@ -33,7 +33,28 @@ const fixture = (name: string) => parseTwee(readFileSync(new URL(`./fixtures/sto
 
 test("a chapter whose every path ends, with a code where it ends with codes, has nothing to fix", () => {
   const reports = exploreSeries([fixture("01.twee"), fixture("02.twee")], { from: "code", to: "previous" });
-  expect(reports.map(shipProblems)).toEqual([[], []]);
+  expect(reports.map((r) => shipProblems(r))).toEqual([[], []]);
+});
+
+test("a (restart:) leads back to the first passage with the state of a fresh start", () => {
+  const story = parseTwee(
+    ':: Start\n(if:$n is 0)[ [[Go|Over]] ](else:)[never]\n\n:: Over\n(set:$n to 1)(link:"Again")[(restart:)]\n\n:: Setup [startup]\n(set:$n to 0)',
+  );
+  const report = explore(story);
+  expect(report.errors).toEqual({});
+  expect(report.states).toBe(2);
+  expect(report.deadEnds).toEqual({});
+});
+
+test("a passage another chapter also has is shared code: a chapter that does not use it may still ship", () => {
+  const library = ":: Lib\nshared\n\n:: Spare\nshared too";
+  const one = parseTwee(`:: Start\nEnd.\n\n:: Orphan\nnobody comes here\n\n${library}`);
+  const two = parseTwee(`:: Start\n(display:"Lib")\n\n:: Orphan\nanother text under the same name\n\n${library}`);
+  expect(sharedPassages([one, two])).toEqual([new Set(["Lib", "Spare"]), new Set(["Lib", "Spare"])]);
+  const report = explore(one);
+  expect(report.unreached).toEqual(["Lib", "Orphan", "Spare"]);
+  expect(shipProblems(report, sharedPassages([one, two])[0])).toEqual(["[Orphan] is unreachable"]);
+  expect(sharedPassages([one])).toEqual([new Set()]);
 });
 
 test("an unreachable passage, a runtime error, a cut-off exploration and an ending without a code each stop a chapter shipping", () => {
