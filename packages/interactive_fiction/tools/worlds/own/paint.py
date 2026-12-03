@@ -8,7 +8,7 @@ A view that looks elsewhere, or a view without its furniture:
                            [--note TEXT] [--style FILE] [--pay]
 
 Both print the request and its cost and stop there; add `--pay` to make the
-call. Needs GEMINI_API_KEY for a paid call.
+call, paid with the package's Gemini key from the Keychain (`ledger.py`).
 
 `widen` lays the given views (view.py), in order of trust, into a new square
 view from the same spot looking along `--yaw`/`--pitch`, leaves the rest flat
@@ -38,7 +38,6 @@ series' art bible).
 import argparse
 import base64
 import json
-import os
 import time
 import urllib.request
 from pathlib import Path
@@ -133,9 +132,7 @@ def ask(
             f"Refused: US${spent:.2f} spent,"
             f" and this call would pass the US${max_usd:.2f} cap."
         )
-    key = os.environ.get("GEMINI_API_KEY")
-    if not key:
-        raise SystemExit("Set GEMINI_API_KEY.")
+    key, project = ledger.gemini_key()
     jpeg = cv2.imencode(
         ".jpg", cv2.cvtColor(picture, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 95]
     )[1].tobytes()
@@ -173,6 +170,7 @@ def ask(
         MODEL,
         data.get("usageMetadata") or {},
         **room,
+        project=project,
         request_id=data.get("responseId"),
         note=label,
     )

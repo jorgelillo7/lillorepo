@@ -9,7 +9,7 @@ Every image of a series looks like the same world, and matches what the text
 says. The art bible (`stories/<series>/art-bible.json`) holds one description
 per character and place, each backed by sentences quoted from the story; the
 prompts are composed from it, never typed by hand. Read `README.md` §
-"Point-and-click mode" and `OPERATIONS.md` § "Art for point-and-click" first.
+"Point-and-click mode" and `OPERATIONS.md` § "Art for the scenes" first.
 
 Nothing from a story is ever committed: bible, prompts, images, originals and
 scene files all live in the gitignored series folder.
@@ -58,10 +58,13 @@ spend with the owner first, and dry-run:
 npm run art -- <series> --dry-run      # the requests and their estimated cost
 npm run art -- <series>                # every planned image (--max N caps the run)
 npm run art -- <series> <id> --note "…"   # one image again, with a correction
+npm run art -- <series> --chapter 03   # images of a chapter that has no scene file yet
 ```
 
-`GEMINI_API_KEY` must hold a paid key, exported for the shell only — see
-OPERATIONS, "Art for point-and-click". New images get the bible's
+The key is the package's own, read from the macOS Keychain — see OPERATIONS,
+"Art for the scenes". Every call is logged in the cost ledger under its
+chapter: the one whose scene file shows the image, else `--chapter NN`,
+without which a paid run of such an image is refused. New images get the bible's
 `styleReference`, and each character's `reference` (the author's concept art);
 an edit gets the full-size original of the image it changes.
 

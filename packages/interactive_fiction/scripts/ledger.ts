@@ -5,7 +5,9 @@
  * from `prices.json`; `tools/worlds/own/ledger.py` writes the same rows.
  */
 
+import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { userInfo } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { worldsDir } from "./worlds.ts";
 
@@ -26,6 +28,8 @@ export interface LedgerRow {
   tool: string;
   provider: "google" | "worldlabs";
   model: string;
+  /** The Google Cloud project the key bills to; Gemini rows only. */
+  project?: string;
   /** How many calls the row stands for, when not one (imported history only). */
   calls?: number;
   input: { tokens?: number; images?: number };
@@ -120,6 +124,36 @@ export interface CallContext {
   chapter: string | null;
   scene: string | null;
   tool: string;
+  /** The Google Cloud project the key bills to. */
+  project?: string;
+}
+
+/** The Google Cloud project of the package's own Gemini key. */
+export const GEMINI_PROJECT = "lillo-historias";
+const KEYCHAIN_SERVICE = "lillo-gemini-historias";
+
+function keychainKey(): string {
+  try {
+    return execFileSync("security", ["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", userInfo().username, "-w"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The paid Gemini key and the project it bills to: the package's own, from
+ * the macOS Keychain, unless GEMINI_API_KEY names another — which must come
+ * with GEMINI_PROJECT, or its calls could not be reconciled. The key is
+ * returned to send, and never printed or written.
+ */
+export function geminiKey(env: Record<string, string | undefined> = process.env, keychain: () => string = keychainKey): { key: string; project: string } {
+  if (env.GEMINI_API_KEY) {
+    if (!env.GEMINI_PROJECT) throw new Error("GEMINI_API_KEY is set without GEMINI_PROJECT: name the Google Cloud project that key bills to, or unset it to use the package's key from the Keychain.");
+    return { key: env.GEMINI_API_KEY, project: env.GEMINI_PROJECT };
+  }
+  const key = keychain();
+  if (!key) throw new Error(`No Gemini key: none in the Keychain under "${KEYCHAIN_SERVICE}", and GEMINI_API_KEY is not set (see OPERATIONS.md, "Art for the scenes").`);
+  return { key, project: GEMINI_PROJECT };
 }
 
 /** The row of one Gemini call from the answer's own counts. */

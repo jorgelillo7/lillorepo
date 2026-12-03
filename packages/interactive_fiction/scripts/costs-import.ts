@@ -11,7 +11,7 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { MeterDay } from "./costs-reconcile.ts";
+import { HISTORY_PROJECT, type MeterDay } from "./costs-reconcile.ts";
 import { type GeminiUsage, type LedgerRow, type Prices, type Tokens, chapterOf, geminiPrice, roundUsd, tokensUsd, usageTokens, worldLabsPrice } from "./ledger.ts";
 import { MARBLE_WORLDS, OWN_WORLDS } from "./worlds.ts";
 
@@ -24,12 +24,13 @@ export function newRows(ledger: LedgerRow[], rows: LedgerRow[]): LedgerRow[] {
   return rows.filter((row) => !held.has(row.source));
 }
 
-function geminiCalls(prices: Prices, model: string, tokens: Tokens, rest: Omit<LedgerRow, "provider" | "model" | "input" | "output" | "prices" | "usd" | "requestId">): LedgerRow {
+function geminiCalls(prices: Prices, model: string, tokens: Tokens, rest: Omit<LedgerRow, "provider" | "model" | "project" | "input" | "output" | "prices" | "usd" | "requestId">): LedgerRow {
   const price = geminiPrice(prices, model);
   return {
     ...rest,
     provider: "google",
     model,
+    project: HISTORY_PROJECT,
     input: { tokens: tokens.input },
     output: { imageTokens: tokens.outputImage, textTokens: tokens.outputText, images: rest.calls ?? 1 },
     prices: { ...price.usdPerMillionTokens },
@@ -136,8 +137,8 @@ export function chapter3Rows(dir: string, prices: Prices, meter: MeterDay[], cou
  * The Gemini calls of chapters 1–2, which no tool logged. Google's meter has
  * the day's calls and tokens; which chapter they were for is worked out from
  * what was made: the pictures the art bible records as generated through the
- * API, and the pictures and edits lillorepo PRs #685, #686, #694 and #696
- * report for the worlds.
+ * API, and the pictures and edits the pull requests that made the worlds
+ * report.
  */
 const UNLOGGED = [
   { day: "2026-11-03", model: "gemini-3.1-flash-image", tool: "art.ts", calls: { "01": 3, "02": 18 }, why: "scene pictures; split as the pictures kept, 2 of chapter 1 and 13 of chapter 2" },
@@ -167,7 +168,7 @@ export function unloggedRows(prices: Prices, meter: MeterDay[]): LedgerRow[] {
   });
 }
 
-/** What World Labs charged for chapter 1's worlds that were not kept, in US$: lillorepo PR #685's figure for all of them. */
+/** What World Labs charged for chapter 1's worlds that were not kept, in US$, as reported when they were made. */
 const MARBLE_DISCARDED = { chapter: "01", usd: 6.5, model: "marble-1.1" };
 const MARBLE_DAY = "2026-11-08T12:00:00.000Z";
 

@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { report, select } from "../scripts/costs.ts";
 import { chapter3Rows, historyRows, marbleRows, newRows, roomLedgerRows, unloggedRows } from "../scripts/costs-import.ts";
-import { type MeterDay, NO_EXPORT, billQuery, findExport, meterDays, reconcileBill, reconcileMeter } from "../scripts/costs-reconcile.ts";
-import { type LedgerRow, appendRows, chapterOf, geminiRow, ledgerPath, pictureUsd, readLedger, readPrices, worldLabsRow } from "../scripts/ledger.ts";
+import { type BillLine, HISTORY_PROJECT, type MeterDay, NO_EXPORT, billQuery, findExport, meterDays, projectOf, reconcileBill, reconcileMeter } from "../scripts/costs-reconcile.ts";
+import { GEMINI_PROJECT, type LedgerRow, appendRows, chapterOf, geminiKey, geminiRow, ledgerPath, pictureUsd, readLedger, readPrices, worldLabsRow } from "../scripts/ledger.ts";
 
 const prices = readPrices();
 const FLASH = "gemini-3.1-flash-image";
@@ -100,13 +100,13 @@ describe("the ledger file", () => {
     const script = [
       "import json, sys, pathlib",
       "import ledger",
-      "row = ledger.gemini_row(sys.argv[2], json.loads(sys.argv[3]), story='samantha', chapter='03', scene='hall', request_id='r1')",
+      "row = ledger.gemini_row(sys.argv[2], json.loads(sys.argv[3]), story='samantha', chapter='03', scene='hall', project='lillo-historias', request_id='r1')",
       "ledger.append(ledger.path_in(pathlib.Path(sys.argv[1])), row)",
       "print(ledger.spent(ledger.path_in(pathlib.Path(sys.argv[1])), 'samantha', 'hall'))",
     ].join("\n");
     const spent = execFileSync("python3", ["-c", script, dir, FLASH, JSON.stringify(usage(528, 529))], { cwd: join(pkg, "tools/worlds/own"), encoding: "utf8" });
     const [python] = readLedger(path);
-    const typescript = call(python.time, { tool: "room.py" });
+    const typescript = call(python.time, { tool: "room.py", project: GEMINI_PROJECT });
     expect(python).toEqual(typescript);
     expect(Number(spent)).toBeCloseTo(typescript.usd, 6);
   });
@@ -215,42 +215,96 @@ describe("reconciling with Google's meter", () => {
 describe("reconciling with the bill", () => {
   const rows = [call("2026-12-03T10:00:00Z", { usd: 4 })];
   const sku = "Gemini 3.1 Flash Image Image Output - Predictions";
+  const line = (month: string, name: string, usd: number): BillLine => ({ project: HISTORY_PROJECT, month, sku: name, usd });
 
   test("a month billed what the ledger holds agrees, within the tolerance", () => {
-    const result = reconcileBill(rows, [{ month: "2026-12", sku, usd: 3.9 }, { month: "2026-12", sku: "Gemini 3.1 Flash Image Text Input - Predictions", usd: 0.06 }], [], prices);
+    const result = reconcileBill(rows, [line("2026-12", sku, 3.9), line("2026-12", "generate content input token count gemini 3.1 flash image text", 0.06)], [], prices);
     expect(result.problems).toEqual([]);
+    expect(result.lines).toEqual(["2026-12 gemini-3.1-flash-image: ledger US$4.00 + other users US$0.00 = US$4.00; billed US$3.96"]);
   });
 
   test("a month billed more than the ledger and the other users account for fails", () => {
-    const result = reconcileBill(rows, [{ month: "2026-12", sku, usd: 5 }], [], prices);
+    const result = reconcileBill(rows, [line("2026-12", sku, 5)], [], prices);
     expect(result.problems).toEqual(["2026-12 gemini-3.1-flash-image: US$4.00 accounted for, US$5.00 billed."]);
   });
 
   test("what the meter counted on days the ledger has nothing is other users' share of the bill", () => {
     const meter: MeterDay[] = [{ model: FLASH, day: "2026-12-10", requests: 10, input: 0, outputImage: 16800, outputText: 0 }];
-    const bill = [{ month: "2026-12", sku, usd: 5.01 }, { month: "2026-12", sku: "Generate_content image output token count for Gemini 3 Pro Image", usd: 7.5 }, { month: "2026-12", sku: "Gemini 3.6 Flash Text Output", usd: 0.02 }];
-    const result = reconcileBill(rows, bill, meter, prices);
-    expect(result.problems).toEqual(["2026-12 gemini-3-pro-image: US$0.00 accounted for, US$7.50 billed."]);
-    expect(result.others).toContain("2026-12 Gemini 3.6 Flash Text Output: US$0.02 billed");
-    expect(result.others).toContain("2026-12 gemini-3.1-flash-image: US$1.01 on the meter, on days the ledger has nothing");
+    const result = reconcileBill(rows, [line("2026-12", sku, 5.01)], meter, prices);
+    expect(result.problems).toEqual([]);
+    expect(result.others).toEqual(["2026-12 gemini-3.1-flash-image: US$1.01 on the meter, on days the ledger has nothing"]);
+  });
+
+  test("a model the ledger has nothing for that month, and a SKU of no priced model, are other users and not a failure", () => {
+    const bill = [line("2026-12", sku, 4), line("2026-12", "Generate_content image output token count for Gemini 3 Pro Image", 7.5), line("2026-12", "Gemini 3.6 Flash Text Output", 0.02)];
+    const result = reconcileBill(rows, bill, [], prices);
+    expect(result.problems).toEqual([]);
+    expect(result.others).toEqual(["2026-12 Generate_content image output token count for Gemini 3 Pro Image: US$7.50 billed", "2026-12 Gemini 3.6 Flash Text Output: US$0.02 billed"]);
+  });
+
+  test("a month the ledger has nothing for is left alone, whatever was billed in it", () => {
+    const result = reconcileBill(rows, [line("2026-12", sku, 4), line("2027-01", sku, 30)], [], prices);
+    expect(result.problems).toEqual([]);
+    expect(result.others).toEqual([]);
+    expect(result.lines).toHaveLength(1);
   });
 
   test("a month the export does not hold is said to be unreconciled, and is not a failure", () => {
-    const result = reconcileBill([...rows, call("2026-11-08T10:00:00Z")], [{ month: "2026-12", sku, usd: 4 }], [], prices);
+    const result = reconcileBill([...rows, call("2026-11-08T10:00:00Z")], [line("2026-12", sku, 4)], [], prices);
     expect(result.problems).toEqual([]);
     expect(result.lines[0]).toMatch(/^2026-11 .* not reconciled/);
   });
 
   test("without an export the command says the bill was not checked and where the steps are", () => {
     expect(NO_EXPORT).toMatch(/NOT reconciled against the bill/);
-    expect(NO_EXPORT).toMatch(/OPERATIONS\.md, "Costs"/);
-    expect(readFileSync(join(pkg, "OPERATIONS.md"), "utf8")).toMatch(/^## Costs$/m);
+    const heading = /"Costs" → "(.+?)"/.exec(NO_EXPORT)![1];
+    const operations = readFileSync(join(pkg, "OPERATIONS.md"), "utf8");
+    expect(operations).toMatch(/^## Costs$/m);
+    expect(operations).toContain(`### ${heading}\n`);
   });
 
-  test("the export's table comes from IF_BILLING_EXPORT, and only a table name reaches the query", () => {
+  test("the export's table comes from IF_BILLING_EXPORT, and only names reach the query", () => {
     expect(findExport({ IF_BILLING_EXPORT: "p.d.t" })).toBe("p.d.t");
-    expect(billQuery("be-water-app.billing_export.gcp_billing_export_v1_X")).toMatch(/service\.description = 'Gemini API'/);
-    expect(() => billQuery("p.d.t` WHERE 1=1 --")).toThrow(/not a table/);
+    const query = billQuery("be-water-app.billing_export.gcp_billing_export_v1_X", [HISTORY_PROJECT, GEMINI_PROJECT]);
+    expect(query).toMatch(/service\.description = 'Gemini API'/);
+    expect(query).toContain(`project.id IN ('${HISTORY_PROJECT}', '${GEMINI_PROJECT}')`);
+    expect(() => billQuery("p.d.t` WHERE 1=1 --", [GEMINI_PROJECT])).toThrow(/not a table/);
+    expect(() => billQuery("p.d.t", ["x' OR '1'='1"])).toThrow(/not a Google Cloud project/);
+  });
+});
+
+describe("the key and the project it bills to", () => {
+  test("the key is the package's own from the Keychain, billed to its own project", () => {
+    expect(geminiKey({}, () => "keychain-key")).toEqual({ key: "keychain-key", project: GEMINI_PROJECT });
+  });
+
+  test("GEMINI_API_KEY is used instead when it names its project, and refused when it does not", () => {
+    expect(geminiKey({ GEMINI_API_KEY: "other", GEMINI_PROJECT: "some-project" }, () => "keychain-key")).toEqual({ key: "other", project: "some-project" });
+    expect(() => geminiKey({ GEMINI_API_KEY: "other" }, () => "keychain-key")).toThrow(/GEMINI_PROJECT/);
+  });
+
+  test("with no key anywhere the tool stops, and no error carries a key", () => {
+    expect(() => geminiKey({}, () => "")).toThrow(/No Gemini key/);
+    try {
+      geminiKey({ GEMINI_API_KEY: "secret-value" }, () => "");
+    } catch (error) {
+      expect(String(error)).not.toContain("secret-value");
+    }
+  });
+
+  test("no paid tool reads the key by itself or prints it", () => {
+    for (const file of ["scripts/art.ts", "tools/worlds/view.ts", "tools/worlds/own/paint.py", "tools/worlds/own/room.py"]) {
+      const source = readFileSync(join(pkg, file), "utf8");
+      expect(source, file).not.toMatch(/env\.GEMINI_API_KEY|environ.*GEMINI_API_KEY/);
+      expect(source, file).not.toMatch(/(console\.\w+|print)\([^)]*\bkey\b/);
+    }
+  });
+
+  test("a row carries its project, and each project's rows are reconciled against that project", () => {
+    const old = call("2026-12-03T10:00:00Z");
+    const own = geminiRow(prices, FLASH, { ...context, project: GEMINI_PROJECT }, { usageMetadata: usage(528, 529) }, new Date("2026-12-04T10:00:00Z"));
+    expect(own.project).toBe(GEMINI_PROJECT);
+    expect([old, own].map(projectOf)).toEqual([HISTORY_PROJECT, GEMINI_PROJECT]);
   });
 });
 
@@ -280,7 +334,7 @@ describe("importing the history", () => {
     const { dir, series } = worlds();
     const rows = roomLedgerRows(dir, series, prices);
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ story: "samantha", chapter: "01", scene: "habitacion", tool: "room.py", basis: "measured", input: { tokens: 528 }, output: { imageTokens: 1680, textTokens: 529 } });
+    expect(rows[0]).toMatchObject({ story: "samantha", chapter: "01", scene: "habitacion", tool: "room.py", project: HISTORY_PROJECT, basis: "measured", input: { tokens: 528 }, output: { imageTokens: 1680, textTokens: 529 } });
     expect(rows[0].usd).toBeCloseTo(0.102651, 6);
     expect(rows[0].usd).not.toBe(0.12);
     expect(rows.map((row) => row.source)).toEqual(["own-worlds/habitacion/views/ledger.jsonl#1", "own-worlds/habitacion/views/ledger.jsonl#2"]);

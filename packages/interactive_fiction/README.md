@@ -451,7 +451,7 @@ npm run worlds:lock [-- <series>]              # pin the worlds in the worlds fo
 npm run fit -- <scene>                         # find the camera that makes a world reproduce its picture
 npm run parity [-- <series> --harlowe <Twine build.html>]   # every page compared with real Harlowe, line breaks included
 npm run scenes:draft -- <series> <chapter>    # a first scene file from the art bible, hotspots still to place
-npm run art -- <series> [ids] [--dry-run]     # generate planned images (paid Gemini API key in GEMINI_API_KEY)
+npm run art -- <series> [ids] [--dry-run]     # generate planned images (paid; the key is read from the Keychain)
 npm run costs [-- --story S --chapter NN --month YYYY-MM]   # what the paid APIs have cost, from the ledger in the worlds folder
 npm run costs -- --reconcile                  # the ledger's Gemini rows against Google's meter and the bill (read-only; needs gcloud)
 ```

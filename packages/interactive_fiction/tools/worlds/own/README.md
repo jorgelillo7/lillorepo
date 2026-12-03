@@ -125,9 +125,9 @@ own-worlds/
 
 ## Paying
 
-Nothing is painted without `--pay`: the request is printed instead. It needs
-`GEMINI_API_KEY` in the shell (the package's `OPERATIONS.md`, "Art for
-point-and-click") and never writes it. Every paid call is appended to the
+Nothing is painted without `--pay`: the request is printed instead. It pays
+with the package's Gemini key, read from the macOS Keychain (the package's
+`OPERATIONS.md`, "Art for the scenes"), and never prints or writes it. Every paid call is appended to the
 package's cost ledger (`costs/ledger.jsonl` in the worlds folder; the
 package's `OPERATIONS.md`, "Costs") with Gemini's token counts and its price
 from `prices.json`, under the series, the scene and its chapter; a call that

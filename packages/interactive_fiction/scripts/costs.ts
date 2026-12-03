@@ -13,7 +13,7 @@
 
 import { join } from "node:path";
 import { type Basis, type LedgerRow, appendRows, ledgerPath, readLedger, readPrices } from "./ledger.ts";
-import { fetchBill, fetchMeter, findExport, NO_EXPORT, type Reconciled, reconcileBill, reconcileMeter } from "./costs-reconcile.ts";
+import { fetchBill, fetchMeter, findExport, HISTORY_PROJECT, NO_EXPORT, projectOf, type Reconciled, reconcileBill, reconcileMeter } from "./costs-reconcile.ts";
 import { HISTORY_FROM, historyRows, newRows } from "./costs-import.ts";
 import { STORIES_DIR } from "./series.ts";
 import { worldsDir } from "./worlds.ts";
@@ -96,12 +96,21 @@ async function reconcile(rows: LedgerRow[]): Promise<number> {
     return 0;
   }
   const prices = readPrices();
-  const from = gemini.map((row) => row.time.slice(0, 7)).sort()[0];
-  const meter = (await fetchMeter(`${from}-01`)).filter((day) => gemini.some((row) => row.time.startsWith(day.day.slice(0, 7))));
-  let agrees = printed("Against Google's usage meter (per model and UTC day; it counts calls and tokens, it is not the bill):", reconcileMeter(gemini, meter, prices));
+  const projects = [...new Set(gemini.map(projectOf))].sort();
   const table = findExport();
-  if (table) agrees = printed("Against the bill (per model and month, before credits, in US$):", reconcileBill(gemini, fetchBill(table), meter, prices)) && agrees;
-  else console.log(`\n${NO_EXPORT}`);
+  const bill = table ? fetchBill(table, projects) : null;
+  let agrees = true;
+  for (const project of projects) {
+    const rows = gemini.filter((row) => projectOf(row) === project);
+    const months = new Set(rows.map((row) => row.time.slice(0, 7)));
+    const meter = (await fetchMeter(project, `${[...months].sort()[0]}-01`)).filter((day) => months.has(day.day.slice(0, 7)));
+    agrees = printed(`${project} against Google's usage meter (per model and UTC day; it counts calls and tokens, it is not the bill):`, reconcileMeter(rows, meter, prices)) && agrees;
+    if (bill) {
+      const lines = bill.filter((line) => line.project === project);
+      agrees = printed(`${project} against the bill (per model and month, before credits, in US$):`, reconcileBill(rows, lines, meter, prices)) && agrees;
+    }
+  }
+  if (!bill) console.log(`\n${NO_EXPORT}`);
   if (rows.some((row) => row.provider === "worldlabs")) console.log("\nWorld Labs has no record to read past spend from: its rows are not reconciled.");
   return agrees ? 0 : 1;
 }
@@ -112,7 +121,7 @@ async function main(): Promise<number> {
   const path = ledgerPath();
   if (args.includes("--import")) {
     const ledger = readLedger(path);
-    const rows = newRows(ledger, historyRows(worldsDir()!, join(STORIES_DIR, "samantha"), readPrices(), await fetchMeter(HISTORY_FROM), ledger));
+    const rows = newRows(ledger, historyRows(worldsDir()!, join(STORIES_DIR, "samantha"), readPrices(), await fetchMeter(HISTORY_PROJECT, HISTORY_FROM), ledger));
     console.log(report(rows));
     if (args.includes("--dry-run")) console.log(`\n${rows.length} row(s) would be added to ${path}.`);
     else {

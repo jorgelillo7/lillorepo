@@ -6,7 +6,8 @@
  *   node view.ts <out-name> <prompt-file> <reference.jpg> [...] --chapter NN [--scene ID] [--aspect 1:1] [--dry-run]
  *
  * The references are attached in order; the series' art-bible style is added
- * to the prompt. Needs GEMINI_API_KEY (paid). The call is appended to the cost
+ * to the prompt. Paid, with the package's Gemini key from the Keychain
+ * (`geminiKey` in `scripts/ledger.ts`). The call is appended to the cost
  * ledger (`scripts/ledger.ts`) under `--chapter` and `--scene` (by default
  * the picture's name).
  */
@@ -15,7 +16,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { appendRows, geminiRow, type GeminiUsage, ledgerPath, pictureUsd, readPrices } from "../../scripts/ledger.ts";
+import { appendRows, geminiKey, geminiRow, type GeminiUsage, ledgerPath, pictureUsd, readPrices } from "../../scripts/ledger.ts";
 import { picturesFolder } from "./kept.ts";
 
 const MODEL = "gemini-3.1-flash-image";
@@ -35,8 +36,7 @@ const prompt = `${readFileSync(promptFile, "utf8").trim()}\n\nStyle: ${bible.sty
 console.log(`${name}: ${refs.length} reference(s), ${MODEL}, about US$${pictureUsd(prices, MODEL).toFixed(2)}\n\n${prompt}`);
 if (process.argv.includes("--dry-run")) process.exit(0);
 
-const key = process.env.GEMINI_API_KEY;
-if (!key) throw new Error("Set GEMINI_API_KEY.");
+const { key, project } = geminiKey();
 const ledger = ledgerPath();
 const tmp = mkdtempSync(join(tmpdir(), "view-"));
 const attach = (path: string, i: number) => {
@@ -58,7 +58,7 @@ const data = (await res.json()) as {
   usageMetadata?: GeminiUsage;
   responseId?: string;
 };
-if (res.ok) appendRows([geminiRow(prices, MODEL, { story: "samantha", chapter, scene: option("--scene") ?? name, tool: "view.ts" }, data)], ledger);
+if (res.ok) appendRows([geminiRow(prices, MODEL, { story: "samantha", chapter, scene: option("--scene") ?? name, tool: "view.ts", project }, data)], ledger);
 const part = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
 if (!res.ok || !part?.inlineData) throw new Error(`HTTP ${res.status}: ${data.error?.message ?? "no image"}`);
 const raw = join(tmp, "raw");

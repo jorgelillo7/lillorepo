@@ -19,14 +19,14 @@
     "provider": "worldlabs",
     "creditsPerUsd": 1250,
     "credits": { "world": 150, "panoramaFromImage": 80, "panoramaFromViews": 100 },
-    "source": "https://platform.worldlabs.ai/billing",
-    "checked": "2026-11-08"
+    "source": "https://docs.worldlabs.ai/api/pricing",
+    "checked": "2026-12-03"
   },
   "marble-1.1": {
     "provider": "worldlabs",
     "creditsPerUsd": 1250,
     "credits": { "world": 1500, "panoramaFromImage": 80, "panoramaFromViews": 100 },
-    "source": "https://platform.worldlabs.ai/billing",
-    "checked": "2026-11-08"
+    "source": "https://docs.worldlabs.ai/api/pricing",
+    "checked": "2026-12-03"
   }
 }

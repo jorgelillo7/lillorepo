@@ -75,19 +75,24 @@ first image, not a new one, so the room stays the same.
   key answers 429 with a limit of 0). About US$0.10 per 2K image with the
   default `gemini-3.1-flash-image`; a chapter of a dozen rooms with a few
   retries is about US$2. Every call is logged ("Costs", below).
-- **The key:** a paid Gemini API key in `GEMINI_API_KEY`, for the shell only,
-  never written to a file. Use a project with a daily cap on the image model,
-  so a mistake is bounded in money. `be_water`'s paid key works, and has one
-  (see its OPERATIONS, "Two Gemini keys"):
-  ```bash
-  gcloud secrets versions access latest --secret=be-water-secrets \
-    --project=be-water-app --out-file=/tmp/cfg.json
-  export GEMINI_API_KEY=$(python3 -c "import json; print(json.load(open('/tmp/cfg.json'))['gemini_api_key_paid'])")
-  rm /tmp/cfg.json
-  ```
+- **The key** is the package's own, in the macOS Keychain of this Mac
+  under the service `lillo-gemini-historias`. `npm run art`,
+  `tools/worlds/view.ts` and `tools/worlds/own/room.py` read it from there
+  (`security find-generic-password -s lillo-gemini-historias -w`) each time
+  they pay; nothing is exported, and no tool prints or writes it. It
+  belongs to the Google Cloud project `lillo-historias`, which serves this
+  package only, so its bill is this package's.
+- **A mistake is bounded in money**: that project has a daily cap of 50
+  requests on `gemini-3.1-flash-image` and 50 on `gemini-3-pro-image`. Over
+  it Gemini answers 429 until the next day.
+- **Another key**, for once: `GEMINI_API_KEY` in the shell is used in place
+  of the Keychain's, and must come with `GEMINI_PROJECT`, the project that
+  key bills to — the ledger records it, and a call whose project is unknown
+  could not be reconciled.
 - **Before paying:** `--dry-run` prints each request and the estimated cost;
   `--max N` (default 15) caps the calls of one run. A picture no scene file
-  shows yet is logged without a chapter unless the run says `--chapter NN`.
+  shows yet has no chapter the ledger could file it under: a paid run with
+  one is refused until it says `--chapter NN`.
 - **A detail that comes out wrong** is fixed with `--note "…"` on that image,
   appended to its prompt and recorded with it. Each call is paid, so look at
   the result before asking again.
@@ -355,6 +360,7 @@ one line per call:
 | `time` | When the call was made, UTC |
 | `story`, `chapter`, `scene` | What it was for; `chapter` and `scene` are `null` when the tool could not tell |
 | `tool`, `provider`, `model` | `art.ts`, `view.ts`, `room.py` or `generate.ts`; `google` or `worldlabs`; the model's id |
+| `project` | Gemini only: the Google Cloud project the key bills to. A row without one is from before the package had its own key, and was billed to `gen-lang-client-0059905191` |
 | `input`, `output` | Gemini: input tokens, output image tokens, output text and thinking tokens, pictures. World Labs: pictures sent, credits charged |
 | `prices` | The unit prices the cost was worked out with: US$ per million tokens, or credits per US$ |
 | `usd` | The call's cost |
@@ -414,12 +420,20 @@ Google counted, and exits 1 when they disagree. It reads with the `gcloud`
 login of this Mac and changes nothing. `--month` narrows it; `--story` and
 `--chapter` do not, because Google knows neither.
 
-The Gemini key is `be_water`'s paid one, in the Google Cloud project
-`gen-lang-client-0059905191` (`be_water`'s OPERATIONS, "Two Gemini keys").
+**Each project by itself.** Every Gemini row is checked against the
+project its key bills to:
+
+| Project | Whose | Rows |
+|---|---|---|
+| `lillo-historias` | This package's own key, in the Keychain | Every call made with it, which is every call from now on |
+| `gen-lang-client-0059905191` | `be_water`'s paid key (its OPERATIONS, "Two Gemini keys"), which the package borrowed until it had its own | The imported history, up to 3 December 2026 |
+
+Only the months a project has rows for are looked at, so what `be_water`
+spends on its key in later months is not this check's business.
 
 **Against the usage meter**, which is there today. Cloud Monitoring keeps,
 per model and day, the requests, input tokens and output tokens (image and
-text apart) of that project. For each model and UTC day the ledger has rows:
+text apart) of a project. For each model and UTC day the ledger has rows:
 
 - the ledger must not hold more calls than the meter has requests;
 - the image tokens must be equal, to the token — a picture is 98 % of a
@@ -427,35 +441,43 @@ text apart) of that project. For each model and UTC day the ledger has rows:
 - the day's cost in the ledger must be the meter's tokens at the table's
   prices, within 1 % or US$0.01, whichever is more (rounding).
 
-The project has no Monitoring API of its own and none is enabled for this:
-the request is counted against `be-water-app` (`IF_METER_QUOTA_PROJECT` names
-another). The meter counts usage; it is not the bill, so it proves the ledger
+The Gemini projects have no Monitoring API of their own and none is enabled
+for this: the request is counted against `be-water-app`
+(`IF_METER_QUOTA_PROJECT` names another). The meter counts usage; it is not the bill, so it proves the ledger
 holds every call and not that the prices are the ones charged.
 
-**Other users of the key.** The key is shared with other repositories, and
-the meter cannot tell whose a call is. Usage on a day the ledger has no row
-for that model is listed as "other users of the key", with its requests and
-its cost at the table's prices, and is not a failure. A day when this
-package and another both paint with the same model fails, and says so: the
-two cannot be told apart. A key, or at least a Google Cloud project, per
-repository would let each bill reconcile by itself.
+**Other users of the key.** The borrowed key was shared with other
+repositories, and the meter cannot tell whose a call is. Usage on a day the
+ledger has no row for that model is listed as "other users of the key", with
+its requests and its cost at the table's prices, and is not a failure. A day
+when this package and another both paint with the same model fails, and says
+so: the two cannot be told apart. That is why the package now has a key and
+a project of its own, where every call is its own and anything listed under
+other users is a call some tool did not log.
 
 **Against the bill**, once the billing account exports to BigQuery. For each
 model and month, the ledger's cost plus what the meter counted for other
 users must be the cost billed for that model's SKUs under the service
 "Gemini API", before credits, converted to US$ at the export's own rate —
 within 2 % or US$0.05, whichever is more (the account is billed in EUR at
-each day's rate). A month the export does not reach is said to be
-unreconciled. Until an export exists this half has only been run on
-made-up bills (`tests/costs.test.ts`).
+each day's rate). A SKU is matched to a model by the model's name in it
+(`sku` in `prices.json`); a billed SKU that matches no model the ledger has
+that month is listed with the other users. A month the export does not
+reach is said to be unreconciled. The export lags the calls by up to a day,
+so the current month can fail until it has caught up. Until an export
+exists this half has only been run on made-up bills
+(`tests/costs.test.ts`): the catalog lists image SKUs for
+`gemini-3-pro-image` under that name and no text ones, so the first real
+run is where its SKU names are confirmed.
 
 **There is no export yet**, and the command says so. The owner enables it
 once; nothing in this repository can, or should:
 
-1. Cloud console → Billing → the billing account of
-   `gen-lang-client-0059905191` (`gcloud billing projects describe
-   gen-lang-client-0059905191` names it) → **Billing export** → **BigQuery
-   export** → **Standard usage cost** → *Edit settings*.
+1. Cloud console → Billing → the billing account of `lillo-historias`
+   and `gen-lang-client-0059905191` (`gcloud billing projects describe
+   <project>` names it; if the two are on different accounts, each needs
+   its export) → **Billing export** → **BigQuery export** → **Standard
+   usage cost** → *Edit settings*.
 2. Project `be-water-app`, where BigQuery already answers. Dataset: create
    `billing_export`, location **EU (multi-region)**. A single-region
    dataset is not filled with past months.

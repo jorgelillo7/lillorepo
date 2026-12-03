@@ -54,8 +54,8 @@ prepaid balance), and a world is ten times a picture. So be generous and
 purist with pictures — several takes, the strictest check of each against
 the text, the frame, red, alignment — and only send World Labs a picture
 that is right, so each world lands at the first try.
-Keys: `WORLDLABS_API_KEY` (in `~/.zprofile`) and `GEMINI_API_KEY` (command in
-`OPERATIONS.md` § "Art for point-and-click").
+Keys: `WORLDLABS_API_KEY` (in `~/.zprofile`); the Gemini key is read from
+the macOS Keychain by the tools (`OPERATIONS.md` § "Art for the scenes").
 
 # Step 1 — Look at the picture before paying for a world
 

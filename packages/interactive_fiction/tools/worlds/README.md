@@ -26,7 +26,7 @@ Mac, as a textured mesh. The reader plays either, chosen per scene in
 
 1. **Text** — the author's repository (`Capitulo N/fuente/`).
 2. **Picture** — `npm run art` in the package: Gemini through Google AI Studio,
-   a paid key (`GEMINI_API_KEY`).
+   with the package's paid key, read from the Keychain.
 3. **World** — `node generate.ts <scene> [--full] [--dry-run]` here: World
    Labs Marble, a paid key (`WORLDLABS_API_KEY`). It trims the picture's dark
    frame first — a framed picture comes back as a painting hung in an invented
@@ -102,8 +102,9 @@ Mac, as a textured mesh. The reader plays either, chosen per scene in
 - **Keys.** `WORLDLABS_API_KEY` is in `~/.zprofile` (key
   `lillorepo-interactive-fiction`; credits and billing at
   <https://platform.worldlabs.ai/billing>, auto-refill off). Tools that need
-  it run in a login shell (`zsh -lc '…'`). `GEMINI_API_KEY` is be-water's
-  paid key, command in the package's `OPERATIONS.md`; on this account Gemini
+  it run in a login shell (`zsh -lc '…'`). The Gemini key is the package's
+  own, read from the macOS Keychain by each tool that pays (the package's
+  `OPERATIONS.md`, "Art for the scenes"); on this account Gemini
   spend has been covered by Google Cloud promo credits, so it has far more
   room than World Labs' prepaid balance: spend pictures freely to make each
   world right first time.

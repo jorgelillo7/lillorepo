@@ -5,12 +5,51 @@ priced from the package's `prices.json`. Standard library only, so it runs
 without the room builder's venv.
 """
 
+import getpass
 import json
+import os
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
 PRICES = Path(__file__).resolve().parents[3] / "prices.json"
 TOOL = "room.py"
+GEMINI_PROJECT = "lillo-historias"
+KEYCHAIN_SERVICE = "lillo-gemini-historias"
+
+
+def gemini_key() -> tuple[str, str]:
+    """The paid Gemini key and the Google Cloud project it bills to.
+
+    The package's own, from the macOS Keychain, unless GEMINI_API_KEY names
+    another, which must come with GEMINI_PROJECT. Exits when there is none.
+    The key is returned to send, and never printed or written.
+    """
+    key = os.environ.get("GEMINI_API_KEY")
+    if key:
+        project = os.environ.get("GEMINI_PROJECT")
+        if not project:
+            raise SystemExit(
+                "GEMINI_API_KEY is set without GEMINI_PROJECT: name the Google Cloud"
+                " project that key bills to, or unset it to use the Keychain key."
+            )
+        return key, project
+    found = subprocess.run(
+        [
+            "security",
+            "find-generic-password",
+            *("-s", KEYCHAIN_SERVICE, "-a", getpass.getuser(), "-w"),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if found.returncode or not found.stdout.strip():
+        raise SystemExit(
+            f'No Gemini key: none in the Keychain under "{KEYCHAIN_SERVICE}",'
+            " and GEMINI_API_KEY is not set."
+        )
+    return found.stdout.strip(), GEMINI_PROJECT
 
 
 def price_of(model: str) -> dict:
@@ -36,6 +75,7 @@ def gemini_row(
     story: str,
     chapter: str | None,
     scene: str | None,
+    project: str,
     request_id: str | None,
     note: str = "",
 ) -> dict:
@@ -62,6 +102,7 @@ def gemini_row(
         "chapter": chapter,
         "scene": scene,
         "tool": TOOL,
+        "project": project,
         "provider": "google",
         "model": model,
         "input": {"tokens": tokens},

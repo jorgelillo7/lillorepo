@@ -25,9 +25,10 @@ two tools logged nothing. Every tool of the package that calls a paid API
 SHALL append one JSON line per charged answer to `costs/ledger.jsonl` in the
 worlds folder — never in git — holding the time, the story, chapter and
 scene, the tool, provider and model, the input and output counts, the unit
-prices used, the cost in US$, how the cost is known, and the API's request
-id when it gives one. A tool SHALL find the ledger before it calls, and stop
-when there is none.
+prices used, the cost in US$, how the cost is known, the API's request id
+when it gives one and, for Gemini, the Google Cloud project the key bills
+to. A tool SHALL find the ledger before it calls, and stop when there is
+none.
 
 #### Scenario: a Gemini call
 - **WHEN** Gemini answers a paid call
@@ -60,6 +61,31 @@ when there is none.
 - **WHEN** a file of the package calls a paid API
 - **THEN** it writes to the ledger, or the suite fails
 - *Verifies:* `costs.test.ts: every file that calls a paid API writes to the ledger`
+
+### Requirement: The package pays with its own key
+
+A key shared with other repositories made a bill nobody could split. The
+Gemini tools SHALL pay with the package's own key, read from the macOS
+Keychain and billed to the package's own Google Cloud project;
+`GEMINI_API_KEY` SHALL be used in its place only together with
+`GEMINI_PROJECT`, the project it bills to. No tool SHALL print or write a
+key.
+
+#### Scenario: the package's key
+- **WHEN** a tool pays and no key is set in the shell
+- **THEN** it uses the Keychain's, and its rows carry the package's project
+- *Verifies:* `costs.test.ts: the key is the package's own from the Keychain, billed to its own project`
+
+#### Scenario: another key
+- **WHEN** `GEMINI_API_KEY` is set
+- **THEN** it is used when `GEMINI_PROJECT` names its project, and refused when not
+- *Verifies:* `costs.test.ts: GEMINI_API_KEY is used instead when it names its project, and refused when it does not`
+
+#### Scenario: no key, and no key in sight
+- **WHEN** there is no key, or a tool fails
+- **THEN** the tool stops, and nothing it prints carries a key
+- *Verifies:* `costs.test.ts: with no key anywhere the tool stops, and no error carries a key`,
+  `costs.test.ts: no paid tool reads the key by itself or prints it`
 
 ### Requirement: Prices come from one table
 
@@ -130,9 +156,16 @@ The owner asked for the ledger to be checked against the real bill.
 `npm run costs -- --reconcile` SHALL compare the ledger's Gemini rows with
 Google's usage meter per model and UTC day — the calls, the image tokens to
 the token, and the cost within 1 % or US$0.01 — and exit 1 when they
-disagree. It SHALL read only. The key is shared with other repositories:
-usage on a day the ledger has no row for that model SHALL be listed as other
-users of the key and SHALL NOT fail the check.
+disagree. It SHALL read only. Each row SHALL be checked against the project
+its key bills to: the package's own, or, for the history, the borrowed key's.
+That one was shared with other repositories: usage on a day the ledger has
+no row for that model SHALL be listed as other users of the key and SHALL
+NOT fail the check.
+
+#### Scenario: two projects
+- **WHEN** the ledger holds rows from before the package had its own key and rows made with it
+- **THEN** each is reconciled against its own project
+- *Verifies:* `costs.test.ts: a row carries its project, and each project's rows are reconciled against that project`
 
 #### Scenario: a day that agrees
 - **WHEN** the ledger's calls, image tokens and cost for a model and day are the meter's
@@ -167,9 +200,11 @@ users of the key and SHALL NOT fail the check.
 ### Requirement: The ledger is reconciled against the bill when the bill can be read
 
 Where the billing account exports to BigQuery, `--reconcile` SHALL also
-compare, per model and month, the ledger's cost plus what the meter counted
-for other users with the cost billed for that model under the Gemini API,
-before credits and in US$, and fail beyond 2 % or US$0.05. Where there is no
+compare, per project, model and month the ledger has rows for, the ledger's
+cost plus what the meter counted for other users with the cost billed for
+that model under the Gemini API, before credits and in US$, and fail beyond
+2 % or US$0.05. What is billed for a model or a month the ledger has
+nothing for SHALL NOT fail it. Where there is no
 export it SHALL say that the ledger is not reconciled against the bill and
 where the steps to enable one are, and SHALL NOT enable anything.
 
@@ -184,6 +219,12 @@ where the steps to enable one are, and SHALL NOT enable anything.
 - *Verifies:* `costs.test.ts: a month billed more than the ledger and the other users account for fails`,
   `costs.test.ts: what the meter counted on days the ledger has nothing is other users' share of the bill`
 
+#### Scenario: billed to someone else
+- **WHEN** the bill has a model the ledger has nothing for that month, a SKU of no priced model, or a month the ledger has nothing for
+- **THEN** it is other users', or left alone, and the check still passes
+- *Verifies:* `costs.test.ts: a model the ledger has nothing for that month, and a SKU of no priced model, are other users and not a failure`,
+  `costs.test.ts: a month the ledger has nothing for is left alone, whatever was billed in it`
+
 #### Scenario: a month the export does not reach
 - **WHEN** the ledger has a month the export holds nothing for
 - **THEN** the month is said to be unreconciled, and is not a failure
@@ -196,5 +237,5 @@ where the steps to enable one are, and SHALL NOT enable anything.
 
 #### Scenario: naming the export
 - **WHEN** `IF_BILLING_EXPORT` names a table
-- **THEN** that table is queried, and nothing but a table name reaches the query
-- *Verifies:* `costs.test.ts: the export's table comes from IF_BILLING_EXPORT, and only a table name reaches the query`
+- **THEN** that table is queried, and nothing but a table name and project ids reach the query
+- *Verifies:* `costs.test.ts: the export's table comes from IF_BILLING_EXPORT, and only names reach the query`
