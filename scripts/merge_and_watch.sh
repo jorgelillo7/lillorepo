@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Merge a lillorepo PR once GitHub has checked the head you have, and prove it shipped.
+#
+#   bash scripts/merge_and_watch.sh <PR>
+#
+# The `merge-deploy` skill in one command (read it for the why of each step):
+#   1. brings the branch up to date with master when GitHub says it is behind;
+#   2. waits for the PR's checks and stops on a failure;
+#   3. refuses when the checked head is not the local checkout's HEAD;
+#   4. squash-merges with --match-head-commit and deletes the branch;
+#   5. watches the deploy.yml run on the merge (a docs-only merge may start none);
+#   6. lists the Cloud Run services of both projects (biwenger-tools, be-water-app);
+#   7. pulls master and runs scripts/lint.sh.
+# It merges: run it only with the owner's yes for that PR.
+set -euo pipefail
+
+pr="${1:?usage: merge_and_watch.sh <PR>}"
+cd "$(git rev-parse --show-toplevel)"
+
+state=$(gh pr view "$pr" --json mergeStateStatus -q .mergeStateStatus)
+if [ "$state" = "BEHIND" ]; then
+  gh pr update-branch "$pr" >/dev/null
+  git pull -q
+  sleep 30
+fi
+
+for _ in $(seq 1 90); do
+  buckets=$(gh pr checks "$pr" --json bucket -q '[.[].bucket]|unique|join(",")' 2>/dev/null || true)
+  case "$buckets" in
+    *pending* | "") sleep 20 ;;
+    *) break ;;
+  esac
+done
+echo "checks: $buckets"
+case "$buckets" in *fail*) exit 1 ;; esac
+
+head=$(gh pr view "$pr" --json headRefOid -q .headRefOid)
+branch=$(gh pr view "$pr" --json headRefName -q .headRefName)
+if [ "$(git branch --show-current)" = "$branch" ] && [ "$(git rev-parse HEAD)" != "$head" ]; then
+  echo "local HEAD is not the head GitHub checked: push or pull first" >&2
+  exit 1
+fi
+gh pr merge "$pr" --squash --delete-branch --match-head-commit "$head" >/dev/null
+echo "merged: $(gh pr view "$pr" --json state -q .state)"
+
+git checkout -q master
+git pull -q
+merge_sha=$(git rev-parse HEAD)
+sleep 25
+run=$(gh run list --workflow deploy.yml --branch master --limit 1 \
+  --json databaseId,headSha -q ".[] | select(.headSha == \"$merge_sha\") | .databaseId")
+if [ -n "$run" ]; then
+  if gh run watch "$run" --exit-status >/dev/null; then
+    echo "deploy $run: ok"
+  else
+    echo "deploy $run: failed" >&2
+    exit 1
+  fi
+else
+  echo "deploy: no run for $merge_sha (nothing deployable changed)"
+fi
+
+gcloud run services list --project biwenger-tools --region europe-southwest1 \
+  --format="value(metadata.name,status.conditions[0].status,status.latestReadyRevisionName)"
+gcloud run services list --project be-water-app --region europe-southwest1 \
+  --format="value(metadata.name,status.conditions[0].status)"
+bash scripts/lint.sh | tail -1

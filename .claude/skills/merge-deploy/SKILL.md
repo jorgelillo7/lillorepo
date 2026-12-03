@@ -15,6 +15,11 @@ that have gone wrong doing this by hand.
 This skill does **not** decide whether to merge. It refuses to merge until the
 checks are green on the exact commit that is on GitHub.
 
+`scripts/merge_and_watch.sh <PR>` runs steps 1 to 7 in one go once the owner
+has said yes to that PR: it waits for the checks, refuses a head GitHub did not
+check, merges, watches the deploy and lists both projects' services. The steps
+below are what it does and why.
+
 # Step 1 — The head you are merging is the head that was checked
 
 ```bash
