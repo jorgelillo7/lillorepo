@@ -768,12 +768,11 @@ function hideTitle(): void {
 }
 
 /** A series whose title keeps its picture shows it again over whatever room the reader came from. */
-function holdCover(): boolean {
+function holdCover(): void {
   const image = series.game.title?.image;
-  if (titleLook(series.game).backdrop !== "picture" || !image) return false;
+  if (titleLook(series.game).backdrop !== "picture" || !image) return;
   spots.replaceChildren();
   showPicture(image);
-  return true;
 }
 
 function showTitle(): void {

@@ -95,6 +95,8 @@ describe("the site on a home screen", () => {
     expect(page).toContain('<link rel="manifest" href="/manifest.webmanifest" />');
     expect(page).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png" />');
     expect(pngSize("public/apple-touch-icon.png")).toBe("180x180");
+    // The page's own title names the series when there is one; the icon's label must not.
+    expect(page).toContain('<meta name="apple-mobile-web-app-title" content="Historias" />');
   });
 
   test("the manifest names the site, has a stable id and opens full screen in landscape", () => {

@@ -257,8 +257,8 @@ dialog.panel { width: 100%; max-width: none; height: 100%; max-height: none; mar
 @media (max-height: 500px) {
   .title { row-gap: 2px; padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
   .title-imprint { min-height: 36px; font-size: 18px; }
-  .title-name { font-size: clamp(2.5rem, min(12cqi, 19dvh), 7.5rem); }
-  .title-name[data-length="medium"] { font-size: clamp(2rem, min(8cqi, 15dvh), 5.5rem); }
+  .title-name { font-size: clamp(2.5rem, min(12cqi, 19dvh), 6rem); }
+  .title-name[data-length="medium"] { font-size: clamp(2rem, min(8cqi, 15dvh), 5rem); }
   .title-name[data-length="long"] { font-size: clamp(1.75rem, min(6cqi, 11dvh), 4.25rem); }
   .title-byline { margin-top: 0.35em; font-size: 0.9375rem; }
   .title-tagline { margin-top: 0.2em; max-width: none; font-size: 0.875rem; }
