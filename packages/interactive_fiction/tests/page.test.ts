@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
+import { titleLength } from "../src/app/dom.ts";
 import { routeOf } from "../src/app/rooms.ts";
 import type { SeriesEntry } from "../src/contract.ts";
 
@@ -51,5 +52,60 @@ describe("the reader's page", () => {
     }
     expect(routeOf("#/other", library)).toEqual({ series: library[1] });
     expect(routeOf("#/samantha/01", [])).toBeNull();
+  });
+});
+
+describe("the title screen", () => {
+  test("the title screen has the site's imprint and a place for each thing a series says", () => {
+    document.documentElement.innerHTML = page.slice(page.indexOf("<head>"));
+    const title = document.getElementById("title")!;
+    expect(title.querySelector(".title-imprint")!.textContent!.trim()).toBe("Historias");
+    expect(title.querySelector(".title-imprint svg")!.getAttribute("aria-hidden")).toBe("true");
+    for (const id of ["title-name", "title-byline", "title-tagline", "title-primary", "title-menu", "title-warning", "title-tip"]) {
+      expect(title.querySelector(`#${id}`), id).not.toBeNull();
+    }
+    expect(title.getAttribute("aria-labelledby")).toBe("title-name");
+    expect(document.querySelectorAll("h1")).toHaveLength(1);
+  });
+
+  test("a longer series title is set smaller", () => {
+    expect(titleLength("Samantha")).toBe("short");
+    expect(titleLength("  Samantha  ")).toBe("short");
+    expect(titleLength("La casa del faro")).toBe("medium");
+    expect(titleLength("La casa de los relojes parados")).toBe("long");
+  });
+});
+
+describe("the site on a home screen", () => {
+  const manifest = JSON.parse(readFileSync("public/manifest.webmanifest", "utf8")) as {
+    id: string;
+    name: string;
+    short_name: string;
+    display: string;
+    orientation: string;
+    icons: { src: string; sizes: string; type: string; purpose: string }[];
+  };
+  /** A PNG states its width and height in its first chunk. */
+  const pngSize = (file: string) => {
+    const bytes = readFileSync(file);
+    return `${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`;
+  };
+
+  test("the page links the site's manifest and touch icon, whatever series it holds", () => {
+    expect(page).toContain('<link rel="manifest" href="/manifest.webmanifest" />');
+    expect(page).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png" />');
+    expect(pngSize("public/apple-touch-icon.png")).toBe("180x180");
+  });
+
+  test("the manifest names the site, has a stable id and opens full screen in landscape", () => {
+    expect(manifest).toMatchObject({ id: "/", name: "Historias", short_name: "Historias", display: "fullscreen", orientation: "landscape" });
+  });
+
+  test("the manifest lists a 192 and a 512 px icon and a maskable one, each the size it says", () => {
+    expect(manifest.icons.map((i) => `${i.sizes} ${i.purpose}`)).toEqual(["192x192 any", "512x512 any", "512x512 maskable"]);
+    for (const icon of manifest.icons) {
+      expect(icon.type).toBe("image/png");
+      expect(pngSize(`public/${icon.src}`), icon.src).toBe(icon.sizes);
+    }
   });
 });

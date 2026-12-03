@@ -18,7 +18,6 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import sharp from "sharp";
 import type { ChapterData, Point, Served, ServedWorld } from "../src/contract.ts";
 
 /** A world as `worlds.json` in the series' `3d/` folder describes it. */
@@ -314,13 +313,11 @@ export interface PublishedWorlds {
   /** The same series with the preview rooms in place of its own, when IF_WORLDS_PREVIEW names any of its scenes. */
   preview?: Served;
   problems: string[];
-  /** The home-screen icon and manifest written for the series, as served paths. */
-  app?: { touchIcon: string; manifest: string };
 }
 
 /**
  * Check a series' worlds and write what the page loads of them under `outDir`: the hashed splats
- * and cut-outs, and the icon and manifest when the series has an icon. `prefix` is the series'
+ * and cut-outs. `prefix` is the series'
  * served folder (`stories/<id>/`); `knownScenes` is every scene id of the series, drafts included;
  * `pins` is the series' entry of `worlds.lock.json`, and `previewPins` the one of its preview rooms.
  * Nothing is written when the manifest has problems, or when a world is not the one pinned.
@@ -329,7 +326,6 @@ export async function publishWorlds(
   seriesDir: string,
   outDir: string,
   prefix: string,
-  title: string,
   chapters: { id: string; draft: boolean; data: ChapterData }[],
   knownScenes: ReadonlySet<string>,
   pins: Record<string, ScenePin> | undefined,
@@ -407,26 +403,5 @@ export async function publishWorlds(
   const served = await serve(worlds);
   const preview = previewed ? await serve(previewed) : undefined;
 
-  const icon = join(art, "worlds/icon-1024.png");
-  if (!existsSync(icon)) return { served, preview, problems };
-  for (const size of [180, 192, 512]) await sharp(icon).resize(size, size).png().toFile(join(outDir, `icon-${size}.png`));
-  writeFileSync(
-    join(outDir, "manifest.webmanifest"),
-    JSON.stringify(
-      {
-        name: title,
-        short_name: title,
-        display: "fullscreen",
-        orientation: "landscape",
-        background_color: "#000000",
-        theme_color: "#000000",
-        start_url: "../../",
-        scope: "../../",
-        icons: [192, 512].map((s) => ({ src: `icon-${s}.png`, sizes: `${s}x${s}`, type: "image/png" })),
-      },
-      null,
-      2,
-    ),
-  );
-  return { served, preview, problems, app: { touchIcon: `${prefix}icon-180.png`, manifest: `${prefix}manifest.webmanifest` } };
+  return { served, preview, problems };
 }

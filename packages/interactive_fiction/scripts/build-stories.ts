@@ -159,7 +159,7 @@ async function buildSeries(id: string): Promise<SeriesEntry> {
   // After the encoding, so a cut-out is served as the one file its world's texture loads.
   const knownScenes = new Set(scenes.flatMap((f) => Object.keys(f?.scenes ?? {})));
   const lock = readLock();
-  const rooms = await publishWorlds(series.dir, outDir, served, series.manifest.title, built, knownScenes, lock[id], lock[previewLockKey(id)]);
+  const rooms = await publishWorlds(series.dir, outDir, served, built, knownScenes, lock[id], lock[previewLockKey(id)]);
   report(`${id} [worlds]`, rooms.problems);
   writeFileSync(join(OUT, worldsFile(id)), JSON.stringify(rooms.served));
   if (rooms.preview) {
@@ -179,7 +179,6 @@ async function buildSeries(id: string): Promise<SeriesEntry> {
     credits: series.manifest.credits ?? [],
     game,
     images,
-    ...(rooms.app ? { app: rooms.app } : {}),
     chapters: published,
   };
 }

@@ -42,32 +42,9 @@ export function preloadTitleImage(): Plugin {
   };
 }
 
-/**
- * With one series that has a home-screen icon, the page links its manifest and its icon, so the
- * game added to a phone's home screen opens full screen under the series' own picture.
- */
-export function linkApp(): Plugin {
-  return {
-    name: "link-app",
-    transformIndexHtml: {
-      order: "post",
-      handler(html) {
-        if (!existsSync(LIBRARY)) return html;
-        const library = JSON.parse(readFileSync(LIBRARY, "utf8")) as { app?: { touchIcon: string; manifest: string } }[];
-        const app = library.length === 1 ? library[0].app : undefined;
-        if (!app) return html;
-        return {
-          html: html.replace(/<link rel="apple-touch-icon"[^>]*>/, `<link rel="apple-touch-icon" href="./${app.touchIcon}" />`),
-          tags: [{ tag: "link", attrs: { rel: "manifest", href: `./${app.manifest}` }, injectTo: "head" as const }],
-        };
-      },
-    },
-  };
-}
-
 export default defineConfig({
   base: "./",
-  plugins: [preloadFonts(), preloadTitleImage(), linkApp()],
+  plugins: [preloadFonts(), preloadTitleImage()],
   build: { outDir: "dist", emptyOutDir: true },
   test: { include: ["tests/**/*.test.ts"] },
 });

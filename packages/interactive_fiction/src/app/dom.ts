@@ -16,6 +16,12 @@ export function shortTitle(title: string): string {
   return m ? m[1].trim() : title;
 }
 
+/** How much room a series title needs at poster size: a word, a few words, or a sentence that wraps. */
+export function titleLength(title: string): "short" | "medium" | "long" {
+  const length = [...title.trim()].length;
+  return length <= 10 ? "short" : length <= 22 ? "medium" : "long";
+}
+
 export async function fetchJson<T>(path: string): Promise<T> {
   const res = await fetch(path);
   if (!res.ok) throw new Error(`${path}: ${res.status}`);
