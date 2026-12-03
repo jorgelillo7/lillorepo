@@ -18,6 +18,7 @@ from matplotlib.offsetbox import (  # noqa: E402
     TextArea,
     VPacker,
 )
+from matplotlib.patches import Rectangle  # noqa: E402
 from matplotlib.transforms import Bbox  # noqa: E402
 
 from core.constants import MADRID_TZ  # noqa: E402
@@ -137,6 +138,8 @@ _BASE_COLUMNS: list[tuple[str, float]] = [
 # "54.1M"); anything else (the fixture run) keeps the wide default.
 _EXTRA_COL_WIDTHS = {"Clausulable": 0.14, "Cláusula": 0.10}
 _EXTRA_COL_WIDTH = 0.18
+# The least height a row needs for its type (8.5 pt plus its padding).
+_ROW_MIN_IN = 0.21
 
 
 def _extra_width(header: str) -> float:
@@ -473,7 +476,7 @@ def build_table_image(
     def _cells(row: dict) -> list[str]:
         if _GROUP_HEADER in row:
             cells = [""] * (len(base_headers) + len(extra_cols))
-            cells[name_col] = _strip_emoji(row[_GROUP_HEADER])
+            cells[name_col] = _plain(row[_GROUP_HEADER])
             return cells
         return _row_data(row, extra_cols)
 
@@ -506,6 +509,10 @@ def build_table_image(
     # Slow height growth so all images stay in the ~750–975 px range at 150 dpi.
     # This keeps Telegram's display-scale consistent across small and large squads.
     fig_h = min(6.5, max(3.5, 4.5 + 0.06 * n_rows))
+    # The type is never shrunk (below), so the rows need room for it: past a
+    # squad's worth of rows, as in `/top`'s seven blocks of five, the canvas
+    # grows rather than letting the lines run into each other.
+    fig_h = max(fig_h, 1.05 + (n_rows + 1) * _ROW_MIN_IN)
     # Title plus two legend lines need a fixed number of inches, not a fixed
     # fraction: the figure is 3.5in tall for three players and 6.5in for
     # thirty, so a constant fraction let the table climb into the legend.
@@ -579,11 +586,18 @@ def build_table_image(
         # density this has to stay legible at. Below ~18 rows the figure still
         # grows; past that it is capped, so the type gives back the room.
         body_size = 9.5 if n_rows <= 18 else 8.5
+        group_rows: list[int] = []
         for i in range(1, n_rows + 1):
             source_row = display_rows[i - 1]
             if _GROUP_HEADER in source_row:
+                # The label runs across the whole row: the cells after it are
+                # drawn later and would cover a long manager's name, so the
+                # row is one band and only the label cell is drawn on it.
                 for j in range(n_cols):
                     table[i, j].set_edgecolor(_EDGE)
+                    if j > row_name_col:
+                        table[i, j].set_visible(False)
+                group_rows.append(i)
                 text = table[i, row_name_col].get_text()
                 text.set_color(_TITLE_FG)
                 text.set_fontweight("bold")
@@ -631,6 +645,24 @@ def build_table_image(
         for j, width in enumerate(col_widths):
             for i in range(n_rows + 1):
                 table[i, j].set_width(width)
+        if group_rows:
+            fig.canvas.draw()  # lays the cells out, so their places are known
+            for i in group_rows:
+                first, label = table[i, 0], table[i, row_name_col]
+                band = Rectangle(
+                    (first.get_x(), first.get_y()),
+                    1 - first.get_x(),
+                    first.get_height(),
+                    transform=ax.transAxes,
+                    facecolor=_HEADER_BG,
+                    edgecolor=_EDGE,
+                    zorder=table.get_zorder() - 0.1,
+                )
+                ax.add_patch(band)
+                for j in range(row_name_col + 1):
+                    table[i, j].set_fill(False)
+                    table[i, j].visible_edges = ""
+                label.get_text().set_clip_on(False)
 
     _draw_generated_stamp(ax)
 
@@ -664,6 +696,8 @@ def _draw_cash_table(ax, headers, cells, widths, bottom, top, bold):
         loc="center",
         bbox=[0, bottom, 1, top - bottom],
     )
+    # The type is drawn at the sizes set below, never shrunk to fit.
+    table.auto_set_font_size(False)
     for (i, j), cell in table.get_celld().items():
         cell.set_edgecolor(_EDGE)
         text = cell.get_text()
@@ -674,17 +708,18 @@ def _draw_cash_table(ax, headers, cells, widths, bottom, top, bold):
             cell.set_facecolor(_HEADER_BG)
             text.set_color(_HEADER_FG)
             text.set_fontweight("bold")
-            text.set_fontsize(10)
+            text.set_fontsize(9)
             continue
         cell.set_facecolor(_ROW_BG["plays"])
         text.set_color(_INK)
-        text.set_fontsize(10.5)
+        text.set_fontsize(9.5)
         if bold(i - 1, j):
             text.set_fontweight("bold")
 
 
-# Characters of an 8.5 pt note that fit the 6.4 in cash canvas.
-_NOTE_WRAP_CHARS = 78
+# The cash canvas, and the characters of an 8.5 pt note that fit it.
+_CASH_WIDTH_IN = 8.6
+_NOTE_WRAP_CHARS = 105
 
 
 def build_cash_image(
@@ -718,7 +753,7 @@ def build_cash_image(
     main_in = 0.75 + line_in * (len(rows) + 1) + 0.25 * len(note_lines) + 0.25
     expo_in = (0.55 + line_in * (len(exposure) + 1)) if exposure else 0
     fig_h = main_in + expo_in + 0.2
-    fig, ax = plt.subplots(figsize=(6.4, fig_h))
+    fig, ax = plt.subplots(figsize=(_CASH_WIDTH_IN, fig_h))
     fig.patch.set_facecolor(_SURFACE)
     ax.set_facecolor(_SURFACE)
     ax.axis("off")
@@ -751,7 +786,7 @@ def build_cash_image(
             ]
             for r in rows
         ],
-        [0.34, 0.22, 0.22, 0.22],
+        [0.40, 0.20, 0.20, 0.20],
         y(main_bottom),
         y(main_top),
         lambda i, j: rows[i].get("is_me") or j == 3,
@@ -808,7 +843,7 @@ def build_cash_image(
                 "Clausulable",
             ],
             cells,
-            [0.19, 0.11, 0.17, 0.18, 0.10, 0.12, 0.13],
+            [0.16, 0.12, 0.16, 0.16, 0.12, 0.14, 0.14],
             y(expo_title + 0.45 + line_in * (len(exposure) + 1)),
             y(expo_title + 0.45),
             lambda i, j: False,

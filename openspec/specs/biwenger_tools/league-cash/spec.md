@@ -211,14 +211,17 @@ the image already makes); it is already out of his cash, and lowering a clause
 gives back 75 % of it on the spot.
 
 It goes to `TELEGRAM_CHAT_ID` only, like `/comparar`: the league hides these
-numbers from everyone, and the tooling is the owner's edge.
+numbers from everyone, and the tooling is the owner's edge. Its tables SHALL be
+drawn at the type size set, never shrunk to fit, with every figure inside its
+cell: the default fitting once drew them at 5 pt.
 
 #### Scenario: the command and the order
 - **WHEN** `/saldos` is sent **THEN** the bot dispatches `POST /league/cash`
 - **WHEN** rows are ranked **THEN** the highest maximum bid comes first
 - *Verifies:* `test_saldos_command_dispatches`,
   `test_league_cash_calls_the_action`, `test_league_cash_rejects_get`,
-  `test_rows_are_ranked_by_max_bid`, `test_build_cash_image_returns_a_png`
+  `test_rows_are_ranked_by_max_bid`, `test_build_cash_image_returns_a_png`,
+  `test_the_cash_tables_keep_their_type_size_and_every_cell_fits`
 
 ### Requirement: Who can pay a clause of mine, in two tiers
 
