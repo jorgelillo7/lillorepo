@@ -1,6 +1,6 @@
 """Read and write Gaussian splats as SPZ version 2 without spherical harmonics.
 
-That is the layout of the worlds the draft serves.
+That is the layout of the splat worlds the reader serves.
 
 A file is gzip over a 16-byte header (magic, version, count, harmonics degree,
 fractional bits, flags, reserved) and then one array per attribute: positions

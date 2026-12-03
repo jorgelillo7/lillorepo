@@ -8,11 +8,11 @@ where it looks. A view is a JSON file beside its picture:
      "behind": {"picture": "front-empty.png", "depth": "front-empty.npz"}}
 
 `yaw` is degrees to the left of the scene's own picture and `pitch` degrees
-up, as the draft's camera has them; `inset` is the fraction of the picture's
+up, as the reader's camera has them; `inset` is the fraction of the picture's
 width, from every edge, not to trust (a dark frame). `depth` and `behind` are
 added by depth.py and paint.py.
 
-Directions are unit vectors in the axes of the draft's world files: upright,
+Directions are unit vectors in the axes of the reader's world files: upright,
 x right, y down, z forward, the scene's picture straight ahead.
 """
 
