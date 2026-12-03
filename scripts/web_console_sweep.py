@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every public page of the live sites, in light and dark: what the browser complains about.
 
-    python3 scripts/web_console_sweep.py [--site biwenger|be_water|wishlist|draft3d ...]
+    python3 scripts/web_console_sweep.py [--site biwenger|be_water|wishlist|interactive_fiction ...]
 
 Prints, per page and colour scheme, console errors and warnings, uncaught page
 errors, failed requests and HTTP responses of 400 or more. Exits 1 when any page
@@ -28,7 +28,7 @@ SITES = {
         ["/", "/agua/22", "/comunidad", "/acerca", "/recomendar", "/perfil"],
     ),
     "wishlist": ("https://wishlist.jorgelillo.workers.dev", ["/", "/?buscar=lego"]),
-    "draft3d": ("https://interactive-fiction-draft3d.jorgelillo.workers.dev", ["/"]),
+    "interactive_fiction": ("https://interactive-fiction.jorgelillo.workers.dev", ["/"]),
 }
 
 
