@@ -205,7 +205,7 @@ out of public logs by GitHub's masking). Not a required check.
 ## Branch protection on `master`
 
 Configured via `gh api` (not visible in any repo file): required status checks
-`Lint` + `Test` (from `ci.yml`), `enforce_admins` enabled, force-pushes and
+`Lint`, `Test`, `Interactive fiction` and `Wishlist` (from `ci.yml`), `enforce_admins` enabled, force-pushes and
 branch deletion blocked. A direct push to `master` is rejected by GitHub for
 everyone, admins included — every change goes branch → PR → green checks → merge.
 

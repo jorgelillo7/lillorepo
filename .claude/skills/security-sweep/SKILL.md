@@ -32,7 +32,7 @@ rtk proxy python3 scripts/security_sweep.py ../lillo-android-apps \
   and can cut a finding in half.
 - **Write the output outside the repository.** The scratchpad is the place.
   Findings name real files and commits, and lillorepo is public.
-- **personal-finance** holds bank data. Always pass
+- **household** holds bank data. Always pass
   `--exclude inbox --exclude planned.toml --exclude report.html
   --exclude deploy/public`, so those files and their diffs are never read.
 - `--offline` runs only the git steps, when the network or `gh` is not at hand.
