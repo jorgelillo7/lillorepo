@@ -109,13 +109,13 @@ button { font: inherit; color: inherit; }
 .subs-text tw-seg { display: block; }
 .subs-text tw-seg[hidden] { display: none; }
 /* The passage's choices sit side by side as buttons, not one per line. */
-.subs-text tw-link { display: inline-block; margin: 4px 3px; padding: 3px 12px; border: 1px solid rgba(201, 162, 74, 0.55); border-radius: 999px;
+.subs-text tw-link { display: inline-block; margin: 4px 3px; padding: 3px 12px; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 999px;
   color: var(--accent); cursor: pointer; font-size: 0.9em; line-height: 1.4; }
-.subs-text tw-link:hover { background: rgba(201, 162, 74, 0.15); }
+.subs-text tw-link:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .subs-text tw-link + br { display: none; }
 .subs-bar { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
-.subs-btn { background: none; border: 1px solid rgba(201, 162, 74, 0.6); border-radius: 999px; padding: 7px 18px; cursor: pointer; font-size: 15px; }
-.subs-btn:hover { background: rgba(201, 162, 74, 0.15); }
+.subs-btn { background: none; border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 999px; padding: 7px 18px; cursor: pointer; font-size: 15px; }
+.subs-btn:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .subs-btn.ghost { border-color: #444; color: var(--muted); }
 .subs[hidden], .prompt[hidden] { display: none; }
 .subs.document { top: 42px; bottom: auto; max-height: calc(100% - 50px); background: var(--shade); }
@@ -128,7 +128,7 @@ button { font: inherit; color: inherit; }
   width: min(720px, calc(100% - 24px)); background: var(--shade); border-radius: 10px; padding: 14px 16px; display: grid; gap: 10px; justify-items: center; }
 .prompt-label { margin: 0; font-weight: normal; outline: none; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-family: var(--mono); }
 .prompt-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-.prompt-actions button { background: rgba(201, 162, 74, 0.12); border: 1px solid var(--accent); border-radius: 999px; padding: 8px 16px; cursor: pointer; }
+.prompt-actions button { background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid var(--accent); border-radius: 999px; padding: 8px 16px; cursor: pointer; }
 
 .reopen { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); background: var(--shade); border: 1px solid #444; border-radius: 999px; padding: 6px 14px; cursor: pointer; font-size: 14px; }
 .hint { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); margin: 0; font: 12px/1 var(--mono); color: var(--muted); background: var(--shade); padding: 6px 10px; border-radius: 999px; }
@@ -146,17 +146,17 @@ button { font: inherit; color: inherit; }
 /* Between rooms: a short fade to black, and a thin line only if the next room is still loading. */
 .veil { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.38s ease; }
 .veil.on { opacity: 1; pointer-events: auto; }
-.veil-bar { position: absolute; left: 50%; top: 50%; width: 120px; height: 2px; margin-left: -60px; overflow: hidden; background: rgba(201, 162, 74, 0.15); opacity: 0; transition: opacity 0.3s; }
+.veil-bar { position: absolute; left: 50%; top: 50%; width: 120px; height: 2px; margin-left: -60px; overflow: hidden; background: color-mix(in srgb, var(--accent) 15%, transparent); opacity: 0; transition: opacity 0.3s; }
 .veil.waiting .veil-bar { opacity: 1; }
 /* The line fills with the room's download (--loaded, 0 to 1). */
 .veil-bar::after { content: ""; position: absolute; inset: 0; background: var(--accent); transform-origin: left; transform: scaleX(var(--loaded, 0)); transition: transform 0.2s linear; }
 /* Size unknown (no Content-Length): a short segment slides along instead of a fill stuck at 0. */
 .loading-unknown .veil-bar::after { inset: 0 auto 0 0; width: 30%; transform: none; animation: loading-slide 1.5s linear infinite; }
 @keyframes loading-slide { from { translate: -100%; } to { translate: 400%; } }
-.title-loading { display: flex; align-items: center; gap: 12px; margin: 18px 0 0; font: 12px/1 var(--mono); letter-spacing: 0.04em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.title-loading { display: flex; align-items: center; gap: 12px; margin: 0; font: 13px/1 var(--serif); color: var(--muted); font-variant-numeric: tabular-nums; }
 .loading-track {
   appearance: none; border: 0 solid; overflow: clip; flex: none; width: 140px; height: 2px;
-  background: rgba(201, 162, 74, 0.18); container-type: inline-size;
+  background: color-mix(in srgb, var(--accent) 18%, transparent); container-type: inline-size;
   --progress-bar-indeterminate-animation-duration: 1.5s;
 }
 .loading-track::-webkit-progress-bar { background: transparent; }
@@ -178,32 +178,57 @@ tw-passage:focus-visible { outline: none; }
 .mute.off .mute-off { display: inline; }
 .mute.off { color: var(--accent); }
 
-/* Title screen over the room, which loads behind it. */
-/* The room is the cover: shaded only where the words sit, and open on the right. */
-.title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: safe center; overflow-y: auto; padding: 24px max(8vw, env(safe-area-inset-left));
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.62) 38%, rgba(0, 0, 0, 0) 78%),
-    linear-gradient(0deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 35%); transition: opacity 0.8s; }
-.title-byline { margin: -14px 0 26px; font-style: italic; font-size: 17px; color: var(--muted); }
-.title-primary { margin-bottom: 18px; }
-.title-play { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; cursor: pointer; padding: 12px 26px 12px 22px;
-  font: 600 26px/1.1 var(--serif); color: #fff; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--accent); border-left-width: 4px; border-radius: 2px;
-  transition: background 0.2s; }
-.title-play:hover, .title-play:focus-visible { background: rgba(201, 162, 74, 0.18); }
-.title-play-note { font: italic 400 15px/1.3 var(--serif); color: var(--muted); }
+/* Title screen over the room, which loads behind it: the house's imprint, the series' title and the way in, the menu along the bottom. */
+/* A phone plays in landscape, wide and short: the menu runs along the width. The backdrop is shaded only where words sit. */
+.title { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr auto; row-gap: 12px; overflow-y: auto; container-type: inline-size;
+  padding: max(8px, env(safe-area-inset-top)) max(6vw, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(6vw, env(safe-area-inset-left));
+  --title-from: 90deg; --title-edge: 0.88; --title-mid: 0.6; --title-mid-at: 36%; --title-reach: 74%;
+  background: linear-gradient(var(--title-from), rgb(0 0 0 / var(--title-edge)) 0%, rgb(0 0 0 / var(--title-mid)) var(--title-mid-at), rgb(0 0 0 / 0) var(--title-reach)),
+    linear-gradient(0deg, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.55) 22%, rgba(0, 0, 0, 0) 48%); transition: opacity 0.8s; }
 .title.gone { opacity: 0; pointer-events: none; }
-.title-series { margin: 0; font-style: italic; font-size: 22px; color: var(--muted); }
-.title-name { margin: 4px 0 24px; font: 500 clamp(36px, 7vw, 76px)/1.02 var(--display); }
-.title-name::after { content: "_"; color: var(--accent); }
+/* The same height as the sound switch across from it. */
+.title-imprint { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; font: 500 21px/1 var(--display); letter-spacing: 0.01em; }
+.title-imprint svg { flex: none; width: 22px; height: 22px; }
+.title-flame { fill: var(--accent); stroke: none; }
+.title-lead { align-self: center; display: grid; justify-items: start; }
+/* The one loud thing on the screen: sized by the screen's width and height, and by how long the title is. */
+.title-name { margin: 0; max-width: min(44rem, 78cqi); font: 500 clamp(3rem, min(12vw, 24dvh), 7.5rem)/0.92 var(--display); letter-spacing: -0.01em; text-wrap: balance; }
+.title-name[data-length="medium"] { font-size: clamp(2.5rem, min(8vw, 17dvh), 5.5rem); line-height: 0.98; }
+.title-name[data-length="long"] { font-size: clamp(2rem, min(6vw, 12dvh), 4.25rem); line-height: 1; }
+@supports (font-size: 1cqi) {
+  .title-name { font-size: clamp(3rem, min(12cqi, 24dvh), 7.5rem); }
+  .title-name[data-length="medium"] { font-size: clamp(2.5rem, min(8cqi, 17dvh), 5.5rem); }
+  .title-name[data-length="long"] { font-size: clamp(2rem, min(6cqi, 12dvh), 4.25rem); }
+}
+.title-byline { margin: 0.55em 0 0; font-style: italic; font-size: 1.0625rem; }
+.title-tagline { margin: 0.4em 0 0; max-width: min(60ch, 78cqi); color: var(--muted); text-wrap: balance; }
+.title-byline:empty, .title-tagline:empty, .title-warning:empty { display: none; }
+.title-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: clamp(14px, 4dvh, 30px); }
+/* The way in: a plate in the series' colour, lettered in black. */
+.title-play { display: grid; gap: 3px; justify-items: start; min-width: 13.5rem; padding: 11px 30px 12px 20px; border: 0; border-radius: 3px; cursor: pointer; text-align: left;
+  font: 600 1.5rem/1.1 var(--serif); color: #000; background: var(--accent); transition: background-color 0.2s; }
+.title-play:hover, .title-play:focus-visible { background: color-mix(in srgb, var(--accent) 80%, #fff); }
+.title-play-note { font: italic 500 0.9375rem/1.3 var(--serif); }
 .title-menu { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .title-start { background: none; border: 0; font-size: 19px; color: var(--muted); cursor: pointer; padding: 0; text-align: left; }
-.title-start::before { content: "> "; color: var(--accent); }
 .title-start:hover, .title-start:focus-visible { color: #fff; }
 .title-chapter { color: var(--muted); font-style: italic; }
-.title-warning, .title-tip { margin: 26px 0 0; max-width: 520px; font: 12px/1.6 var(--mono); color: var(--muted); }
-.title-credits { align-self: flex-start; margin: 10px 0 0; padding: 0; background: none; border: 0; text-align: left; cursor: pointer;
-  font: 12px/1.6 var(--mono); letter-spacing: 0.05em; color: #8f8a7a; }
-.title-credits:hover, .title-credits:focus-visible { color: var(--ink); }
-.title-tip { margin-top: 8px; }
+.title-foot { display: grid; gap: 6px; }
+#title .title-menu { flex-direction: row; flex-wrap: wrap; gap: 0 clamp(18px, 3.2cqi, 44px); }
+#title .title-start { min-height: 44px; font-size: 1.0625rem; color: var(--ink); text-decoration: underline transparent 1px; text-underline-offset: 7px; transition: text-decoration-color 0.15s; }
+#title .title-start:hover, #title .title-start:focus-visible { color: #fff; text-decoration-color: var(--accent); }
+.title-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 2px 40px; font-size: 0.8125rem; line-height: 1.5; color: var(--muted); }
+.title-warning, .title-tip { margin: 0; max-width: 62ch; }
+/* A held picture was composed as a cover: it needs less shade than a room does. */
+.title[data-backdrop="picture"] { --title-edge: 0.6; --title-mid: 0.3; --title-mid-at: 30%; --title-reach: 52%; }
+/* Upright, a tablet or a window: the words sit low, under whatever the backdrop shows. */
+@media (orientation: portrait) { .title-lead { align-self: end; margin-bottom: 6dvh; } }
+/* A series whose picture has its subject on the left sets its words on the right. */
+.title[data-side="right"] { --title-from: 270deg; }
+.title[data-side="right"] .title-lead { justify-self: end; justify-items: end; text-align: right; }
+.title[data-side="right"] .title-go { flex-direction: row-reverse; }
+.title[data-side="right"] .title-menu { justify-content: flex-end; }
+.title[data-side="right"] .title-notes { justify-items: end; text-align: right; }
 
 /* The menu's panels and the sheets: modal dialogs over the room, which stays in sight behind them. */
 dialog.panel, dialog.status-sheet { color: var(--ink); border: 0; }
@@ -230,20 +255,21 @@ dialog.panel { width: 100%; max-width: none; height: 100%; max-height: none; mar
 .subs-code { font: 13px/1 var(--mono); letter-spacing: 0.08em; color: var(--accent); }
 /* A phone in landscape, with the browser's bars, leaves about 330 px of height. */
 @media (max-height: 500px) {
-  .title { padding: 14px 6vw; }
-  .title-series { font-size: 14px; }
-  .title-name { margin: 0 0 10px; font-size: clamp(24px, 9dvh, 36px); }
-  .title-byline { margin: -6px 0 10px; font-size: 14px; }
-  .title-primary { margin-bottom: 8px; }
-  .title-play { padding: 6px 18px 6px 14px; font-size: 19px; }
-  .title-play-note { font-size: 12px; }
-  /* Six or seven entries: two columns, so the menu and the warning still fit 330 px. */
-  #title .title-menu { display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 32px; }
+  .title { row-gap: 2px; padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .title-imprint { min-height: 36px; font-size: 18px; }
+  .title-name { font-size: clamp(2.5rem, min(12cqi, 19dvh), 6rem); }
+  .title-name[data-length="medium"] { font-size: clamp(2rem, min(8cqi, 15dvh), 5rem); }
+  .title-name[data-length="long"] { font-size: clamp(1.75rem, min(6cqi, 11dvh), 4.25rem); }
+  .title-byline { margin-top: 0.35em; font-size: 0.9375rem; }
+  .title-tagline { margin-top: 0.2em; max-width: none; font-size: 0.875rem; }
+  .title-go { margin-top: 10px; }
+  .title-play { padding: 7px 24px 8px 16px; font-size: 1.25rem; }
+  .title-play-note { font-size: 0.8125rem; }
   .title-menu { gap: 4px; }
   .title-start { font-size: 17px; }
-  .title-warning { margin-top: 10px; font-size: 10px; max-width: 64ch; }
-  .title-credits { margin-top: 4px; font-size: 10px; }
-  .title-tip { margin-top: 4px; font-size: 10px; }
+  #title .title-start { min-height: 36px; font-size: 1rem; }
+  .title-foot { gap: 2px; }
+  .title-notes { font-size: 0.6875rem; line-height: 1.4; }
   dialog.panel { padding: 12px 6vw; }
   .panel-title { margin: 0 0 8px; font-size: 22px; }
   .panel-body p { margin: 0 0 6px; font-size: 13px; line-height: 1.4; }
@@ -257,6 +283,12 @@ dialog.panel { width: 100%; max-width: none; height: 100%; max-height: none; mar
   .subs-btn { padding: 5px 16px; font-size: 14px; }
   .subs-text .pagina-libro { padding: 0.9rem 1.2rem; font-size: 0.85em; margin: 0.2rem auto; }
   .subs-text .pagina-libro h3 { margin: 0 0 0.4em; }
+}
+
+/* The shortest phones, with the browser's bars: room for a tagline that wraps. */
+@media (max-height: 360px) {
+  .title-name { font-size: clamp(2.5rem, min(12cqi, 16dvh), 6rem); }
+  .title-go { margin-top: 8px; }
 }
 
 /* Phones play in landscape only: in portrait, a screen asking to turn it covers the game. */
@@ -286,7 +318,7 @@ dialog.panel { width: 100%; max-width: none; height: 100%; max-height: none; mar
 :root[data-text-size="s"] .subs-text { font-size: 16px; }
 :root[data-text-size="l"] .subs-text { font-size: 21px; }
 :root[data-effects="off"] .mood { display: none; }
-.ending.current { background: rgba(201, 162, 74, 0.18); }
+.ending.current { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 @media (max-height: 500px) {
   .setting { margin-bottom: 8px; }
   .setting label { font-size: 15px; }

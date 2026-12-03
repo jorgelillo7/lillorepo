@@ -194,9 +194,10 @@ another name (`OPERATIONS.md` § "Deploying"), never to the public Worker.
 Open it on a phone in landscape too — headless Chrome does not apply Safari's
 text inflation or its bars. Added to the home screen it opens full screen,
 without Safari's bars: that is the way to play it on an iPhone, and the title
-screen says so. The icon is `web/3d/worlds/icon-1024.png` (Cheshire's keychain,
-painted with `view.ts … --aspect 1:1`, its frame trimmed: the phone rounds the
-corners); the stories build makes every size and the manifest from it. Then
+screen says so. On the home screen it is the site, "Historias", under the
+site's own icon and manifest (`public/`), whatever series it holds; a series'
+own picture (`web/3d/worlds/icon-1024.png`, Cheshire's keychain) is not read
+by the build. Then
 the author: what changed, the link, and what is still a draft.
 
 # What went wrong once, and why the rule exists

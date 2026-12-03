@@ -8,12 +8,12 @@
 
 import "./styles/game.css";
 import { chapterFile, LIBRARY_FILE, PREVIEW_ROOMS, worldsFile, type BakedRoom, type ChapterData, type SeriesEntry, type Served } from "../contract.ts";
-import { conditionOf, documentFor, inventoryOf, isSting, type Ambience, type ConditionState } from "../engine/game.ts";
+import { conditionOf, documentFor, inventoryOf, isSting, titleLook, type Ambience, type ConditionState } from "../engine/game.ts";
 import { Runtime, destinationOf, type Action, type Vars } from "../engine/runtime.ts";
 import { hotspotsFor, type Scene, type SceneFile, type ShownHotspot } from "../engine/scenes.ts";
 import { applyVolume, door, heartbeat, setAmbience, step, sting, unlock } from "./audio.ts";
 import { legibleColours } from "./contrast.ts";
-import { announce, armed, arriveAt, fetchJson, reducedMotion, setStoryCss, shortTitle, showStatus } from "./dom.ts";
+import { announce, armed, arriveAt, fetchJson, reducedMotion, setStoryCss, shortTitle, showStatus, titleLength } from "./dom.ts";
 import { openStatus, statusButton } from "./hud.ts";
 import { segment } from "./pacing.ts";
 import { chapterLabel, chapterName, make, openAchievements, openChapters, openCredits, openPath, openSettings, openSheet } from "./panels.ts";
@@ -767,12 +767,21 @@ function hideTitle(): void {
   title.inert = true;
 }
 
+/** A series whose title keeps its picture shows it again over whatever room the reader came from. */
+function holdCover(): void {
+  const image = series.game.title?.image;
+  if (titleLook(series.game).backdrop !== "picture" || !image) return;
+  spots.replaceChildren();
+  showPicture(image);
+}
+
 function showTitle(): void {
   session = null;
   heartbeat(null);
   setAmbience(series.game.audio?.default ?? "silence");
   subs.hidden = prompt.hidden = reopen.hidden = hint.hidden = bar.hidden = true;
   void started().then((r) => r?.inspect(null));
+  holdCover();
   title.inert = false;
   title.classList.remove("gone");
   document.title = series.title;
@@ -888,6 +897,7 @@ async function boot(): Promise<void> {
   const to = routeOf(location.hash, library);
   if (!to) {
     $("title-name").textContent = "No hay historias publicadas.";
+    $("title-name").dataset.length = "long";
     return;
   }
   series = to.series;
@@ -899,14 +909,21 @@ async function boot(): Promise<void> {
   if (slow && device.webgl2 && Object.values(served.worlds).some((w) => w.light)) notice("Conexión lenta o ahorro de datos: las salas se muestran en calidad ligera.");
   document.title = series.title;
   $("title-name").textContent = series.title;
+  $("title-name").dataset.length = titleLength(series.title);
+  $("title-tagline").textContent = series.game.title?.tagline ?? "";
   $("title-warning").textContent = series.game.title?.warning ?? "";
+  // The series dresses its title, and its colour the whole game.
+  const look = titleLook(series.game);
+  document.documentElement.style.setProperty("--accent", look.accent);
+  title.dataset.side = look.side;
+  title.dataset.backdrop = look.backdrop;
   // The author under the title, as a book's cover has it; the rest of the credits are one tap away.
   const author = series.credits[0];
   $("title-byline").textContent = author ? `Una historia de ${author.name}` : "";
   // The tip is for iPhone and iPad only, and only until the game is opened from the home screen.
   const apple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const standalone = (navigator as Navigator & { standalone?: boolean }).standalone || matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches;
-  $("title-tip").hidden = !apple || !!standalone || !series.app;
+  $("title-tip").hidden = !apple || !!standalone;
   buildMenu();
   // The cover: the series' title picture, until the first room has loaded behind it.
   if (series.game.title?.image) showPicture(series.game.title.image);
@@ -921,7 +938,7 @@ async function boot(): Promise<void> {
     const loaded = await waitingOn(roomFile(served.worlds[firstScene]), loadRoom(first, firstScene)).catch(() => null);
     if (loaded && !session) {
       await (await renderer())?.place(loaded);
-      if (!session) showAs("room");
+      if (!session && look.backdrop === "room") showAs("room");
     }
   }
 }

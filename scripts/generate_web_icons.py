@@ -11,7 +11,8 @@ on top) and writes every size an app serves, so no icon is edited by hand.
       web/icon-192, icon-512, apple-touch-icon (180), and the admin set: admin-icon-192,
       admin-icon-512, admin-touch-icon (180).
   python3 scripts/generate_web_icons.py interactive-fiction
-      public/apple-touch-icon.png (180), and the 48 px favicon written into index.html as a
+      public/apple-touch-icon.png (180), icon-192, icon-512 and icon-maskable-512 (the ones
+      public/manifest.webmanifest lists), and the 48 px favicon written into index.html as a
       data: URL, which the reader's CSP allows.
   python3 scripts/generate_web_icons.py site <out_dir>
       <out_dir>/{be-water,biwenger-tools,chucknorris-bot,interactive-fiction}{,-512}.png, 192 and
@@ -166,6 +167,9 @@ def wishlist():
 def interactive_fiction():
     icon = compose("interactive-fiction")
     save(icon, 180, FICTION / "public" / "apple-touch-icon.png")
+    save(icon, 192, FICTION / "public" / "icon-192.png")
+    save(icon, 512, FICTION / "public" / "icon-512.png")
+    save(compose("interactive-fiction", maskable=True), 512, FICTION / "public" / "icon-maskable-512.png")
     buffer = io.BytesIO()
     reduce(icon, 48).save(buffer, "PNG", optimize=True)
     url = "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()

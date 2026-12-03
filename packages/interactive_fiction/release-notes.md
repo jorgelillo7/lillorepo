@@ -2,6 +2,12 @@
 
 What changed in the reader, newest first. The stories have their own history, in their author's repository. 📖
 
+### **A Cover for Every Series (3 December 2026)**
+
+* **🎬 A new title screen**: the series' name at poster size, the way in as one plate, and the rest of the menu in a row along the bottom, where a phone held sideways has the room.
+* **🎨 Each series dresses it**: its picture, a tagline, its own colour, the side its words sit on and whether its picture stays behind the title, all from its config. A second series needs no new code.
+* **🏮 "Historias" on the home screen**: saved to a phone, the site is Historias under its storybook and lantern, whatever series it holds, with an icon made for Android's round and rounded shapes too.
+
 ### **The Rooms Are the Game (3 December 2026)**
 
 The story is now played in 3D: the preview became the site, and the old page of pictures with clickable areas is gone.

@@ -51,8 +51,6 @@ export interface SeriesEntry {
   game: GameConfig;
   /** Every published JPEG and PNG of the series, by the path passages and scenes name it with; absent from a library built before pictures were encoded. */
   images?: Record<string, ImageSet>;
-  /** The home-screen icon and the manifest that opens the game full screen; absent for a series without an icon. */
-  app?: { touchIcon: string; manifest: string };
   chapters: ChapterSummary[];
 }
 
