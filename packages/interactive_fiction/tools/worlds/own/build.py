@@ -56,6 +56,12 @@ MESH_EDGE = 0.07
 """A triangle whose corners' depths differ by more than this fraction spans two surfaces."""
 BEHIND_REACH = 3.0
 """Degrees around an outline where the room behind the furniture is drawn too."""
+THING_REACH = 3.0
+"""Degrees around a small thing within which the wall behind it is looked for."""
+BEHIND_DIRECT = 0.3
+"""The room behind is what a thing uncovers when it is no more than this fraction further."""
+NEAR_LIFT = 0.004
+"""The fraction an outline's triangle is drawn nearer, clear of the one stretched behind it."""
 GUTTER = 8
 """Pixels left between the two pictures of a mesh's texture."""
 SPLAT_SIGMA = 0.5
@@ -289,10 +295,35 @@ def merge(
     atlas.colour = np.where(reached[..., None], atlas.colour / covered[..., None], 0)
     atlas.distance = np.where(reached, atlas.distance / covered, 0)
     if behind is not None:
+        cleared(behind, atlas)
         behind.colour = relit(behind, atlas)
         further = np.maximum(behind.distance, (1 + BEHIND_GAP) * atlas.distance)
         behind.distance = np.where(behind.distance > 0, further, 0)
     return atlas, behind
+
+
+def cleared(behind: Atlas, atlas: Atlas) -> None:
+    """Take out of the room behind the furniture the things its picture kept.
+
+    A lamp on its cord that the furniture-less picture still shows would be
+    seen twice when the camera moves: once where it hangs and once on the wall
+    behind. What stands nearer than everything within THING_REACH of it, and
+    what the furnished room has nearer in the very same colours, is given the
+    depth and the colour of what surrounds it.
+    """
+    reach = 2 * round(THING_REACH / np.degrees(behind.step)) + 1
+    around = cv2.dilate(behind.distance, np.ones((reach, reach), np.uint8))
+    known = behind.distance > 0
+    thing = known & (around > (1 + BEHIND_MARGIN) * behind.distance)
+    kept = known & (behind.distance > (1 + BEHIND_MARGIN) * atlas.distance)
+    kept &= (atlas.distance > 0) & (np.abs(behind.colour - atlas.colour).max(-1) < 0.15)
+    thing |= cv2.dilate(kept.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    thing &= known
+    if not thing.any() or not (known & ~thing).any():
+        return
+    _, (row, col) = ndimage.distance_transform_edt(thing | ~known, return_indices=True)
+    behind.colour = np.where(thing[..., None], behind.colour[row, col], behind.colour)
+    behind.distance = np.where(thing, around, behind.distance)
 
 
 def relit(behind: Atlas, atlas: Atlas) -> np.ndarray:
@@ -406,10 +437,10 @@ def mesh_for(
     the latitudes `painted` (lowest first), where the atlas only continues
     what was painted, the rows lie further apart.
 
-    A triangle that spans two surfaces is not stretched from one to the other:
-    it is drawn at the nearer one, so a thing keeps its outline when the camera
-    moves, and what it then uncovers is the room behind the furniture where
-    `behind` has it, else the same picture again at the further surface.
+    A triangle that spans two surfaces is drawn at the nearer one, so a thing
+    keeps its outline when the camera moves. What it then uncovers is the room
+    behind the furniture, where `behind` has it right behind the thing; else
+    the same triangle stretched from one surface to the other.
     """
     h, w = atlas.distance.shape
     lat_bottom = atlas.lat_top - (h - 1) * atlas.step
@@ -461,13 +492,15 @@ def mesh_for(
     def loose(corners: np.ndarray, distance: np.ndarray) -> None:
         """Triangles of their own, every corner at the triangle's `distance`."""
         nonlocal count
+        if not len(corners):
+            return
         positions.append(rays[corners.ravel()] * np.repeat(distance, 3)[:, None])
         uvs.append(uv_front[corners.ravel()])
         faces.append(count + np.arange(corners.size).reshape(-1, 3))
         count += corners.size
 
-    loose(triangles[torn], near[torn])
-    uncovered = torn
+    loose(triangles[torn], near[torn] * (1 - NEAR_LIFT))
+    stretched = torn
     if behind is not None and torn.any():
         reach = 2 * round(BEHIND_REACH / np.degrees(step)) + 1
         torn_quads = (torn[:quads] | torn[quads:]).reshape(rows - 1, cols - 1)
@@ -506,8 +539,10 @@ def mesh_for(
             uvs.append(uv_back)
             faces.append(count + triangles[shown])
             count += lon.size
-            uncovered = torn & ~shown
-    loose(triangles[uncovered], far[uncovered])
+            # Behind a rail there may be a mattress, not the empty room.
+            direct = back[triangles].max(axis=1) < (1 + BEHIND_DIRECT) * far
+            stretched = torn & ~(shown & direct)
+    faces.append(triangles[stretched])
 
     indices = np.concatenate(faces)
     points, uv = np.concatenate(positions), np.concatenate(uvs)
