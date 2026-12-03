@@ -60,15 +60,19 @@ fits it; the whole procedure, with its traps, is the
   colliders, the pictures worlds grow from, the cut-outs and their masks, the
   icon, and `prompts/`. It derives from his art, so it is never committed to
   this public repository.
-- **Every world's binaries are kept in the owner's Google Drive**, one folder
-  per scene (`<scene>/<scene>-{full,500k,100k}.spz`, `<scene>-collider.glb`),
+- **Every world's binaries are kept in the owner's Google Drive**, a folder
+  per generator and in it one per scene
+  (`marble-worlds/<scene>/<scene>-{full,500k,100k}.spz`, `<scene>-collider.glb`),
   not in this repository and not beside it: they are gigabytes. The tools and
   the stories build find them through `IF_WORLDS_DIR`, which defaults to the
   Drive folder synced to this Mac
-  (`~/Library/CloudStorage/GoogleDrive-<account>/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/marble-worlds/`);
+  (`~/Library/CloudStorage/GoogleDrive-<account>/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/`);
   Drive must be running, and fetches a file when it is first read. A file is
-  read from the author's `web/3d/` first, then from that folder, then from
-  the scratch `worlds/` here. World Labs keeps every world too: `node
+  read from the author's `web/3d/` first, then from that folder — the scene's
+  pinned folder, when it has one — then from the scratch `worlds/` here.
+- **The package pins the worlds it is built with** in `worlds.lock.json`. A
+  world added or replaced in Drive must be pinned with `npm run worlds:lock`
+  (run in the package) and the lock committed, or `npm run stories` stops. World Labs keeps every world too: `node
   fetch.ts <scene> <world id>` downloads one again (the ids are in
   `worlds.json`).
 - A scene is in 3D when `web/3d/worlds.json` has an entry under its id, in any

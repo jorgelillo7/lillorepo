@@ -4,9 +4,26 @@ import { readFileSync, readdirSync, existsSync, realpathSync, statSync } from "n
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import type { Carry, Credit } from "../src/contract.ts";
-import { parseStory, parseTwee, type Story } from "../src/engine/source.ts";
+import type { GameConfig } from "../src/engine/game.ts";
+import { parseStory, parseTwee, withSettings, type ChapterSettings, type Story } from "../src/engine/source.ts";
 
-export interface ChapterEntry {
+/** `chapter-settings.json`: series → chapter id → what the reader sets for that chapter. */
+export type SettingsFile = Record<string, Record<string, ChapterSettings>>;
+
+export const SETTINGS_FILE = new URL("../chapter-settings.json", import.meta.url).pathname;
+
+/**
+ * A chapter's settings: the ones this package keeps for it, over any its `series.json` entry
+ * carries. The package's win, so what the site shows does not depend on the series folder.
+ */
+export function settingsFor(series: string, entry: ChapterEntry, file: SettingsFile): ChapterSettings {
+  const ours = file[series]?.[entry.id] ?? {};
+  const start = ours.start ?? entry.start;
+  const skip = ours.skip ?? entry.skip;
+  return { ...(start !== undefined ? { start } : {}), ...(skip !== undefined ? { skip } : {}) };
+}
+
+export interface ChapterEntry extends ChapterSettings {
   id: string;
   /**
    * The chapter, relative to `sourceRoot` when the series has one: one Twee or
@@ -45,6 +62,8 @@ export interface Series {
   sourceDir: string;
   manifest: SeriesManifest;
   stories: Story[];
+  /** The series' `game.json`, empty when it has none. */
+  game: GameConfig;
 }
 
 /** The stories folder; STORIES_DIR points the scripts at another one (CI builds and plays the fixture series). */
@@ -69,16 +88,15 @@ export interface SourceFile {
 
 /**
  * One Twee text from Tweego-style source files, in the order given: passages
- * as they are, each stylesheet as a `stylesheet` passage, each script as a
- * `script` passage (which the parser refuses unless empty). Other files are
- * not part of the story.
+ * as they are and each stylesheet as a `stylesheet` passage. A script file
+ * that is not empty is refused; other files are not part of the story.
  */
 export function joinSources(files: SourceFile[]): string {
   return files
     .map(({ path, text }) => {
       if (/\.(twee|tw)$/i.test(path)) return text;
       if (/\.css$/i.test(path)) return `:: ${path} [stylesheet]\n${text}`;
-      if (/\.js$/i.test(path)) return `:: ${path} [script]\n${text}`;
+      if (/\.js$/i.test(path) && text.trim()) throw new Error(`Story JavaScript is not supported (file "${path}").`);
       return "";
     })
     .filter(Boolean)
@@ -110,8 +128,17 @@ export function loadSeries(id: string): Series {
   const manifest = JSON.parse(readFileSync(join(dir, "series.json"), "utf8")) as SeriesManifest;
   const sourceDir = sourceDirOf(dir, manifest.sourceRoot);
   if (!existsSync(sourceDir)) throw new Error(`${id}: sourceRoot ${sourceDir} not found — clone the author's repository there.`);
-  const stories = manifest.chapters.map((c) => readChapter(sourceDir, c.source));
-  return { id, dir, sourceDir, manifest, stories };
+  const settings = existsSync(SETTINGS_FILE) ? (JSON.parse(readFileSync(SETTINGS_FILE, "utf8")) as SettingsFile) : {};
+  const stories = manifest.chapters.map((c) => {
+    try {
+      return withSettings(readChapter(sourceDir, c.source), settingsFor(id, c, settings));
+    } catch (e) {
+      throw new Error(`${id}/${c.id}: ${(e as Error).message}`);
+    }
+  });
+  const gamePath = join(dir, "game.json");
+  const game = existsSync(gamePath) ? (JSON.parse(readFileSync(gamePath, "utf8")) as GameConfig) : {};
+  return { id, dir, sourceDir, manifest, stories, game };
 }
 
 /** Problems in a series' credits: every entry needs a name and a role, and every link an https URL. */

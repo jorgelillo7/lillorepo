@@ -15,6 +15,18 @@ import {
 const link = (target: string) => ({ kind: "link" as const, label: target, target });
 const carry = { from: "end", to: "previous" };
 
+describe("the passage that asks for the previous chapter's code", () => {
+  test("a chapter started again holds the carried code again, and the passage that asks for it waits for the reader", () => {
+    const asked = { actions: [link("Check")], inputs: ["previous"] };
+    for (const start of [freshStart("Ask", { previous: "", end: "" }), freshStart("Ask", { previous: "", end: "" })]) {
+      const p = withCarriedCode(start, carry, "KEY");
+      expect(p.passage).toBe("Ask");
+      expect(p.vars.previous).toBe("KEY");
+      expect(outcomeOf(asked, p.vars, carry)).toEqual({ stuck: false, ended: false, code: undefined });
+    }
+  });
+});
+
 describe("moving through a chapter", () => {
   test("advancing keeps the state before each passage and the choice made on it", () => {
     let p = freshStart("A", { n: 0 });

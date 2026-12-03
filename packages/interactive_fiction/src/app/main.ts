@@ -8,8 +8,8 @@
 
 import "./styles/game.css";
 import { chapterFile, LIBRARY_FILE, worldsFile, type BakedRoom, type ChapterData, type SeriesEntry, type Served } from "../contract.ts";
-import { conditionFor, documentFor, inventoryOf, isSting, type Ambience, type ConditionState } from "../engine/game.ts";
-import { Runtime, type Action, type Vars } from "../engine/runtime.ts";
+import { conditionOf, documentFor, inventoryOf, isSting, type Ambience, type ConditionState } from "../engine/game.ts";
+import { Runtime, destinationOf, type Action, type Vars } from "../engine/runtime.ts";
 import { hotspotsFor, type Scene, type SceneFile, type ShownHotspot } from "../engine/scenes.ts";
 import { applyVolume, door, heartbeat, setAmbience, step, sting, unlock } from "./audio.ts";
 import { legibleColours } from "./contrast.ts";
@@ -57,7 +57,7 @@ const chapters = new Map<string, Promise<Chapter>>();
 function loadChapter(id: string): Promise<Chapter> {
   let p = chapters.get(id);
   if (!p) {
-    p = fetchJson<ChapterData>(`stories/${chapterFile(series.id, id)}`).then((data) => ({ id, data, rt: new Runtime(data), scenes: data.scenes ?? { scenes: {}, passages: {} } }));
+    p = fetchJson<ChapterData>(`stories/${chapterFile(series.id, id)}`).then((data) => ({ id, data, rt: new Runtime(data, { gameOver: series.game.gameOver }), scenes: data.scenes ?? { scenes: {}, passages: {} } }));
     p.catch(() => chapters.delete(id));
     chapters.set(id, p);
   }
@@ -216,6 +216,8 @@ interface Session {
   vars: Vars;
   /** Every action on screen, including those revealed by a (link:). */
   actions: Action[];
+  /** The Game Over passage, while the series' rule sends every click on this passage there. */
+  diverted?: string;
 }
 let session: Session | null = null;
 let room: string | undefined;
@@ -473,8 +475,7 @@ function previousCode(c: Chapter): string | undefined {
 const HEART_BPM: Record<ConditionState["level"], number | null> = { fine: null, caution: null, danger: 84, critical: 112 };
 
 function condition(s: Session): ConditionState | undefined {
-  const cfg = series.game.condition;
-  return cfg ? conditionFor(series.game, s.vars[cfg.variable]) : undefined;
+  return conditionOf(series.game, s.vars);
 }
 
 /** The corner's buttons as the passage on screen leaves them, and the heartbeat of its condition. */
@@ -511,6 +512,7 @@ async function show(arrived: boolean): Promise<void> {
     return;
   }
   s.actions = [...page.actions];
+  s.diverted = page.diverted;
   const outcome = outcomeOf(page, s.vars, series.carry);
   s.progress = { ...finish(s.progress, outcome), story: s.chapter.data.version };
   if (outcome.ended && s.progress.code) storeCode(series.id, s.chapter.id, s.progress.code);
@@ -534,7 +536,8 @@ async function show(arrived: boolean): Promise<void> {
     if (isSting(series.game, s.chapter.id, page.passage)) sting();
     else if (room === before) step();
   }
-  void keepAround(s.chapter, sceneId, page.actions);
+  // Under the Game Over rule the room one choice away is that passage's.
+  void keepAround(s.chapter, sceneId, page.diverted ? [{ kind: "link", label: "", target: page.diverted }] : page.actions);
 }
 
 /** The passage on screen again, as it is: after a setting changed, or the visit fell back to pictures. */
@@ -555,8 +558,9 @@ function act(i: number): void {
   if (!s || !a) return;
   prompt.hidden = true;
   inspected = null;
-  if (a.kind === "link") {
-    navigate(a.target, a.label);
+  const to = destinationOf(s, a);
+  if (to !== undefined || a.kind === "link") {
+    navigate(to!, a.label);
     return;
   }
   let r;
@@ -571,7 +575,7 @@ function act(i: number): void {
     return;
   }
   // A story that restarts itself goes back to the chapter's start, its save cleared.
-  if ((r as { restart?: boolean }).restart) {
+  if (r.restart) {
     clear(series.id, s.chapter.id);
     void begin(s.chapter.id);
     return;

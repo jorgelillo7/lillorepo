@@ -28,7 +28,8 @@ for (const id of only ? [only] : seriesIds()) {
   const series = loadSeries(id);
   const carry = series.manifest.carry;
   console.log(`\n# ${series.manifest.title}`);
-  const reports = exploreSeries(series.stories, carry);
+  const gameOver = series.game.gameOver;
+  const reports = exploreSeries(series.stories, carry, undefined, gameOver);
   const shared = sharedPassages(series.stories);
   series.manifest.chapters.forEach((entry, i) => {
     const story = series.stories[i];
@@ -53,7 +54,7 @@ for (const id of only ? [only] : seriesIds()) {
       Object.entries(report.errors).map(([p, m]) => `${p}: ${m}`),
     );
 
-    const rejected = carry && previous.length ? rejectedCodes(story, carry, previous) : [];
+    const rejected = carry && previous.length ? rejectedCodes(story, carry, previous, gameOver) : [];
     if (!entry.draft) {
       checked++;
       const problems = [...shipProblems(report, shared[i]), ...rejected.map((code) => `code ${code} from the previous chapter is treated like a wrong code`)];

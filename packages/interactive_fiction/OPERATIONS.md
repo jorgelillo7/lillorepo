@@ -19,10 +19,31 @@ files, the art bible, `game.json`, the generated art.
 - Only the macros and markup listed in the README. Anything else fails
   `npm run stories` with the passage name; then we add support or he rewrites
   that line.
+- No story JavaScript. A passage tagged `script` is left out, and
+  `npm run stories` names it: he keeps it for his Harlowe build, and what it
+  does there must exist in the reader (his Game Over script is the `gameOver`
+  rule of `game.json`). A new script passage is a new thing to agree.
 - One `startup` passage per chapter that sets every variable.
 - The chapter's end code in one variable, asked for by the next chapter with
   `(input: bind $…)` and checked against a list — the `carry` pair in
   `series.json`.
+
+**The content warning.** His build puts a shared warning passage in front of
+every chapter (his `shared/aviso/`, his `docs/JUEGO.md` §6). The owner decided
+the site shows it from chapter 3 on, never in chapters 1–2. That is set in
+this package's `chapter-settings.json`, for each chapter that must not show it:
+
+```json
+{ "samantha": { "01": { "start": "Inicio", "skip": ["Aviso de contenido"] } } }
+```
+
+`start` is the chapter's own first screen and `skip` the warning's passage.
+With both, the chapter builds the same whether `web/series.json` lists the
+warning's folder or not, and whether his `_historia.twee` opens on it or not;
+the file wins over the same keys in `series.json`. Chapter 3 has no entry: it
+shows the warning once its sources list the folder. A chapter of his renamed
+or a first screen renamed means editing the file here. The line under the title (`title.warning`
+in `game.json`) is the site's own and is not part of this.
 
 **What we send back after each delivery**
 
@@ -189,14 +210,14 @@ it would pull `stories/` from the private bucket first. Not set up.
 ## Where the worlds are kept
 
 The world binaries — each room's full splats, its 500k and 100k, and its
-collider mesh — live in the owner's Google Drive, one folder per scene, with
-their `worlds.json` and a `README.txt` at the top:
+collider mesh — live in the owner's Google Drive: a folder per generator, and
+in it one per scene.
 
 ```
-~/Library/CloudStorage/GoogleDrive-<account>/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/marble-worlds/
-├── worlds.json
-├── README.txt
-└── <scene>/<scene>-{full,500k,100k}.spz, <scene>-collider.glb
+~/Library/CloudStorage/GoogleDrive-<account>/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/
+├── marble-worlds/          the World Labs worlds of chapters 1–2, with their worlds.json and a README.txt
+│   └── <scene>/<scene>-{full,500k,100k}.spz, <scene>-collider.glb
+└── own-worlds/             rooms from our own generator, while it is being tried
 ```
 
 - **`IF_WORLDS_DIR`** names that folder for `npm run stories`, `npm run fit`
@@ -210,13 +231,49 @@ their `worlds.json` and a `README.txt` at the top:
   (read to place the hotspots, never served). A file the author's `web/3d/`
   holds is read from there first. Nothing else leaves Drive, and what is
   copied goes only to `public/stories/` and `dist/`, both gitignored.
-- **Without the folder** (another machine, Drive signed out) the build still
-  works on what the author's repository holds: every room at 500k, no light
-  copies. `npm run stories` says how many worlds have a light file.
 - **A new world** is downloaded by `tools/worlds/generate.ts` or `fetch.ts`
   into `tools/worlds/worlds/`, a gitignored scratch folder: move its files
-  into `<scene>/` in the Drive folder once the world is right, and delete the
-  scratch copy.
+  into `<generator>/<scene>/` in the Drive folder once the world is right,
+  delete the scratch copy, and pin it (below).
+
+### The pinned worlds (`worlds.lock.json`)
+
+The worlds are in no repository, so the reader keeps a record of the ones it
+is built with: `worlds.lock.json`, committed in this package. For each series
+and each scene it holds the scene's folder in the worlds folder and the
+sha256 of every file a build reads:
+
+```json
+{
+  "<series>": {
+    "<scene>": {
+      "folder": "marble-worlds/<scene>",
+      "files": { "<scene>-100k.spz": "<sha256>", "<scene>-500k.spz": "<sha256>", "<scene>-collider.glb": "<sha256>" }
+    }
+  }
+}
+```
+
+- **`npm run stories` checks it** (so `npm run build`, `verify` and `deploy`
+  do too) and stops, naming the scene and the file, when a pinned file is
+  missing, when the file it reads is not the one pinned, when a world or a
+  file has no pin, and when a pin names a world the series no longer has. A
+  room changed in Drive, or a commit of the reader checked out against newer
+  worlds, fails the build instead of shipping rooms whose hotspots moved.
+- **`npm run worlds:lock [-- <series>]` refreshes it** from the worlds
+  folder. Run it after a world is added, replaced or removed, look at the
+  diff — it should name only the scenes you touched — and commit it with the
+  change that needs those worlds. It writes nothing when a file is not in the
+  worlds folder, or when the author's `web/3d/` copy of a file differs from
+  the Drive one.
+- **A scene in two generators' folders** (`marble-worlds/<scene>` and
+  `own-worlds/<scene>` holding files of the same name) keeps the folder it is
+  pinned to. To move it, edit its `"folder"` in the lock and run the command
+  again.
+- **Without the worlds folder** (another machine, Drive signed out) a series
+  with worlds does not build: the light splats are only there, and the pins
+  name them. Point `IF_WORLDS_DIR` at a copy with the same layout. A series
+  without a `3d/` folder, like the one CI builds, has nothing pinned.
 
 ## Saved games
 
