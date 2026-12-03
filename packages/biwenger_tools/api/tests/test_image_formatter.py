@@ -223,11 +223,14 @@ def test_extra_columns_widen_the_canvas_instead_of_squeezing_the_others():
         io.BytesIO(build_table_image(rows, "T", extra_cols=["Clausulable", "Cláusula"]))
     )
 
-    plain_per_col = plain.width / 8  # the base column count
-    clause_per_col = clause.width / 10
-    # The extra columns are wider than the base average, so per-column space
-    # must not fall — before this it dropped by a third.
-    assert clause_per_col >= plain_per_col
+    from packages.biwenger_tools.api.logic import image_formatter as imf
+
+    # The base columns keep their absolute width: the canvas grows by what
+    # the two extras weigh. Before this it barely grew, and the base columns
+    # lost a third of their width.
+    base = sum(w for _, w in imf._BASE_COLUMNS)
+    extra = imf._extra_width("Clausulable") + imf._extra_width("Cláusula")
+    assert clause.width >= plain.width * (base + extra) / base * 0.97
 
 
 def test_the_render_is_dense_enough_to_zoom_into():
@@ -683,3 +686,55 @@ def test_a_row_the_caller_marks_is_drawn_dim():
     opened = cells[(2, name_col)].get_text.return_value.set_color.call_args.args[0]
     assert locked == _DIM_INK
     assert opened != _DIM_INK
+
+
+def test_a_rival_squad_keeps_its_type_size_and_every_cell_fits():
+    """One long Oráculo cell used to shrink a rival's whole squad to 3.5 pt,
+    because matplotlib fits the type to the widest text. The type stays at
+    its set size and the columns are wide enough for what they hold."""
+    import matplotlib.table as mtable
+
+    from packages.biwenger_tools.api.logic import image_formatter
+
+    drawn: list[tuple[float, list]] = []
+    original_draw = mtable.Table.draw
+
+    def measuring_draw(self, renderer):
+        original_draw(self, renderer)
+        too_wide = [
+            (i, j, cell.get_text().get_text())
+            for (i, j), cell in self._cells.items()
+            if cell.get_text().get_window_extent(renderer).x1
+            > cell.get_window_extent(renderer).x1
+        ]
+        drawn.append((min(c.get_fontsize() for c in self._cells.values()), too_wide))
+
+    def row(name, oraculo=None):
+        return {
+            "name": name,
+            "position_id": 3,
+            # The widest Pos a player can carry: three positions.
+            "alt_positions": [2, 4],
+            "price": 24_700_000,
+            "Clausulable": "No (6d)",
+            "Cláusula": "54.1M",
+            "oraculo": oraculo,
+        }
+
+    rows = [row("Raphinha", "14.0 ★★★ gol·asis·del·cap")]
+    rows += [row(f"Jugador {i}") for i in range(12)]
+    with (
+        patch.object(mtable.Table, "draw", measuring_draw),
+        patch.object(
+            image_formatter, "_oraculo_cell", lambda r: r.get("oraculo") or "—"
+        ),
+    ):
+        build_table_image(
+            rows,
+            "Unión deportiva la paja en el ojo",
+            extra_cols=["Clausulable", "Cláusula", "Calendario (5)"],
+        )
+
+    smallest, too_wide = drawn[-1]
+    assert smallest >= 8.5
+    assert too_wide == []

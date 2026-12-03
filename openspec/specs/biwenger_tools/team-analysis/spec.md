@@ -81,6 +81,12 @@ substitute is *out*, and two marks for one player is how a reader stops trusting
 the column. Markers SHALL be BMP glyphs — `_strip_emoji` exists because
 matplotlib renders anything above the BMP as a dotted-circle placeholder.
 
+The type SHALL be drawn at the size set, never shrunk to fit: matplotlib fits a
+table's type to its widest text by default, and one long Oráculo cell took a
+rival's whole squad down to 3.5 pt. Each column is wide enough for what it
+holds (three positions in `Pos`, the longest Oráculo line), and extra columns
+widen the canvas by what they weigh.
+
 #### Scenario: substitutes are findable at a glance
 - **WHEN** a squad holds starters, substitutes and an injured player
 - **THEN** each carries its own marker, the substitutes are amber in the marker,
@@ -96,6 +102,7 @@ matplotlib renders anything above the BMP as a dotted-circle placeholder.
   `test_bench_count_covers_both_ways_of_not_starting`,
   `test_the_image_is_stamped_with_when_it_was_made`,
   `test_extra_columns_widen_the_canvas_instead_of_squeezing_the_others`,
+  `test_a_rival_squad_keeps_its_type_size_and_every_cell_fits`,
   `test_the_render_is_dense_enough_to_zoom_into`
 
 ### Requirement: The projection is one number, and the table shows what made it

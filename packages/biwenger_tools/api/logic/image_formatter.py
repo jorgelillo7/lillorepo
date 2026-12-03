@@ -126,14 +126,22 @@ _MARK_OUT = "\u2715"
 _BASE_COLUMNS: list[tuple[str, float]] = [
     ("", 0.03),
     ("Jugador", 0.18),
-    ("Pos", 0.07),
+    ("Pos", 0.14),
     ("Precio", 0.09),
     ("JP", 0.08),
-    ("Oráculo", 0.09),
-    ("Proyección", 0.15),
-    ("Juega", 0.16),
+    ("Oráculo", 0.26),
+    ("Proyección", 0.16),
+    ("Juega", 0.12),
 ]
+# Extra columns by what they hold: the clause pair is short ("No (6d)",
+# "54.1M"); anything else (the fixture run) keeps the wide default.
+_EXTRA_COL_WIDTHS = {"Clausulable": 0.14, "Cláusula": 0.10}
 _EXTRA_COL_WIDTH = 0.18
+
+
+def _extra_width(header: str) -> float:
+    return _EXTRA_COL_WIDTHS.get(header, _EXTRA_COL_WIDTH)
+
 
 # Canvas width for a table with no extra columns; the clause views scale up
 # from it in proportion to what they add.
@@ -141,9 +149,9 @@ _EXTRA_COL_WIDTH = 0.18
 # `fig_w` below only rescales for `extra_cols`, so a change to the *base*
 # columns has to move the canvas here too — the clause view once came out at
 # 1122px for a 15-player squad when extra weight landed on an unwidened
-# canvas. Scaled with the base weight (0.85) so every column keeps its
+# canvas. Scaled with the base weight (1.06) so every column keeps its
 # absolute width.
-_BASE_FIG_WIDTH_IN = 8.9
+_BASE_FIG_WIDTH_IN = 11.0
 
 # These are read on a phone, and read by zooming in — the row you care about
 # is one of fifteen at six-point type. 200 dpi over the old 150 is a third
@@ -493,7 +501,7 @@ def build_table_image(
     # out 1122 px wide — narrower per column than the seven-column view — and
     # unreadable as soon as anyone zoomed in.
     base_weight = sum(base_widths)
-    total_weight = base_weight + _EXTRA_COL_WIDTH * len(extra_cols)
+    total_weight = base_weight + sum(_extra_width(h) for h in extra_cols)
     fig_w = _BASE_FIG_WIDTH_IN * total_weight / base_weight
     # Slow height growth so all images stay in the ~750–975 px range at 150 dpi.
     # This keeps Telegram's display-scale consistent across small and large squads.
@@ -522,7 +530,7 @@ def build_table_image(
     )
     _draw_status_summary(ax, sorted_rows, show_total_value)
 
-    col_widths = base_widths + [_EXTRA_COL_WIDTH] * len(extra_cols)
+    col_widths = base_widths + [_extra_width(h) for h in extra_cols]
     col_widths = [col_widths[j] for j in keep]
     total = sum(col_widths)
     col_widths = [w / total for w in col_widths]
@@ -549,6 +557,10 @@ def build_table_image(
             loc="center",
             bbox=Bbox.from_bounds(0, 0, 1, table_top),
         )
+        # matplotlib shrinks every cell to fit the widest text by default: one
+        # long Oráculo cell took a rival's whole squad down to 3.5 pt. The
+        # sizes set below are the sizes drawn; the column widths make room.
+        table.auto_set_font_size(False)
 
         for j in range(n_cols):
             cell = table[0, j]
