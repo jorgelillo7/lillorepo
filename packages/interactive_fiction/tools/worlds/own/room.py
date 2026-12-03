@@ -23,8 +23,9 @@ command shows `<view>-review.jpg` (what was sent beside what came back) and
 asks; without a terminal it stops, and is run again with `--accept VIEW` to
 keep it or `--retry VIEW` (and `--note`, a sentence for the prompt) to paint
 it again. Nothing is painted without `--pay`: the request is printed instead.
-Each call is about US$0.12 and is logged in the room's `views/ledger.jsonl`;
-a call that would take that ledger past `--max-usd` is refused.
+Each call is about US$0.10 and is logged in the package's cost ledger
+(`ledger.py`); a call that would take what it holds for the room past
+`--max-usd` is refused.
 
 Depth maps are deleted once the room is built, unless `--keep-depth`: they
 are large and free to compute again.

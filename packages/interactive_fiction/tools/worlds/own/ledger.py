@@ -24,7 +24,9 @@ def price_of(model: str) -> dict:
 def picture_usd(model: str, size: str = "2K") -> float:
     """What one picture costs before its input and thinking tokens."""
     price = price_of(model)
-    return price["imageTokens"][size] * price["usdPerMillionTokens"]["outputImage"] / 1e6
+    return (
+        price["imageTokens"][size] * price["usdPerMillionTokens"]["outputImage"] / 1e6
+    )
 
 
 def gemini_row(
@@ -53,7 +55,9 @@ def gemini_row(
         + text * per_million["outputText"]
     ) / 1e6
     row = {
-        "time": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+        "time": datetime.now(UTC)
+        .isoformat(timespec="milliseconds")
+        .replace("+00:00", "Z"),
         "story": story,
         "chapter": chapter,
         "scene": scene,
@@ -61,7 +65,11 @@ def gemini_row(
         "provider": "google",
         "model": model,
         "input": {"tokens": tokens},
-        "output": {"imageTokens": image, "textTokens": text, "images": 1 if image else 0},
+        "output": {
+            "imageTokens": image,
+            "textTokens": text,
+            "images": 1 if image else 0,
+        },
         "prices": per_million,
         "usd": round(usd, 6),
         "basis": "measured",

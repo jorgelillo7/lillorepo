@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { report, select } from "../scripts/costs.ts";
 import { chapter3Rows, historyRows, marbleRows, newRows, roomLedgerRows, unloggedRows } from "../scripts/costs-import.ts";
-import { type MeterDay, billQuery, findExport, meterDays, reconcileBill, reconcileMeter } from "../scripts/costs-reconcile.ts";
+import { type MeterDay, NO_EXPORT, billQuery, findExport, meterDays, reconcileBill, reconcileMeter } from "../scripts/costs-reconcile.ts";
 import { type LedgerRow, appendRows, chapterOf, geminiRow, ledgerPath, pictureUsd, readLedger, readPrices, worldLabsRow } from "../scripts/ledger.ts";
 
 const prices = readPrices();
@@ -239,6 +239,12 @@ describe("reconciling with the bill", () => {
     const result = reconcileBill([...rows, call("2026-11-08T10:00:00Z")], [{ month: "2026-12", sku, usd: 4 }], [], prices);
     expect(result.problems).toEqual([]);
     expect(result.lines[0]).toMatch(/^2026-11 .* not reconciled/);
+  });
+
+  test("without an export the command says the bill was not checked and where the steps are", () => {
+    expect(NO_EXPORT).toMatch(/NOT reconciled against the bill/);
+    expect(NO_EXPORT).toMatch(/OPERATIONS\.md, "Costs"/);
+    expect(readFileSync(join(pkg, "OPERATIONS.md"), "utf8")).toMatch(/^## Costs$/m);
   });
 
   test("the export's table comes from IF_BILLING_EXPORT, and only a table name reaches the query", () => {

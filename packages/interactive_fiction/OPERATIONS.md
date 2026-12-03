@@ -72,9 +72,9 @@ bible. A variant of a room (someone on the bed, a door ajar) is an edit of the
 first image, not a new one, so the room stays the same.
 
 - **It costs money.** Image models have no free tier in the API (the free
-  key answers 429 with a limit of 0). About US$0.12 per 2K image with the
+  key answers 429 with a limit of 0). About US$0.10 per 2K image with the
   default `gemini-3.1-flash-image`; a chapter of a dozen rooms with a few
-  retries is about US$2–3.
+  retries is about US$2. Every call is logged ("Costs", below).
 - **The key:** a paid Gemini API key in `GEMINI_API_KEY`, for the shell only,
   never written to a file. Use a project with a daily cap on the image model,
   so a mistake is bounded in money. `be_water`'s paid key works, and has one
@@ -86,7 +86,8 @@ first image, not a new one, so the room stays the same.
   rm /tmp/cfg.json
   ```
 - **Before paying:** `--dry-run` prints each request and the estimated cost;
-  `--max N` (default 15) caps the calls of one run.
+  `--max N` (default 15) caps the calls of one run. A picture no scene file
+  shows yet is logged without a chapter unless the run says `--chapter NN`.
 - **A detail that comes out wrong** is fixed with `--note "…"` on that image,
   appended to its prompt and recorded with it. Each call is paid, so look at
   the result before asking again.
@@ -331,6 +332,152 @@ once it is published (below).
 - **Making it the room.** Copy the scene's entry from `own-worlds/worlds.json`
   into the author's `web/3d/worlds.json` in place of its splats entry, through
   a PR to his repository.
+
+## Costs
+
+What the paid APIs have cost, per story and chapter:
+
+```bash
+npm run costs                                   # every story, chapter and provider
+npm run costs -- --story samantha --chapter 03  # one chapter
+npm run costs -- --month 2026-12                # one month (UTC)
+npm run costs -- --reconcile                    # the Gemini rows against Google (read-only; needs gcloud)
+```
+
+### The ledger
+
+One file holds every paid call: `costs/ledger.jsonl` in the worlds folder
+(`IF_WORLDS_DIR`, the synced Drive folder), never in git. It is JSON Lines,
+one line per call:
+
+| Field | What it holds |
+|---|---|
+| `time` | When the call was made, UTC |
+| `story`, `chapter`, `scene` | What it was for; `chapter` and `scene` are `null` when the tool could not tell |
+| `tool`, `provider`, `model` | `art.ts`, `view.ts`, `room.py` or `generate.ts`; `google` or `worldlabs`; the model's id |
+| `input`, `output` | Gemini: input tokens, output image tokens, output text and thinking tokens, pictures. World Labs: pictures sent, credits charged |
+| `prices` | The unit prices the cost was worked out with: US$ per million tokens, or credits per US$ |
+| `usd` | The call's cost |
+| `basis` | `measured`, `metered` or `estimated` (below) |
+| `requestId` | Gemini's `responseId` or World Labs' operation id, `null` when the API gave none |
+| `calls`, `note`, `source` | Imported history only: how many calls a row stands for, what is known about it, where it came from |
+
+- **Who writes it.** `npm run art`, `tools/worlds/view.ts`,
+  `tools/worlds/generate.ts` and `tools/worlds/own/room.py` (through
+  `paint.py`) append a row for every answer that was charged, a picture or
+  not. Each finds the ledger before it calls and stops when there is no
+  worlds folder, so no call is paid for and then lost. A new tool that calls
+  a paid API must do the same: `tests/costs.test.ts` lists the files that
+  call one and fails on a file that does not write a row.
+- **`basis`** says how a row's cost is known, and `npm run costs` keeps the
+  three in separate columns:
+  - `measured` — the token counts Gemini returned for that call, or the
+    credits World Labs reported for that world.
+  - `metered` — the call was logged without token counts, and has an even
+    share of what Google's usage meter counted that day beyond the calls
+    that had their own.
+  - `estimated` — nothing logged the call when it was made; the row is
+    rebuilt from documents.
+- **Prices** come from one table, `prices.json` in the package: each model's
+  US$ per million tokens (input, text and thinking output, image output) or
+  credits, the page they were read from and the day. Gemini's are from
+  <https://aistudio.google.com/docs/pricing> and agree with the SKUs of the
+  Cloud Billing catalog. When Google changes a price, or a tool starts using
+  another model, edit the table from that page and set `checked`: a model
+  with no entry is refused before the call. Rows already written keep the
+  prices they were made with.
+- A 2K picture from `gemini-3.1-flash-image` is 1,680 image tokens,
+  US$0.1008, and with its input and thinking tokens about US$0.103 a call.
+  The US$0.12 these docs used before was a round guess.
+
+### The history
+
+Spend from before the ledger was imported once, with `npm run costs --
+--import` (`--dry-run` shows the rows first; a second run adds nothing, each
+row names its `source`):
+
+| What | Basis | From |
+|---|---|---|
+| Room 207 built by `own/room.py`, 15 calls | measured | Its `views/ledger.jsonl`, which kept Gemini's token counts but no times: the rows carry the file's day |
+| Chapter 3's pictures, 24 calls | metered | `chapter3-art/ledger.csv`, which kept times but no token counts |
+| Chapters 1–2: the scene pictures of 3 November 2026 and the pictures for the worlds of 8 November, 60 calls | estimated | Google's meter for those days, which has the calls and tokens; the split between the two chapters is ours, from the pictures kept and the figures in the PRs that made them |
+| Chapters 1–2: the World Labs worlds, 15 kept | estimated | `marble-worlds/worlds.json`, each at the price of a one-picture full world (1,580 credits) |
+| Chapter 1: the worlds thrown away while the method was found | estimated | US$6.50, the figure PR #685 reported |
+
+Chapter 1's first pictures were pasted into the Gemini app by hand and cost
+nothing through the API. The files the import read stay where they were.
+
+### Reconciling with Google
+
+`npm run costs -- --reconcile` checks the ledger's Gemini rows against what
+Google counted, and exits 1 when they disagree. It reads with the `gcloud`
+login of this Mac and changes nothing. `--month` narrows it; `--story` and
+`--chapter` do not, because Google knows neither.
+
+The Gemini key is `be_water`'s paid one, in the Google Cloud project
+`gen-lang-client-0059905191` (`be_water`'s OPERATIONS, "Two Gemini keys").
+
+**Against the usage meter**, which is there today. Cloud Monitoring keeps,
+per model and day, the requests, input tokens and output tokens (image and
+text apart) of that project. For each model and UTC day the ledger has rows:
+
+- the ledger must not hold more calls than the meter has requests;
+- the image tokens must be equal, to the token — a picture is 98 % of a
+  call's cost, so a call that was not logged shows here;
+- the day's cost in the ledger must be the meter's tokens at the table's
+  prices, within 1 % or US$0.01, whichever is more (rounding).
+
+The project has no Monitoring API of its own and none is enabled for this:
+the request is counted against `be-water-app` (`IF_METER_QUOTA_PROJECT` names
+another). The meter counts usage; it is not the bill, so it proves the ledger
+holds every call and not that the prices are the ones charged.
+
+**Other users of the key.** The key is shared with other repositories, and
+the meter cannot tell whose a call is. Usage on a day the ledger has no row
+for that model is listed as "other users of the key", with its requests and
+its cost at the table's prices, and is not a failure. A day when this
+package and another both paint with the same model fails, and says so: the
+two cannot be told apart. A key, or at least a Google Cloud project, per
+repository would let each bill reconcile by itself.
+
+**Against the bill**, once the billing account exports to BigQuery. For each
+model and month, the ledger's cost plus what the meter counted for other
+users must be the cost billed for that model's SKUs under the service
+"Gemini API", before credits, converted to US$ at the export's own rate —
+within 2 % or US$0.05, whichever is more (the account is billed in EUR at
+each day's rate). A month the export does not reach is said to be
+unreconciled. Until an export exists this half has only been run on
+made-up bills (`tests/costs.test.ts`).
+
+**There is no export yet**, and the command says so. The owner enables it
+once; nothing in this repository can, or should:
+
+1. Cloud console → Billing → the billing account of
+   `gen-lang-client-0059905191` (`gcloud billing projects describe
+   gen-lang-client-0059905191` names it) → **Billing export** → **BigQuery
+   export** → **Standard usage cost** → *Edit settings*.
+2. Project `be-water-app`, where BigQuery already answers. Dataset: create
+   `billing_export`, location **EU (multi-region)**. A single-region
+   dataset is not filled with past months.
+3. Save. It needs Billing Account Administrator (or Costs Manager) on the
+   account and BigQuery User on the project.
+4. Rows appear within a few hours. A new export is filled back to the first
+   day of the previous month, which can take up to five days, and no
+   further: enabled in December 2026 it reaches 1 November, before the
+   package's first Gemini call (3 November); enabled later, November is not
+   in it.
+5. Run `npm run costs -- --reconcile`. It finds the table
+   (`gcp_billing_export_v1_…`) in `be-water-app:billing_export`;
+   `IF_BILLING_EXPORT=project.dataset.table` names another.
+
+The export itself is free. BigQuery charges for what it stores and queries
+beyond 10 GiB and 1 TiB a month; this account's export is a few megabytes a
+year, so it costs nothing.
+
+**World Labs** offers nothing to read past spend from, so its rows are not
+reconciled: its billing page (<https://platform.worldlabs.ai/billing>) is the
+record while the account is open. To replace the estimates with what it
+shows, edit those rows in the ledger and set their `basis` to `measured`.
 
 ## Saved games
 

@@ -62,12 +62,15 @@ package is only the reader. Both are cloned side by side
 
 1. **The author's repository** — the chapter text, in `fuente/`.
 2. **Google AI Studio (Gemini, paid key)** — `npm run art` turns the art
-   bible into each room's picture (about US$0.12 an image). It is what the
+   bible into each room's picture (about US$0.10 an image). It is what the
    world grows from, and what a device without 3D shows.
 3. **World Labs (paid key)** — that picture becomes a 3D room: the tools in
    [`tools/worlds`](tools/worlds/README.md) generate the world
    and fit its camera to the picture; the stories build then casts the scene
    file's hotspots onto it (about US$0.18 a draft world, US$1.26 a full one).
+
+Every paid call is logged, and `npm run costs` says what each story and
+chapter has cost (`OPERATIONS.md`, "Costs").
 
 ## How a story gets in
 
@@ -417,6 +420,8 @@ The main files, not every one.
 | `scripts/series.ts` | Reads a series: its manifest, its chapters (one file, or Tweego-style folders), its `game.json`, where its sources live |
 | `scripts/art-bible.ts`, `scripts/prompts.ts` | The art bible's checks, and the prompts composed from it |
 | `scripts/art.ts` | Generates planned images through the Gemini API and registers them in the bible |
+| `prices.json`, `scripts/ledger.ts` | What each paid model costs, with its source and the day it was read; the cost ledger every paid tool appends a row to, kept in the worlds folder |
+| `scripts/costs.ts`, `costs-import.ts`, `costs-reconcile.ts` | `npm run costs`: the totals by story, chapter and provider, the earlier ledgers imported, and the Gemini rows checked against Google's meter and the bill |
 | `scripts/scene-draft.ts` | A chapter's first scene file from the art bible, hotspots still to place |
 | `scripts/verify.ts`, `scripts/check-live.ts` + `live.ts` | The deploy gate, and the live site checked against `dist/` |
 | `scripts/share-pages.ts` | The share pages under `leer/` |
@@ -447,6 +452,8 @@ npm run fit -- <scene>                         # find the camera that makes a wo
 npm run parity [-- <series> --harlowe <Twine build.html>]   # every page compared with real Harlowe, line breaks included
 npm run scenes:draft -- <series> <chapter>    # a first scene file from the art bible, hotspots still to place
 npm run art -- <series> [ids] [--dry-run]     # generate planned images (paid Gemini API key in GEMINI_API_KEY)
+npm run costs [-- --story S --chapter NN --month YYYY-MM]   # what the paid APIs have cost, from the ledger in the worlds folder
+npm run costs -- --reconcile                  # the ledger's Gemini rows against Google's meter and the bill (read-only; needs gcloud)
 ```
 
 Scripts run TypeScript directly on Node ≥ 24 (type stripping), no build step.

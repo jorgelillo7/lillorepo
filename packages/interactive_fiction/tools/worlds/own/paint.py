@@ -110,7 +110,7 @@ def lay(views: list[View], target: View, size: int) -> tuple[np.ndarray, np.ndar
 
 
 def room_of(folder: Path, story: str, chapter: str | None) -> dict:
-    """What the ledger files a call under: the room is the one the views' folder is in."""
+    """What the ledger files a call under; the room is the views' folder's."""
     return {"story": story, "chapter": chapter, "scene": folder.resolve().parent.name}
 
 
