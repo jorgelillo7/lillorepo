@@ -202,18 +202,27 @@ writes what the page loads to `public/stories/<series>/`:
 
 **Where the world files are kept.** Every world — its full splats, the 500k
 and 100k the page shows, and its collider — is kept in the owner's Google
-Drive, one folder per scene (`<scene>/<scene>-{full,500k,100k}.spz`,
-`<scene>/<scene>-collider.glb`), not in this repository and not on disk
+Drive, a folder per generator and in it one per scene
+(`marble-worlds/<scene>/<scene>-{full,500k,100k}.spz`,
+`<scene>-collider.glb`), not in this repository and not on disk
 beside it: they are gigabytes and growing. The build reads a file the
 manifest names from the series' own `3d/` folder first and, when it is not
 there, from that worlds folder — `IF_WORLDS_DIR`, which defaults to the Drive
 folder synced to this Mac
-(`~/Library/CloudStorage/GoogleDrive-<account>/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/marble-worlds/`).
+(`~/Library/CloudStorage/GoogleDrive-<account>/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/`).
 Google Drive for desktop must be running and signed in: files stream on
 demand, so the first build after a change downloads what it reads. Only what
 a build serves is copied, into `public/stories/` and `dist/`, both
 gitignored. A series with no `3d/` folder builds and plays on its pictures
 (the fixture series the tests use is one).
+
+**Which worlds this code is built with.** [`worlds.lock.json`](worlds.lock.json),
+committed here, pins them: per scene, its folder in the worlds folder and the
+sha256 of each file a build reads (the splats, the light splats, the
+collider). `npm run stories` stops on a file that is missing or is not the
+one pinned, so the reader and the worlds cannot drift apart unnoticed;
+`npm run worlds:lock` refreshes the pins from the worlds folder (OPERATIONS.md,
+"The pinned worlds").
 
 Only media files (images, audio) under `scenes/` and `resources/` are
 published; prompts, scripts and originals kept beside them stay local.
@@ -387,7 +396,8 @@ The main files, not every one.
 | `src/contract.ts` | The shapes of `public/stories/`, shared by the build and the app |
 | `scripts/build-stories.ts` | Validates every series and writes `public/stories/` |
 | `scripts/explore.ts` | Plays every path; the report for the author |
-| `scripts/worlds.ts`, `bake.ts`, `room-geometry.ts` | A series' worlds: the manifest checked, the files hashed, every hotspot and cut-out cast onto its collider |
+| `scripts/worlds.ts`, `bake.ts`, `room-geometry.ts` | A series' worlds: the manifest checked, the files checked against their pins and hashed, every hotspot and cut-out cast onto its collider |
+| `worlds.lock.json`, `scripts/worlds-lock.ts` | The worlds this code is built with — each scene's folder in the worlds folder and the sha256 of its files — and the command that refreshes them |
 | `scripts/play.ts` | Plays each chapter's shortest path to every ending in a real Chrome — each choice on its thing in the room, else in the text, codes typed, or found already in their field when the previous chapter ends with them — and fails on a missing choice, an unplaced hotspot, no ending, a console error, or a scene with a world shown as its picture |
 | `scripts/serve.ts` | Serves `dist/` with the headers of `_headers`, the CSP among them; `play` and `npm run preview` use it |
 | `scripts/series.ts` | Reads a series: its manifest, its chapters (one file, or Tweego-style folders), its `game.json`, where its sources live |
@@ -418,6 +428,7 @@ npm run explore        # path report for every series (or: npm run explore -- <s
 npm run prompts -- <series>   # image prompts for the planned images, from the art bible
 npm test               # engine and reader tests
 npm run play           # drafts included: every ending of each published chapter played in headless Chrome, in 3D where it has a GPU (needs Chrome)
+npm run worlds:lock [-- <series>]              # pin the worlds in the worlds folder into worlds.lock.json (after adding or replacing one)
 npm run fit -- <scene>                         # find the camera that makes a world reproduce its picture
 npm run parity [-- <series> --harlowe <Twine build.html>]   # every page compared with real Harlowe, line breaks included
 npm run scenes:draft -- <series> <chapter>    # a first scene file from the art bible, hotspots still to place

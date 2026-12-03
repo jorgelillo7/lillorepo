@@ -29,7 +29,7 @@ import { validateBible, type ArtBible } from "./art-bible.ts";
 import { encodeImages } from "./images.ts";
 import { loadSeries, seriesIds, validateCredits, type Series } from "./series.ts";
 import { publishProblems } from "./source-guard.ts";
-import { publishWorlds } from "./worlds.ts";
+import { publishWorlds, readLock } from "./worlds.ts";
 
 const OUT = new URL("../public/stories/", import.meta.url).pathname;
 const WITH_DRAFTS = process.env.STORIES_DRAFTS === "1";
@@ -163,7 +163,7 @@ async function buildSeries(id: string): Promise<SeriesEntry> {
   const images = await encodeImages(outDir, served);
   // After the encoding, so a cut-out is served as the one file its world's texture loads.
   const knownScenes = new Set(scenes.flatMap((f) => Object.keys(f?.scenes ?? {})));
-  const rooms = await publishWorlds(series.dir, outDir, served, series.manifest.title, built, knownScenes);
+  const rooms = await publishWorlds(series.dir, outDir, served, series.manifest.title, built, knownScenes, readLock()[id]);
   report(`${id} [worlds]`, rooms.problems);
   writeFileSync(join(OUT, worldsFile(id)), JSON.stringify(rooms.served));
   const light = Object.values(rooms.served.worlds).filter((w) => w.light).length;

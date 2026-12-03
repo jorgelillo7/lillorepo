@@ -110,9 +110,11 @@ node generate.ts <scene> [--trim X,Y] [--image worlds/<view>.jpg] --prompt "Inte
 
 It downloads the full, 500k and 100k splats and the collider into
 `tools/worlds/worlds/`, a gitignored scratch folder, and prints the `crop` to
-record. They are kept in the owner's Google Drive, one folder per scene
-(`IF_WORLDS_DIR`; `OPERATIONS.md` § "Where the worlds are kept"): once the
-world is right, move its files there and delete the scratch copy. A full-model world's full resolution is ~27 MiB, over Cloudflare's
+record. They are kept in the owner's Google Drive, a folder per generator and
+in it one per scene (`IF_WORLDS_DIR`; `OPERATIONS.md` § "Where the worlds are
+kept"): once the world is right, move its files there, delete the scratch
+copy, and pin it — `npm run worlds:lock`, then commit `worlds.lock.json` —
+or the stories build stops on a world nobody pinned. A full-model world's full resolution is ~27 MiB, over Cloudflare's
 25 MiB per file: the page shows the 500k (~7 MiB, already sharp at full
 quality), after the 100k when that file sits beside it.
 `node fetch.ts <scene> <operation-or-world-id>` downloads a world started some
