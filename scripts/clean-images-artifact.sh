@@ -99,6 +99,28 @@ for IMAGE in "${MULTI_ARCH_IMAGES[@]}"; do
     # children also cannot be deleted while a parent references them. Hit it
     # twice and tolerate "referenced by parent" errors on the first pass —
     # the second pass mops up whatever was blocked.
+    # The children of every tagged index (its per-arch images and attestations)
+    # are untagged but in use: read them from the registry and never touch
+    # them. Relying on the registry's "referenced by parent" refusal hid that
+    # this script listed the live amd64 base image as an orphan.
+    HOST="${IMAGE%%/*}"
+    REPO_PATH="${IMAGE#*/}"
+    TOKEN=$(gcloud auth print-access-token 2>/dev/null || true)
+    IN_USE=""
+    for TAG in $(gcloud artifacts docker images list "$IMAGE" --include-tags \
+            --filter="tags:*" --format="value(tags)" --quiet 2>/dev/null | tr ',' ' '); do
+        IN_USE="$IN_USE $(curl -s -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json" \
+            "https://$HOST/v2/$REPO_PATH/manifests/$TAG" \
+            | python3 -c 'import json,sys
+try: print(" ".join(m["digest"] for m in json.load(sys.stdin).get("manifests", [])))
+except ValueError: pass')"
+    done
+    if [ -z "$TOKEN" ] || [ -z "${IN_USE// /}" ]; then
+        echo "[SKIP] Could not read the children of $IMAGE's tagged index; deleting nothing."
+        continue
+    fi
+
     for PASS in 1 2; do
         # Without --include-tags the tags field is empty, the filter matches
         # every digest, and the tagged manifest is listed as an orphan too.
@@ -106,7 +128,7 @@ for IMAGE in "${MULTI_ARCH_IMAGES[@]}"; do
             --include-tags \
             --filter="-tags:* AND createTime<\"$CUTOFF\"" \
             --format="value(version)" \
-            --quiet 2>/dev/null || true)
+            --quiet 2>/dev/null | grep -vxF -f <(tr ' ' '\n' <<< "$IN_USE" | grep .) || true)
 
         if [ -z "$UNTAGGED_DIGESTS" ]; then
             [ "$PASS" = "1" ] && echo "[OK] No old untagged digests for $IMAGE."
