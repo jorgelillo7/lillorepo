@@ -85,7 +85,9 @@ The type SHALL be drawn at the size set, never shrunk to fit: matplotlib fits a
 table's type to its widest text by default, and one long Oráculo cell took a
 rival's whole squad down to 3.5 pt. Each column is wide enough for what it
 holds (three positions in `Pos`, the longest Oráculo line), and extra columns
-widen the canvas by what they weigh.
+widen the canvas by what they weigh. A table taller than a squad (`/top`) grows
+the canvas so its rows keep their height, and a group's label runs across its
+header row.
 
 #### Scenario: substitutes are findable at a glance
 - **WHEN** a squad holds starters, substitutes and an injured player
@@ -103,6 +105,7 @@ widen the canvas by what they weigh.
   `test_the_image_is_stamped_with_when_it_was_made`,
   `test_extra_columns_widen_the_canvas_instead_of_squeezing_the_others`,
   `test_a_rival_squad_keeps_its_type_size_and_every_cell_fits`,
+  `test_top_s_seven_blocks_of_five_keep_their_rows_apart`,
   `test_the_render_is_dense_enough_to_zoom_into`
 
 ### Requirement: The projection is one number, and the table shows what made it

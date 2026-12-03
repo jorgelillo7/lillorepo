@@ -657,7 +657,12 @@ def test_a_table_can_hide_a_base_column():
     """`/top` drops `Juega`; the status marker still flags who is out."""
     rows = [{"name": "Isco", "price": 1, "custom_prediction": 500, "M": "Fabio"}]
     with patch("matplotlib.axes.Axes.table") as table:
-        table.return_value.__getitem__.return_value.get_text.return_value = MagicMock()
+        cell = table.return_value.__getitem__.return_value
+        cell.get_text.return_value = MagicMock()
+        # The group header's band is laid at the cell's place.
+        cell.get_x.return_value = cell.get_y.return_value = 0.0
+        cell.get_height.return_value = 0.1
+        table.return_value.get_zorder.return_value = 10
         build_table_image(rows, "Top", group_by="M", hide_cols=("Juega",))
     headers = table.call_args.kwargs["colLabels"]
     assert "Juega" not in headers and "Jugador" in headers
@@ -701,13 +706,7 @@ def test_a_rival_squad_keeps_its_type_size_and_every_cell_fits():
 
     def measuring_draw(self, renderer):
         original_draw(self, renderer)
-        too_wide = [
-            (i, j, cell.get_text().get_text())
-            for (i, j), cell in self._cells.items()
-            if cell.get_text().get_window_extent(renderer).x1
-            > cell.get_window_extent(renderer).x1
-        ]
-        drawn.append((min(c.get_fontsize() for c in self._cells.values()), too_wide))
+        drawn.append(_measure(self, renderer))
 
     def row(name, oraculo=None):
         return {
@@ -735,6 +734,97 @@ def test_a_rival_squad_keeps_its_type_size_and_every_cell_fits():
             extra_cols=["Clausulable", "Cláusula", "Calendario (5)"],
         )
 
-    smallest, too_wide = drawn[-1]
+    smallest, spilled = drawn[-1]
     assert smallest >= 8.5
-    assert too_wide == []
+    assert spilled == []
+
+
+def _measure(table, renderer) -> tuple[float, list]:
+    """The smallest type in a drawn table, and every visible cell whose text
+    runs past either side of its cell or is taller than its row. A group
+    label is drawn unclipped on purpose, across its row."""
+    spilled = []
+    for (i, j), cell in table._cells.items():
+        if not cell.get_visible():
+            continue
+        text, box = cell.get_text(), cell.get_window_extent(renderer)
+        extent = text.get_window_extent(renderer)
+        sideways = extent.x0 < box.x0 or extent.x1 > box.x1
+        if (sideways and text.get_clip_on()) or extent.height > box.height:
+            spilled.append((i, j, text.get_text()))
+    return min(c.get_fontsize() for c in table._cells.values()), spilled
+
+
+def _drawn_tables(render) -> list[tuple[float, list]]:
+    import matplotlib.table as mtable
+
+    drawn: list[tuple[float, list]] = []
+    original_draw = mtable.Table.draw
+
+    def measuring_draw(self, renderer):
+        original_draw(self, renderer)
+        drawn.append(_measure(self, renderer))
+
+    with patch.object(mtable.Table, "draw", measuring_draw):
+        render()
+    return drawn
+
+
+def test_top_s_seven_blocks_of_five_keep_their_rows_apart():
+    """`/top` stacks every manager's five best: 42 rows. The canvas grows with
+    them instead of letting the lines run into each other, and a long
+    manager's name runs across its header row."""
+    from packages.biwenger_tools.api.logic import top_players
+
+    blocks = [
+        (
+            name,
+            [
+                {"name": f"Jugador {k}", "position_id": 3, "price": 9_000_000}
+                for k in range(5)
+            ],
+        )
+        for name in ["Unión deportiva la paja en el ojo"] + [f"M{i}" for i in range(6)]
+    ]
+    drawn = _drawn_tables(
+        lambda: build_table_image(
+            top_players.rows_for_image(blocks, {}),
+            "Top 5 por mánager",
+            extra_cols=top_players.EXTRA_COLS,
+            keep_order=True,
+            group_by=top_players.GROUP_KEY,
+            hide_cols=top_players.HIDDEN_COLS,
+        )
+    )
+    smallest, spilled = drawn[-1]
+    assert smallest >= 8.5
+    assert spilled == []
+
+
+def test_the_cash_tables_keep_their_type_size_and_every_cell_fits():
+    rows = [
+        {
+            "name": "Unión deportiva la paja en el ojo",
+            "cash": -31_173_127,
+            "in_clauses": 36_955_591,
+            "max_bid": 57_755_627,
+            "is_me": True,
+        }
+    ]
+    exposure = [
+        {
+            "name": "Aubameyang",
+            "projection": 1243,
+            "value": 12_290_000,
+            "clause": 18_492_187,
+            "by_cash": 4,
+            "by_max_bid": 2,
+            "locked_until": None,
+        }
+    ]
+    drawn = _drawn_tables(
+        lambda: build_cash_image(rows, "Saldos", ["Una nota."], exposure=exposure)
+    )
+    for smallest, spilled in drawn:
+        assert smallest >= 9
+        assert spilled == []
