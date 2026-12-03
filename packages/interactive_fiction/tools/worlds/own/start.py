@@ -18,6 +18,24 @@ import cv2
 from view import View
 
 
+def start(source: Path, scene: dict, out: Path, inset: float = 0.008) -> Path:
+    """Write `out`/front.png and front.json from a scene's picture; returns the view."""
+    picture = cv2.imread(str(source))
+    h, w = picture.shape[:2]
+    mx, my = round(w * scene["crop"][0]), round(h * scene["crop"][1])
+    out.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(out / "front.png"), picture[my : h - my, mx : w - mx])
+    view = View(
+        out / "front.json", out / "front.png", 0.0, scene["pitch"], scene["fovY"], inset
+    )
+    view.write()
+    print(
+        f"{view.path}: {w - 2 * mx}×{h - 2 * my},"
+        f" fovY {scene['fovY']}°, pitch {scene['pitch']}°"
+    )
+    return view.path
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("picture", type=Path)
@@ -25,24 +43,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--inset", type=float, default=0.008)
     args = parser.parse_args()
-    scene = json.loads(args.scene.read_text())
-    picture = cv2.imread(str(args.picture))
-    h, w = picture.shape[:2]
-    mx, my = round(w * scene["crop"][0]), round(h * scene["crop"][1])
-    args.out.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(args.out / "front.png"), picture[my : h - my, mx : w - mx])
-    View(
-        args.out / "front.json",
-        args.out / "front.png",
-        0.0,
-        scene["pitch"],
-        scene["fovY"],
-        args.inset,
-    ).write()
-    print(
-        f"{args.out / 'front.json'}: {w - 2 * mx}×{h - 2 * my},"
-        f" fovY {scene['fovY']}°, pitch {scene['pitch']}°"
-    )
+    start(args.picture, json.loads(args.scene.read_text()), args.out, args.inset)
 
 
 if __name__ == "__main__":

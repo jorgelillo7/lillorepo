@@ -48,21 +48,22 @@ def estimate(
     }
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("views", type=Path, nargs="+")
-    parser.add_argument("--model", default=DEFAULT_MODEL)
-    parser.add_argument("--max-side", type=int, default=1400)
-    parser.add_argument("--force", action="store_true")
-    args = parser.parse_args()
-    model = MoGeModel.from_pretrained(args.model).eval()
-    for path in args.views:
+def run(
+    views: list[Path],
+    model_name: str = DEFAULT_MODEL,
+    max_side: int = 1400,
+    force: bool = False,
+) -> None:
+    """Compute and record the depth of each view that has none (or all, with `force`)."""
+    model = None
+    for path in views:
         view = View.read(path)
         for target in filter(None, (view, view.behind)):
             out = target.picture.with_suffix(".npz")
-            if not out.exists() or args.force:
+            if not out.exists() or force:
+                model = model or MoGeModel.from_pretrained(model_name).eval()
                 start = time.monotonic()
-                result = estimate(model, target.colour(), view.fov_y, args.max_side)
+                result = estimate(model, target.colour(), view.fov_y, max_side)
                 np.savez_compressed(out, **result)
                 finite = result["depth"][np.isfinite(result["depth"])]
                 print(
@@ -72,6 +73,16 @@ def main() -> None:
                 )
             target.depth = out
         view.write()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("views", type=Path, nargs="+")
+    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--max-side", type=int, default=1400)
+    parser.add_argument("--force", action="store_true")
+    args = parser.parse_args()
+    run(args.views, args.model, args.max_side, args.force)
 
 
 if __name__ == "__main__":

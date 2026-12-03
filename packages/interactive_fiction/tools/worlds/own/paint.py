@@ -3,7 +3,7 @@
 A view that looks elsewhere, or a view without its furniture:
 
     python3 paint.py widen NAME --yaw D --pitch D --fov-y D VIEW.json [VIEW.json ...]
-                           [--size N] [--note TEXT] [--style FILE] [--pay]
+                           [--size N] [--ceiling] [--note TEXT] [--style FILE] [--pay]
     python3 paint.py empty VIEW.json --things "the bed, the chair, the desk"
                            [--note TEXT] [--style FILE] [--pay]
 
@@ -16,10 +16,16 @@ green and asks Gemini to finish it. The known pixels are put back over the
 answer, so only the new part is Gemini's. Writes NAME.png and NAME.json beside
 the first view. It reports how far the answer's known part moved from where
 it was sent: a large number means Gemini repainted the view instead of
-finishing it, and the take should be thrown away.
+finishing it, and the take should be thrown away. `--ceiling` is for a view
+turned up: the unknown part goes as a blur of the ceiling around it, because
+from flat green Gemini paints the room a second time above itself.
 
 `empty` asks for the view's picture with `--things` removed and records it as
 the view's `behind`.
+
+Both also write `<name>-review.jpg`, what was sent beside what came back: look
+at it before building on the view. Gemini sometimes paints a corner, a door
+or a lamp the room does not have (room.py asks after each one).
 
 Every paid call is appended to `ledger.jsonl` beside the views, with Gemini's
 token counts; a call that would take the ledger past `--max-usd` is refused.
@@ -37,6 +43,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from scipy import ndimage
 from view import View, bilinear
 
 MODEL = "gemini-3.1-flash-image"
@@ -59,6 +66,17 @@ Add NOTHING the painted part does not show: \
 no new door, window, furniture, lamp, person, sign or object — \
 only the bare walls, floor and ceiling of this same small room. \
 No border, no frame, no vignette, and no green left anywhere."""
+
+CEILING = """This picture looks up at the ceiling of a small room. \
+Its lower part is finished. \
+The smooth, blurred, featureless area in its upper part is unfinished: \
+it is the same flat plaster ceiling, directly overhead. \
+Repaint only that blurred area as the sharp, detailed continuation \
+of the ceiling already painted: the same cracked, stained plaster and the same light. \
+Keep the finished part EXACTLY as it is, pixel for pixel: \
+same camera, same framing, same objects in the same places. \
+Add NOTHING: no wall, cornice, door, window, lamp, beam or object in the blurred area; \
+it is bare ceiling from edge to edge. No border, no frame, no vignette."""
 
 EMPTY = """Edit the attached picture: remove {things}, \
 and everything on or under them, shadows included. \
@@ -193,63 +211,105 @@ def save(path: Path, picture: np.ndarray) -> None:
     cv2.imwrite(str(path), cv2.cvtColor(picture, cv2.COLOR_RGB2BGR))
 
 
-def widen(args: argparse.Namespace, style: str) -> None:
-    views = [View.read(p) for p in args.views]
-    folder = args.views[0].parent
-    target = View(
-        folder / f"{args.name}.json",
-        folder / f"{args.name}.png",
-        args.yaw,
-        args.pitch,
-        args.fov_y,
-    )
-    laid, covered = lay(views, target, args.size)
+def blurred(laid: np.ndarray, known: np.ndarray) -> np.ndarray:
+    """The picture with its unknown part as a blur of the nearest known colours.
+
+    Asked to finish a view turned up from flat green, Gemini paints a second
+    room above the first; a ceiling-coloured blur it sharpens into ceiling.
+    """
+    _, (row, col) = ndimage.distance_transform_edt(known < 1, return_indices=True)
+    soft = cv2.GaussianBlur(laid[row, col], (0, 0), laid.shape[0] / 30)
+    return np.where(known[..., None] > 0, laid, soft).astype(np.uint8)
+
+
+def review_sheet(path: Path, sent: np.ndarray, painted: np.ndarray) -> None:
+    """What was sent beside what came back, small: one look shows what Gemini added."""
+    side = 1024
+    small = [cv2.resize(p, (side, side), interpolation=cv2.INTER_AREA) for p in (sent, painted)]
+    sheet = cv2.cvtColor(np.hstack(small), cv2.COLOR_RGB2BGR)
+    cv2.imwrite(str(path), sheet, [cv2.IMWRITE_JPEG_QUALITY, 85])
+
+
+def widen(
+    name: str,
+    sources: list[Path],
+    yaw: float,
+    pitch: float,
+    fov_y: float,
+    *,
+    size: int = 2048,
+    ceiling: bool = False,
+    note: str = "",
+    style: str = "",
+    pay: bool = False,
+    max_usd: float = 2.0,
+) -> bool:
+    """Paint the view `name` around the views in `sources`; False when nothing was spent.
+
+    Writes NAME.png and NAME.json beside the first source, NAME-sent.png (what
+    Gemini was given) and NAME-review.jpg (that beside the result). With
+    `ceiling`, for a view turned up, the unknown part is sent as a blur of the
+    ceiling around it and not as green.
+    """
+    views = [View.read(p) for p in sources]
+    folder = sources[0].parent
+    target = View(folder / f"{name}.json", folder / f"{name}.png", yaw, pitch, fov_y)
+    laid, covered = lay(views, target, size)
     known = (covered > 0.999).astype(np.float32)
     sent = np.where(known[..., None] > 0, laid, GREEN).astype(np.uint8)
-    save(folder / f"{args.name}-sent.png", sent)
-    prompt = "\n\n".join(filter(None, [WIDEN, args.note, style]))
+    if ceiling:
+        sent = blurred(laid, known)
+    save(folder / f"{name}-sent.png", sent)
+    prompt = "\n\n".join(filter(None, [CEILING if ceiling else WIDEN, note, style]))
     print(
-        f"{args.name}: {known.mean():.0%} known, {MODEL},"
+        f"{name}: {known.mean():.0%} known, {MODEL},"
         f" about US${USD_PER_CALL:.2f}\n\n{prompt}\n"
     )
-    if not args.pay:
-        sent_file = folder / f"{args.name}-sent.png"
+    if not pay:
+        sent_file = folder / f"{name}-sent.png"
         print(f"Nothing spent: look at {sent_file} and add --pay.")
-        return
+        return False
     answer = cv2.resize(
-        ask(
-            prompt,
-            sent,
-            "1:1",
-            folder / "ledger.jsonl",
-            f"widen {args.name}",
-            args.max_usd,
-        ),
-        (args.size, args.size),
+        ask(prompt, sent, "1:1", folder / "ledger.jsonl", f"widen {name}", max_usd),
+        (size, size),
         interpolation=cv2.INTER_AREA,
     )
-    save(folder / f"{args.name}-answer.png", answer)
+    save(folder / f"{name}-answer.png", answer)
     shift, difference = moved(sent, answer, known)
     print(f"  the known part moved {shift:.1f} px and differs by {difference:.1f}/255")
     inner = cv2.erode(known, np.ones((2 * FEATHER + 1, 2 * FEATHER + 1), np.uint8))
     keep = cv2.GaussianBlur(inner, (0, 0), FEATHER / 2)[..., None]
-    save(target.picture, (keep * laid + (1 - keep) * answer).astype(np.uint8))
+    painted = (keep * laid + (1 - keep) * answer).astype(np.uint8)
+    save(target.picture, painted)
+    review_sheet(folder / f"{name}-review.jpg", sent, painted)
     target.write()
     print(f"✓ {target.path}")
+    return True
 
 
-def empty(args: argparse.Namespace, style: str) -> None:
-    view = View.read(args.view)
+def empty(
+    source: Path,
+    things: str,
+    *,
+    note: str = "",
+    style: str = "",
+    pay: bool = False,
+    max_usd: float = 2.0,
+) -> bool:
+    """Paint the view in `source` without `things`; False when nothing was spent.
+
+    Writes <picture>-empty.png, records it as the view's `behind`, and writes
+    <picture>-empty-review.jpg (the view beside it).
+    """
+    view = View.read(source)
     picture = view.colour()
     h, w = picture.shape[:2]
-    prompt = "\n\n".join(
-        filter(None, [EMPTY.format(things=args.things), args.note, style])
-    )
+    prompt = "\n\n".join(filter(None, [EMPTY.format(things=things), note, style]))
     out = view.picture.with_name(f"{view.picture.stem}-empty.png")
     print(f"{out.name}: {MODEL}, about US${USD_PER_CALL:.2f}\n\n{prompt}\n")
-    if not args.pay:
+    if not pay:
         print("Nothing spent: add --pay.")
-        return
+        return False
     # Gemini paints fixed shapes: a picture of another shape goes inside a square.
     aspect = next(
         (
@@ -265,23 +325,25 @@ def empty(args: argparse.Namespace, style: str) -> None:
     if aspect is None:
         sent = np.zeros((side, side, 3), np.uint8)
         sent[top : top + h, left : left + w] = picture
-    answer = ask(
-        prompt,
-        sent,
-        aspect or "1:1",
-        view.path.parent / "ledger.jsonl",
-        f"empty {view.picture.stem}",
-        args.max_usd,
-    )
+    ledger = view.path.parent / "ledger.jsonl"
+    label = f"empty {view.picture.stem}"
+    answer = ask(prompt, sent, aspect or "1:1", ledger, label, max_usd)
     answer = cv2.resize(
         answer, (sent.shape[1], sent.shape[0]), interpolation=cv2.INTER_AREA
     )
     if aspect is None:
         answer = answer[top : top + h, left : left + w]
     save(out, answer)
+    review_sheet(out.with_name(f"{out.stem}-review.jpg"), picture, answer)
     view.behind = View(view.path, out, view.yaw, view.pitch, view.fov_y)
     view.write()
     print(f"✓ {out}")
+    return True
+
+
+def style_of(path: Path | None) -> str:
+    """The style line of a series' art bible, for a prompt."""
+    return f"Style: {json.loads(path.read_text())['style']}" if path else ""
 
 
 def main() -> None:
@@ -300,14 +362,30 @@ def main() -> None:
             command.add_argument("--pitch", type=float, required=True)
             command.add_argument("--fov-y", type=float, required=True)
             command.add_argument("--size", type=int, default=2048)
+            command.add_argument("--ceiling", action="store_true")
         else:
             command.add_argument("view", type=Path)
             command.add_argument("--things", required=True)
     args = parser.parse_args()
-    style = (
-        f"Style: {json.loads(args.style.read_text())['style']}" if args.style else ""
-    )
-    (widen if args.command == "widen" else empty)(args, style)
+    common = {
+        "note": args.note,
+        "style": style_of(args.style),
+        "pay": args.pay,
+        "max_usd": args.max_usd,
+    }
+    if args.command == "widen":
+        widen(
+            args.name,
+            args.views,
+            args.yaw,
+            args.pitch,
+            args.fov_y,
+            size=args.size,
+            ceiling=args.ceiling,
+            **common,
+        )
+    else:
+        empty(args.view, args.things, **common)
 
 
 if __name__ == "__main__":
