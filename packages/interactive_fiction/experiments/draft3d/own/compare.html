@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Room comparison | 3D draft</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        background: #000;
+        color: #ddd;
+        font: 14px/1.4 system-ui, sans-serif;
+      }
+      main {
+        position: relative;
+        block-size: 100dvb;
+      }
+      canvas {
+        display: block;
+        inline-size: 100%;
+        block-size: 100%;
+        touch-action: none;
+      }
+      header {
+        position: absolute;
+        inset: 0 0 auto 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+        padding: 0.5rem;
+        background: rgb(0 0 0 / 0.55);
+      }
+      h1 {
+        margin: 0;
+        font-size: 1rem;
+      }
+      button {
+        font: inherit;
+        min-block-size: 2rem;
+      }
+      .bare header {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1 id="name">Room</h1>
+        <button type="button" data-pose="head">Head-on</button>
+        <button type="button" data-pose="right">Right edge</button>
+        <button type="button" data-pose="left">Left edge</button>
+        <output id="status" aria-live="polite">Loading…</output>
+      </header>
+      <canvas id="c" role="img" aria-label="The room, rendered from the chosen pose. Drag to look around."></canvas>
+    </main>
+    <script type="module" src="./compare.ts"></script>
+  </body>
+</html>
