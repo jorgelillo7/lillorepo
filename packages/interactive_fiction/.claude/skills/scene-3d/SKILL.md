@@ -1,6 +1,6 @@
 ---
 name: scene-3d
-description: Turn a point-and-click chapter's rooms into 3D in the draft — a World Labs world per room grown from its picture, the camera fitted so the scene file's hotspots land on their objects, a new picture painted when the scene's own is wrong for 3D, the chapter played through by exploring, and a preview the author can open. Use when a chapter (or a room) should be tried in 3D, or a 3D room looks wrong.
+description: Give a chapter's scenes their 3D rooms — a World Labs world per room grown from its picture, the camera fitted so the scene file's hotspots land on their objects, a new picture painted when the scene's own is wrong for 3D, the chapter played through by exploring, and the world handed to the author. Use when a chapter (or a room) needs its world, or a 3D room looks wrong.
 ---
 
 # Goal
@@ -11,27 +11,27 @@ skill); every room's 3D world grows from its picture, so the style stays the
 one the bible fixed and the rooms stay consistent with one another. Nothing
 is placed by hand unless the world forces it.
 
-This is the experiment in `experiments/draft3d/` — outside the site's build,
-on its own Worker (<https://interactive-fiction-draft3d.jorgelillo.workers.dev>).
-Read its `README.md` first, and `docs/technical/parked-work.md` § "a 3D draft
-of chapter 1" for what was measured. Bringing 3D into the reader itself goes
-through `openspec-propose` first.
+The rooms are the game: the reader plays every scene in its world, and a
+published chapter ships only when each of its scenes has one. The tools that
+make a world are in `tools/worlds/` — read its `README.md` first, and
+`docs/technical/parked-work.md` § "a 3D draft of chapter 1" for what was
+measured. The reader itself is `src/app/`, and the stories build
+(`scripts/worlds.ts`) publishes the worlds.
 
 # The flow
 
 ```
-author's text  →  picture (Gemini, scene-art)  →  world (World Labs)  →  fit  →  check  →  preview  →  author
-   his repo          npm run art                    generate.ts            fit.ts   check.ts   npm run deploy
+author's text  →  picture (Gemini, scene-art)  →  world (World Labs)  →  fit  →  play  →  author
+   his repo          npm run art                    generate.ts            fit.ts   npm run play
 ```
 
-| Step | Tool (in `experiments/draft3d/`) | Cost |
+| Step | Tool (in `tools/worlds/`) | Cost |
 |---|---|---|
 | A room's picture | `npm run art` in the package (`scene-art`) | ≈ US$0.12 |
 | Another view of a room, when its picture is wrong for 3D | `node view.ts <name> <prompt-file> <references…>` | ≈ US$0.12 |
 | A world | `node generate.ts <scene> [--image …] [--trim X,Y] [--full]` | ≈ US$0.18 draft · ≈ US$1.26 full |
-| The camera | `npm run fit -- <scene>` | free |
-| Play it through | `npm run check` | free |
-| Preview | `npm run deploy` | free |
+| The camera | `npm run fit -- <scene>` (in the package) | free |
+| Play it through | `npm run play` (in the package) | free |
 
 Every paid call needs the owner's OK first; `--dry-run` prints the cost.
 
@@ -95,9 +95,9 @@ them up close. For a scene with a character (the Cheshire room):
    the dark shadow under the empty bed, so the difference alone cuts them:
    there trust the matte, minus what is light and unchanged (the bed). Save `worlds/<name>-cutout.png` with its `rect` (percent of
    the picture).
-4. List it under the world's `figures`: the draft lays it into the room at the
+4. List it under the world's `figures`: the build lays it into the room at the
    depth of what is under it, sized so it covers exactly its rectangle from
-   the picture's camera — sharp at any distance the draft allows. Set the
+   the picture's camera — sharp at any distance the reader allows. Set the
    world's `dolly` to 0: moving the camera shifts the room against the flat
    cut-out (a rail crossing her legs).
 
@@ -108,11 +108,13 @@ node generate.ts <scene> --dry-run
 node generate.ts <scene> [--trim X,Y] [--image worlds/<view>.jpg] --prompt "Interior of …"
 ```
 
-It downloads the full, 500k and 100k splats and the collider into the
-draft's `worlds/`, the workbench (never committed: they derive from the
-author's art) and prints the `crop` to
-record. A full-model world's full resolution is ~27 MiB, over Cloudflare's
-25 MiB per file: serve the 500k (~7 MiB, already sharp at full quality).
+It downloads the full, 500k and 100k splats and the collider into
+`tools/worlds/worlds/`, a gitignored scratch folder, and prints the `crop` to
+record. They are kept in the owner's Google Drive, one folder per scene
+(`IF_WORLDS_DIR`; `OPERATIONS.md` § "Where the worlds are kept"): once the
+world is right, move its files there and delete the scratch copy. A full-model world's full resolution is ~27 MiB, over Cloudflare's
+25 MiB per file: the page shows the 500k (~7 MiB, already sharp at full
+quality), after the 100k when that file sits beside it.
 `node fetch.ts <scene> <operation-or-world-id>` downloads a world started some
 other way.
 Open the world's thumbnail before going further; a painting-in-a-room or a
@@ -138,50 +140,49 @@ the hotspots by hand in `anchors` (fractions of the world's own view).
 A world whose picture is not the scene's own (`--image`) needs `anchors` for
 its hotspots, since the scene file's rectangles belong to the old picture.
 
-Then **walk its edges**: turn as far as the draft lets you, both ways. Past
+Then **walk its edges**: turn as far as the reader lets you, both ways. Past
 the picture's edges the world invents, and what it invents can contradict
 the story — room 207 grew a third door beyond the desk, the author spotted
 it. Set `bounds` (degrees from straight ahead, right negative) just short of
-anything invented that should not be there; the draft keeps the view's edges
+anything invented that should not be there; the reader keeps the view's edges
 inside them on any screen.
 
 # Step 4 — Play it through
 
 ```bash
-npm run stories          # in the package: the chapter data the draft reads
-npm run check            # in experiments/draft3d; chapter 1
-npm run check -- 02      # another chapter; add --via <passage> for a room the shortest path skips
+npm run play             # in the package: builds with drafts, plays every ending in Chrome
+npm run dev              # to look around by hand
 ```
 
-The shortest path to an ending, every choice made by touching its thing in
-the room when the room holds it, else in the text; fails on a choice found
-nowhere or a console error. Only choices with nothing to touch should come
-from the text — "Fin del capítulo", say. A choice the room should hold but the
-text offers means a hotspot without a place: fix the world, not the rule.
+Every ending of every chapter, each choice made by touching its thing in the
+room when the room holds it, else in the text; fails on a choice found
+nowhere, a hotspot with no place in its room, a scene with a world that came
+up as its picture, or a console error. Only choices with nothing to touch
+should come from the text — "Fin del capítulo", say. A choice the room should
+hold but the text offers means a hotspot without a place: fix the world, not
+the rule.
 
-# Step 5 — Preview and the author
+# Step 5 — The author
 
-The draft reads its 3D art from the author's `web/3d/` (`art.ts`), falling
-back to the draft's `worlds/` for a world not handed over yet. Once a world is
-right, copy what the build reads (the 500k splats, the collider — read at build to place the hotspots, never served — the
-cut-outs, the picture it grew from) and its Gemini prompts into his
-`web/3d/`, and open a PR to his repo: that is where the art lives.
+The build reads the 3D art from the author's `web/3d/`, falling back to the
+worlds folder in Drive (`IF_WORLDS_DIR`) for a file his repository does not
+hold — the 100k splats, a world not handed over yet. Once a world is
+right, copy what the build reads (the 500k and 100k splats, the collider —
+read at build to place the hotspots, never served — the cut-outs, the picture
+it grew from) and its Gemini prompts into his `web/3d/`, and open a PR to his
+repo: that is where the art lives. A deploy takes only what his default
+branch holds.
 
-```bash
-npm run deploy           # the draft's own Worker, never the public reader
-```
-
-The deploy rebuilds the stories as a public deploy does (published chapters
-only, the author's default branch) and `prepare.ts` refuses a built library
-with a draft chapter in it: the preview is a public URL too.
+To show him a chapter before it is published, deploy a drafts build under
+another name (`OPERATIONS.md` § "Deploying"), never to the public Worker.
 
 Open it on a phone in landscape too — headless Chrome does not apply Safari's
 text inflation or its bars. Added to the home screen it opens full screen,
 without Safari's bars: that is the way to play it on an iPhone, and the title
 screen says so. The icon is `web/3d/worlds/icon-1024.png` (Cheshire's keychain,
 painted with `view.ts … --aspect 1:1`, its frame trimmed: the phone rounds the
-corners); `prepare.ts` makes every size and the manifest from it. Then the author: what changed, the link, and what
-is still a draft (quality, characters).
+corners); the stories build makes every size and the manifest from it. Then
+the author: what changed, the link, and what is still a draft.
 
 # What went wrong once, and why the rule exists
 
@@ -193,10 +194,10 @@ is still a draft (quality, characters).
 | Choices the room holds leave the text | Choosing from the text skips the exploring, which is the point |
 | One picture per world, inventions hidden with bounds | Four painted walls stitched into two desks, columns and seams |
 | Characters are cut-outs (`figures`), not part of the world | Cheshire's face broke up when the camera came close |
-| `[hidden]` wins over layout rules | A hidden 3D canvas kept drawing under a broken 2D picture |
+| `[hidden]` wins over layout rules | A hidden 3D canvas kept drawing under a still picture |
 | Images keep the chapter's path (`stories/<series>/scenes/…`) | Serving them elsewhere showed a broken image on the iPhone |
 | `text-size-adjust: 100%` | Safari enlarged each subtitle by a different amount in landscape |
 | Phones play in landscape only | In portrait the room's sides fall off screen |
-| No page zoom (`touch-action`, viewport, Safari's gesture events) | A double tap zoomed the page, threw the buttons off screen, and nothing in the game could undo it |
+| No zoom over the room (`touch-action`, Safari's gesture events); text and panels still pinch larger | A double tap zoomed the page, threw the buttons off screen, and nothing in the game could undo it — and turning zoom off for the whole page locks out whoever needs larger text |
 | Rooms change behind a fade, and the next rooms preload | Entering the bathroom while its world downloaded looked like a freeze |
 | Turning stops at `bounds`, and a wide screen never shows wider than the picture | Room 207 and the Cheshire room grew a door past the desk that the story does not have |

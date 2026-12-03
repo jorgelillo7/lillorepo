@@ -4,7 +4,8 @@
  * validation error, so a chapter the reader cannot run never reaches a build.
  *
  * Every published JPEG and PNG is also encoded as AVIF and WebP at several
- * widths (scripts/images.ts); the library lists them for the reader.
+ * widths (scripts/images.ts); the library lists them for the reader. A series'
+ * 3D rooms are checked, baked and written beside its chapters (scripts/worlds.ts).
  *
  * Chapters marked `draft` are left out unless STORIES_DRAFTS=1: a draft the
  * author has not published must not reach a public upload by accident.
@@ -17,7 +18,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { chapterFile, LIBRARY_FILE, type ChapterData, type ChapterSummary, type SeriesEntry } from "../src/contract.ts";
+import { chapterFile, LIBRARY_FILE, worldsFile, type ChapterData, type ChapterSummary, type SeriesEntry } from "../src/contract.ts";
 import { discoveriesOf } from "../src/engine/discoveries.ts";
 import { exploreSeries } from "../src/engine/explore.ts";
 import { validateGame, type GameConfig } from "../src/engine/game.ts";
@@ -28,6 +29,7 @@ import { validateBible, type ArtBible } from "./art-bible.ts";
 import { encodeImages } from "./images.ts";
 import { loadSeries, seriesIds, validateCredits, type Series } from "./series.ts";
 import { publishProblems } from "./source-guard.ts";
+import { publishWorlds } from "./worlds.ts";
 
 const OUT = new URL("../public/stories/", import.meta.url).pathname;
 const WITH_DRAFTS = process.env.STORIES_DRAFTS === "1";
@@ -129,6 +131,7 @@ async function buildSeries(id: string): Promise<SeriesEntry> {
   const reports = exploreSeries(series.stories, series.manifest.carry);
 
   const published: ChapterSummary[] = [];
+  const built: { id: string; draft: boolean; data: ChapterData }[] = [];
   series.manifest.chapters.forEach((entry, i) => {
     if (entry.draft && !WITH_DRAFTS) {
       console.log(`· ${id}/${entry.id} is a draft — left out (STORIES_DRAFTS=1 to include it)`);
@@ -148,6 +151,7 @@ async function buildSeries(id: string): Promise<SeriesEntry> {
       discoveries: discoveriesOf(reports[i]),
     };
     writeFileSync(join(OUT, chapterFile(id, entry.id)), JSON.stringify(data));
+    built.push({ id: entry.id, draft: Boolean(entry.draft), data });
     const opening = sceneFile?.scenes[sceneFile.passages[series.stories[i].start]] ?? Object.values(sceneFile?.scenes ?? {})[0];
     published.push({ id: entry.id, title: series.stories[i].title, draft: Boolean(entry.draft), ...(opening ? { cover: opening.image } : {}) });
   });
@@ -158,7 +162,16 @@ async function buildSeries(id: string): Promise<SeriesEntry> {
   if (game.title?.image) game.title.image = served + game.title.image;
   copyMedia(series, outDir);
   const images = await encodeImages(outDir, served);
-  console.log(`✓ ${id}: ${published.length} chapters, ${Object.keys(images).length} pictures encoded as AVIF and WebP`);
+  // After the encoding, so a cut-out is served as the one file its world's texture loads.
+  const knownScenes = new Set(scenes.flatMap((f) => Object.keys(f?.scenes ?? {})));
+  const rooms = await publishWorlds(series.dir, outDir, served, series.manifest.title, built, knownScenes);
+  report(`${id} [worlds]`, rooms.problems);
+  writeFileSync(join(OUT, worldsFile(id)), JSON.stringify(rooms.served));
+  const light = Object.values(rooms.served.worlds).filter((w) => w.light).length;
+  console.log(
+    `✓ ${id}: ${published.length} chapters, ${Object.keys(images).length} pictures encoded as AVIF and WebP, ` +
+      `${Object.keys(rooms.served.rooms).length} rooms in ${Object.keys(rooms.served.worlds).length} worlds (${light} with a light file)`,
+  );
   return {
     id,
     title: series.manifest.title,
@@ -167,6 +180,7 @@ async function buildSeries(id: string): Promise<SeriesEntry> {
     credits: series.manifest.credits ?? [],
     game,
     images,
+    ...(rooms.app ? { app: rooms.app } : {}),
     chapters: published,
   };
 }

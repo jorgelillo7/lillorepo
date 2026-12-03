@@ -1,46 +1,13 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-// dom.ts looks the app's root up when it loads.
-document.body.innerHTML = `<div id="app"></div>`;
-const { STATUS_MS, armed, focusHeading, openModal, paragraphGaps, roman, showStatus } = await import("../src/app/dom.ts");
-const { muteButton, toolbar } = await import("../src/app/views.ts");
+import { STATUS_MS, armed, openModal, showStatus } from "../src/app/dom.ts";
+import { openStatus } from "../src/app/hud.ts";
+import { openSheet } from "../src/app/panels.ts";
 
-const series = { id: "s", title: "S", carry: null, about: [], credits: [], game: {}, chapters: [] };
-
-describe("the pages around the story", () => {
+describe("the sheets and controls around the story", () => {
   beforeEach(() => {
     document.body.innerHTML = `<div id="app"></div>`;
-  });
-
-  test("chapters are numbered as a book numbers them", () => {
-    expect([1, 2, 3, 4, 5, 9, 10, 14, 19, 20].map(roman)).toEqual(["I", "II", "III", "IV", "V", "IX", "X", "XIV", "XIX", "XX"]);
-  });
-
-  test("every line break of the passage gets one spacer after it, and the text stays as it was", () => {
-    const passage = document.createElement("tw-passage");
-    passage.innerHTML = `<tw-seg>One.<br>Two.<br><br></tw-seg><tw-seg><div class="page">Inside<br>a document</div>Three.<br></tw-seg>`;
-    const before = passage.textContent;
-    paragraphGaps(passage);
-    paragraphGaps(passage);
-    expect(passage.querySelectorAll(".par-gap")).toHaveLength(4);
-    expect(passage.querySelector(".page .par-gap")).toBeNull();
-    expect(passage.querySelectorAll("br")).toHaveLength(5);
-    expect(passage.textContent).toBe(before);
-    for (const gap of passage.querySelectorAll(".par-gap")) expect(gap.getAttribute("aria-hidden")).toBe("true");
-  });
-
-  test("every control of the toolbar has a name, and the sound switch says whether it is pressed", () => {
-    const bar = document.createElement("div");
-    bar.innerHTML = toolbar({ series, title: "Capitulo 1 - The Door", canUndo: false, gameMode: true, muted: false });
-    const tools = [...bar.querySelectorAll<HTMLElement>(".tool")];
-    expect(tools.length).toBe(6);
-    for (const tool of tools) expect(tool.getAttribute("aria-label"), tool.outerHTML).toBeTruthy();
-    expect(bar.querySelector(".tool-title")!.textContent).toBe("The Door");
-    expect(bar.querySelector('[data-tool="undo"]')!.hasAttribute("disabled")).toBe(true);
-    expect(muteButton(false)).toContain('aria-pressed="false"');
-    expect(muteButton(true)).toContain('aria-pressed="true"');
-    expect(bar.querySelector("nav")!.getAttribute("aria-label")).toBeTruthy();
   });
 
   test("a sheet opens as a modal dialog, and closing it removes it and gives focus back", () => {
@@ -72,16 +39,35 @@ describe("the pages around the story", () => {
     expect(dialog.isConnected).toBe(false);
   });
 
-  test("the settings and status sheets are native dialogs: named, light-dismissed, closed by a dialog form", async () => {
-    const { openSettings } = await import("../src/app/settings-ui.ts");
-    openSettings();
+  test("the status sheet is a native dialog: named, light-dismissed, closed by a dialog form", () => {
+    openStatus({}, { value: 1, label: "Pánico", level: "critical" }, ["Llave"]);
     const sheet = document.querySelector("dialog")!;
-    expect(sheet.classList.contains("status-sheet")).toBe(true);
-    expect(sheet.getAttribute("aria-labelledby")).toBe("settings-title");
+    expect(sheet.open).toBe(true);
+    expect(sheet.getAttribute("aria-label")).toBe("Estado");
     expect(sheet.getAttribute("closedby")).toBe("any");
-    expect(sheet.querySelector('form[method="dialog"] .status-close[autofocus]')).not.toBeNull();
+    expect(sheet.querySelector('form[method="dialog"] button[autofocus]')).not.toBeNull();
     expect(sheet.querySelector("[role=dialog], [aria-modal]")).toBeNull();
     sheet.close();
+  });
+
+  test("a panel is a modal dialog named by its heading; an action closes it and then runs", () => {
+    vi.useFakeTimers();
+    try {
+      let ran = 0;
+      const panel = openSheet("Capítulos", [document.createElement("p")], [{ label: "Empezar", run: () => ran++ }]);
+      expect(panel.open).toBe(true);
+      expect(document.getElementById(panel.getAttribute("aria-labelledby")!)!.textContent).toBe("Capítulos");
+      expect(panel.getAttribute("closedby")).toBe("any");
+      const [action, back] = [...panel.querySelectorAll<HTMLButtonElement>('form[method="dialog"] button')];
+      expect(back.textContent).toBe("← Volver");
+      action.click();
+      panel.close();
+      vi.runAllTimers();
+      expect(ran).toBe(1);
+      expect(panel.isConnected).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("closing a sheet after a setting redrew the page gives focus to the new copy of its opener", () => {
@@ -113,14 +99,6 @@ describe("the pages around the story", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  test("a page reached by a link puts focus on its heading, which takes focus without entering the tab order", () => {
-    document.getElementById("app")!.innerHTML = `<main><h1>Índice</h1><a href="#/">Portada</a></main>`;
-    focusHeading(document.getElementById("app")!);
-    const h1 = document.querySelector("h1")!;
-    expect(document.activeElement).toBe(h1);
-    expect(h1.tabIndex).toBe(-1);
   });
 
   test("a copied link is reported in a visible status that clears itself", () => {

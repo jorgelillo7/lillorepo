@@ -2,6 +2,19 @@
 
 What changed in the reader, newest first. The stories have their own history, in their author's repository. 📖
 
+### **The Rooms Are the Game (3 December 2026)**
+
+The story is now played in 3D: the preview became the site, and the old page of pictures with clickable areas is gone.
+
+* **🚪 Every scene is a room**: look around, touch what glows, choose. The text reads as subtitles over it.
+* **💾 Your game comes with you**: a game saved in the old reader continues where it was, with its steps back, codes and endings found.
+* **↶ Back, restart and the menu, any time**: undo a choice, start the chapter again, or go to the menu without losing your place.
+* **🏁 The end of a chapter tells more**: your code, "Tu camino" with the endings found, sharing, and the way to the next chapter.
+* **📱 It still works where 3D does not**: an old phone, or a room that fails to load, shows the scene's picture and the choices in the text.
+* **⚡ Rooms appear sooner**: a light version shows first and sharpens; on a slow connection it stays light.
+* **⌨️ Playable from the keyboard**: arrows to look around, Tab to what can be touched, Space to read on, Escape to step back.
+* **🔍 Text can be pinched larger** again; only the room itself ignores a pinch.
+
 ### **The 3D Preview Gets the Reader's Menu (26 November 2026)**
 
 * **💾 The 3D preview remembers**: Continuar, chapters with their state, endings and achievements, and settings, all with the reader's own saves.

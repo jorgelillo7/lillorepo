@@ -1,4 +1,4 @@
-/** Reader preferences, in one storage key; defaults apply without storage. */
+/** Reader preferences, in one storage key; defaults apply without storage. Keys the 2D reader stored and this one lacks are carried along untouched. */
 
 import { readJson, writeJson } from "./storage.ts";
 
@@ -6,17 +6,13 @@ export interface Settings {
   /** 0–1. */
   volume: number;
   muted: boolean;
-  /** How a passage's text appears. */
-  pacing: "all" | "paragraph";
   textSize: "s" | "m" | "l";
-  /** Shakes, flickers and distortions. Also off whenever the system asks for reduced motion. */
+  /** Grain, flicker and sway. Also off whenever the system asks for reduced motion. */
   effects: boolean;
-  /** In a scene, choices the image shows as hotspots: only there, or also as buttons under the text. */
-  sceneChoices: "image" | "both";
 }
 
 const KEY = "settings";
-const DEFAULTS: Settings = { volume: 0.5, muted: false, pacing: "paragraph", textSize: "m", effects: true, sceneChoices: "image" };
+const DEFAULTS: Settings = { volume: 0.5, muted: false, textSize: "m", effects: true };
 
 let cached: Settings | null = null;
 

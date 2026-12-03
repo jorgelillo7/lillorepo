@@ -175,6 +175,41 @@ Ordered by impact per unit of work. S = small, M = medium, L = large.
     sizes and `text-align: left`, the sound icon has no background, a drag
     does not clear on `lostpointercapture`, no arrow keys to look around,
     and `script-src` waits for a test of the renderer on Cloudflare.
+- **interactive_fiction, the 3D reader as the only reader.** The 2D pages are
+  gone, and with them the open items that were theirs (`.button.secondary`,
+  `:focus-visible` reshaping). Checked against the guides while the draft
+  became the site:
+  - `ui-components/dialog.md`: every panel and sheet is a native `<dialog>`
+    opened with `showModal()`, named by its heading, closed by a
+    `<form method="dialog">` button, with `closedby="any"`, `autofocus` on the
+    way out, and the two scroll rules the guide marks mandatory
+    (`dialog:modal`, `dialog::backdrop`). No `role`, focus trap or `inert`
+    toggling by hand.
+  - `ui-behaviors/motion.md`: the flicker, the hotspots' pulse and the
+    heartbeat line run only under `prefers-reduced-motion: no-preference`
+    (opted in, not cancelled), the sway and the eased turn honour both the
+    system setting and "Efectos", which is the control that stops the
+    persistent motion; fades keep running.
+  - `ui-components/progress.md`: the loading line stays a labelled
+    `<progress>`, indeterminate until the host says the file's size.
+  - `security/restrict-outbound-connections.md`: the policy keeps
+    `default-src 'none'` with every resource type listed, and `form-action`
+    and `worker-src` spelt out. It departs from the guide in one place:
+    `worker-src` allows `blob:`, because the renderer builds its workers from
+    blobs and has no other way to start them; `script-src` gains only
+    `'wasm-unsafe-eval'`. Both were removed in turn and the room failed to
+    load each time.
+  - `accessibility/respect-os-text-scale.md` and the accessibility guide:
+    the viewport no longer turns zoom off; only the room ignores a pinch.
+  - Fixed from the list above: the sway honours the effects setting, the
+    arrow keys look around, a drag ends on `lostpointercapture`, and
+    `script-src` was tested with the renderer under the real headers.
+  - Still open: `px` font sizes (so the OS text scale is not followed; the
+    reader's own text-size setting is), the gold borders under 3:1
+    (`tw-link`, `.credit-links a`), the sound icon without a background, a
+    speaker told apart by colour alone, and phones held upright, which get a
+    screen asking to turn them (WCAG 1.3.4 allows it only where an
+    orientation is essential).
 
 ## Biwenger web redesign, 2026-12
 

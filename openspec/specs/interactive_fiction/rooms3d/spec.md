@@ -1,0 +1,170 @@
+# Capability: rooms3d
+
+The story is played in 3D: each scene of a chapter is a room — a Gaussian-splat
+world grown from the scene's picture — that the reader looks around, with the
+passage's choices on the things in it. This capability is the rooms
+themselves: how a scene is shown, what happens where 3D cannot run, what a
+phone holds and downloads, how the room is operated without a pointer, and
+what the build checks and serves of a series' worlds.
+
+- **Source:** `packages/interactive_fiction/src/app/rooms.ts` (the decisions,
+  pure), `packages/interactive_fiction/src/app/room3d.ts` (three.js + Spark),
+  `packages/interactive_fiction/src/app/main.ts`,
+  `packages/interactive_fiction/scripts/worlds.ts`, `bake.ts`,
+  `room-geometry.ts`; the tools that make a world in
+  `packages/interactive_fiction/tools/worlds/`
+- **Verified by:** `packages/interactive_fiction/tests/rooms3d.test.ts`,
+  `packages/interactive_fiction/tests/worlds.test.ts`; the rooms on screen by
+  `npm run play`, which plays every ending in a Chrome with a GPU and fails
+  when a scene with a world is shown as its picture
+- **Procedure:** `packages/interactive_fiction/.claude/skills/scene-3d/SKILL.md`
+
+---
+
+### Requirement: A passage's scene is its room in 3D
+
+The owner and the author chose the 3D rooms as the way the story is played,
+and two readers of one story drift apart. Where WebGL2 runs, the reader SHALL
+show a passage's scene as its room's world — fitted to the scene's picture,
+its hotspots where the build cast them onto the world, turning only within the
+world's bounds, its characters laid in as cut-outs. Touching a thing in the
+room SHALL move the view towards it and list the choices it holds. A world
+whose hotspots were placed by hand SHALL show only those; any other choice of
+the passage stays in the text.
+
+#### Scenario: a device that can run 3D
+- **WHEN** a scene with a world is shown on a device with WebGL2
+- **THEN** it is shown as its room, and its hotspots sit on their objects
+- *Verifies:* `rooms3d.test.ts: a scene with a world is shown as its room where WebGL2 runs`
+
+#### Scenario: a world with hand-placed hotspots
+- **WHEN** a world lists the hotspots placed in it by hand
+- **THEN** only those are shown in the room, and the passage's other choices are links in the text
+- *Verifies:* `rooms3d.test.ts: a hand-placed world shows only the hotspots placed in it; the rest stay in the text`
+
+### Requirement: Where 3D cannot run, the scene is its picture and the choices are text
+
+A reader on a device without WebGL2, on a connection that drops a world, or
+whose system takes the graphics context away must still be able to read on,
+and a reader with a saved game must not be locked out of it. In each of those
+cases the reader SHALL show the scene's still picture with the passage's text,
+and every choice as a link in the text; it SHALL NOT show clickable areas on
+the picture, an error, or a black screen. A visit that has fallen back SHALL
+stay on pictures until the page is reloaded, and SHALL say once that it did.
+The 3D renderer SHALL be fetched only after the device has shown it can run
+it.
+
+#### Scenario: no WebGL2
+- **WHEN** the device has no WebGL2
+- **THEN** every scene is its picture, every choice is in the text, and the renderer is never fetched
+- *Verifies:* `rooms3d.test.ts: without WebGL2 a scene is its picture, and every choice stays in the text`
+
+#### Scenario: a world that fails, or a context that is lost
+- **WHEN** a world fails to download, or the graphics context is lost
+- **THEN** that scene and the ones after it are pictures, and the chapter plays on
+- *Verifies:* `rooms3d.test.ts: a world that fails to load, or a lost graphics context, turns the rest of the visit to pictures`
+
+### Requirement: A phone holds one room and its neighbours
+
+A room is about 7.5 MB and a chapter 50–90 MB; a dozen worlds do not fit in a
+phone's memory. The reader SHALL keep only the room on screen and the rooms
+one choice away, downloading those ahead and freeing every other.
+
+#### Scenario: a long chapter
+- **WHEN** the reader moves through a chapter's rooms
+- **THEN** at most the current room and its neighbours are held
+- *Verifies:* `rooms3d.test.ts: only the room on screen and the rooms one choice away are kept`
+
+### Requirement: A room shows light first, then sharp
+
+The first thing a reader sees should not wait for 7.5 MB. A world MAY be
+published at a light quality (100k splats) beside its full one (500k): the
+file its entry names, else the one named like its splats at 100k, when it
+exists. The reader SHALL then show the light one as soon as it arrives and
+replace it with the full one when that has downloaded; with a slow connection
+or the browser's data saving on, it SHALL keep the light one and say so once
+per visit. A world with no light file, or whose light file fails to load,
+SHALL load its full one.
+
+#### Scenario: a normal connection
+- **WHEN** a room is opened
+- **THEN** it appears at its light quality and sharpens without a cut
+- *Verifies:* `rooms3d.test.ts: a room shows at its light quality first and sharpens when the full one arrives`
+
+#### Scenario: a slow connection
+- **WHEN** the connection reports as slow, or data saving is on
+- **THEN** rooms stay at the light quality, with one notice
+- *Verifies:* `rooms3d.test.ts: a slow connection or data saving keeps the light quality, with one notice`
+
+#### Scenario: a world without a light file
+- **WHEN** a world has no light file
+- **THEN** its full one is the only file loaded, on any connection
+- *Verifies:* `rooms3d.test.ts: a world with no light file loads its full one, whatever the connection`,
+  `worlds.test.ts: a world's light splats are the file it names, else its splats' name at 100k, and are served only when there`
+
+### Requirement: The room can be played without a pointer
+
+Dragging is the only way the draft had to look around, which leaves out
+whoever uses a keyboard or a switch. The arrow keys SHALL turn the view a step
+at a time within the room's bounds; everything that can be touched in the room
+SHALL be a button with its name, in the tab order, and bringing one into focus
+SHALL turn the view so it is on screen; Space or Enter SHALL read on, and
+Escape SHALL step back out of whatever is open. With reduced motion asked for,
+the view SHALL follow without easing or sway.
+
+#### Scenario: looking around with the keyboard
+- **WHEN** an arrow key is pressed while the room has the focus
+- **THEN** the view turns one step that way and stops at the room's bounds
+- *Verifies:* `rooms3d.test.ts: the arrow keys turn the view a step at a time, within the room's bounds`
+
+### Requirement: Worlds are checked against the story at build
+
+A world is useless if its scene, its splats or a cut-out is gone, and the host
+refuses a file over 25 MiB. The stories build SHALL fail, naming each problem
+by scene, when `worlds.json` names a scene no chapter of the series has, a
+file that is missing, a file over 25 MiB, or a cut-out without a rectangle. A
+series with no worlds manifest SHALL build without one. The world binaries are
+gigabytes and are kept outside any repository: a file the manifest names SHALL
+be read from the series' own `3d/` folder, else from the worlds folder —
+`IF_WORLDS_DIR`, by default the owner's synced Drive folder, one folder per
+scene — and only what the site serves SHALL be copied into the build.
+
+#### Scenario: a broken manifest
+- **WHEN** any of those is wrong
+- **THEN** the build reports each one by scene
+- *Verifies:* `worlds.test.ts: a world naming a missing scene, a missing file, a file over 25 MiB or a cut-out without a rectangle is an error`
+
+#### Scenario: where a file is read from
+- **WHEN** the manifest names a file
+- **THEN** it is the series' own copy, else the one in the worlds folder under its scene, and the worlds folder is the setting's, else the synced Drive one, else none
+- *Verifies:* `worlds.test.ts: the worlds folder is IF_WORLDS_DIR, else the Drive folder synced to this machine, else none`,
+  `worlds.test.ts: a file is the series' own copy, else the worlds folder's, kept one folder per scene`
+
+### Requirement: A chapter ships in 3D or not at all
+
+A chapter that mixes rooms and flat pictures reads as unfinished. In a series
+that has worlds, the build SHALL fail when a published chapter has a scene
+without one, naming the scenes; a chapter marked draft is exempt, so the
+author can preview it.
+
+#### Scenario: a chapter with a room still flat
+- **WHEN** a published chapter has a scene without a world
+- **THEN** the build names the chapter and the scenes and stops
+- *Verifies:* `worlds.test.ts: a published chapter with a scene that has no world is named`
+
+### Requirement: The page receives what it draws, and nothing else
+
+A collider mesh is 1–10 MB a room and the page does not need it: the place of
+every hotspot and cut-out SHALL be worked out at build and written into the
+served manifest, and the meshes SHALL never be served. World files SHALL be
+served under a name that carries a digest of their content and cached for a
+year, so an unchanged room is never downloaded twice and a changed one is a
+new name.
+
+#### Scenario: what is served of a world
+- **WHEN** a world is published
+- **THEN** the page gets its camera and its splats under a content-hashed name, and no collider, cut-out rectangle or hand-placed fraction
+- *Verifies:* `worlds.test.ts: a world file is named by its content: the same bytes the same name, other bytes another`,
+  `worlds.test.ts: the page gets a world's camera and splats, never its collider, cut-out rectangles or hand-placed fractions`,
+  `worlds.test.ts: a baked place keeps a tenth of a millimetre`,
+  `headers.test.ts: world files and hashed assets are cached for a year, and nothing else is`

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vitest";
-import { pace, segment } from "../src/app/pacing.ts";
+import { segment } from "../src/app/pacing.ts";
 
 function passage(html: string): HTMLElement {
   const el = document.createElement("tw-passage");
@@ -26,27 +26,4 @@ test("an element is never split, even with blank lines inside it", () => {
   const segs = segment(passage('<div id="hud">a<br><br>b</div>'));
   expect(segs).toHaveLength(1);
   expect(segs[0].querySelector("#hud")?.textContent).toBe("ab");
-});
-
-test("reading reveals one paragraph at a time and calls back once at the end", () => {
-  const p = passage(`${long("a")}<br>${long("b")}<br>${long("c")}`);
-  let done = 0;
-  const reading = pace(p, false, () => done++);
-  const visible = () => [...p.querySelectorAll("tw-seg")].filter((s) => !(s as HTMLElement).hidden).length;
-  expect(visible()).toBe(1);
-  reading.next();
-  expect(visible()).toBe(2);
-  expect(done).toBe(0);
-  reading.next();
-  expect(visible()).toBe(3);
-  expect(done).toBe(1);
-  reading.next();
-  expect(done).toBe(1);
-});
-
-test("an instant reveal, or a single paragraph, is done straight away", () => {
-  let done = 0;
-  pace(passage(`${long("a")}<br>${long("b")}`), true, () => done++);
-  pace(passage("Only one."), false, () => done++);
-  expect(done).toBe(2);
 });

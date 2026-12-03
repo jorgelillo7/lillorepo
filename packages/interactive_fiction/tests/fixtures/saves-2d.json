@@ -1,0 +1,7 @@
+{
+ "if:v1:last": "{\"series\":\"demo\",\"chapter\":\"02\"}",
+ "if:v1:demo:found": "{\"01\":{\"endings\":[\"KEY\"],\"passages\":[\"Start\",\"Key\",\"Door\"]},\"02\":{\"endings\":[],\"passages\":[\"Start\",\"Check\"]}}",
+ "if:v1:demo:01": "{\"passage\":\"Door\",\"vars\":{\"keys\":1,\"code\":\"KEY\"},\"undo\":[{\"passage\":\"Start\",\"vars\":{\"keys\":0,\"code\":\"\"},\"choice\":\"Take the key\"},{\"passage\":\"Key\",\"vars\":{\"keys\":0,\"code\":\"\"},\"choice\":\"Pick it up\"}],\"finished\":true,\"code\":\"KEY\"}",
+ "if:v1:demo:codes": "{\"01\":\"KEY\"}",
+ "if:v1:demo:02": "{\"passage\":\"Check\",\"vars\":{\"previous\":\"LOST\",\"code\":\"\"},\"undo\":[{\"passage\":\"Start\",\"vars\":{\"previous\":\"KEY\",\"code\":\"\"},\"choice\":\"Go on\"}],\"finished\":false}"
+}

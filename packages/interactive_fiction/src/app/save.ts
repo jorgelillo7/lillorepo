@@ -1,4 +1,4 @@
-/** What the reader keeps between visits: progress per chapter, codes, discoveries, last chapter, mode. */
+/** What the reader keeps between visits: progress per chapter, codes, discoveries, last chapter. The keys and shapes are the ones the 2D reader wrote: a game saved there resumes here. */
 
 import type { Found } from "../engine/discoveries.ts";
 import type { Progress } from "./progression.ts";
@@ -23,15 +23,6 @@ export function loadCodes(series: string): Record<string, string> {
 
 export function storeCode(series: string, chapter: string, code: string): void {
   writeJson(`${series}:codes`, { ...loadCodes(series), [chapter]: code });
-}
-
-/** The reader's choice between point-and-click and plain text, for chapters that have scenes. */
-export function loadMode(): "game" | "text" {
-  return readJson<string>("mode", "game") === "text" ? "text" : "game";
-}
-
-export function storeMode(mode: "game" | "text"): void {
-  writeJson("mode", mode);
 }
 
 /** The chapter read most recently, for "Continuar". */
