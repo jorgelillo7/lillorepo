@@ -219,6 +219,47 @@ def test_format_telegram_text_renders_placed_skipped_and_totals():
     assert "Cash restante: <b>3.000.000 €</b>" in text
 
 
+def test_a_digest_run_that_bids_nothing_is_one_line():
+    skipped = [
+        {
+            "name": "Copete",
+            "kind": "no_cash",
+            "sf": 430,
+            "tier_label": "T3",
+            "bid": 1_791_730,
+            "cash": 243_355,
+        },
+        {"name": "Loureiro", "kind": "tier_low", "reason": "SF 276 < 300"},
+        {"name": "Padilla", "kind": "second_keeper", "keeper": "Ryan"},
+        {"name": "Juanmi", "kind": "unavailable", "sf": 2},
+    ]
+    text = auto_bid._format_telegram_text(
+        day="2026-12-03",
+        placed=[],
+        skipped=skipped,
+        total_bid=0,
+        remaining_cash=243_355,
+        brief=True,
+    )
+    assert text == (
+        "💸 <b>Pujas</b>: ninguna. <b>Copete</b> no cabe en el saldo: puja desde"
+        " 1.791.730 €, tienes 243.355 €. 3 más descartados."
+    )
+
+
+def test_a_digest_run_that_bids_keeps_the_full_summary():
+    placed = [{"name": "Copete", "bid": 1_000_000, "tier_label": "T3"}]
+    text = auto_bid._format_telegram_text(
+        day="2026-12-03",
+        placed=placed,
+        skipped=[],
+        total_bid=1_000_000,
+        remaining_cash=0,
+        brief=True,
+    )
+    assert "Pujas automáticas en el mercado" in text and "✅ Pujado" in text
+
+
 def test_format_telegram_text_no_cash_skip_shows_sf_and_tier():
     """The whole point of `kind=no_cash`: the user can tell what a richer
     wallet would have grabbed. Tier label + SF live in the skip line,

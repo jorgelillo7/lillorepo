@@ -599,6 +599,30 @@ def _format_skip_line(entry: dict, esc) -> str:
     return f"⏭️ Saltado <b>{name}</b> ({reason})"
 
 
+def _format_brief(skipped: list[dict]) -> str:
+    """The digest's line for a morning with no bid: who did not fit in the
+    cash, and how many more were left out."""
+    esc = lambda s: html.escape(str(s), quote=False)  # noqa: E731
+    no_cash = [e for e in skipped if e.get("kind") == "no_cash"]
+    others = len(skipped) - len(no_cash)
+    line = "💸 <b>Pujas</b>: ninguna."
+    if no_cash:
+        names = [f"<b>{esc(e['name'])}</b>" for e in no_cash]
+        who = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} y {names[-1]}"
+        verb = "no cabe" if len(names) == 1 else "no caben"
+        cheapest = min(e["bid"] for e in no_cash)
+        line += (
+            f" {who} {verb} en el saldo: puja desde {esc(format_euros(cheapest))}, "
+            f"tienes {esc(format_euros(no_cash[0]['cash']))}."
+        )
+    if others:
+        more = "más " if no_cash else ""
+        line += f" {others} {more}descartado{'s' if others > 1 else ''}."
+    if not skipped:
+        line += " Nada en el mercado encaja."
+    return line
+
+
 def _format_telegram_text(
     day: str,
     placed: list[dict],
@@ -606,8 +630,10 @@ def _format_telegram_text(
     total_bid: int,
     remaining_cash: int,
     prize: int = 0,
+    brief: bool = False,
 ) -> str:
     """Render the per-run summary message the Telegram chat receives.
+    `brief` turns a run that bid nothing into one line, for the digest.
 
     Every dynamic value flowing in (player names, tier labels, skip
     reasons) is HTML-escaped because Telegram's HTML parser is strict:
@@ -615,6 +641,8 @@ def _format_telegram_text(
     whole message is dropped. The skip reason
     `"bid 1.000.000 € > cash 500.000 €"` is the canonical trigger.
     """
+    if brief and not placed:
+        return _format_brief(skipped)
     esc = lambda s: html.escape(str(s), quote=False)  # noqa: E731
 
     header_date = datetime.now(MADRID_TZ).strftime("%d/%m %H:%M")
@@ -667,7 +695,7 @@ def _maybe_notify(text: str) -> int:
     return 1
 
 
-def run_auto_bid(ctx=None, *, quiet_if_idle: bool = False) -> dict:
+def run_auto_bid(ctx=None, *, quiet_if_idle: bool = False, brief: bool = False) -> dict:
     """Walk the daily market, place tiered bids, log + notify.
 
     `ctx` lets the daily digest hand over its session, so chaining this step
@@ -675,7 +703,7 @@ def run_auto_bid(ctx=None, *, quiet_if_idle: bool = False) -> dict:
     handler. Side effects: N `POST /api/v2/offers`, Firestore writes per
     successful bid, one Telegram message — none with `quiet_if_idle` when
     nothing was bid, as on the digest's second pass, whose skips would only
-    repeat the first summary.
+    repeat the first summary, and one line with `brief` when nothing was bid.
     """
     ctx = ctx or build_context()
     biwenger = ctx.biwenger
@@ -923,7 +951,9 @@ def run_auto_bid(ctx=None, *, quiet_if_idle: bool = False) -> dict:
             clubs[club] += _would_start(candidate, squad_by_pos)
 
     total_bid = sum(entry["bid"] for entry in placed)
-    text = _format_telegram_text(day, placed, skipped, total_bid, remaining_cash, prize)
+    text = _format_telegram_text(
+        day, placed, skipped, total_bid, remaining_cash, prize, brief=brief
+    )
     sent = 0 if quiet_if_idle and not placed else _maybe_notify(text)
 
     logger.info(

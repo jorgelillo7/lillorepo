@@ -267,50 +267,54 @@ something changes.
 ### Requirement: The digest sends a "Cláusulas" summary, and raises nothing
 
 `run_clause_summary`, chained into the daily digest, SHALL send one message
-when a **starter of the best eleven** has a clause that can be paid soon: open
-now, or with a lock (`clauseLockedUntil`) ending within 24 hours. For each, in
-order of projection: the clause, its ratio to his value, the rivals who reach
-it from **cash** (what they would recover by lowering their own clauses
-included; pacts marked), how many more reach it only by going negative, and
-when it opens if it is still locked. The heading says when clauses freeze or
-until when they are frozen (`round_context`). It replaces the "Se acaba la
-protección" alert.
+when a **starter of the best eleven** has a clause that can be paid soon (open
+now, or with a lock, `clauseLockedUntil`, ending within 24 hours), and on the
+two days before a freeze even when none has. The heading says when clauses
+freeze or until when they are frozen (`round_context`); it is the only place
+the digest says so, since the lineup message leaves the freeze out. It
+replaces the "Se acaba la protección" alert.
 
-Then what to do, by hand (`clause_summary.summary`). The defence is narrow:
+The message is the conclusion only, not a block per starter: a morning that
+listed who could pay every clause was too long to keep reading. Who reaches
+each clause is in `/saldos`.
+
+What to do, by hand (`clause_summary.summary`). The defence is narrow:
 raising costs the amount raised and lowering refunds 75 %, so only a **star**
 is worth it — one of the three best-projected starters — and only when a rival
 **outside the pact** reaches his clause from cash. The advice is to raise it
-before the freeze to just past that rival's cash, rounded up to 10,000, and
-says so when the owner's cash does not cover it. While clauses are frozen
+before the freeze to just past that rival's cash, rounded up to 10,000. The
+stars the owner cannot afford to raise go in one line: who they are, the
+cheapest raise and the owner's cash. While clauses are frozen
 nothing is raised and every clause the owner has put money into is listed to
 lower, with what comes back. Nothing is raised or lowered by the code.
 
 A bench player stays out: taken by a clause he pays his clause, usually above
-his value. A morning with no such starter and nothing to lower SHALL send
-nothing and cost one squad read; the board and the rival squads are read only
+his value. A morning with no such starter, nothing to lower and no freeze in
+the next two days SHALL send nothing and cost one squad read; the board and the rival squads are read only
 when a rival's reach matters. A failure SHALL NOT stop the digest.
 
 #### Scenario: who can pay, what to raise, when to lower
 - **WHEN** a clause is open or its lock ends within a day **THEN** it counts as
   payable soon; a lock ending next week or no clause does not
-- **WHEN** a starter's clause can be paid soon **THEN** his block names the
-  clause, the ratio, who reaches it from cash with pacts marked, and how many
-  more by going negative
+- **WHEN** a starter's clause can be paid soon **THEN** the message gives the
+  conclusion, with no per-starter block of clause, ratio and rivals
 - **WHEN** he is a star and a rival outside the pact reaches it from cash
-  **THEN** the advice is to raise it past that rival's cash before the freeze,
-  and says when the owner cannot afford it
+  **THEN** the advice is to raise it past that rival's cash before the freeze;
+  the stars the owner cannot afford share one line with the cheapest raise
 - **WHEN** four starters are reachable **THEN** only the three best are raised,
-  and a bench player is not listed
+  and neither the fourth nor a bench player is named
 - **WHEN** only a pacted rival or a negative balance reaches it **THEN** nothing
   is raised
 - **WHEN** clauses are frozen **THEN** what was raised is listed to lower with
   the 75 % that returns, and nothing is raised
 - **WHEN** no starter can be claused soon and nothing was raised **THEN**
-  nothing is sent and the board is not read
+  nothing is sent and the board is not read, unless a freeze is two days away
+  or less: then the heading says when, and that none can be claused
+- **WHEN** clauses are frozen and nothing was raised **THEN** nothing is sent
 - **WHEN** the summary raises an error **THEN** the digest records it and runs
   the offers step anyway
 - *Verifies:* `test_a_clause_can_be_paid_soon_when_it_is_open_or_its_lock_ends_within_a_day`,
-  `test_each_starter_shows_his_clause_its_ratio_and_who_can_pay`,
+  `test_the_summary_is_the_conclusion_not_a_block_per_starter`,
   `test_a_star_a_rival_reaches_from_cash_is_raised_past_the_richest_outside_the_pact`,
   `test_a_raise_the_owner_cannot_afford_says_so`,
   `test_only_the_stars_are_raised_and_the_bench_is_left_out`,
@@ -318,7 +322,8 @@ when a rival's reach matters. A failure SHALL NOT stop the digest.
   `test_while_clauses_are_frozen_what_was_raised_is_lowered_and_nothing_is_raised`,
   `test_nothing_is_said_when_no_starter_can_be_claused_and_nothing_was_raised`,
   `test_the_clause_summary_reads_nothing_more_when_no_clause_can_be_paid_soon`,
-  `test_the_clause_summary_names_who_can_pay_and_what_to_raise`,
+  `test_the_clause_summary_says_what_to_raise`,
+  `test_frozen_with_nothing_raised_says_nothing`,
   `test_run_daily_runs_the_clause_summary_and_survives_its_failure`,
   `test_a_squad_row_carries_the_raw_clause_lock`
 

@@ -781,7 +781,11 @@ def run_clause_summary(ctx, now: float | None = None) -> dict:
     is_frozen = clause_summary.frozen(
         now, context.clause_deadline, context.next_kickoff
     )
-    if not soon and not (is_frozen and clause_summary.raised(mine)):
+    deadline = context.clause_deadline
+    eve = (
+        deadline is not None and 0 < deadline.timestamp() - now <= clause_summary.EVE_S
+    )
+    if not soon and not eve and not (is_frozen and clause_summary.raised(mine)):
         return {"payable": 0, "sent": 0}
 
     rivals, my_cash = [], None
@@ -882,11 +886,11 @@ def _diff_against_saved_lineup(biwenger, result: dict, my_team: list) -> dict:
     return lineup_logic.diff_against_current(result, my_team, current)
 
 
-def _lineup_header(biwenger, result: dict, ctx) -> str:
+def _lineup_header(biwenger, result: dict, ctx, clause_line: bool = True) -> str:
     """Where the season is, plus the warning for a round that is not an
     ordinary one."""
     lines = [
-        round_context.format_line(_round_context(biwenger)),
+        round_context.format_line(_round_context(biwenger), clauses=clause_line),
         round_fixtures.note(
             [row for row, _ in result["starters"]], getattr(ctx, "rounds", None)
         ),
@@ -913,7 +917,9 @@ def run_kickoff_lineup(now: datetime | None = None) -> dict:
     return {"due": True, "round_id": round_id, **run_auto_pick_lineup(), **extra}
 
 
-def run_auto_pick_lineup(dry_run: bool = False, ctx=None) -> dict:
+def run_auto_pick_lineup(
+    dry_run: bool = False, ctx=None, *, clause_line: bool = True
+) -> dict:
     """Pick the best lineup, apply it on Biwenger, confirm via Telegram.
 
     Used by POST /lineups/auto-pick (was /alinear). With `dry_run=True`
@@ -1044,7 +1050,7 @@ def run_auto_pick_lineup(dry_run: bool = False, ctx=None) -> dict:
         return {"sent": 1, "applied": False, "reason": "biwenger_put_failed"}
 
     applied = format_lineup_message(result)
-    header = _lineup_header(biwenger, result, ctx)
+    header = _lineup_header(biwenger, result, ctx, clause_line)
     if header:
         applied = f"{header}\n\n{applied}"
     send_telegram_message_or_raise(bot_token=token, chat_id=chat_id, text=applied)

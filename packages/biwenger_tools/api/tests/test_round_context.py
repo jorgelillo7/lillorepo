@@ -108,6 +108,16 @@ def test_the_line_names_the_round_the_next_one_and_the_freeze():
     assert "hasta entonces" in line
 
 
+def test_the_digest_s_line_leaves_the_freeze_to_the_clauses_message():
+    before = datetime(2026, 9, 1, 9, 0, tzinfo=MADRID_TZ).timestamp()
+    context = round_context.read(_payload())
+
+    line = round_context.format_line(context, now=before, clauses=False)
+
+    assert "Jornada 6" in line and "03/09 21:00" in line
+    assert "Cláusulas" not in line
+
+
 def test_a_freeze_already_past_reads_as_frozen():
     """The 16/10 digest said clauses freeze on Thursday — a day after it."""
     after = datetime(2026, 9, 3, 9, 0, tzinfo=MADRID_TZ).timestamp()

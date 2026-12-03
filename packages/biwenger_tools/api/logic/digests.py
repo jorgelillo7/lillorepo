@@ -160,7 +160,7 @@ def _safe_run_auto_bid(ctx, quiet_if_idle: bool = False) -> dict:
     try:
         if quiet_if_idle:
             return auto_bid.run_auto_bid(ctx, quiet_if_idle=True)
-        return auto_bid.run_auto_bid(ctx)
+        return auto_bid.run_auto_bid(ctx, brief=True)
     except Exception as exc:
         logger.exception("Auto-bid step failed inside daily digest.")
         return {"error": str(exc)}
@@ -172,7 +172,8 @@ def _safe_run_auto_pick(ctx) -> dict:
     if not config.DAILY_LINEUP_ENABLED:
         return {"skipped": "disabled"}
     try:
-        return actions.run_auto_pick_lineup(ctx=ctx)
+        # The "Cláusulas" message says when clauses freeze.
+        return actions.run_auto_pick_lineup(ctx=ctx, clause_line=False)
     except Exception as exc:
         logger.exception("Lineup step failed inside daily digest.")
         return {"error": str(exc)}

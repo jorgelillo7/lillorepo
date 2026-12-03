@@ -100,8 +100,12 @@ def read(round_data: dict | None) -> RoundContext:
     )
 
 
-def format_line(context: RoundContext, now: float | None = None) -> str:
-    """One line for the lineup messages, or `""` when nothing is known."""
+def format_line(
+    context: RoundContext, now: float | None = None, *, clauses: bool = True
+) -> str:
+    """One line for the lineup messages, or `""` when nothing is known.
+    `clauses=False` leaves out the freeze, for the digest, whose "Cláusulas"
+    message carries it."""
     if not context.name:
         return ""
 
@@ -111,7 +115,7 @@ def format_line(context: RoundContext, now: float | None = None) -> str:
     if context.next_name and context.next_kickoff:
         kickoff = context.next_kickoff.strftime("%a %d/%m %H:%M")
         line += f"\n   Siguiente: {context.next_name}, primer partido {kickoff}"
-        deadline = context.clause_deadline
+        deadline = context.clause_deadline if clauses else None
         if deadline is not None and deadline.timestamp() <= (
             time.time() if now is None else now
         ):

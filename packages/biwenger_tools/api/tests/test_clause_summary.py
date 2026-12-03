@@ -52,15 +52,11 @@ def test_a_clause_can_be_paid_soon_when_it_is_open_or_its_lock_ends_within_a_day
     assert [r["name"] for r in cs.payable_soon(rows, NOW)] == ["abierta", "abre hoy"]
 
 
-def test_each_starter_shows_his_clause_its_ratio_and_who_can_pay():
+def test_the_summary_is_the_conclusion_not_a_block_per_starter():
     text = _text([_mine(1, "Estrella", 700, 12_000_000, NOW + DAY // 2)])
 
-    assert "🛡️ <b>Cláusulas</b> — se congelan el 03/12 21:00" in text
-    assert (
-        "<b>Estrella</b> (MED) · 12.000.000 € · 1.50× valor · abre el 03/12 19:15"
-        in text
-    )
-    assert "Con saldo: Rico, Pacto (pacto) · 1 más con puja máx." in text
+    assert text.startswith("🛡️ <b>Cláusulas</b> — se congelan el 03/12 21:00")
+    assert "Con saldo" not in text and "× valor" not in text
     assert "Se acaba la protección" not in text
 
 
@@ -71,38 +67,45 @@ def test_a_star_a_rival_reaches_from_cash_is_raised_past_the_richest_outside_the
 
     assert (
         "⬆️ Sube <b>Estrella</b> +9.010.000 € (hasta 21.010.000 €)"
-        " antes del 03/12 21:00: nadie llega con saldo" in text
+        " antes del 03/12 21:00: nadie fuera del pacto llega con saldo" in text
     )
-    assert "No te alcanza" not in text
     assert "al bajar vuelve el 75 %" in text
-    assert "Nada se sube solo" in text
 
 
 def test_a_raise_the_owner_cannot_afford_says_so():
-    text = _text([_mine(1, "Estrella", 700, 12_000_000)], my_cash=2_000_000)
+    """Stars the owner cannot afford to raise go in one line, cheapest raise first."""
+    rows = [
+        _mine(1, "Estrella", 700, 12_000_000),
+        _mine(2, "Lucero", 650, 11_000_000),
+    ]
+    text = _text(rows, my_cash=2_000_000)
 
-    assert "No te alcanza: tienes 2.000.000 €" in text
+    assert (
+        "⚠️ <b>Estrella</b> y <b>Lucero</b>: un rival fuera del pacto las paga con"
+        " saldo. Subir cuesta desde +9.010.000 € y tienes 2.000.000 €: hoy no te"
+        " alcanza para subir ninguna" in text
+    )
+    assert "⬆️" not in text and "75 %" not in text
 
 
 def test_only_the_stars_are_raised_and_the_bench_is_left_out():
     """Four starters a rival can pay: the three best are stars. The bench
-    player is not even listed: a clause on him pays above his value."""
+    player is not mentioned: a clause on him pays above his value."""
     rows = [_mine(i, f"Titular {i}", 900 - 100 * i, 12_000_000) for i in (1, 2, 3, 4)]
     rows.append(_mine(9, "Suplente", 950, 12_000_000))
 
     text = _text(rows, starters={1, 2, 3, 4})
 
     assert text.count("⬆️") == 3
-    assert "Sube <b>Titular 4</b>" not in text and "<b>Titular 4</b> (MED)" in text
+    assert "Titular 4" not in text
     assert "Suplente" not in text
 
 
 def test_a_clause_only_the_pact_or_a_negative_balance_reaches_is_not_raised():
     text = _text([_mine(1, "Cara", 700, 22_000_000)])
 
-    assert "Con saldo: Pacto (pacto) · 1 más con puja máx." in text
     assert "⬆️" not in text
-    assert "Ninguna estrella en riesgo" in text
+    assert "Ninguna estrella en riesgo." in text
 
 
 def test_while_clauses_are_frozen_what_was_raised_is_lowered_and_nothing_is_raised():
@@ -120,7 +123,17 @@ def test_while_clauses_are_frozen_what_was_raised_is_lowered_and_nothing_is_rais
 
 
 def test_nothing_is_said_when_no_starter_can_be_claused_and_nothing_was_raised():
+    """Far from a freeze, nothing. On its eve the heading alone says when it is."""
     rows = [_mine(1, "Blindado", 700, 12_000_000, NOW + 7 * DAY)]
+    far = FREEZE + timedelta(days=5)
 
-    assert _text(rows) is None
-    assert _text([_mine(2, "Suplente", 700, 12_000_000)], starters=set()) is None
+    assert _text(rows, freeze_at=far, kickoff=far + timedelta(days=1)) is None
+    assert _text(rows) == (
+        "🛡️ <b>Cláusulas</b> — se congelan el 03/12 21:00\n"
+        "Ninguno de tus titulares se puede clausular."
+    )
+
+
+def test_frozen_with_nothing_raised_says_nothing():
+    frozen_now = (FREEZE + timedelta(hours=10)).timestamp()
+    assert _text([_mine(1, "Otro", 500, 12_000_000)], now=frozen_now) is None
