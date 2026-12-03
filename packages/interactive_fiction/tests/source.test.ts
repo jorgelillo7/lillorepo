@@ -14,8 +14,11 @@ describe("Twee 3", () => {
     expect(story.stylesheet).toContain('tags~="scene"');
   });
 
-  test("a story with JavaScript is refused rather than run without it", () => {
-    expect(() => parseTwee(":: Script [script]\nalert(1)\n\n:: Start\nHi")).toThrow(/JavaScript/);
+  test("a script passage is left out and named, so the build can say the reader does not run it", () => {
+    const story = parseTwee(":: Script [script]\nalert(1)\n\n:: Empty [script]\n\n:: Start\nHi");
+    expect(story.passages.map((p) => p.name)).toEqual(["Start"]);
+    expect(story.scripts).toEqual(["Script"]);
+    expect(parseTwee(":: Start\nHi").scripts).toBeUndefined();
   });
 });
 
@@ -32,6 +35,10 @@ describe("published Twine HTML", () => {
     expect(story.start).toBe("B");
     expect(story.passages[0]).toEqual({ name: "A", tags: ["t1", "t2"], text: '(if: $x < 2)["hi"]' });
     expect(story.stylesheet).toBe(".x{}");
+  });
+
+  test("a published build that carries JavaScript is refused rather than run without it", () => {
+    expect(() => parseTwineHtml(html.replace("</script>", "alert(1)</script>"))).toThrow(/JavaScript/);
   });
 
   test("parseStory tells the two formats apart", () => {

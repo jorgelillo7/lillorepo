@@ -47,7 +47,8 @@ describe("chapters written as Tweego sources", () => {
     expect(story.passages.map((p) => p.name)).toEqual(["A", "B"]);
   });
 
-  test("a script among the sources is refused, as story JavaScript always is", () => {
-    expect(() => parseTwee(joinSources([{ path: "shared/logic/x.js", text: "alert(1)" }]))).toThrow(/JavaScript is not supported/);
+  test("a script file among the sources is refused: only a script passage is left out", () => {
+    expect(() => joinSources([{ path: "shared/logic/x.js", text: "alert(1)" }])).toThrow(/JavaScript is not supported \(file "shared\/logic\/x.js"\)/);
+    expect(joinSources([{ path: "shared/logic/empty.js", text: "\n" }])).toBe("");
   });
 });

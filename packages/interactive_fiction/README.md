@@ -227,16 +227,21 @@ chapters, like the scenes:
   },
   "documents": [{ "chapter": "02", "passage": "Diary", "title": "Diario" }],
   "condition": {
-    "variable": "sanity",
+    "variable": "state's sanity",
     "states": [{ "value": 4, "label": "Normal", "level": "fine" }, { "value": 1, "label": "Pánico", "level": "critical" }],
     "hideAuthorHud": "#hud"
   },
   "inventory": {
-    "variable": "items",
+    "variable": "state's items",
     "items": { "Knife": { "quote": { "chapter": "02", "passage": "Room", "text": "A sentence from the story." } } }
-  }
+  },
+  "gameOver": { "variable": "state's sanity", "below": 1, "passage": "Game Over" }
 }
 ```
+
+A `variable` is a story variable (`sanity`) or a key inside its datamaps,
+written as the story writes it (`state's sanity`). A chapter that does not
+keep it shows no status and follows no Game Over rule.
 
 What it gives the reader:
 
@@ -255,6 +260,11 @@ What it gives the reader:
   to know its endings.
 - **In a chapter**: back to the menu at any time (the game is saved at every
   passage), undo, and restart with a second tap.
+- **Game Over**, when the series names its rule: once the number is below the
+  threshold, the passage on screen still shows whole, and whatever the reader
+  touches next — a link in the text, a thing in the room — leads to the Game
+  Over passage, without doing what it would have done. The explorer, the ship
+  gate and the played run follow the same rule.
 
 ## How it looks, and how it is operated
 
@@ -347,8 +357,14 @@ the build with the passage name, so nothing renders silently wrong.
 - **Shared code:** a passage that two chapters of a series both have is not
   reported as unreachable in the one that does not use it.
 
+- **Hidden links:** a link inside an HTML element with the `hidden` attribute
+  is written and is not a choice.
+
 Not supported: story JavaScript, `(either:)`/`(random:)`, named hooks,
-`(history:)`, save macros, audio. Add them when a story needs them.
+`(history:)`, save macros, audio. Add them when a story needs them. A Twee
+passage tagged `script` is left out and named by the build — the author may
+need it for his own Harlowe build — while a `.js` source file or a published
+HTML build with a script is refused.
 
 ## Layout
 
@@ -356,7 +372,7 @@ The main files, not every one.
 
 | Path | What |
 |---|---|
-| `src/engine/` | Pure TypeScript, no DOM: `source` (Twee/HTML), `macros` (the supported list), `markup` and `expr` (parsers), `runtime`, `validate`, `explore`, `scenes`, `game`, `discoveries`, `text` |
+| `src/engine/` | Pure TypeScript, no DOM: `source` (Twee/HTML), `macros` (the supported list), `markup` and `expr` (parsers), `runtime`, `address` (a variable or a datamap key named by a series' config), `validate`, `explore`, `scenes`, `game`, `discoveries`, `text` |
 | `src/app/` | The site: `main` (the session, the title, the keys), `room3d` (three.js + Spark, fetched only where WebGL2 runs), `rooms` (pure: how a scene is shown, what stays in memory, which file loads first), `panels` (the menu's dialogs), `progression` (pure: moving, undo, endings), `pacing` (the paragraph split), `hud`, `audio`, `settings`, `picture`, `contrast`, `save`/`storage` (localStorage, in the keys and shape the 2D reader wrote) |
 | `src/app/styles/game.css` | The one stylesheet |
 | `public/_headers` | The response headers every file is served with: a CSP that allows only this origin plus WebAssembly and the renderer's blob workers, no framing, nosniff, a referrer and permissions policy, HSTS, and a year's cache for hashed files. Cloudflare reads it from `dist/` |
@@ -365,9 +381,9 @@ The main files, not every one.
 | `scripts/build-stories.ts` | Validates every series and writes `public/stories/` |
 | `scripts/explore.ts` | Plays every path; the report for the author |
 | `scripts/worlds.ts`, `bake.ts`, `room-geometry.ts` | A series' worlds: the manifest checked, the files hashed, every hotspot and cut-out cast onto its collider |
-| `scripts/play.ts` | Plays each chapter's shortest path to every ending in a real Chrome — each choice on its thing in the room, else in the text, codes typed — and fails on a missing choice, an unplaced hotspot, no ending, a console error, or a scene with a world shown as its picture |
+| `scripts/play.ts` | Plays each chapter's shortest path to every ending in a real Chrome — each choice on its thing in the room, else in the text, codes typed, or found already in their field when the previous chapter ends with them — and fails on a missing choice, an unplaced hotspot, no ending, a console error, or a scene with a world shown as its picture |
 | `scripts/serve.ts` | Serves `dist/` with the headers of `_headers`, the CSP among them; `play` and `npm run preview` use it |
-| `scripts/series.ts` | Reads a series: its manifest, its chapters (one file, or Tweego-style folders), where its sources live |
+| `scripts/series.ts` | Reads a series: its manifest, its chapters (one file, or Tweego-style folders), its `game.json`, where its sources live |
 | `scripts/art-bible.ts`, `scripts/prompts.ts` | The art bible's checks, and the prompts composed from it |
 | `scripts/art.ts` | Generates planned images through the Gemini API and registers them in the bible |
 | `scripts/scene-draft.ts` | A chapter's first scene file from the art bible, hotspots still to place |

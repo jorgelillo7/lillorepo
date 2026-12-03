@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   ambienceFor,
   conditionFor,
+  conditionOf,
   documentFor,
   inventoryOf,
   isSting,
@@ -50,6 +51,17 @@ describe("game helpers", () => {
     expect(inventoryOf(config, {})).toBeUndefined();
   });
 
+  test("the condition and the inventory may live inside a datamap, and a chapter without it has neither", () => {
+    const nested: GameConfig = { condition: { ...config.condition!, variable: "state's calm" }, inventory: { variable: "$state's bag" } };
+    const vars = { state: { kind: "datamap" as const, entries: { calm: 1, bag: ["Knife"] } } };
+    expect(conditionOf(nested, vars)?.label).toBe("Pánico");
+    expect(inventoryOf(nested, vars)).toEqual(["Knife"]);
+    expect(conditionOf(nested, { state: { kind: "datamap", entries: {} } })).toBeUndefined();
+    expect(conditionOf(nested, {})).toBeUndefined();
+    expect(inventoryOf(nested, { state: 3 })).toBeUndefined();
+    expect(conditionOf(config, { calm: 4 })?.label).toBe("Normal");
+  });
+
   test("ambience comes from the room, then the passage's tags, then the default", () => {
     expect(ambienceFor(config, "cell", ["floor-3"])).toBe("hum");
     expect(ambienceFor(config, undefined, ["floor-3"])).toBe("wind");
@@ -80,6 +92,7 @@ describe("game config validation", () => {
       documents: [{ chapter: "02", passage: "Diary", title: "Diary" }],
       condition: { variable: "sanity", states: [] },
       inventory: { variable: "bag", items: { Knife: { quote: { chapter: "01", passage: "A", text: "a shiny knife" } } } },
+      gameOver: { variable: "state's sanity", below: "1" as never, passage: "The End" },
     };
     expect(validateGame(broken, chapters, vars, (p) => p !== "nope.jpg")).toEqual([
       'title: image "nope.jpg" not found.',
@@ -88,6 +101,18 @@ describe("game config validation", () => {
       'document "Diary": passage "Diary" not found in chapter 02.',
       "condition: no chapter sets $sanity.",
       'inventory item "Knife": the quote is no longer in "A".',
+      "game over: no chapter sets $state.",
+      "game over: `below` must be a number.",
+      'game over: no chapter has a passage named "The End".',
     ]);
+  });
+
+  test("an address into a datamap is checked by its variable, and a Game Over rule by its passage", () => {
+    const nested: GameConfig = {
+      condition: { variable: "bag's calm", states: [] },
+      inventory: { variable: "$bag's items" },
+      gameOver: { variable: "calm", below: 1, passage: "Diary" },
+    };
+    expect(validateGame(nested, chapters, vars, () => true)).toEqual([]);
   });
 });

@@ -4,6 +4,7 @@ import { readFileSync, readdirSync, existsSync, realpathSync, statSync } from "n
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import type { Carry, Credit } from "../src/contract.ts";
+import type { GameConfig } from "../src/engine/game.ts";
 import { parseStory, parseTwee, type Story } from "../src/engine/source.ts";
 
 export interface ChapterEntry {
@@ -45,6 +46,8 @@ export interface Series {
   sourceDir: string;
   manifest: SeriesManifest;
   stories: Story[];
+  /** The series' `game.json`, empty when it has none. */
+  game: GameConfig;
 }
 
 /** The stories folder; STORIES_DIR points the scripts at another one (CI builds and plays the fixture series). */
@@ -69,16 +72,15 @@ export interface SourceFile {
 
 /**
  * One Twee text from Tweego-style source files, in the order given: passages
- * as they are, each stylesheet as a `stylesheet` passage, each script as a
- * `script` passage (which the parser refuses unless empty). Other files are
- * not part of the story.
+ * as they are and each stylesheet as a `stylesheet` passage. A script file
+ * that is not empty is refused; other files are not part of the story.
  */
 export function joinSources(files: SourceFile[]): string {
   return files
     .map(({ path, text }) => {
       if (/\.(twee|tw)$/i.test(path)) return text;
       if (/\.css$/i.test(path)) return `:: ${path} [stylesheet]\n${text}`;
-      if (/\.js$/i.test(path)) return `:: ${path} [script]\n${text}`;
+      if (/\.js$/i.test(path) && text.trim()) throw new Error(`Story JavaScript is not supported (file "${path}").`);
       return "";
     })
     .filter(Boolean)
@@ -111,7 +113,9 @@ export function loadSeries(id: string): Series {
   const sourceDir = sourceDirOf(dir, manifest.sourceRoot);
   if (!existsSync(sourceDir)) throw new Error(`${id}: sourceRoot ${sourceDir} not found — clone the author's repository there.`);
   const stories = manifest.chapters.map((c) => readChapter(sourceDir, c.source));
-  return { id, dir, sourceDir, manifest, stories };
+  const gamePath = join(dir, "game.json");
+  const game = existsSync(gamePath) ? (JSON.parse(readFileSync(gamePath, "utf8")) as GameConfig) : {};
+  return { id, dir, sourceDir, manifest, stories, game };
 }
 
 /** Problems in a series' credits: every entry needs a name and a role, and every link an https URL. */

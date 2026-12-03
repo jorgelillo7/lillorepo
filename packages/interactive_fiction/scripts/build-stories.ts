@@ -79,6 +79,7 @@ function checkChapter(series: Series, i: number, scenes: SceneFile | null): void
   const story = series.stories[i];
   const where = `${series.id}/${entry.id}`;
   const issues = validate(story);
+  for (const name of story.scripts ?? []) console.log(`· ${where} [${name}] is story JavaScript: the reader does not run it`);
   for (const issue of issues.filter((x) => x.level === "warning")) {
     console.log(`· ${where}${issue.passage ? ` [${issue.passage}]` : ""} ${issue.message}`);
   }
@@ -100,9 +101,7 @@ function checkBible(series: Series, scenes: (SceneFile | null)[], chapters: Reco
 }
 
 function loadGame(series: Series, chapters: Record<string, Story>): GameConfig {
-  const path = join(series.dir, "game.json");
-  if (!existsSync(path)) return {};
-  const game = readJson<GameConfig>(path);
+  const game = structuredClone(series.game);
   const setAnywhere = new Set(series.stories.flatMap((st) => [...variablesSet(st)]));
   report(`${series.id} [game]`, validateGame(game, chapters, setAnywhere, (p) => existsSync(join(series.dir, p))));
   return game;
@@ -128,7 +127,7 @@ async function buildSeries(id: string): Promise<SeriesEntry> {
   const scenes = loadScenes(series);
   // Every chapter is explored, drafts too: a chapter that asks for the previous
   // one's code must be tried with every code that one can produce.
-  const reports = exploreSeries(series.stories, series.manifest.carry);
+  const reports = exploreSeries(series.stories, series.manifest.carry, undefined, series.game.gameOver);
 
   const published: ChapterSummary[] = [];
   const built: { id: string; draft: boolean; data: ChapterData }[] = [];

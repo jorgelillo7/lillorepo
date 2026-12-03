@@ -5,6 +5,8 @@
  * text is never changed.
  */
 
+import { addressOf, valueAt } from "./address.ts";
+import type { GameOverRule } from "./runtime.ts";
 import type { Story } from "./source.ts";
 import { quotes } from "./text.ts";
 import { toText, type Value } from "./values.ts";
@@ -51,18 +53,20 @@ export interface GameConfig {
   /** Passages shown as a document (a diary page, a file) over the scene. */
   documents?: (PassageRef & { title: string })[];
   condition?: {
-    /** Story variable holding it, e.g. a sanity number. */
+    /** Where the story keeps it, e.g. a sanity number: `sanity`, or `state's sanity` for a datamap key. */
     variable: string;
     states: ConditionState[];
     /** A selector for the author's own HUD, hidden only when named here. */
     hideAuthorHud?: string;
   };
   inventory?: {
-    /** Story variable holding an array of item names. */
+    /** Where the story keeps an array of item names: `items`, or `state's items` for a datamap key. */
     variable: string;
     /** Item name → what "examine" shows: a sentence quoted from the text. */
     items?: Record<string, { quote: QuoteRef }>;
   };
+  /** The rule that ends the game: which number, below what, and the passage every link then leads to. */
+  gameOver?: GameOverRule;
 }
 
 /** The state whose value matches; unknown values get none. */
@@ -71,9 +75,14 @@ export function conditionFor(config: GameConfig, value: Value | undefined): Cond
   return config.condition.states.find((s) => s.value === value);
 }
 
+/** The condition for the state as it is; none when the chapter does not keep the variable. */
+export function conditionOf(config: GameConfig, vars: Record<string, Value>): ConditionState | undefined {
+  return config.condition ? conditionFor(config, valueAt(vars, config.condition.variable)) : undefined;
+}
+
 /** The inventory as item names, or nothing when the chapter does not track one. */
 export function inventoryOf(config: GameConfig, vars: Record<string, Value>): string[] | undefined {
-  const v = config.inventory ? vars[config.inventory.variable] : undefined;
+  const v = config.inventory ? valueAt(vars, config.inventory.variable) : undefined;
   return Array.isArray(v) ? v.map(toText) : undefined;
 }
 
@@ -96,7 +105,8 @@ export function documentFor(config: GameConfig, chapter: string, passage: string
 /**
  * Problems in a game config, against the series' chapters. `variablesSet` is
  * every story variable some chapter assigns, so a HUD bound to a misspelt
- * variable fails here rather than showing nothing.
+ * variable fails here rather than showing nothing. Of an address into a
+ * datamap only the variable can be checked: its keys exist at run time.
  */
 export function validateGame(
   config: GameConfig,
@@ -119,17 +129,28 @@ export function validateGame(
   }
   for (const s of audio.stings ?? []) checkRef("audio sting", s);
   for (const d of config.documents ?? []) checkRef(`document "${d.title}"`, d);
-  if (config.condition && !variablesSet.has(config.condition.variable)) {
-    errors.push(`condition: no chapter sets $${config.condition.variable}.`);
-  }
+  const unset = (what: string, address: string) => {
+    const { variable } = addressOf(address);
+    if (!variablesSet.has(variable)) errors.push(`${what}: no chapter sets $${variable}.`);
+  };
+  if (config.condition) unset("condition", config.condition.variable);
   if (config.inventory) {
-    if (!variablesSet.has(config.inventory.variable)) errors.push(`inventory: no chapter sets $${config.inventory.variable}.`);
+    unset("inventory", config.inventory.variable);
     for (const [name, item] of Object.entries(config.inventory.items ?? {})) {
       const p = passage(item.quote);
       if (!p) errors.push(`inventory item "${name}": passage "${item.quote.passage}" not found.`);
       else if (!quotes(p.text, item.quote.text)) {
         errors.push(`inventory item "${name}": the quote is no longer in "${item.quote.passage}".`);
       }
+    }
+  }
+  if (config.gameOver) {
+    const { variable, below, passage: name } = config.gameOver;
+    if (typeof variable !== "string" || !variable.trim()) errors.push("game over: no variable.");
+    else unset("game over", variable);
+    if (typeof below !== "number") errors.push("game over: `below` must be a number.");
+    if (!Object.values(chapters).some((story) => story.passages.some((p) => p.name === name))) {
+      errors.push(`game over: no chapter has a passage named "${name}".`);
     }
   }
   return errors;

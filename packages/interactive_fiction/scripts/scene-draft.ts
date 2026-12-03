@@ -70,7 +70,8 @@ async function main(): Promise<number> {
   }
   const bible = JSON.parse(readFileSync(join(series.dir, "art-bible.json"), "utf8")) as ArtBible;
 
-  const rt = new Runtime(series.stories[index]);
+  const gameOver = series.game.gameOver;
+  const rt = new Runtime(series.stories[index], { gameOver });
   const links = new Map<string, Link[]>();
   exploreSeries(series.stories.slice(0, index + 1), series.manifest.carry, (ch, passage, vars) => {
     if (ch !== index) return;

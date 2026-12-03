@@ -19,6 +19,10 @@ files, the art bible, `game.json`, the generated art.
 - Only the macros and markup listed in the README. Anything else fails
   `npm run stories` with the passage name; then we add support or he rewrites
   that line.
+- No story JavaScript. A passage tagged `script` is left out, and
+  `npm run stories` names it: he keeps it for his Harlowe build, and what it
+  does there must exist in the reader (his Game Over script is the `gameOver`
+  rule of `game.json`). A new script passage is a new thing to agree.
 - One `startup` passage per chapter that sets every variable.
 - The chapter's end code in one variable, asked for by the next chapter with
   `(input: bind $…)` and checked against a list — the `carry` pair in
