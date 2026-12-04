@@ -20,6 +20,11 @@ from packages.biwenger_tools.api.logic.player_matching import find_player_match
 from packages.biwenger_tools.api.player_formatting import SCORE_SF
 from packages.biwenger_tools.sdk.jp import get_predict_rate
 
+# The shape of a `proyecciones` document (`docs/firestore.md`). A document
+# without the field was written before the schema was named; `coverage` reads
+# both alike.
+SCHEMA_VERSION = 1
+
 
 def target_round(round_data: dict, now: datetime) -> int | None:
     """The round id this morning's lineup pick actually lands on, or `None`.
@@ -107,6 +112,7 @@ def build_snapshot(
         "round_name": round_name,
         "captured_at": now.isoformat(),
         "has_projection": True,
+        "schema_version": SCHEMA_VERSION,
         "players": [
             {
                 "bw_id": row.get("bw_id"),
@@ -198,10 +204,12 @@ def outcome_totals(document: dict) -> tuple[int, int] | None:
 
 def extract_league_lineups(round_league_data: dict) -> list[dict]:
     """Every manager's fielded lineup for a round, from `get_round_league()`'s
-    payload: formation, eleven and bench ids in Biwenger's order (empty slots
-    dropped), captain, round points, standing position, and `saved_at` when the
-    payload dates it. `lineup` keeps the raw block as JSON, so a field not
-    modelled here is not lost."""
+    payload: formation, eleven ids in Biwenger's order (empty slots dropped),
+    `reserves` with its empty slots kept (the index is the line the reserve
+    covers: keeper, defender, midfielder, forward), captain, the round's
+    `points` and `round_position`, the standing's `season_points` and
+    `position`, and `saved_at` when the payload dates it. `lineup` keeps the
+    raw block as JSON, so a field not modelled here is not lost."""
     standings = (round_league_data.get("league") or {}).get("standings") or []
     out = []
     for entry in standings:
@@ -211,10 +219,13 @@ def extract_league_lineups(round_league_data: dict) -> list[dict]:
                 "id": entry.get("id"),
                 "name": entry.get("name"),
                 "position": entry.get("position"),
+                "season_points": entry.get("points"),
                 "formation": lineup.get("type"),
                 "player_ids": [pid for pid in (lineup.get("players") or []) if pid],
+                "reserves": list(lineup.get("reserves") or []),
                 "captain_id": (lineup.get("captain") or {}).get("id"),
                 "points": lineup.get("points"),
+                "round_position": lineup.get("position"),
                 "saved_at": lineup.get("date"),
                 "lineup": json.dumps(lineup, sort_keys=True),
             }
@@ -583,3 +594,109 @@ def covered_outcome(covering: int, now: datetime) -> dict:
     points, so it is never graded or ranked twice; a projection captured for
     it was never the eleven Biwenger applied."""
     return {"covered_by": covering, "fetched_at": now.isoformat()}
+
+
+CAPTURED = "captured"
+NOT_CAPTURED = "not captured"
+PENDING = "pending"
+COVERED = "covered"
+REFUSED = "refused"
+
+# Set with the projection, before kick-off.
+PROJECTION_PARTS = (
+    "league_projection",
+    "league_jp",
+    "team_outlook",
+    "oraculo_scales",
+    "league_oraculo",
+    "oraculo_fixtures",
+    "first_read",
+)
+# Set once the round is read after it finishes.
+OUTCOME_PARTS = ("player_points", "league_points", "league_lineups")
+LEDGER_PARTS = ("projection", *PROJECTION_PARTS, "outcome", *OUTCOME_PARTS)
+
+
+def _outcome_state(actual) -> str | None:
+    """Why a round holds no outcome, or `None` when it holds one."""
+    if not isinstance(actual, dict):
+        return PENDING
+    if actual.get("covered_by"):
+        return COVERED
+    if actual.get("refused"):
+        return REFUSED
+    return None
+
+
+def coverage(document: dict) -> dict[str, str]:
+    """`{part: state}` for every part in `LEDGER_PARTS`, in that order.
+
+    A part the round never captured reads `NOT_CAPTURED`; an outcome part of
+    a round not yet collected reads `PENDING`, and of a round whose matchday
+    another round holds, or that was refused, `COVERED` or `REFUSED`. An empty
+    value (a league where nobody fielded anyone) is captured: the read
+    happened. `league_lineups` sits beside `actual`, and is written even when
+    the outcome is refused, so it is captured whenever it is there.
+    """
+    projected = bool(document.get("has_projection"))
+    out = {"projection": CAPTURED if projected else NOT_CAPTURED}
+    for part in PROJECTION_PARTS:
+        out[part] = CAPTURED if projected and part in document else NOT_CAPTURED
+    actual = document.get("actual")
+    state = _outcome_state(actual)
+    out["outcome"] = state or CAPTURED
+    for part in OUTCOME_PARTS:
+        held = document if part == "league_lineups" else (actual or {})
+        if part in held:
+            out[part] = CAPTURED
+        else:
+            out[part] = state or NOT_CAPTURED
+    return out
+
+
+def holds_outcome(document: dict) -> bool:
+    """Whether a round stores a real outcome: collected, not covered by a
+    sibling round and not refused."""
+    actual = document.get("actual")
+    if not isinstance(actual, dict) or _outcome_state(actual) is not None:
+        return False
+    return actual.get("applied_total") is not None
+
+
+def backfill_targets(documents: list, finished_ids: set) -> list[int]:
+    """Finished rounds holding a real outcome but missing `league_lineups` or
+    `actual.league_points`, ascending. Every id of a split matchday answers
+    the matchday's totals, so only the round holding it is read; a covered
+    or refused round, or one not yet collected, is left to the daily run."""
+    targets = []
+    for document in documents or []:
+        round_id = document.get("round_id")
+        if round_id not in (finished_ids or set()) or not holds_outcome(document):
+            continue
+        if "league_lineups" in document and "league_points" in document["actual"]:
+            continue
+        targets.append(round_id)
+    return sorted(targets)
+
+
+def rounds_without_a_document(
+    documents: list, season_rounds: list, finished_ids: set
+) -> list[tuple[int, int | None]]:
+    """`[(round_id, holder)]` for every finished round with no document,
+    ascending: `holder` is the round of the same matchday that stores its
+    outcome, or `None` when no round holds that matchday."""
+    stored = {d.get("round_id"): d for d in documents or []}
+    out = []
+    for round_id in sorted(finished_ids or set()):
+        if round_id in stored:
+            continue
+        holder = next(
+            (
+                rid
+                for rid in matchday_ids(round_id, season_rounds)
+                if rid in stored and holds_outcome(stored[rid])
+            ),
+            None,
+        )
+        out.append((round_id, holder))
+    return out

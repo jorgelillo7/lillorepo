@@ -324,6 +324,28 @@ How to read it:
   the first gave a decomposition that put most of the gap in the bonuses, and
   it was wrong.
 
+## What each round holds
+
+`scripts/projections/coverage.py` prints one row per stored round and one
+column per part, from `projection_ledger.coverage`: captured, not captured,
+pending (the round is not collected yet), covered (a sibling round of its
+matchday holds it) or refused. A part a round never captured is absent from
+the document and reads *not captured*; nothing is written to say so, because a
+placeholder inside `actual` would stop the daily collection from ever choosing
+the round, and the capture replaces the whole document on every run.
+
+Rounds 1 to 11 never captured the league's extras: they began at round 12
+or 13, or later. Every manager's points and lineups, though, are Biwenger's
+to give for any closed round, so `scripts/projections/backfill_league.py`
+filled them in for every round that holds an outcome. Every id of a split
+matchday answers the same matchday totals, so only the round holding it is
+read. A round whose matchday still has a game to play (J8 until 5202 is
+played) waits, like the daily collection.
+
+`actual.applied.points` is our **season** total at that round, not the round's
+score: it is read from the standing, beside the lineup. The round's score is
+`applied_total` or our row in `league_points`.
+
 ## When the numbers look wrong
 
 The script caches player reads on disk. A cached player that has no report

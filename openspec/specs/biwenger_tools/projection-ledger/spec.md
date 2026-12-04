@@ -16,7 +16,7 @@ How to read its output, and the ways it is easy to misread:
   `oraculo_backtest.py`, `eleven.py` (pure);
   `packages/biwenger_tools/scripts/projections/report.py`,
   `opponent_effect.py`, `repair_matchday.py`, `squad_gap.py`,
-  `oraculo_backtest.py`
+  `oraculo_backtest.py`, `coverage.py`, `backfill_league.py`
 - **Verified by:** `packages/biwenger_tools/api/tests/test_projection_ledger.py`,
   `test_projection_ledger_capture.py`, `test_projection_ledger_store.py`,
   `test_real_points.py`, `test_opponent_effect.py`, `test_squad_gap.py`,
@@ -320,9 +320,10 @@ projection, and round-trip per-player points as integer keys.
 
 When a finished round's payload is read for its outcome, the ledger SHALL store
 every manager's fielded lineup as `league_lineups` on the round's document:
-formation, the ids fielded (empty slots dropped), captain, round points,
-standing position, `saved_at` when the payload dates it, and the raw lineup as
-JSON. It is written whenever the payload was read, even when the outcome itself
+formation, the ids fielded (empty slots dropped), the reserves with their empty
+slots kept (the index is the line covered), captain, the round's points and
+position, the standing's season points and position, `saved_at` when the
+payload dates it, and the raw lineup as JSON. It is written whenever the payload was read, even when the outcome itself
 is refused for a missing report, and a failed write never costs the outcome. It
 costs no extra read: the payload is the one the outcome already reads.
 
@@ -333,7 +334,54 @@ costs no extra read: the payload is the one the outcome already reads.
 - *Verifies:* `test_a_finished_round_stores_every_manager_s_lineup`,
   `test_the_lineups_are_stored_even_when_the_outcome_is_incomplete`,
   `test_a_failed_lineup_write_never_costs_the_outcome`,
-  `test_league_lineups_keep_every_manager_and_the_raw_lineup`
+  `test_league_lineups_keep_every_manager_and_the_raw_lineup`,
+  `test_league_lineups_keep_the_bench_by_line_and_both_scores`
+
+### Requirement: Every document names its schema, and every part reads captured or why not
+
+A projection (`build_snapshot`) and a backfilled record (`write_backfill`)
+SHALL carry `schema_version` (`SCHEMA_VERSION`). `coverage` SHALL give, for
+every part in `LEDGER_PARTS` and in that order, `captured`, or `not captured`
+when the round never stored it — never silence — and for the outcome's parts
+of a round not yet collected, covered by a sibling or refused, `pending`,
+`covered` or `refused`. An empty value is captured. Nothing is stored to say a
+part is missing: a placeholder in `actual` would keep the round from ever
+being collected.
+
+#### Scenario: the coverage of one round
+- **WHEN** a round lacks a part **THEN** it reads not captured
+- **WHEN** a round was backfilled without a projection **THEN** every
+  projection part reads not captured
+- **WHEN** a round is not yet collected, covered or refused **THEN** its
+  outcome parts say which, except lineups stored beside a refusal
+- *Verifies:* `test_the_snapshot_carries_every_provider_number_per_player`,
+  `test_write_backfill_marks_the_record_as_having_no_projection`,
+  `test_a_part_a_round_never_captured_reads_not_captured`,
+  `test_a_round_backfilled_without_a_projection_says_so_for_every_projection_part`,
+  `test_an_empty_lineup_list_is_captured_not_missing`,
+  `test_the_outcome_parts_of_a_round_not_yet_collected_are_pending`,
+  `test_a_covered_or_refused_round_names_why_it_holds_no_outcome`,
+  `test_lineups_stored_beside_a_refused_outcome_still_count`
+
+### Requirement: Closed rounds are backfilled with every manager's points and lineup
+
+`backfill_targets` SHALL choose the finished rounds that hold a real outcome
+and lack `league_lineups` or `actual.league_points`; a covered, refused or
+uncollected round SHALL NOT be chosen, since every id of a matchday answers its
+totals. `rounds_without_a_document` SHALL name each finished round with no
+document and the round holding its matchday, if any. The store SHALL add
+`actual.league_points` and `schema_version` by field path, leaving the rest of
+the document alone.
+
+#### Scenario: what is backfilled
+- **WHEN** a round holds its outcome and lacks a league part **THEN** it is
+  read; **WHEN** it is covered, refused, pending or complete **THEN** it is not
+- **WHEN** a finished round has no document **THEN** it is named with the
+  round holding its matchday
+- *Verifies:* `test_only_rounds_holding_a_real_outcome_and_missing_a_league_part_are_backfilled`,
+  `test_a_finished_round_with_no_document_is_named_with_its_matchday_holder`,
+  `test_league_points_are_added_to_an_outcome_without_touching_the_rest`,
+  `test_the_schema_version_is_stamped_without_touching_the_rest`
 
 ### Requirement: The opponent effect compares each player with himself
 
