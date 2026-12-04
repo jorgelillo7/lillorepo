@@ -945,3 +945,15 @@ def test_a_finished_round_with_no_document_is_named_with_its_matchday_holder():
     )
 
     assert missing == [(4904, 5125), (4905, None)]
+
+
+def test_a_season_reads_only_its_own_rounds():
+    """Grading mixes nothing across seasons: the dials may have changed."""
+    documents = [
+        {"season": "26-27", "round_id": 4912},
+        {"season": "27-28", "round_id": 6001},
+        {"round_id": 4899},
+    ]
+
+    assert [d["round_id"] for d in pl.of_season(documents, "27-28")] == [6001]
+    assert pl.of_season(documents, None) == documents

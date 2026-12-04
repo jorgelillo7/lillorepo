@@ -894,7 +894,8 @@ Scripts that read Jornada Perfecta or Oráculo (`league_compare.py`,
   eleven by season points per game, its weakest line, starters' clause over
   value and how many rivals could pay it, and the best unowned players. Same
   squad reads as the ranking; rival cash comes from the board archive.
-- **`projections/coverage.py`** — read-only: one row per stored ledger round,
+- **`projections/coverage.py`** — read-only, one season (`--season`, current by
+  default, `all` for every one): one row per stored ledger round,
   one column per part (projection, league extras, outcome, every manager's
   points and lineups), each captured, not captured, pending, covered or refused.
 - **`projections/backfill_league.py`** — fill `league_lineups` and

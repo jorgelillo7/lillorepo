@@ -383,6 +383,17 @@ the document alone.
   `test_league_points_are_added_to_an_outcome_without_touching_the_rest`,
   `test_the_schema_version_is_stamped_without_touching_the_rest`
 
+### Requirement: The ledger is read one season at a time
+
+`of_season` SHALL keep only the documents of the given season, and every
+document when none is given. The grading and coverage scripts SHALL read the
+current season unless told otherwise: the dials may change between seasons.
+
+#### Scenario: two seasons stored
+- **WHEN** documents of two seasons are stored **THEN** a season reads only
+  its own; no season reads them all
+- *Verifies:* `test_a_season_reads_only_its_own_rounds`
+
 ### Requirement: The opponent effect compares each player with himself
 
 `opponent_effect` SHALL measure each appearance against a given opponent as
