@@ -45,7 +45,40 @@ def test_fetch_all_players_returns_list():
         sent = m.last_request.qs
         assert sent["auth"] == [TOKEN]
         assert sent["showpredict"] == ["true"]
-        assert sent["limit"] == ["600"]
+        assert sent["limit"] == ["100"]
+
+
+def _paged(total: int):
+    """JP as it answers since December 2026: at most 100 players a request,
+    whatever `limit` asks for, from `offset`."""
+
+    def answer(request, context):
+        offset = int(request.qs.get("offset", ["0"])[0])
+        page = [_player(i, f"P{i}") for i in range(offset, min(offset + 100, total))]
+        return {"players": page, "meta": {"total": len(page)}}
+
+    return answer
+
+
+def test_fetch_all_players_walks_every_page_of_a_capped_answer():
+    """JP stopped honouring `limit=600` and answers 100 at most: reading one
+    page left 452 of 552 players with no projection, and the morning lineup
+    fielded them as zeros."""
+    with requests_mock.Mocker() as m:
+        m.get(JP_URL, json=_paged(552))
+        players = fetch_all_players(TOKEN)
+        assert len(players) == 552
+        assert len({p["id"] for p in players}) == 552
+        offsets = [req.qs["offset"][0] for req in m.request_history]
+        assert offsets == ["0", "100", "200", "300", "400", "500"]
+
+
+def test_fetch_all_players_stops_at_the_first_short_page():
+    with requests_mock.Mocker() as m:
+        m.get(JP_URL, json=_paged(100))
+        assert len(fetch_all_players(TOKEN)) == 100
+        # A full page is followed by one more read, which comes back empty.
+        assert [req.qs["offset"][0] for req in m.request_history] == ["0", "100"]
 
 
 def test_fetch_all_players_uses_cache_when_fingerprint_unchanged():
@@ -63,8 +96,8 @@ def test_fetch_all_players_uses_cache_when_fingerprint_unchanged():
         assert first == second
         limits = [req.qs.get("limit", [""])[0] for req in m.request_history]
         # 1 cold full + 1 warm probe = 2 calls. The probe sends limit=5
-        # (sample size); the cold full sends the default 600.
-        assert limits == ["600", "5"]
+        # (sample size); the cold full reads pages of 100.
+        assert limits == ["100", "5"]
 
 
 def test_fetch_all_players_invalidates_when_any_top_player_refreshes():
@@ -84,7 +117,7 @@ def test_fetch_all_players_invalidates_when_any_top_player_refreshes():
         assert second == fresh
         limits = [req.qs.get("limit", [""])[0] for req in m.request_history]
         # cold full + probe (sees newer max) + full re-fetch = 3 calls.
-        assert limits == ["600", "5", "600"]
+        assert limits == ["100", "5", "100"]
 
 
 def test_fetch_all_players_probe_resilient_to_player_without_timestamp():
@@ -100,7 +133,7 @@ def test_fetch_all_players_probe_resilient_to_player_without_timestamp():
         assert first == second
         # Still serves from cache on the second call.
         limits = [req.qs.get("limit", [""])[0] for req in m.request_history]
-        assert limits == ["600", "5"]
+        assert limits == ["100", "5"]
 
 
 def test_fetch_all_players_raises_on_auth_error_masked_as_200():
@@ -201,7 +234,7 @@ def test_a_failed_probe_with_a_warm_cache_falls_through_to_a_full_fetch():
         )
         assert fetch_all_players(TOKEN) == batch
         limits = [req.qs.get("limit", [""])[0] for req in m.request_history]
-        assert limits == ["600", "5", "600"]
+        assert limits == ["100", "5", "100"]
 
 
 def test_a_failed_probe_never_matches_a_cache_without_timestamps():
@@ -222,4 +255,4 @@ def test_a_failed_probe_never_matches_a_cache_without_timestamps():
         )
         fetch_all_players(TOKEN)
         limits = [req.qs.get("limit", [""])[0] for req in m.request_history]
-        assert limits == ["600", "5", "600"]
+        assert limits == ["100", "5", "100"]
