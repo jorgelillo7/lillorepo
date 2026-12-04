@@ -145,6 +145,31 @@ Show the user the Firestore doc preview and the per-user table. If `--write-fire
 landed, mention the doc has been written; otherwise tell them to either re-run with
 the flag or paste the JSON in the Firestore console manually.
 
+# Step 2b' — Close the ending season's round ledger
+
+`proyecciones/{season}-{round_id}` needs no code change: the season is in the
+document id, Biwenger's round ids do not repeat across seasons, and the daily
+collection only reads rounds of the season Biwenger is serving. What it needs is
+to be **complete before Biwenger switches seasons**, because after that the old
+season's rounds are no longer in the round list and nothing collects them.
+
+Before the bump, with the ending season's last round finished:
+
+```bash
+PYTHONPATH=. <venv>/bin/python packages/biwenger_tools/scripts/projections/coverage.py
+PYTHONPATH=. <venv>/bin/python packages/biwenger_tools/scripts/projections/backfill_league.py   # dry run
+```
+
+Every round should read ✓ for `out`, `pp`, `lpts` and `lxi`, or ⇢ (covered by a
+sibling round). A round still pending (`…`) is collected by the morning digest;
+one missing `lpts` or `lxi` is what `backfill_league.py --apply` fills, after the
+owner has seen its dry run. Show the table; do not apply without a yes.
+
+After the first round of the new season is collected, `coverage.py` (current
+season by default) should show it under the new season, and `--season <ending>`
+the closed one unchanged. `report.py` grades one season at a time (`--season`,
+`all` to mix them): the dials may have changed between seasons.
+
 # Step 2c — Draft parameters for the new season
 
 Three values change every season. They are code constants, so they drift

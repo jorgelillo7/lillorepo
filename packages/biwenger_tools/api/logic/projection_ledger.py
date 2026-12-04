@@ -700,3 +700,10 @@ def rounds_without_a_document(
         )
         out.append((round_id, holder))
     return out
+
+
+def of_season(documents: list, season: str | None) -> list:
+    """The documents of one season; every document when `season` is `None`."""
+    if season is None:
+        return list(documents or [])
+    return [d for d in documents or [] if d.get("season") == season]

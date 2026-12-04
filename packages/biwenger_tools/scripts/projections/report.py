@@ -222,9 +222,15 @@ def _print_verdict(graded: list) -> None:
     print("  docs/technical/backend/projection-ledger.md")
 
 
-def _run_grading(biwenger, fetcher: _PlayerFetcher, apply: bool) -> int:
+def _run_grading(
+    biwenger, fetcher: _PlayerFetcher, apply: bool, season: str | None
+) -> int:
     docs = [
-        doc for doc in projection_ledger_store.list_all() if doc.get("has_projection")
+        doc
+        for doc in projection_ledger.of_season(
+            projection_ledger_store.list_all(), season
+        )
+        if doc.get("has_projection")
     ]
     if not docs:
         print("No hay proyecciones guardadas todavía.")
@@ -362,14 +368,20 @@ def main() -> int:
             os.path.dirname(os.path.abspath(__file__)), ".cache", "players"
         ),
     )
+    ap.add_argument(
+        "--season",
+        default=config.CURRENT_SEASON,
+        help="grade this season only (default: the current one); 'all' mixes them",
+    )
     args = ap.parse_args()
+    season = None if args.season == "all" else args.season
 
     biwenger = build_biwenger_session()
     fetcher = _PlayerFetcher(args.cache_dir, args.delay, args.max_requests)
 
     if args.backfill:
         return _run_backfill(biwenger, fetcher, apply=args.apply)
-    return _run_grading(biwenger, fetcher, apply=args.apply)
+    return _run_grading(biwenger, fetcher, apply=args.apply, season=season)
 
 
 if __name__ == "__main__":

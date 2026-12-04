@@ -342,6 +342,12 @@ matchday answers the same matchday totals, so only the round holding it is
 read. A round whose matchday still has a game to play (J8 until 5202 is
 played) waits, like the daily collection.
 
+Both `coverage.py` and `report.py` read one season, the current one unless
+`--season` says otherwise (`all` mixes them). Grading never mixes seasons by
+default: the dials may have changed between them. The season rollover
+(`season-rollover` skill) closes the ending season's ledger before the bump,
+since nothing collects a round once Biwenger has stopped listing it.
+
 `actual.applied.points` is our **season** total at that round, not the round's
 score: it is read from the standing, beside the lineup. The round's score is
 `applied_total` or our row in `league_points`.
