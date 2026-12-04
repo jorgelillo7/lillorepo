@@ -8,6 +8,7 @@ grading/backfill script both need, one document per round.
 from typing import Optional
 
 from core.sdk import firestore as fs
+from packages.biwenger_tools.api.logic.projection_ledger import SCHEMA_VERSION
 
 COLLECTION = "proyecciones"
 
@@ -79,6 +80,27 @@ def write_league_lineups(season: str, round_id: int, lineups: list[dict]) -> Non
     )
 
 
+def write_league_points(season: str, round_id: int, points: list[dict]) -> None:
+    """Set `actual.league_points` on a round that already holds its outcome,
+    leaving the rest of `actual` and of the document alone."""
+    fs.set_document(
+        COLLECTION,
+        doc_id(season, round_id),
+        {"actual": {"league_points": points}},
+        merge=["actual.league_points"],
+    )
+
+
+def write_schema_version(season: str, round_id: int) -> None:
+    """Stamp a round written before the schema was named with its version."""
+    fs.set_document(
+        COLLECTION,
+        doc_id(season, round_id),
+        {"schema_version": SCHEMA_VERSION},
+        merge=["schema_version"],
+    )
+
+
 def write_backfill(
     season: str, round_id: int, round_name: str | None, captured_at: str, actual: dict
 ) -> None:
@@ -94,6 +116,7 @@ def write_backfill(
             "round_name": round_name,
             "captured_at": captured_at,
             "has_projection": False,
+            "schema_version": SCHEMA_VERSION,
             "actual": _for_firestore(actual),
         },
     )

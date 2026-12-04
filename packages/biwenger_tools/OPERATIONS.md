@@ -894,6 +894,15 @@ Scripts that read Jornada Perfecta or Oráculo (`league_compare.py`,
   eleven by season points per game, its weakest line, starters' clause over
   value and how many rivals could pay it, and the best unowned players. Same
   squad reads as the ranking; rival cash comes from the board archive.
+- **`projections/coverage.py`** — read-only: one row per stored ledger round,
+  one column per part (projection, league extras, outcome, every manager's
+  points and lineups), each captured, not captured, pending, covered or refused.
+- **`projections/backfill_league.py`** — fill `league_lineups` and
+  `actual.league_points` for rounds collected before the ledger stored them,
+  from one `get_round_league` read per round, a second apart. The dry run saves
+  every payload under `.cache/league_rounds/`; `--apply` writes from those files
+  only, by field path, never replaces stored points, and stamps
+  `schema_version` on every document.
 - **`projections/oraculo_backtest.py`** — grade JP, Oráculo and the blend
   against real SofaScore points. Capped at 50 Biwenger requests by default;
   see the docstring and the grading note above.

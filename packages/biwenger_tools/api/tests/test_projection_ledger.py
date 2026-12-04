@@ -178,6 +178,7 @@ def test_the_snapshot_carries_every_provider_number_per_player():
     assert snapshot["round_id"] == 4901
     assert snapshot["round_name"] == "Jornada 6"
     assert snapshot["has_projection"] is True
+    assert snapshot["schema_version"] == pl.SCHEMA_VERSION
 
 
 def test_the_snapshot_survives_a_squad_with_no_legal_eleven():
@@ -802,11 +803,145 @@ def test_league_lineups_keep_every_manager_and_the_raw_lineup():
         "id": 1,
         "name": "A",
         "position": 2,
+        "season_points": None,
         "formation": "3-4-3",
         "player_ids": [5, 6],
+        "reserves": [],
         "captain_id": 6,
         "points": 50,
+        "round_position": None,
         "saved_at": 1_790_000_000,
         "lineup": json.dumps(data["league"]["standings"][0]["lineup"], sort_keys=True),
     }
     assert lineups[1]["formation"] is None and lineups[1]["player_ids"] == []
+
+
+def test_league_lineups_keep_the_bench_by_line_and_both_scores():
+    """`reserves` keeps its empty slots: its index is the line (keeper,
+    defender, midfielder, forward) the reserve covers. The standing's
+    `points` is the season total; the lineup's is the round's."""
+    data = {
+        "league": {
+            "standings": [
+                {
+                    "id": 1,
+                    "name": "A",
+                    "points": 1025,
+                    "position": 1,
+                    "lineup": {
+                        "points": 61,
+                        "position": 7,
+                        "players": [5],
+                        "reserves": [None, 8, 9, 10],
+                    },
+                }
+            ]
+        }
+    }
+
+    lineup = pl.extract_league_lineups(data)[0]
+
+    assert lineup["reserves"] == [None, 8, 9, 10]
+    assert lineup["points"] == 61 and lineup["round_position"] == 7
+    assert lineup["season_points"] == 1025 and lineup["position"] == 1
+
+
+# ---------------------------------------------------------------------------
+# coverage
+# ---------------------------------------------------------------------------
+
+
+def _collected(**extra) -> dict:
+    return {
+        "round_id": 4912,
+        "has_projection": True,
+        "players": [],
+        "league_jp": {},
+        "actual": {"applied_total": 50, "player_points": {}, "league_points": []},
+        **extra,
+    }
+
+
+def test_a_part_a_round_never_captured_reads_not_captured():
+    coverage = pl.coverage(_collected())
+
+    assert coverage["projection"] == pl.CAPTURED
+    assert coverage["league_jp"] == pl.CAPTURED
+    assert coverage["league_oraculo"] == pl.NOT_CAPTURED
+    assert coverage["outcome"] == pl.CAPTURED
+    assert coverage["league_points"] == pl.CAPTURED
+    assert coverage["league_lineups"] == pl.NOT_CAPTURED
+    assert list(coverage) == list(pl.LEDGER_PARTS)
+
+
+def test_a_round_backfilled_without_a_projection_says_so_for_every_projection_part():
+    coverage = pl.coverage({"has_projection": False, "actual": {"applied_total": 1}})
+
+    assert coverage["projection"] == pl.NOT_CAPTURED
+    assert coverage["league_projection"] == pl.NOT_CAPTURED
+    assert coverage["outcome"] == pl.CAPTURED
+
+
+def test_an_empty_lineup_list_is_captured_not_missing():
+    """A league where nobody fielded anything is still a read that happened."""
+    assert pl.coverage(_collected(league_lineups=[]))["league_lineups"] == pl.CAPTURED
+
+
+def test_the_outcome_parts_of_a_round_not_yet_collected_are_pending():
+    coverage = pl.coverage({"has_projection": True, "players": []})
+
+    assert coverage["outcome"] == pl.PENDING
+    assert coverage["player_points"] == pl.PENDING
+    assert coverage["league_lineups"] == pl.PENDING
+
+
+def test_a_covered_or_refused_round_names_why_it_holds_no_outcome():
+    covered = pl.coverage({"actual": {"covered_by": 5125}})
+    refused = pl.coverage({"actual": {"refused": "missing_reports"}})
+
+    assert covered["outcome"] == covered["league_lineups"] == pl.COVERED
+    assert refused["outcome"] == refused["league_points"] == pl.REFUSED
+
+
+def test_lineups_stored_beside_a_refused_outcome_still_count():
+    """The lineups are written even when the outcome is refused."""
+    refused = pl.coverage({"actual": {"refused": "x"}, "league_lineups": [{}]})
+
+    assert refused["league_lineups"] == pl.CAPTURED
+
+
+# ---------------------------------------------------------------------------
+# backfill_targets / rounds_without_a_document
+# ---------------------------------------------------------------------------
+
+
+def test_only_rounds_holding_a_real_outcome_and_missing_a_league_part_are_backfilled():
+    documents = [
+        _collected(round_id=4900),
+        _collected(round_id=4912, league_lineups=[{}]),
+        {"round_id": 4937, "actual": {"covered_by": 4899}},
+        {"round_id": 4950, "actual": {"refused": "missing_reports"}},
+        {"round_id": 4913, "has_projection": True},
+        _collected(round_id=4911, league_lineups=[{}], actual={"applied_total": 3}),
+        _collected(round_id=4921),
+    ]
+
+    targets = pl.backfill_targets(documents, {4900, 4912, 4937, 4950, 4911})
+
+    assert targets == [4900, 4911]
+
+
+def test_a_finished_round_with_no_document_is_named_with_its_matchday_holder():
+    season = [
+        {"id": 4904, "name": "Jornada 6"},
+        {"id": 5125, "name": "Jornada 6 (aplazada)"},
+        {"id": 4905, "name": "Jornada 7"},
+        {"id": 4906, "name": "Jornada 8"},
+    ]
+    documents = [{"round_id": 5125, "actual": {"applied_total": 46}}]
+
+    missing = pl.rounds_without_a_document(
+        documents, season, {4904, 5125, 4905, 4906} - {4906}
+    )
+
+    assert missing == [(4904, 5125), (4905, None)]
