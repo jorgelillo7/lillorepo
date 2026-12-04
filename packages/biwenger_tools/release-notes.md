@@ -2,6 +2,12 @@
 
 The incredible, and sometimes chaotic, evolution of our little big project.
 
+### **v13.4 - Every Player Counted (December 2026)**
+
+* **🧮 JP read whole**: it now answers 100 players a request, and the morning read only the first page, so on 4 December nine of the eleven went out at zero. Every page is read now.
+* **📅 Split rounds say what is postponed**: the header reads "N aplazados al dd/mm" instead of "en juego".
+* **📒 The ledger knows the whole league**: every manager's points and eleven, for every closed round, and a table of what each round holds.
+
 ### **v13.3 - A Morning You Can Read (December 2026)**
 
 * **☀️ A shorter morning**: each message leads with what to do. A step with nothing to do is one line ("Pujas: ninguna", "hoy ni vendo ni pujo"), and the clauses message only says which stars to raise, or that you cannot afford to.
@@ -32,7 +38,6 @@ The incredible, and sometimes chaotic, evolution of our little big project.
 * **💾 Prices kept for 400 days**, not 60: the season's first prices were due to be deleted from Christmas on. The days already stored are re-stamped on the next morning.
 * **📏 The Barcelona and Madrid measurement, redone**: it read points from a route whose numbers are not scores. On real results (rounds 10 to 14) defenders still sink against both: 4.8 and 2.1 points under their own mean.
 * **🚨 An alarm** when the morning digest has not finished by 07:30 or the kick-off tick fails: a Telegram line, and an email once the Terraform is applied.
-||||||| 0ab367f2
 
 ### **v13.0 - The League's Own App (2 December 2026)**
 
