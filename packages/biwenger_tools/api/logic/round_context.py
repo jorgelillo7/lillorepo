@@ -43,6 +43,10 @@ class RoundContext:
     total: int = 0
     next_name: str | None = None
     next_kickoff: datetime | None = None
+    # Unplayed games moved past the next round's start: the round is split,
+    # and they are played from `postponed_from`.
+    postponed: int = 0
+    postponed_from: datetime | None = None
 
     @property
     def clause_deadline(self) -> datetime | None:
@@ -87,16 +91,26 @@ def read(round_data: dict | None) -> RoundContext:
     played = sum(1 for g in games if g.get("status") == _PLAYED)
 
     nxt = round_data.get("next") or {}
+    next_kickoff = first_kickoff(nxt.get("games"))
+    # A game still to be played after the next round has started is postponed:
+    # Jornada 23 of 2026/27 played two games on 2 December and eight on 7 February.
+    later = [
+        k
+        for k in (_kickoff(g) for g in games if g.get("status") != _PLAYED)
+        if k is not None and next_kickoff is not None and k > next_kickoff
+    ]
 
     return RoundContext(
         name=round_data.get("name"),
-        # A round is open while it has an unplayed match in it — which is the
-        # reglamento's rule, said by the source instead of guessed.
-        is_open=played < len(games) if games else False,
+        # A round is open while it has an unplayed match in it that is not
+        # postponed — the reglamento's rule, said by the source instead of guessed.
+        is_open=played + len(later) < len(games) if games else False,
         played=played,
         total=len(games),
         next_name=nxt.get("name"),
-        next_kickoff=first_kickoff(nxt.get("games")),
+        next_kickoff=next_kickoff,
+        postponed=len(later),
+        postponed_from=min(later) if later else None,
     )
 
 
@@ -109,7 +123,15 @@ def format_line(
     if not context.name:
         return ""
 
-    state = "en juego" if context.is_open else "cerrada"
+    if context.postponed and context.postponed_from is not None:
+        state = (
+            f"{context.postponed} aplazados al "
+            f"{context.postponed_from.strftime('%d/%m')}"
+        )
+        if context.is_open:
+            state += ", en juego"
+    else:
+        state = "en juego" if context.is_open else "cerrada"
     line = f"📅 {context.name} — {context.played}/{context.total} jugados, {state}"
 
     if context.next_name and context.next_kickoff:

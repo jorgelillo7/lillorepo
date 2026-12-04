@@ -125,3 +125,28 @@ def test_a_freeze_already_past_reads_as_frozen():
 
     assert "congeladas desde el" in line and "02/09 21:00" in line
     assert "hasta entonces" not in line
+
+
+def test_a_split_round_says_how_many_games_wait_and_until_when():
+    """Jornada 23 on 4 December 2026: two games played on 2 December, the other
+    eight moved to 7 February, and Jornada 15 starting that night. The line
+    said "2/10 jugados, en juego", as if the round were still being played."""
+    feb7 = int(datetime(2027, 2, 7, 18, 0, tzinfo=MADRID_TZ).timestamp())
+    tonight = int(datetime(2026, 12, 4, 21, 0, tzinfo=MADRID_TZ).timestamp())
+    payload = {
+        "id": 4921,
+        "name": "Jornada 23",
+        "status": "finished",
+        "games": [{"status": "finished"}] * 2
+        + [{"status": "pending", "date": feb7}] * 8,
+        "next": {"id": 4913, "name": "Jornada 15", "games": [{"date": tonight}]},
+    }
+    before = datetime(2026, 12, 4, 7, 15, tzinfo=MADRID_TZ).timestamp()
+
+    context = round_context.read(payload)
+    line = round_context.format_line(context, now=before)
+
+    assert not context.is_open
+    assert "📅 Jornada 23 — 2/10 jugados, 8 aplazados al 07/02" in line
+    assert "en juego" not in line
+    assert "Siguiente: Jornada 15" in line
