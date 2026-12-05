@@ -430,6 +430,7 @@ def run_env():
         )
         stack.enter_context(patch(_patches("_log_bid")))
         stack.enter_context(patch(_patches("_snapshot_market")))
+        stack.enter_context(patch(_patches("_contenders"), return_value={}))
         # Pin jitter to 0 so the run-level assertions can stay on exact euros.
         # The jitter behaviour itself is covered by the tier_bid-level tests.
         stack.enter_context(patch(_patches("_jitter"), return_value=0))
@@ -1923,20 +1924,17 @@ def test_the_day_s_market_is_kept_with_what_was_done_with_each_listing():
     auto_bid._snapshot_market("2026-12-06", market, candidates, placed, skipped, fs=fs)
 
     doc = fs.docs[("market_snapshots", "2026-12-06")]
+    listing = {"listed_at": 1_796_000_000, "seller_id": None, "contenders": None}
     assert doc["listings"] == {
-        "1": {
-            "price": 5_000_000,
-            "listed_at": 1_796_000_000,
-            "seller_id": None,
-            "sf": 640,
+        "1": {**listing, "price": 5_000_000, "sf": 640},
+        "2": {
+            **listing,
+            "price": 900_000,
+            "listed_at": 1_796_000_100,
+            "seller_id": 8,
+            "sf": None,
         },
-        "2": {"price": 900_000, "listed_at": 1_796_000_100, "seller_id": 8, "sf": None},
-        "3": {
-            "price": 2_000_000,
-            "listed_at": 1_796_000_000,
-            "seller_id": None,
-            "sf": 300,
-        },
+        "3": {**listing, "price": 2_000_000, "sf": 300},
     }
     assert doc["outcomes"] == {
         "1": {"kind": "bid", "bid": 5_500_000, "tier_label": "T2"},
@@ -2006,6 +2004,26 @@ def test_a_failed_market_snapshot_never_stops_the_bids():
             raise RuntimeError("down")
 
     auto_bid._snapshot_market("d", [], [], [], [], fs=_Down())
+
+
+def test_each_listing_carries_the_rivals_who_could_want_him():
+    fs = _SnapFs()
+    auto_bid._snapshot_market(
+        "d",
+        [{"player": {"id": 1}, "price": 5, "date": 1, "user": None}],
+        [{"player_id": 1, "sf": 640}],
+        [],
+        [],
+        contenders={1: [8, 9]},
+        fs=fs,
+    )
+    assert fs.docs[("market_snapshots", "d")]["listings"]["1"]["contenders"] == [8, 9]
+
+
+def test_unreadable_snapshots_leave_the_contenders_empty_and_the_bids_alone():
+    ctx = MagicMock()
+    with patch(_patches("rival_contenders.latest"), side_effect=RuntimeError("down")):
+        assert auto_bid._contenders(ctx, [{"player_id": 1}]) == {}
 
 
 def test_the_bid_log_keeps_the_tier_and_lasts_a_season():
