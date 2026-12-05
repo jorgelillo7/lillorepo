@@ -40,7 +40,9 @@ def record(offers: list[dict], raw: list[dict], now: datetime) -> int:
     public market), as seen at `now`. Returns how many were written. Never
     raises: the inbox is the record's source, not its reason."""
     offerers = {
-        o.get("id"): ((o.get("from") or {}).get("id") or None) for o in raw or []
+        o.get("id"): ((o.get("from") or {}).get("id") or None)
+        for o in raw or []
+        if isinstance(o, dict)
     }
     written = 0
     for offer in offers:

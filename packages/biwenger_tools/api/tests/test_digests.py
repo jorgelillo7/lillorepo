@@ -162,6 +162,16 @@ def _digest_env(
     # The trading step writes Firestore; tests that need it re-patch it.
     stack.enter_context(patch(_patches("trader_run.run"), return_value={}))
     stack.enter_context(patch(_patches("daily_record.run"), return_value={}))
+    # Firestore is each store's own test's subject; unpatched, a store builds a
+    # real client that waits out the metadata server's timeout.
+    stack.enter_context(patch(_patches("digest_runs.claim"), return_value=True))
+    stack.enter_context(patch(_patches("digest_runs.finish")))
+    ledger = (
+        "packages.biwenger_tools.api.logic.projection_ledger_capture"
+        ".projection_ledger_store"
+    )
+    stack.enter_context(patch(f"{ledger}.read", return_value=None))
+    stack.enter_context(patch(f"{ledger}.list_all", return_value=[]))
 
     mock_cfg.USER_SQUAD_URL = "x/{manager_id}"
     mock_cfg.MARKET_URL = "x"
