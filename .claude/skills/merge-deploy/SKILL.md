@@ -61,6 +61,15 @@ landed since this one was pushed, the merge is refused: `gh pr update-branch
 <pr>`, pull it locally, and go back to Step 1 — the checks must be green again
 on the new head.
 
+When a merge is approved on a review (a `qa` or `reviewer` verdict, or the
+owner's look), the approval is for the commit that was reviewed. Updating the
+branch, or pushing a fix the review asked for, makes a new head: get the
+verdict again on it before Step 4. Bring the branch up to date with a merge
+commit, not a rebase and force-push: the reviewed commits stay in the history
+and the new review only has to read what came in from `master`.
+`scripts/merge_and_watch.sh` does the update itself when the PR is behind,
+then stops with exit 2 and the new head, so the review comes before the merge.
+
 # Step 4 — Merge
 
 ```bash

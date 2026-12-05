@@ -4,7 +4,9 @@
 #   bash scripts/merge_and_watch.sh <PR>
 #
 # The `merge-deploy` skill in one command (read it for the why of each step):
-#   1. brings the branch up to date with master when GitHub says it is behind;
+#   1. when GitHub says the branch is behind, brings it up to date with a merge
+#      commit and stops (exit 2): that is a new head, so whatever review the
+#      merge was approved on must be given again on it before running this again;
 #   2. waits for the PR's checks and stops on a failure;
 #   3. refuses when the checked head is not the local checkout's HEAD;
 #   4. squash-merges with --match-head-commit and deletes the branch;
@@ -21,7 +23,9 @@ state=$(gh pr view "$pr" --json mergeStateStatus -q .mergeStateStatus)
 if [ "$state" = "BEHIND" ]; then
   gh pr update-branch "$pr" >/dev/null
   git pull -q
-  sleep 30
+  echo "branch updated with master; new head $(gh pr view "$pr" --json headRefOid -q .headRefOid)" >&2
+  echo "review that head, then run this again" >&2
+  exit 2
 fi
 
 for _ in $(seq 1 90); do
