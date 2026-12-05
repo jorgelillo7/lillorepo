@@ -17,8 +17,12 @@ def _round():
     }
 
 
-def _run(now, cash, pending=(), offers=(), claimed=True):
+def _run(now, cash, pending=(), offers=(), claimed=True, lineup=(), squad=None):
     biwenger = MagicMock()
+    biwenger.get_current_lineup_player_ids.return_value = set(lineup)
+    biwenger.get_manager_squad.return_value = (
+        squad if squad is not None else [{"id": i} for i in range(1, 21)]
+    )
     biwenger.get_account_state.return_value = {"cash": cash}
     biwenger.get_my_pending_bids.return_value = list(pending)
     biwenger.get_received_offers.return_value = list(offers)
@@ -32,7 +36,11 @@ def _run(now, cash, pending=(), offers=(), claimed=True):
             "send_telegram_message_or_raise",
             side_effect=lambda **kw: sent.append(kw["text"]),
         ),
-        patch.object(kickoff_cash, "_names", return_value={7: "Fran García"}),
+        patch.object(
+            kickoff_cash,
+            "_catalogue",
+            return_value={7: {"name": "Fran García", "position": 2}},
+        ),
     ):
         result = kickoff_cash.run(_round(), now)
     return result, sent, biwenger
@@ -75,13 +83,21 @@ def test_a_negative_balance_warns_with_the_gap_and_the_offers_that_cover_it():
         KICKOFF - timedelta(hours=24),
         cash=2_000_000,
         pending=[{"amount": 5_000_000}],
+        lineup=[99],
         offers=[
             {"id": 1, "amount": 4_100_000, "requestedPlayers": [7]},
             {"id": 2, "amount": 900_000, "requestedPlayers": [8]},
         ],
     )
-    assert result == {"round": 4925, "balance": -3_000_000, "warned": True}
-    (text,) = sent
+    assert result == {
+        "round": 4925,
+        "balance": -3_000_000,
+        "warned": True,
+        "plan": [1],
+        "covered": True,
+    }
+    text, card = sent
+    assert "Fran García" in card
     assert "negativo" in text
     assert "3.000.000 €" in text
     assert text.index("Fran García") < text.index("900")
@@ -123,3 +139,126 @@ def test_a_failed_read_releases_the_lead_so_the_next_tick_retries():
         else:
             raise AssertionError("the failure must reach tick_checks' log")
     assert released == ["4925-3h"]
+
+
+# --- the plan that covers the gap -------------------------------------------
+
+
+def _offer(oid, pid, amount):
+    return {"id": oid, "amount": amount, "requestedPlayers": [pid]}
+
+
+def _plan(offers, gap, lineup=(), keepers=(), squad=20, min_squad=16):
+    return kickoff_cash.cover_plan(
+        offers,
+        gap,
+        lineup_ids=set(lineup),
+        keeper_ids=set(keepers),
+        squad_size=squad,
+        min_squad=min_squad,
+    )
+
+
+def test_the_plan_covers_the_gap_with_as_few_sales_as_it_can():
+    picks, covered = _plan(
+        [_offer(1, 8, 1_000_000), _offer(2, 9, 3_500_000), _offer(3, 10, 2_000_000)],
+        3_000_000,
+    )
+    assert [p["id"] for p in picks] == [2]
+    assert covered
+
+
+def test_the_plan_never_sells_the_saved_lineup_or_a_keeper():
+    """Selling a starter to save the round's points costs the round's points."""
+    picks, covered = _plan(
+        [_offer(1, 7, 9_000_000), _offer(2, 13, 9_000_000), _offer(3, 9, 1_000_000)],
+        3_000_000,
+        lineup=[7],
+        keepers=[13],
+    )
+    assert [p["id"] for p in picks] == [3]
+    assert not covered
+
+
+def test_the_plan_keeps_the_minimum_squad_and_one_offer_per_player():
+    picks, _ = _plan(
+        [_offer(1, 8, 1_000_000), _offer(2, 8, 2_000_000), _offer(3, 9, 1_500_000)],
+        10_000_000,
+        squad=17,
+    )
+    assert [p["id"] for p in picks] == [2]
+
+
+def test_an_offer_for_several_players_is_left_to_the_owner():
+    picks, _ = _plan([{"id": 1, "amount": 9, "requestedPlayers": [8, 9]}], 5)
+    assert picks == []
+
+
+def test_the_warning_brings_a_card_with_buttons_for_each_sale_in_the_plan():
+    cards = []
+    with patch.object(
+        kickoff_cash,
+        "send_telegram_message_or_raise",
+        side_effect=lambda **kw: cards.append(kw),
+    ):
+        biwenger = MagicMock()
+        biwenger.get_account_state.return_value = {"cash": 0}
+        biwenger.get_my_pending_bids.return_value = [{"amount": 2_000_000}]
+        biwenger.get_received_offers.return_value = [
+            _offer(41, 7, 2_500_000),
+            _offer(42, 8, 1_000_000),
+        ]
+        biwenger.get_current_lineup_player_ids.return_value = {8}
+        biwenger.get_manager_squad.return_value = [{"id": i} for i in range(20)]
+        with (
+            patch.object(kickoff_cash, "build_biwenger_session", return_value=biwenger),
+            patch.object(kickoff_cash, "_claim", return_value=True),
+            patch.object(kickoff_cash, "require_telegram", return_value=("t", "c")),
+            patch.object(
+                kickoff_cash,
+                "_catalogue",
+                return_value={7: {"name": "Fran García", "position": 2}},
+            ),
+        ):
+            result = kickoff_cash.run(_round(), KICKOFF - timedelta(hours=24))
+
+    warning, card = cards
+    assert "Para cubrirlo" in warning["text"]
+    assert "Fran García" in card["text"]
+    buttons = card["reply_markup"]["inline_keyboard"][0]
+    assert buttons[0]["callback_data"] == "o:a:41"
+    assert result["plan"] == [41]
+    assert result["covered"] is True
+
+
+def _plan_on(catalogue, lineup_ids, offers=None):
+    biwenger = MagicMock()
+    biwenger.get_manager_squad.return_value = [{"id": i} for i in range(20)]
+    biwenger.get_current_lineup_player_ids.return_value = set(lineup_ids)
+    return kickoff_cash._plan(
+        biwenger, offers or [_offer(1, 8, 5_000_000)], 1_000_000, catalogue
+    )
+
+
+def test_without_the_catalogue_there_is_no_plan_since_keepers_are_unknown():
+    assert _plan_on({}, {1, 2, 3}) == ([], False)
+
+
+def test_an_empty_saved_lineup_gives_no_plan_rather_than_selling_anyone():
+    assert _plan_on({8: {"position": 2}}, set()) == ([], False)
+
+
+def test_a_malformed_offer_is_ignored_by_the_plan():
+    picks, covered = _plan_on(
+        {8: {"position": 2}},
+        {1},
+        offers=[{"amount": "x", "requestedPlayers": [8]}, _offer(2, 9, 2_000_000)],
+    )
+    assert [p["id"] for p in picks] == [2]
+    assert covered
+
+
+def test_an_offer_of_nothing_is_never_a_sale_in_the_plan():
+    picks, covered = _plan([_offer(1, 8, 0), _offer(2, 9, 1_000_000)], 5_000_000)
+    assert [p["id"] for p in picks] == [2]
+    assert not covered
