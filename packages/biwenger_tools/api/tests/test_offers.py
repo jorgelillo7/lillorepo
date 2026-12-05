@@ -4,8 +4,18 @@
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from packages.biwenger_tools.api.logic import auto_bid as ab
 from packages.biwenger_tools.api.logic import offers
+
+
+@pytest.fixture(autouse=True)
+def _no_offer_log(monkeypatch):
+    """The log writes to Firestore; these tests are about the inbox."""
+    logged = MagicMock()
+    monkeypatch.setattr(offers, "offers_log", logged)
+    return logged
 
 
 def _p(target):
@@ -1070,6 +1080,13 @@ def test_auto_accept_live_accepts_once_and_says_so_without_buttons():
     assert result["auto_accepted"] == [40]
 
 
+def test_an_auto_accepted_offer_is_logged_with_who_decided(_no_offer_log):
+    _inbox_run("live")
+    _no_offer_log.record.assert_called_once()
+    ((args, _),) = _no_offer_log.record_decision.call_args_list
+    assert args[:3] == (40, offers.DECISION_ACCEPT, "auto")
+
+
 def test_auto_accept_dry_run_says_what_it_would_do_and_keeps_the_buttons():
     ctx, mock_send, result = _inbox_run("dry_run")
     ctx.biwenger.decide_offer.assert_not_called()
@@ -1118,3 +1135,16 @@ def test_selling_the_only_captain_costs_the_eleven_his_armband():
     base = lineup.xi_snapshot(team)
     impact = offers._xi_impact(team, 40, base)
     assert impact["xi_loss"] > 0
+
+
+def test_the_inbox_and_a_settled_decision_are_logged(_no_offer_log):
+    offers.offers_log.record.assert_not_called()
+    with (
+        patch(_p("require_telegram"), return_value=("t", "c")),
+        patch(_p("build_biwenger_session")) as session,
+        patch(_p("send_telegram_message")),
+    ):
+        session.return_value.decide_offer.return_value = {"status": "processed"}
+        offers.run_offer_decision(11, offers.DECISION_ACCEPT)
+    ((args, _),) = _no_offer_log.record_decision.call_args_list
+    assert args[:3] == (11, offers.DECISION_ACCEPT, "owner")

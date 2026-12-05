@@ -199,3 +199,9 @@ def test_the_first_refusal_is_stamped_without_touching_the_rest(monkeypatch):
     doc = store.read("26-27", 4906)
     assert doc["refused_since"] == "2026-12-10T07:15:00+01:00"
     assert doc["actual"] == {"applied_total": 40}
+
+
+def test_minutes_are_keyed_by_string_for_firestore_and_back():
+    stored = store._for_firestore({"player_minutes": {7: 90}, "player_points": {7: 5}})
+    assert stored["player_minutes"] == {"7": 90}
+    assert store._from_firestore(stored)["player_minutes"] == {7: 90}

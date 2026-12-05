@@ -482,20 +482,46 @@ trade and became a squad decision.
 ### Requirement: Idempotent retries
 
 Cloud Scheduler retries 5xx responses. The system SHALL log each placed bid to
-`auto_bid_log/{YYYY-MM-DD}/bids` (one doc per player id, with an `expires_at`
-TTL of 90 days) and SHALL skip any player already in today's log before
-bidding, so a retried half-run does not double-bid.
+`auto_bid_log/{YYYY-MM-DD}/bids` (one doc per player id, with the tier that
+priced it, `tier_label`, and an `expires_at` TTL of 400 days, so a whole
+season's bids can be reviewed) and SHALL skip any player already in today's
+log before bidding, so a retried half-run does not double-bid.
 
 #### Scenario: retry does not re-bid
 - **WHEN** a player is already in today's log and still matches a tier
 - **THEN** no bid is placed for them
-- *Verifies:* `test_run_auto_bid_skips_already_bid_today`, `test_log_bid_writes_expected_document`
+- *Verifies:* `test_run_auto_bid_skips_already_bid_today`, `test_log_bid_writes_expected_document`,
+  `test_the_bid_log_keeps_the_tier_and_lasts_a_season`
 
 #### Scenario: Firestore outage degrades safely
 - **WHEN** the dedup log read raises
 - **THEN** the system proceeds with an empty dedup set (worst case: a rare
   double-bid on retry) rather than skipping every candidate
 - *Verifies:* `test_already_bid_ids_returns_empty_set_on_firestore_error`
+
+### Requirement: The day's market is kept with what was done with each listing
+
+Every run SHALL write `market_snapshots/{day}`: each listing (player, price,
+when listed, seller, `None` for the computer's, and our SF) and, per
+candidate, what was done: `bid` with its amount and tier, or the skip's kind
+with its tier and amount where it has them. A skip reason otherwise lives only
+in that morning's Telegram message, and no bidding rule can be checked against
+the players it let go. Both are keyed by player id, and a pass SHALL write only
+the players it saw, each entry whole: a later pass with nothing new, or a
+smaller market, never wipes what an earlier pass recorded, and a retry's
+`already_bid` SHALL NOT overwrite the pass that bid. The write carries `expires_at`, 400 days on, and SHALL never stop the
+bids.
+
+#### Scenario: the market and its outcomes
+- **WHEN** a run ends **THEN** every listing and every candidate's outcome is
+  stored for the day
+- **WHEN** a second pass sees a player already bid **THEN** the first pass's
+  bid stays
+- **WHEN** Firestore refuses **THEN** nothing raises
+- *Verifies:* `test_the_day_s_market_is_kept_with_what_was_done_with_each_listing`,
+  `test_a_second_pass_does_not_overwrite_the_first_pass_s_bid`,
+  `test_a_later_pass_adds_to_the_day_and_replaces_only_its_own_players`,
+  `test_a_failed_market_snapshot_never_stops_the_bids`
 
 ### Requirement: Every bid's outcome is written back
 

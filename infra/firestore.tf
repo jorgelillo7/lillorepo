@@ -68,7 +68,8 @@ resource "google_firestore_index" "messages" {
 }
 
 # Fields exempt from single-field indexing (large or never queried), plus the
-# TTLs on bids, price_snapshots and league_snapshots.expires_at.
+# TTLs on bids, price_snapshots, league_snapshots, market_snapshots and
+# received_offers.expires_at.
 locals {
   field_overrides = {
     "messages.contenido" = { project = local.biwenger, collection = "messages", field = "contenido", ttl = false }
@@ -85,10 +86,29 @@ locals {
     "price_snapshots.expires_at" = {
       project = local.biwenger, collection = "price_snapshots", field = "expires_at", ttl = true
     }
-    # Every manager's cash each morning, a small map nobody queries, deleted
-    # sixty days after its date.
+    # Every manager's cash, squad and JP's word on every player each morning,
+    # maps nobody queries, deleted 400 days after their date.
     "league_snapshots.cash" = {
       project = local.biwenger, collection = "league_snapshots", field = "cash", ttl = false
+    }
+    "league_snapshots.squads" = {
+      project = local.biwenger, collection = "league_snapshots", field = "squads", ttl = false
+    }
+    "league_snapshots.jp" = {
+      project = local.biwenger, collection = "league_snapshots", field = "jp", ttl = false
+    }
+    # The day's market and what auto-bid did with each listing, never queried.
+    "market_snapshots.listings" = {
+      project = local.biwenger, collection = "market_snapshots", field = "listings", ttl = false
+    }
+    "market_snapshots.outcomes" = {
+      project = local.biwenger, collection = "market_snapshots", field = "outcomes", ttl = false
+    }
+    "market_snapshots.expires_at" = {
+      project = local.biwenger, collection = "market_snapshots", field = "expires_at", ttl = true
+    }
+    "received_offers.expires_at" = {
+      project = local.biwenger, collection = "received_offers", field = "expires_at", ttl = true
     }
     "league_snapshots.expires_at" = {
       project = local.biwenger, collection = "league_snapshots", field = "expires_at", ttl = true

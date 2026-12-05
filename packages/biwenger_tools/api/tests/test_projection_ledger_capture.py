@@ -58,6 +58,25 @@ def test_a_finished_round_scores_the_whole_squad_not_only_the_eleven():
     ]
 
 
+def test_the_outcome_keeps_each_players_minutes():
+    """A bench player's zero says nothing without his minutes: did not play,
+    or played and scored nothing."""
+    ctx = _ctx({1: 5, 2: 0})
+    minutes = {5: 90, 0: 0}
+    with (
+        patch.object(cap, "reports_for_rounds", lambda reports, ids: reports),
+        patch.object(
+            cap,
+            "personalizado",
+            lambda m, pos: {"points": m[0]["pts"], "minutes": minutes[m[0]["pts"]]},
+        ),
+        patch.object(cap.time, "sleep", lambda s: None),
+    ):
+        outcome, _ = cap._outcome_for(ctx, 4910, squad_ids=[1, 2])
+
+    assert outcome["player_minutes"] == {1: 90, 2: 0}
+
+
 def _capture_ctx():
     ctx = MagicMock()
     ctx.biwenger.get_round.return_value = {"id": 4910}

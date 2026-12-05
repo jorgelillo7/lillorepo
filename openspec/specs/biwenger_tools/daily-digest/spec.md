@@ -358,9 +358,12 @@ After every step that moves money, the digest SHALL keep what it read
 (`daily_record.run`), each part guarded so one failing never costs the others or
 the digest: the board's newest page into `board_archive` (`league-scraper`); the
 last three days' bid outcomes (`auto-bid`); and `league_snapshots/{day}`, every
-manager's cash rebuilt from the board and its archive, kept 60 days. That costs
-one extra board read a morning and no other Biwenger call. Rivals' squads with clause,
-cost and lock are not taken: they need one read per manager.
+manager's cash rebuilt from the board and its archive, and Jornada Perfecta's
+word on every player it knows (`jp`: `status`, estimated `return`,
+`in_lineup`), which JP overwrites daily. The day's document is kept 400 days, a
+season and its review. That costs one extra board read a morning and no other
+Biwenger call. Rivals' squads with clause, cost and lock come from the
+projection capture's reads (`projection-ledger`).
 
 The day's run SHALL store what it returned as `digest_runs/{day}.summary`,
 written after the status and on its own, so a summary Firestore refuses never
@@ -377,6 +380,7 @@ leaves the day open to a second run.
   `test_a_failing_record_never_costs_the_digest`,
   `test_one_failing_step_never_costs_the_others`,
   `test_the_cash_snapshot_is_rebuilt_from_the_board_with_no_extra_read`,
+  `test_jornada_perfecta_s_word_on_every_player_is_kept_for_the_day`,
   `test_the_digest_s_decisions_are_stored_with_its_run`,
   `test_finishing_stores_the_status_then_the_summary`,
   `test_a_summary_that_cannot_be_stored_never_costs_the_status`,

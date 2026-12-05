@@ -147,10 +147,13 @@ AUTO_BID_LOG_PATH = "auto_bid_log"
 # Per-bid Firestore TTL. The TTL policy on the `bids` collection-group
 # (configured once via `gcloud firestore fields ttls update expires_at
 # --collection-group=bids --enable-ttl`) deletes documents when the
-# `expires_at` timestamp passes. 90 days is enough to look back on
-# "what did the bot try yesterday/last week" without letting the
-# collection grow unbounded.
-_LOG_TTL_DAYS = 90
+# `expires_at` timestamp passes. 400 days keeps a whole season, so a bidding
+# rule can be reviewed against every bid it placed.
+_LOG_TTL_DAYS = 400
+
+# `market_snapshots/{day}`: every listing of the day and what auto-bid did
+# with each. TTL policy on `expires_at`, same span as the bid log.
+MARKET_SNAPSHOTS = "market_snapshots"
 
 
 def _today_madrid() -> str:
@@ -534,10 +537,16 @@ def _already_bid_ids(day: str) -> set[int]:
 
 
 def _log_bid(
-    day: str, candidate: dict, bid_amount: int, offer: dict, source: str = "auto_bid"
+    day: str,
+    candidate: dict,
+    bid_amount: int,
+    offer: dict,
+    source: str = "auto_bid",
+    label: str | None = None,
 ) -> None:
     """Record a successful bid so a retried run won't repeat it. `source` says
-    which step placed it; the next morning's digest writes its outcome here."""
+    which step placed it and `label` the tier that priced it; the next
+    morning's digest writes its outcome here."""
     now = datetime.now(MADRID_TZ)
     firestore.set_document(
         _log_collection_path(day),
@@ -551,6 +560,7 @@ def _log_bid(
             "offer_id": offer.get("id"),
             "status": offer.get("status"),
             "source": source,
+            "tier_label": label,
             "created_at": now.isoformat(),
             # Firestore TTL field — the policy on the `bids` collection-group
             # deletes the doc once this timestamp is in the past. Shift in UTC:
@@ -559,6 +569,69 @@ def _log_bid(
             "expires_at": now.astimezone(timezone.utc) + timedelta(days=_LOG_TTL_DAYS),
         },
     )
+
+
+def _snapshot_market(
+    day: str,
+    market_players: list,
+    candidates: list,
+    placed: list,
+    skipped: list,
+    *,
+    fs=firestore,
+) -> None:
+    """`market_snapshots/{day}`: every listing (price, when listed, seller,
+    our SF) and, per candidate, what was done: `bid` with its amount and tier,
+    or the skip's `kind`. Both maps are keyed by player id, and a pass writes
+    only the players it saw, each whole: an earlier pass's entries stay, and a
+    retry's `already_bid` never replaces the pass that bid. Never raises: the
+    bids are the job, this is their record."""
+    try:
+        sf = {c["player_id"]: c.get("sf") for c in candidates}
+        listings = {}
+        for sale in market_players:
+            player_id = (sale.get("player") or {}).get("id")
+            if player_id is None:
+                continue
+            listings[str(player_id)] = {
+                "price": sale.get("price"),
+                "listed_at": sale.get("date"),
+                "seller_id": (sale.get("user") or {}).get("id"),
+                "sf": sf.get(player_id),
+            }
+        outcomes = {
+            str(p["player_id"]): {
+                "kind": "bid",
+                "bid": p.get("bid"),
+                "tier_label": p.get("tier_label"),
+            }
+            for p in placed
+        }
+        for s in skipped:
+            if s.get("kind") == "already_bid":
+                continue
+            outcomes[str(s["player_id"])] = {
+                key: s[key]
+                for key in ("kind", "bid", "tier_label", "reason")
+                if key in s
+            }
+        # A numeric key is not a simple field name: each path segment is quoted.
+        fields = [f"listings.`{pid}`" for pid in listings] + [
+            f"outcomes.`{pid}`" for pid in outcomes
+        ]
+        fs.set_document(
+            MARKET_SNAPSHOTS,
+            day,
+            {
+                "listings": listings,
+                "outcomes": outcomes,
+                "expires_at": datetime.now(timezone.utc)
+                + timedelta(days=_LOG_TTL_DAYS),
+            },
+            merge=["expires_at", *fields],
+        )
+    except Exception:
+        logger.exception("Market snapshot not stored.", extra={"day": day})
 
 
 def _format_skip_line(entry: dict, esc) -> str:
@@ -960,11 +1033,12 @@ def run_auto_bid(ctx=None, *, quiet_if_idle: bool = False, brief: bool = False) 
                 "offer_id": offer.get("id"),
             }
         )
-        _log_bid(day, candidate, target_bid, offer)
+        _log_bid(day, candidate, target_bid, offer, label=label)
         remaining_cash -= target_bid
         if clubs is not None and club is not None:
             clubs[club] += _would_start(candidate, squad_by_pos)
 
+    _snapshot_market(day, market_players, candidates, placed, skipped)
     total_bid = sum(entry["bid"] for entry in placed)
     text = _format_telegram_text(
         day, placed, skipped, total_bid, remaining_cash, prize, brief=brief

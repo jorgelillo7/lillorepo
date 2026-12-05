@@ -246,7 +246,7 @@ def _outcome_for(
     if applied is None:
         return None, []
 
-    points, counted = {}, {}
+    points, counted, minutes = {}, {}, {}
     for bw_id in sorted(set(applied["player_ids"]) | set(squad_ids)):
         player = (ctx.biwenger_players or {}).get(bw_id) or {}
         slug = player.get("slug") or (slugs or {}).get(bw_id)
@@ -254,7 +254,9 @@ def _outcome_for(
             continue
         detail = ctx.biwenger.get_player_reports(slug)
         matches = reports_for_rounds(detail.get("reports") or [], matchday)
-        points[bw_id] = personalizado(matches, detail.get("position"))["points"]
+        scored = personalizado(matches, detail.get("position"))
+        points[bw_id] = scored["points"]
+        minutes[bw_id] = scored.get("minutes")
         counted[bw_id] = len(matches)
         time.sleep(_PLAYER_READ_DELAY)
 
@@ -266,6 +268,7 @@ def _outcome_for(
         "matchday": list(matchday),
         "applied": applied,
         "player_points": points,
+        "player_minutes": minutes,
         "league_points": projection_ledger.extract_league_points(round_league),
         "applied_total": projection_ledger.xi_real_points(
             applied["player_ids"], applied["captain_id"], points
