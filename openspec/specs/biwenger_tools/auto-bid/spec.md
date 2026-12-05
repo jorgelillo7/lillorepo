@@ -502,7 +502,8 @@ log before bidding, so a retried half-run does not double-bid.
 ### Requirement: The day's market is kept with what was done with each listing
 
 Every run SHALL write `market_snapshots/{day}`: each listing (player, price,
-when listed, seller, `None` for the computer's, and our SF) and, per
+when listed, seller, `None` for the computer's, our SF, and the rivals who
+could want him, `contenders`) and, per
 candidate, what was done: `bid` with its amount and tier, or the skip's kind
 with its tier and amount where it has them. A skip reason otherwise lives only
 in that morning's Telegram message, and no bidding rule can be checked against
@@ -511,6 +512,13 @@ the players it saw, each entry whole: a later pass with nothing new, or a
 smaller market, never wipes what an earlier pass recorded, and a retry's
 `already_bid` SHALL NOT overwrite the pass that bid. The write carries `expires_at`, 400 days on, and SHALL never stop the
 bids.
+
+A rival is a contender for a listing (`rival_contenders`) when the newest
+balance in `league_snapshots` covers the price and his squad from the
+morning's capture holds fewer players in that line than 1-4-4-2 needs
+(`LINE_NEED`). It is recorded only: no bid reads it until the monthly review
+shows auctions are won by contenders (`measurements.md`). An unreadable
+snapshot leaves the contenders empty and never delays a bid.
 
 #### Scenario: the market and its outcomes
 - **WHEN** a run ends **THEN** every listing and every candidate's outcome is
@@ -521,7 +529,14 @@ bids.
 - *Verifies:* `test_the_day_s_market_is_kept_with_what_was_done_with_each_listing`,
   `test_a_second_pass_does_not_overwrite_the_first_pass_s_bid`,
   `test_a_later_pass_adds_to_the_day_and_replaces_only_its_own_players`,
-  `test_a_failed_market_snapshot_never_stops_the_bids`
+  `test_a_failed_market_snapshot_never_stops_the_bids`,
+  `test_each_listing_carries_the_rivals_who_could_want_him`,
+  `test_unreadable_snapshots_leave_the_contenders_empty_and_the_bids_alone`,
+  `test_a_rival_with_the_cash_and_a_short_line_is_a_contender`,
+  `test_a_rival_whose_balance_is_unknown_is_left_out`,
+  `test_the_newest_snapshot_with_each_part_is_read`,
+  `test_a_player_with_no_known_position_has_no_contenders`,
+  `test_a_manager_key_that_is_not_an_id_is_skipped_not_fatal`
 
 ### Requirement: Every bid's outcome is written back
 

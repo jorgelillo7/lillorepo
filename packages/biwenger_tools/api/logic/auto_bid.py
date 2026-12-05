@@ -59,6 +59,7 @@ from packages.biwenger_tools.api.logic import (
     price_history,
     price_history_store,
     projection_ledger,
+    rival_contenders,
     rows,
 )
 from packages.biwenger_tools.api.logic.lineup import GK
@@ -578,10 +579,12 @@ def _snapshot_market(
     placed: list,
     skipped: list,
     *,
+    contenders: dict | None = None,
     fs=firestore,
 ) -> None:
     """`market_snapshots/{day}`: every listing (price, when listed, seller,
-    our SF) and, per candidate, what was done: `bid` with its amount and tier,
+    our SF, the rivals who could want him: `rival_contenders`) and, per
+    candidate, what was done: `bid` with its amount and tier,
     or the skip's `kind`. Both maps are keyed by player id, and a pass writes
     only the players it saw, each whole: an earlier pass's entries stay, and a
     retry's `already_bid` never replaces the pass that bid. Never raises: the
@@ -598,6 +601,7 @@ def _snapshot_market(
                 "listed_at": sale.get("date"),
                 "seller_id": (sale.get("user") or {}).get("id"),
                 "sf": sf.get(player_id),
+                "contenders": (contenders or {}).get(player_id),
             }
         outcomes = {
             str(p["player_id"]): {
@@ -632,6 +636,23 @@ def _snapshot_market(
         )
     except Exception:
         logger.exception("Market snapshot not stored.", extra={"day": day})
+
+
+def _contenders(ctx, candidates: list) -> dict:
+    """The rivals who could want each candidate, recorded only. `{}` when the
+    morning's snapshots cannot be read: the bids never wait on it."""
+    try:
+        squads, cash = rival_contenders.latest(datetime.now(MADRID_TZ).date())
+        positions = {
+            pid: player.get("position")
+            for pid, player in (ctx.biwenger_players or {}).items()
+        }
+        return rival_contenders.contenders(
+            candidates, squads, cash, positions, int(ctx.biwenger.user_id)
+        )
+    except Exception:
+        logger.exception("Rival contenders not read.")
+        return {}
 
 
 def _format_skip_line(entry: dict, esc) -> str:
@@ -1038,7 +1059,14 @@ def run_auto_bid(ctx=None, *, quiet_if_idle: bool = False, brief: bool = False) 
         if clubs is not None and club is not None:
             clubs[club] += _would_start(candidate, squad_by_pos)
 
-    _snapshot_market(day, market_players, candidates, placed, skipped)
+    _snapshot_market(
+        day,
+        market_players,
+        candidates,
+        placed,
+        skipped,
+        contenders=_contenders(ctx, candidates),
+    )
     total_bid = sum(entry["bid"] for entry in placed)
     text = _format_telegram_text(
         day, placed, skipped, total_bid, remaining_cash, prize, brief=brief
