@@ -84,7 +84,8 @@ move. Auto-bid reads it up to yesterday and adds today from the morning's read.
   `test_a_day_without_the_player_ends_the_streak_rather_than_bridging_it`,
   `test_too_little_history_is_no_streak`,
   `test_a_day_with_no_snapshot_comes_back_empty_so_no_streak_bridges_it`,
-  `test_recent_can_end_on_a_given_day_with_nothing_stored_yet`
+  `test_recent_can_end_on_a_given_day_with_nothing_stored_yet`,
+  `test_a_day_stored_after_until_takes_no_place_in_the_window`
 
 ### Requirement: Sell a faller only off the bench, and only if an eleven is left
 

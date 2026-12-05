@@ -20,8 +20,20 @@ class _FakeFirestore:
     def get_document(self, collection_path, doc_id):
         return self.docs.get((collection_path, doc_id))
 
-    def query(self, collection_path, order_by=None, direction="ASCENDING", limit=None):
+    def query(
+        self,
+        collection_path,
+        field=None,
+        op="==",
+        value=None,
+        order_by=None,
+        direction="ASCENDING",
+        limit=None,
+    ):
         rows = [d for (path, _), d in self.docs.items() if path == collection_path]
+        if field is not None:
+            assert op == "<="
+            rows = [d for d in rows if d[field] <= value]
         rows.sort(key=lambda d: d[order_by], reverse=direction == "DESCENDING")
         return [dict(d) for d in rows[:limit]]
 
@@ -107,3 +119,14 @@ def test_prices_on_a_day_never_stored_is_none_not_empty(monkeypatch):
     monkeypatch.setattr(store, "fs", _FakeFirestore())
 
     assert store.prices_on(date(2026, 10, 12)) is None
+
+
+def test_a_day_stored_after_until_takes_no_place_in_the_window(monkeypatch):
+    """Auto-bid reads up to yesterday; today's snapshot, already stored by an
+    earlier run, must not push the oldest day out."""
+    fake = _FakeFirestore()
+    monkeypatch.setattr(store, "fs", fake)
+    for day in (9, 10, 11, 12):
+        store.write(date(2026, 10, day), {7: day})
+
+    assert store.recent(3, until=date(2026, 10, 11)) == [{7: 9}, {7: 10}, {7: 11}]

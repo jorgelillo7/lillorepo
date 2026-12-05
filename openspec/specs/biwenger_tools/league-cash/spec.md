@@ -173,7 +173,8 @@ closing at 07:00 the day after settles once the round has started. When those
 bids, all won, would leave the balance below zero, it SHALL send the owner the
 balance and the offers already in the inbox, largest first; a balance at or
 above zero sends nothing. It only warns: it never
-sells. Each lead is claimed once per round, so a duplicate tick stays quiet. The
+sells. Each lead is claimed once per round, so a duplicate tick stays quiet; a
+read or send that fails releases the claim, so the next tick retries it. The
 tick runs from 07:00 to 23:45, so a lead that falls overnight is skipped.
 
 #### Scenario: when it looks
@@ -188,7 +189,8 @@ tick runs from 07:00 to 23:45, so a lead that falls overnight is skipped.
 - *Verifies:* `test_a_negative_balance_warns_with_the_gap_and_the_offers_that_cover_it`,
   `test_a_balance_that_stays_positive_after_the_waiting_bids_says_nothing`,
   `test_a_bid_that_closes_after_the_kick_off_does_not_count`,
-  `test_a_second_delivery_of_the_same_tick_stays_quiet`
+  `test_a_second_delivery_of_the_same_tick_stays_quiet`,
+  `test_a_failed_read_releases_the_lead_so_the_next_tick_retries`
 
 ### Requirement: The figures check themselves, and doubt is shown, not hidden
 

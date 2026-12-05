@@ -5,8 +5,8 @@ negative at a round's first kick-off. Two days, one day and three hours before
 it, the kick-off tick reads the cash and the waiting bids that close before
 the kick-off; if those bids, all won, would leave the balance below zero, it
 sends the balance and the offers already in the inbox, which are the quickest
-repair. It only
-warns: selling stays the owner's call. Spec:
+repair. It only warns:
+selling stays the owner's call. Spec:
 `openspec/specs/biwenger_tools/league-cash/spec.md`.
 """
 
@@ -90,8 +90,25 @@ def run(round_data: dict, now: datetime) -> dict:
         return {}
     round_id, lead = hit
     hours = int(lead.total_seconds() // 3600)
-    if not _claim(f"{round_id}-{hours}h", now.timestamp()):
+    key = f"{round_id}-{hours}h"
+    if not _claim(key, now.timestamp()):
         return {"already": True}
+    try:
+        return _check(round_id, lead, now)
+    except Exception:
+        # A failed read or send must not spend the lead: the next tick retries.
+        _release(key)
+        raise
+
+
+def _release(key: str) -> None:
+    try:
+        firestore.delete_document(COLLECTION, key)
+    except Exception:
+        pass
+
+
+def _check(round_id: int, lead: timedelta, now: datetime) -> dict:
     biwenger = build_biwenger_session()
     cash = int(biwenger.get_account_state()["cash"])
     kickoff = (now + lead).timestamp()

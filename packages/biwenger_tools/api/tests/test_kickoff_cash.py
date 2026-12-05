@@ -105,3 +105,21 @@ def test_a_second_delivery_of_the_same_tick_stays_quiet():
     assert result == {"already": True}
     assert sent == []
     biwenger.get_account_state.assert_not_called()
+
+
+def test_a_failed_read_releases_the_lead_so_the_next_tick_retries():
+    biwenger = MagicMock()
+    biwenger.get_account_state.side_effect = RuntimeError("biwenger down")
+    released = []
+    with (
+        patch.object(kickoff_cash, "build_biwenger_session", return_value=biwenger),
+        patch.object(kickoff_cash, "_claim", return_value=True),
+        patch.object(kickoff_cash, "_release", released.append),
+    ):
+        try:
+            kickoff_cash.run(_round(), KICKOFF - timedelta(hours=3))
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("the failure must reach tick_checks' log")
+    assert released == ["4925-3h"]
