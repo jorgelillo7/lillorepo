@@ -157,6 +157,16 @@ tagline longer than a line. The title screen, with a saved game, a tagline, a
 warning and the home-screen tip, SHALL fit a phone held in landscape (750×330)
 without scrolling.
 
+Phones play in landscape. Held upright, the title screen SHALL still show
+whole (390×664) and uncovered, so a link opened from a chat shows the story
+first; past it, a screen SHALL ask to turn the phone and say that a phone
+which does not turn has its rotation lock on.
+
+#### Scenario: a phone held upright
+- **WHEN** a phone is held upright
+- **THEN** the title screen shows whole and uncovered, and past it a screen asks to turn the phone and mentions the rotation lock
+- *Verifies:* `scripts/play.ts` (`checkUprightPhone`), run by `npm run verify`
+
 #### Scenario: a series that says nothing
 - **WHEN** a series has no `title` keys, or only some
 - **THEN** the missing ones take the reader's defaults: brass, on the left, over the room
