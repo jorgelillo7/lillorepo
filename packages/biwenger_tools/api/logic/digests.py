@@ -225,8 +225,13 @@ def _safe_run_offers_inbox(ctx, trader_sells: set) -> dict:
 def _safe_run_trader(ctx, rows: dict, rounds, token: str, chat_id: str) -> dict:
     """Plan the day's trades on the rows the digest already built. Never
     raises; without the squad's rows there is no eleven to protect, so the
-    step stands down rather than plan blind."""
+    step stands down rather than plan blind — but still stores the day's
+    prices, which come from the catalogue."""
     if rows.get("squad") is None:
+        try:
+            trader_run.store_prices(ctx, [])
+        except Exception:
+            logger.exception("Price snapshot not stored.")
         return {"skipped": "squad rows unavailable"}
     try:
         return trader_run.run(

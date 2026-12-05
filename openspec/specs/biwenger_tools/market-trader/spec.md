@@ -34,7 +34,10 @@ The step SHALL store every priced player's cf-base price once a day in
 together with the ids in the squad that day (`squad`), with an `expires_at`
 `TTL_DAYS` (400) out for the collection's TTL policy — whatever
 `TRADER_MODE` is, `off` included, so switching the trader on finds history
-waiting. A second write the same day replaces the first.
+waiting, and also when the squad could not be read (with no squad ids): the
+prices come from the catalogue, not the squad; a day already stored is then
+left alone, so a retry never wipes its squad. A second write the same day
+replaces the first.
 
 Retention was sixty days until December 2026, which would have started
 deleting the season's first prices at Christmas. After the day's write the
@@ -48,8 +51,8 @@ days are some 5 MB against Firestore's 1 GiB free tier.
   prices and an expiry `TTL_DAYS` after the date
 - **WHEN** the last days are read **THEN** they come oldest first, keyed by
   integer player id
-- **WHEN** the mode is `off` **THEN** the day is still stored and nothing else
-  happens
+- **WHEN** the mode is `off`, or the squad could not be read **THEN** the day
+  is still stored and nothing else happens
 - **WHEN** a day carries an expiry from a shorter retention **THEN** it is
   re-stamped once with the current one and its prices are untouched
 - *Verifies:* `test_a_day_is_stored_once_under_its_date_with_an_expiry`,
@@ -57,13 +60,18 @@ days are some 5 MB against Firestore's 1 GiB free tier.
   `test_days_stored_under_a_shorter_retention_are_given_the_current_one`,
   `test_recent_returns_the_last_days_oldest_first_with_integer_ids`,
   `test_off_still_keeps_the_price_history_but_plans_nothing`,
-  `test_prices_keep_every_priced_player_by_id`
+  `test_prices_keep_every_priced_player_by_id`,
+  `test_without_the_squad_the_day_s_prices_are_still_stored`,
+  `test_without_the_squad_a_day_already_stored_is_left_as_it_is`
 
 ### Requirement: A streak is today's run, and nothing else
 
 A player's streak SHALL be the number of consecutive daily moves in one
 direction ending on the newest day — positive rising, negative falling. A flat
 day, or a day the player is missing from, ends it; a gap is never bridged.
+The history is read by calendar day: a day with no snapshot comes back empty
+(`price_history_store.recent`), so Monday's price and Wednesday's are never one
+move. Auto-bid reads it up to yesterday and adds today from the morning's read.
 
 #### Scenario: reading the run
 - **WHEN** a price rose on each of the last three days **THEN** the streak is 3
@@ -74,7 +82,9 @@ day, or a day the player is missing from, ends it; a gap is never bridged.
   `test_falls_count_negative`, `test_only_the_run_that_ends_today_counts`,
   `test_a_flat_day_ends_the_streak`,
   `test_a_day_without_the_player_ends_the_streak_rather_than_bridging_it`,
-  `test_too_little_history_is_no_streak`
+  `test_too_little_history_is_no_streak`,
+  `test_a_day_with_no_snapshot_comes_back_empty_so_no_streak_bridges_it`,
+  `test_recent_can_end_on_a_given_day_with_nothing_stored_yet`
 
 ### Requirement: Sell a faller only off the bench, and only if an eleven is left
 
@@ -191,9 +201,11 @@ starts 27/11 — so under this rule he would have been held.
   projection does not make him deadwood
 - **WHEN** he is priced at the star line or above **THEN** no absence sells him
 - **WHEN** Jornada Perfecta's estimate is read **THEN** "Finales de
-  noviembre" is the 25th, a month before today's is next year's, a past date
-  is 0, indefinite is infinite
+  noviembre" is the 25th, a date up to 60 days past is stale and reads as 0
+  (across the new year too: "Finales de diciembre" on 3 January is not next
+  December), an earlier one is next year's, indefinite is infinite
 - *Verifies:* `test_absence_days_reads_jornada_perfectas_return_estimates`,
+  `test_absence_days_reads_a_stale_estimate_across_the_new_year_as_back`,
   `test_a_long_absence_is_sold_off_the_bench`,
   `test_an_indefinite_absence_is_sold`,
   `test_a_short_absence_is_held_whatever_his_projection`,

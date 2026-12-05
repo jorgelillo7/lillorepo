@@ -674,6 +674,23 @@ def test_the_trader_plans_on_the_rows_and_rounds_the_digest_already_read():
     assert result["trader"] == {"mode": "dry_run"}
 
 
+def test_without_the_squad_the_day_s_prices_are_still_stored():
+    """The prices come from the catalogue, not the squad: a failed squad read
+    must not leave a hole in the history the streaks are read from."""
+    from packages.biwenger_tools.api.logic import digests
+
+    ctx = MagicMock()
+    with (
+        patch(_patches("trader_run.run")) as run,
+        patch(_patches("trader_run.store_prices")) as store,
+    ):
+        result = digests._safe_run_trader(ctx, {"squad": None}, [], "t", "c")
+
+    run.assert_not_called()
+    store.assert_called_once_with(ctx, [])
+    assert result == {"skipped": "squad rows unavailable"}
+
+
 def test_a_failing_trader_never_costs_the_digest():
     stack, _, _, mock_offers = _digest_env()
     try:

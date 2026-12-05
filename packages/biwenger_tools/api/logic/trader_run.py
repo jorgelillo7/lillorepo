@@ -50,6 +50,25 @@ def _rules() -> trader.Rules:
     )
 
 
+def store_prices(ctx, squad_rows: list[dict], now: float | None = None) -> None:
+    """Store today's catalogue prices and the squad's ids, and keep the
+    history's retention current. Without the squad (`squad_rows` empty) a day
+    already stored is left alone, so its squad is never wiped."""
+    now = time.time() if now is None else now
+    today = datetime.fromtimestamp(now, MADRID_TZ).date()
+    if not squad_rows and price_history_store.prices_on(today) is not None:
+        return
+    price_history_store.write(
+        today,
+        price_history.prices_of(ctx.biwenger_players),
+        {r["bw_id"] for r in squad_rows},
+    )
+    try:
+        price_history_store.extend_expiry()
+    except Exception:
+        logger.exception("Price history expiry not extended.")
+
+
 def run(
     ctx,
     squad_rows: list[dict],
@@ -63,15 +82,8 @@ def run(
     """Store today's prices; unless `TRADER_MODE` is `off`, plan the day's
     trades and send the plan to Telegram. Returns a summary for the logs."""
     now = time.time() if now is None else now
-    today = datetime.fromtimestamp(now, MADRID_TZ).date()
+    store_prices(ctx, squad_rows, now)
     squad_ids = {r["bw_id"] for r in squad_rows}
-    price_history_store.write(
-        today, price_history.prices_of(ctx.biwenger_players), squad_ids
-    )
-    try:
-        price_history_store.extend_expiry()
-    except Exception:
-        logger.exception("Price history expiry not extended.")
 
     mode = config.TRADER_MODE
     if mode == "off":

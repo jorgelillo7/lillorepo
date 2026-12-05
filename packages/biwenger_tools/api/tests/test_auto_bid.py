@@ -613,6 +613,31 @@ def test_a_closed_round_not_yet_paid_counts_its_prize_as_cash(run_env):
     assert "premio" in mock_send.call_args.kwargs["text"]
 
 
+def test_a_round_that_ended_days_ago_adds_nothing_whatever_the_board_shows(run_env):
+    """The board read is one page: in a break its payout scrolls off it while
+    the round is still the current one, and the prize must not count twice."""
+    import time as _time
+
+    long_ago = _time.time() - 3 * 24 * 3600
+    biwenger, _ = run_env(
+        market_players=[_sale(1)],
+        biwenger_players={1: _bw(1, "Vinicius", 12_000_000)},
+        jp_players=[_jp_with_sf("Vinicius", 910)],
+        cash=10_000_000,
+        round_data={
+            "id": 4910,
+            "games": [
+                {"status": "finished", "date": long_ago - 3600},
+                {"status": "finished", "date": long_ago},
+            ],
+        },
+        round_league=_ROUND_12,
+    )
+    result = auto_bid.run_auto_bid()
+
+    assert result["pending_prize_eur"] == 0
+
+
 def test_a_paid_round_or_one_still_playing_adds_nothing(run_env):
     for round_data, board in (
         (

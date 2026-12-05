@@ -41,6 +41,7 @@ not double-bid the players that already went through.
 import html
 import os
 import random
+import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Optional
@@ -224,12 +225,13 @@ def _price_history(players: dict) -> list[dict[int, int]]:
     """Recent daily prices ending today, oldest first, or `[]`. Never raises:
     without history every bid is priced on its tier, as before.
 
-    The trader stores today's prices after this runs, so today is added here
-    from the morning's read — unless a retried run finds it already stored.
+    The history ends yesterday, with `{}` for a day nothing was stored, and
+    today is added from the morning's read.
     """
     try:
         today = price_history.prices_of(players or {})
-        history = price_history_store.recent(FALLING_DAYS + 1)
+        yesterday = datetime.now(MADRID_TZ).date() - timedelta(days=1)
+        history = price_history_store.recent(FALLING_DAYS + 1, until=yesterday)
     except Exception:
         logger.warning("Price history unavailable — bidding on tiers alone.")
         return []
@@ -238,10 +240,15 @@ def _price_history(players: dict) -> list[dict[int, int]]:
     return history
 
 
+_PRIZE_WINDOW_HOURS = 36
+
+
 def _pending_prize(biwenger) -> int:
-    """The current round's prize when every game is played and the board has
-    not paid it yet, else 0. It lands hours after the last match, before
-    tomorrow's 07:00 settles a bid placed now. Never raises."""
+    """The current round's prize when every game is played, the last kicked
+    off less than `_PRIZE_WINDOW_HOURS` ago, and the board has not paid it
+    yet, else 0. It lands hours after the last match, before tomorrow's 07:00
+    settles a bid placed now; past the window the payout may have scrolled
+    off the one board page read, so it is never counted twice. Never raises."""
     try:
         current = biwenger.get_round() or {}
         round_id = current.get("id")
@@ -249,6 +256,9 @@ def _pending_prize(biwenger) -> int:
         if round_id is None or not games:
             return 0
         if any(g.get("status") != "finished" for g in games):
+            return 0
+        last = max((g.get("date") or 0 for g in games), default=0)
+        if last and time.time() - last > _PRIZE_WINDOW_HOURS * 3600:
             return 0
         board = biwenger.get_board_messages(f"{config.LEAGUE_BOARD_ALL_URL}&limit=50")
         if league_cash.round_paid((board or {}).get("data") or [], int(round_id)):

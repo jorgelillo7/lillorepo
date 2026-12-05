@@ -167,6 +167,20 @@ def test_the_snapshot_carries_each_teams_outlook_for_its_round():
     assert written[0]["team_outlook"] == [rows[0], rows[2]]
 
 
+def test_a_postponed_round_keeps_its_matchday_s_outlook_and_none_is_left_out():
+    """ "Jornada 8 (aplazada)" is matchday 8; a round with no outlook rows has
+    the key left out, so the coverage does not read it as captured."""
+    ctx = _capture_ctx()
+    ctx.biwenger.get_round.return_value = {"id": 4910, "name": "Jornada 8 (aplazada)"}
+    rows = [_outlook(8), _outlook(9)]
+
+    _, written = _capture(ctx, lambda ctx: {}, outlook=lambda: rows)
+    assert written[0]["team_outlook"] == [rows[0]]
+
+    _, written = _capture(ctx, lambda ctx: {}, outlook=lambda: [_outlook(9)])
+    assert "team_outlook" not in written[0]
+
+
 def test_a_failed_outlook_read_still_writes_our_own_projection():
     ctx = _capture_ctx()
     ctx.biwenger.get_round.return_value = {"id": 4910, "name": "Jornada 13"}

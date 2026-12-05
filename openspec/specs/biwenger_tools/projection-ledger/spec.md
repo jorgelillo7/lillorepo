@@ -76,7 +76,9 @@ projection stored:
 - `team_outlook`: each team's win, draw and loss chances, expected goals for
   and against, and clean-sheet chance (`exp(-goals_against)`) for the round
   the projection lands on, from Analítica Fantasy's calendar predictor
-  (`packages/biwenger_tools/sdk/oraculo.py`, `fetch_team_outlook`). Team names are the site's;
+  (`packages/biwenger_tools/sdk/oraculo.py`, `fetch_team_outlook`). The matchday is the
+  number in the round's name, so "Jornada 8 (aplazada)" keeps matchday 8; a round
+  with no rows has the key left out. Team names are the site's;
 - `oraculo_scales`: for every player Oráculo projects both on its predictions
   page and in its API lists for the same fixture, both numbers and his
   `chance`, keyed by Oráculo's slug. The two disagree by more than a constant
@@ -141,6 +143,7 @@ uses it (`PENDING.md`).
   `test_league_jp_keeps_every_projected_player_by_string_id`,
   `test_league_jp_leaves_out_a_player_jp_does_not_project`,
   `test_the_snapshot_carries_each_teams_outlook_for_its_round`,
+  `test_a_postponed_round_keeps_its_matchday_s_outlook_and_none_is_left_out`,
   `test_a_failed_outlook_read_still_writes_our_own_projection`,
   `test_team_outlook_reads_each_upcoming_fixture_per_team`,
   `test_a_played_fixture_is_not_an_outlook`,

@@ -163,6 +163,33 @@ that manager has no bid open, and the image SHALL say so.
 - *Verifies:* `test_max_bid_is_cash_plus_a_quarter_of_the_squad`,
   `test_squad_value_sums_catalogue_prices`
 
+### Requirement: A round never starts with the balance negative unannounced
+
+Biwenger scores no points and pays no prize to a manager whose balance is
+negative at a round's first kick-off. The kick-off tick SHALL read the owner's
+cash and waiting bids 48 h, 24 h and 3 h before the target round's first
+kick-off (`kickoff_cash`). Only bids that close before the kick-off count: one
+closing at 07:00 the day after settles once the round has started. When those
+bids, all won, would leave the balance below zero, it SHALL send the owner the
+balance and the offers already in the inbox, largest first; a balance at or
+above zero sends nothing. It only warns: it never
+sells. Each lead is claimed once per round, so a duplicate tick stays quiet. The
+tick runs from 07:00 to 23:45, so a lead that falls overnight is skipped.
+
+#### Scenario: when it looks
+- **WHEN** a tick falls 48 h, 24 h or 3 h before the first kick-off
+- **THEN** it reads the balance; at any other tick it does not log in
+- *Verifies:* `test_it_is_due_two_days_one_day_and_three_hours_before_the_first_kick_off`,
+  `test_a_tick_off_the_windows_never_logs_in`
+
+#### Scenario: negative after the waiting bids
+- **WHEN** cash minus the waiting bids is below zero
+- **THEN** the owner gets the balance and the inbox offers, largest first; a positive balance says nothing
+- *Verifies:* `test_a_negative_balance_warns_with_the_gap_and_the_offers_that_cover_it`,
+  `test_a_balance_that_stays_positive_after_the_waiting_bids_says_nothing`,
+  `test_a_bid_that_closes_after_the_kick_off_does_not_count`,
+  `test_a_second_delivery_of_the_same_tick_stays_quiet`
+
 ### Requirement: The figures check themselves, and doubt is shown, not hidden
 
 Two things can make the rebuild wrong without an error, and each SHALL be

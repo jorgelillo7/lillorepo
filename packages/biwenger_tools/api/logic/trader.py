@@ -12,7 +12,7 @@ sells by the next morning.
 
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from html import escape
 
 from core.constants import MADRID_TZ
@@ -144,6 +144,7 @@ REBUY_DAYS = 14
 LONG_ABSENCE_DAYS = 14
 
 _RETURN_DAY = {"principios": 5, "mediados": 15, "finales": 25}
+_STALE_DAYS = 60
 _MONTHS = (
     "enero febrero marzo abril mayo junio julio agosto septiembre octubre "
     "noviembre diciembre"
@@ -158,7 +159,9 @@ def absence_days(jp_player: dict | None, now: float) -> float | None:
     inminente"): `inf` for indefinite, 0 for imminent or a date already past,
     `None` when he is not absent or no estimate is given.
 
-    A month earlier than today's is next year's.
+    An estimate up to `_STALE_DAYS` past is stale and reads as back; an earlier
+    date is next year's, so the new year never turns a stale estimate into a
+    long absence.
     """
     jp = jp_player or {}
     if jp.get("status") not in _ABSENT:
@@ -175,8 +178,12 @@ def absence_days(jp_player: dict | None, now: float) -> float | None:
         return None
     today = datetime.fromtimestamp(now, MADRID_TZ).date()
     month = _MONTHS.index(words[1]) + 1
-    year = today.year + (1 if month < today.month - 1 else 0)
-    back = today.replace(year=year, month=month, day=_RETURN_DAY[words[0]])
+    day = _RETURN_DAY[words[0]]
+    back = next(
+        d
+        for d in (date(y, month, day) for y in range(today.year - 1, today.year + 2))
+        if (today - d).days <= _STALE_DAYS
+    )
     return max(0, (back - today).days)
 
 

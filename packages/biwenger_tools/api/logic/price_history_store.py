@@ -80,9 +80,20 @@ def prices_on(day: date) -> dict[int, int] | None:
     return {int(k): v for k, v in (doc.get("prices") or {}).items()}
 
 
-def recent(days: int) -> list[dict[int, int]]:
-    """The last `days` snapshots, oldest first, keyed by integer player id."""
+def recent(days: int, until: date | None = None) -> list[dict[int, int]]:
+    """The `days` calendar days ending on `until` (default: the newest stored
+    day), oldest first, keyed by integer player id. A day with no snapshot is
+    `{}`, so a streak never bridges it."""
     docs = fs.query(COLLECTION, order_by="date", direction="DESCENDING", limit=days)
+    if not docs and until is None:
+        return []
+    stored = {
+        d["date"]: {int(k): v for k, v in (d.get("prices") or {}).items()}
+        for d in docs
+        if d.get("date")
+    }
+    end = until or max(date.fromisoformat(d) for d in stored)
     return [
-        {int(k): v for k, v in (d.get("prices") or {}).items()} for d in reversed(docs)
+        stored.get((end - timedelta(days=back)).isoformat(), {})
+        for back in reversed(range(days))
     ]

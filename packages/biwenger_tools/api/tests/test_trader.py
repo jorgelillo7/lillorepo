@@ -959,6 +959,37 @@ def test_absence_days_reads_jornada_perfectas_return_estimates():
     assert absence_days({"status": "sanctioned"}, NOV_9) is None
 
 
+def test_absence_days_reads_a_stale_estimate_across_the_new_year_as_back():
+    jan_3 = _dt(2027, 1, 3, 7, 15, tzinfo=MADRID_TZ).timestamp()
+    dec_5 = _dt(2026, 12, 5, 7, 15, tzinfo=MADRID_TZ).timestamp()
+    stale = {"status": "doubt", "estimatedReturn": "Finales de diciembre"}
+    assert absence_days(stale, jan_3) == 0
+    assert (
+        absence_days(
+            {"status": "injured", "estimatedReturn": "Finales de noviembre"}, jan_3
+        )
+        == 0
+    )
+    assert (
+        absence_days(
+            {"status": "injured", "estimatedReturn": "Mediados de octubre"}, dec_5
+        )
+        == 0
+    )
+    assert (
+        absence_days(
+            {"status": "injured", "estimatedReturn": "Mediados de febrero"}, jan_3
+        )
+        == 43
+    )
+    assert (
+        absence_days(
+            {"status": "injured", "estimatedReturn": "Mediados de junio"}, dec_5
+        )
+        == 192
+    )
+
+
 def test_a_long_absence_is_sold_off_the_bench():
     """9/11: Lemar, a fibre tear, "Finales de noviembre" — two rounds without
     points while his price keeps falling. The hold is for a match or two."""

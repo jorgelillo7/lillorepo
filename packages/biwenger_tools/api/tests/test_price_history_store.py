@@ -49,6 +49,25 @@ def test_recent_returns_the_last_days_oldest_first_with_integer_ids(monkeypatch)
     assert store.recent(2) == [{7: 2}, {7: 3}]
 
 
+def test_a_day_with_no_snapshot_comes_back_empty_so_no_streak_bridges_it(monkeypatch):
+    """Without the Tuesday, Monday's price and Wednesday's are not one move."""
+    fake = _FakeFirestore()
+    monkeypatch.setattr(store, "fs", fake)
+    for day, price in ((10, 1), (11, 2), (13, 3)):
+        store.write(date(2026, 10, day), {7: price})
+
+    assert store.recent(4) == [{7: 1}, {7: 2}, {}, {7: 3}]
+
+
+def test_recent_can_end_on_a_given_day_with_nothing_stored_yet(monkeypatch):
+    fake = _FakeFirestore()
+    monkeypatch.setattr(store, "fs", fake)
+    for day, price in ((10, 1), (11, 2)):
+        store.write(date(2026, 10, day), {7: price})
+
+    assert store.recent(3, until=date(2026, 10, 12)) == [{7: 1}, {7: 2}, {}]
+
+
 def test_history_is_kept_for_more_than_a_season():
     assert store.TTL_DAYS >= 400
 

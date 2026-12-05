@@ -915,7 +915,8 @@ def run_auto_pick_lineup(
 
     Used by POST /lineups/auto-pick (was /alinear). With `dry_run=True`
     skips the Biwenger PUT and sends the would-be lineup to Telegram as
-    a preview — useful before a high-stakes matchday.
+    a preview — useful before a high-stakes matchday. A preview still runs
+    the projection ledger's capture and collection, as the real pick does.
 
     `ctx` lets the daily digest hand over the context it already built, so
     chaining this step costs no extra JP + Biwenger round-trip.

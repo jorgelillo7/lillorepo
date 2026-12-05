@@ -44,7 +44,7 @@ Rounds 1–11 of 2026/27, seven managers.
 | Oráculo's page points, all-player points and chance of starting for every player, with the hour of each read and the round's first read kept whole | `proyecciones.league_oraculo`, `oraculo_reads`, `first_read` | the same | round 15 |
 | Oráculo's odds, predicted score and top players per fixture | `proyecciones.oraculo_fixtures` | the same | round 15 |
 | Every player's price | `price_snapshots` (400 days) | the trader | 26/10 |
-| Every auto-bid placed | `auto_bid_log/{day}/bids` | auto-bid | 25/08 |
+| Every auto-bid placed | `auto_bid_log/{day}/bids` (90 days) | auto-bid | the last 90 days |
 | Every money movement in the league | `board_archive/{season}/entries` | the weekly scraper | the start of the season |
 
 ## Open measurements
