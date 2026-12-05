@@ -135,12 +135,14 @@ def capture(ctx) -> dict:
         # Each team's win and clean-sheet chances for the round, so a captain
         # or a defender chosen on them can be graded once rounds accumulate.
         try:
-            number = (round_name or "").rsplit(" ", 1)[-1]
-            snapshot["team_outlook"] = [
+            matchday = round_fixtures.number(round_name)
+            outlook = [
                 row
                 for row in oraculo.fetch_team_outlook()
-                if number.isdigit() and row.get("matchday") == int(number)
+                if matchday is not None and row.get("matchday") == matchday
             ]
+            if outlook:
+                snapshot["team_outlook"] = outlook
         except Exception:
             logger.exception("Team outlook not captured; ours is stored without it.")
         # Oráculo's points as its page and its API give them, which disagree.

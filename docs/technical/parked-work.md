@@ -124,7 +124,11 @@ it again (`docs/external/biwenger-api.yaml` records the check).
 - **An ILP lineup solver** (the knapsack article, biwenger-agent's PuLP):
   `/alinear` already searches all fourteen formations exhaustively, which is
   exact.
-- **Sniping at market close**: bids are blind, so a late bid hides nothing.
+- **Sniping at market close, as a strategy**: bids are blind, so a late bid
+  hides its amount from no one. It does hide the bid count the app shows, so
+  a one-off late bid is a tool (`packages/biwenger_tools/scripts/snipe_bid.py`,
+  scheduled by `schedule_bid.py`), not something auto-bid does. A late bid loses
+  every tie, which goes to the earliest bid.
 - **biwenger-agent's self-calibration**: its `calib_factor` scales every
   player equally and cannot change which eleven is chosen. The projection
   ledger is the measuring tool here.

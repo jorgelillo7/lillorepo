@@ -20,8 +20,20 @@ class _FakeFirestore:
     def get_document(self, collection_path, doc_id):
         return self.docs.get((collection_path, doc_id))
 
-    def query(self, collection_path, order_by=None, direction="ASCENDING", limit=None):
+    def query(
+        self,
+        collection_path,
+        field=None,
+        op="==",
+        value=None,
+        order_by=None,
+        direction="ASCENDING",
+        limit=None,
+    ):
         rows = [d for (path, _), d in self.docs.items() if path == collection_path]
+        if field is not None:
+            assert op == "<="
+            rows = [d for d in rows if d[field] <= value]
         rows.sort(key=lambda d: d[order_by], reverse=direction == "DESCENDING")
         return [dict(d) for d in rows[:limit]]
 
@@ -47,6 +59,25 @@ def test_recent_returns_the_last_days_oldest_first_with_integer_ids(monkeypatch)
         store.write(date(2026, 10, day), {7: price})
 
     assert store.recent(2) == [{7: 2}, {7: 3}]
+
+
+def test_a_day_with_no_snapshot_comes_back_empty_so_no_streak_bridges_it(monkeypatch):
+    """Without the Tuesday, Monday's price and Wednesday's are not one move."""
+    fake = _FakeFirestore()
+    monkeypatch.setattr(store, "fs", fake)
+    for day, price in ((10, 1), (11, 2), (13, 3)):
+        store.write(date(2026, 10, day), {7: price})
+
+    assert store.recent(4) == [{7: 1}, {7: 2}, {}, {7: 3}]
+
+
+def test_recent_can_end_on_a_given_day_with_nothing_stored_yet(monkeypatch):
+    fake = _FakeFirestore()
+    monkeypatch.setattr(store, "fs", fake)
+    for day, price in ((10, 1), (11, 2)):
+        store.write(date(2026, 10, day), {7: price})
+
+    assert store.recent(3, until=date(2026, 10, 12)) == [{7: 1}, {7: 2}, {}]
 
 
 def test_history_is_kept_for_more_than_a_season():
@@ -88,3 +119,14 @@ def test_prices_on_a_day_never_stored_is_none_not_empty(monkeypatch):
     monkeypatch.setattr(store, "fs", _FakeFirestore())
 
     assert store.prices_on(date(2026, 10, 12)) is None
+
+
+def test_a_day_stored_after_until_takes_no_place_in_the_window(monkeypatch):
+    """Auto-bid reads up to yesterday; today's snapshot, already stored by an
+    earlier run, must not push the oldest day out."""
+    fake = _FakeFirestore()
+    monkeypatch.setattr(store, "fs", fake)
+    for day in (9, 10, 11, 12):
+        store.write(date(2026, 10, day), {7: day})
+
+    assert store.recent(3, until=date(2026, 10, 11)) == [{7: 9}, {7: 10}, {7: 11}]

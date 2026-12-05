@@ -49,6 +49,7 @@ digest_runs/{YYYY-MM-DD}
 price_snapshots/{YYYY-MM-DD}
 league_snapshots/{YYYY-MM-DD}
 clause_proposals/{season}-{round_id}
+kickoff_cash/{round_id}-{hours}h
 ```
 
 There is an intermediate "season" document (`comunicados/{season}`,
@@ -242,9 +243,10 @@ not here.
 | `public_cache/{key}` | `league_cash`, `movements`, `managers`, `team:{id}`, `top` | `api/logic/public_cache.py` · spec `league-cash` | One document per read, overwritten: the last good payload, the last failure and a read lease, shared across instances |
 | `digest_runs/{YYYY-MM-DD}` | Madrid day | `api/logic/digest_runs.py` · spec `daily-digest` | One per day, taken in a transaction: `running`, then `done` (blocks the day) or `failed` (open for a retry); a stale `running` stops blocking after 15 min. `summary` holds what the run returned (lineup, bids, trades, offers, record), written after the status; `overdue_alerted` marks the day the late-digest alarm fired. Not pruned |
 | `proyecciones/{season}-{round_id}` | season + round | `api/logic/projection_ledger_store.py` · `docs/technical/backend/projection-ledger.md` | One per round, kept. `schema_version` (1) names the shape below; a document without it predates the name and reads the same. A part a round never captured is absent, and `projection_ledger.coverage` reads it as *not captured* (or *pending*, *covered*, *refused* for the outcome's parts); `scripts/projections/coverage.py` prints that table. `actual.applied.points` is our **season** total, not the round's: the round's score is `actual.applied_total` (rebuilt) or our row in `actual.league_points`. `league_lineups` (every manager's fielded lineup: formation, eleven ids, `reserves` by line with empty slots kept, captain, the round's `points` and `round_position`, the standing's `season_points` and `position`, raw JSON) is set when the round's outcome is read, and was backfilled for the rounds collected before it (`scripts/projections/backfill_league.py`). `league_oraculo` (Oráculo's page points, all-player points, chance and fixture day per Biwenger id), `oraculo_reads` (one line per capture: time, hours to kick-off, coverage), `first_read` (the round's earliest capture, whole) and `oraculo_fixtures` (odds and top players per fixture) are set with the projection |
-| `price_snapshots/{YYYY-MM-DD}` | Madrid day | `api/logic/price_history_store.py` · spec `market-trader` | Every player's price and the squad that day; TTL 60 days |
+| `price_snapshots/{YYYY-MM-DD}` | Madrid day | `api/logic/price_history_store.py` · spec `market-trader` | Every player's price and the squad that day; TTL 400 days |
 | `league_snapshots/{YYYY-MM-DD}` | Madrid day | `api/logic/daily_record.py` · spec `daily-digest` | Every manager's cash rebuilt from the board and its archive (`cash`, keyed by manager id), with no extra Biwenger read; TTL 60 days. Rivals' squads with clause, cost and lock are not stored: they need one read per manager |
 | `clause_proposals/{season}-{round_id}` | season + round | `api/logic/clause_offence.py` · spec `clausulazo-recommendations` | One per round: the lock that lets only one tick send the pre-freeze clause proposal, and what it proposed |
+| `kickoff_cash/{round_id}-{hours}h` | round + lead (48, 24 or 3 h) | `api/logic/kickoff_cash.py` · spec `league-cash` | The lock that lets only one tick check the balance at that lead before a round's first kick-off (`claimed_at`); a few documents a round |
 
 ---
 
@@ -339,7 +341,7 @@ log so it stays small without a custom cleanup job.
 | Collection group | TTL field    | Set by                                | Retention |
 |------------------|--------------|---------------------------------------|-----------|
 | `bids`           | `expires_at` | `auto_bid._log_bid` (created_at + N)  | 90 days   |
-| `price_snapshots` | `expires_at` | `price_history_store.write`          | 60 days   |
+| `price_snapshots` | `expires_at` | `price_history_store.write`          | 400 days  |
 | `league_snapshots` | `expires_at` | `daily_record.snapshot_cash`        | 60 days   |
 
 ### Create / verify the policy
