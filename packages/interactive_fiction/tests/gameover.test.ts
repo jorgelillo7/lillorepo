@@ -164,3 +164,55 @@ describe("the Game Over rule", () => {
     expect(report.errors.Start).toMatch(/no passage named "The End"/);
   });
 });
+
+describe("a (link:) that lowers the number and stays on the page", () => {
+  /** The author's D-05: the text stays, and the next click of any kind leads to the Game Over passage. */
+  const inPlace = parseTwee(`:: StoryData
+{"start": "Start"}
+
+:: Setup [startup]
+(set:$state to (dm:"calm", 1))(set:$seen to 0)
+
+:: Start
+The corridor.
+(link:"Breathe")[(set:$state's calm to 0)You can't breathe. (link:"Run")[(set:$seen to 1)(goto:"Room")]]
+[[Walk on|Room]]
+(link-goto:"Stairs", "Room")
+
+:: Room
+Nothing to choose here.
+
+:: The End
+It is over.
+`);
+
+  test("the next click, on the page or in what the hook revealed, leads to the Game Over passage and runs nothing", () => {
+    const rt = new Runtime(inPlace, { gameOver: rule });
+    for (const label of ["Run", "Walk on", "Stairs"]) {
+      const vars = rt.start();
+      const page = rt.visit(vars, "Start");
+      expect(page.diverted).toBeUndefined();
+      const breathe = page.actions.find((a) => a.label === "Breathe") as Extract<Action, { kind: "reveal" }>;
+      const revealed = rt.reveal(vars, breathe);
+      expect(revealed.html).toContain("You can't breathe.");
+      expect(revealed.diverted).toBe("The End");
+      const next = [...page.actions, ...revealed.actions].find((a) => a.label === label) as Action;
+      expect(destinationOf(revealed, next)).toBe("The End");
+      expect(valueAt(vars, "seen")).toBe(0);
+    }
+  });
+
+  test("a hook that leaves the number at the threshold diverts nothing", () => {
+    const rt = new Runtime(inPlace, { gameOver: { ...rule, below: 0 } });
+    const vars = rt.start();
+    const page = rt.visit(vars, "Start");
+    const revealed = rt.reveal(vars, page.actions.find((a) => a.label === "Breathe") as Extract<Action, { kind: "reveal" }>);
+    expect(revealed.diverted).toBeUndefined();
+  });
+
+  test("the explorer follows it: the Game Over passage is reached through the hook", () => {
+    const report = explore(inPlace, { gameOver: rule });
+    expect(report.visited).toContain("The End");
+    expect(report.unreached).toEqual([]);
+  });
+});

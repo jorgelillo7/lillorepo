@@ -107,7 +107,7 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
       // Replay the reveal on a fresh copy so siblings do not share mutations.
       const branch = clone(vars);
       const again = rt.reveal(branch, action);
-      follow(page, branch, again.actions[i], here);
+      follow(again.diverted ? again : page, branch, again.actions[i], here);
     }
   };
 

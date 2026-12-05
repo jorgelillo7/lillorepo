@@ -267,9 +267,12 @@ click is diverted.
   `(restart:)`) run as written.
 - It SHALL NOT apply where the story does not keep the variable: a chapter
   written before the rule is played as before.
-- It is decided when the passage renders, as the author's build decides it. A
-  `(link:)` that lowers the number and stays on the page diverts nothing until
-  the next passage is shown.
+- It is decided on every click, as the author's D-05 says: when the passage
+  renders, and again after a `(link:)` hook runs. A hook that lowers the number
+  and stays on the page shows its text, and the next click of any kind — on
+  the page or in what the hook revealed — leads to the Game Over passage
+  without running. The author's build does the same: its sanity change paints
+  the hidden diversion link at once.
 - A link inside a raw HTML element with the `hidden` attribute SHALL be
   written, as Harlowe writes it, and SHALL NOT be offered as a choice: nobody
   can click it. The author's footer keeps such a link for his script, and
@@ -293,6 +296,13 @@ all use, so none of them can follow a link the reader would divert.
 - **THEN** every link goes where it says
 - *Verifies:* `gameover.test.ts: the rule does not apply inside the Game Over passage: its restart link still runs`,
   `gameover.test.ts: at the threshold, with no rule, or where the story does not keep the variable, links go where they say`
+
+#### Scenario: a hook that lowers the number and stays on the page
+- **WHEN** a `(link:)` hook leaves the number below the threshold without changing passage
+- **THEN** its text shows, and the next click, on the page or in the hook, leads to the Game Over passage without running
+- *Verifies:* `gameover.test.ts: the next click, on the page or in what the hook revealed, leads to the Game Over passage and runs nothing`,
+  `gameover.test.ts: a hook that leaves the number at the threshold diverts nothing`,
+  `gameover.test.ts: the explorer follows it: the Game Over passage is reached through the hook`
 
 #### Scenario: a link the page hides
 - **WHEN** a link is written inside an element with the `hidden` attribute

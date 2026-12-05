@@ -69,8 +69,8 @@ export interface RuntimeOptions {
 }
 
 /**
- * Where a click on `action` leads from `page`: the Game Over passage on a diverted page, else a
- * link's own target. Undefined for a `(link:)` whose hook is to be run with `Runtime.reveal`.
+ * Where a click on `action` leads from `page`: the Game Over passage on a diverted page (one that
+ * rendered below the threshold, or whose `(link:)` hook left it there), else a link's own target. Undefined for a `(link:)` whose hook is to be run with `Runtime.reveal`.
  */
 export function destinationOf(page: Pick<Rendered, "diverted">, action: Action): string | undefined {
   return page.diverted ?? (action.kind === "link" ? action.target : undefined);
@@ -84,6 +84,8 @@ export interface Revealed {
   goto?: string;
   /** Set when the hook ran `(restart:)`: the story starts over, with nothing kept of its state. */
   restart?: true;
+  /** The Game Over passage, when the hook left the number below the threshold: the page's next click leads there. */
+  diverted?: string;
 }
 
 class Goto {
@@ -257,7 +259,8 @@ export class Runtime {
     const ctx = this.ctx(vars, action.passage, { ...action.temps });
     try {
       const html = this.renderNodes(action.body, ctx);
-      return { html, actions: ctx.actions, inputs: ctx.inputs };
+      const diverted = this.divertedFrom(vars, action.passage);
+      return { html, actions: ctx.actions, inputs: ctx.inputs, ...(diverted ? { diverted } : {}) };
     } catch (e) {
       if (e instanceof Goto) return { html: "", actions: [], inputs: [], goto: e.target };
       if (e instanceof Restart) return { html: "", actions: [], inputs: [], restart: true };

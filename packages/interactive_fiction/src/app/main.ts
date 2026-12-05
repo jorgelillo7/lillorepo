@@ -580,6 +580,8 @@ function act(i: number): void {
     void begin(s.chapter.id);
     return;
   }
+  // A hook that left the number below the threshold diverts the page's next click, wherever it is.
+  if (r.diverted) s.diverted = r.diverted;
   // The revealed hook's actions join the page's, renumbered after them.
   const offset = s.actions.length;
   s.actions.push(...r.actions);
