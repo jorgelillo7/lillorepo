@@ -49,5 +49,5 @@ Next session starts here; the story-specific detail is in the local plan (`.clau
 | ⏳ | Chapter 3 into the reader: his passages, its scenes, SCARE among its valid codes, his `game.json` and `series.json` (example PR AlbertoMercado/project-silent-hill#12) | The author finishing it on `capitulo-3` and warning us before he merges |
 | 👤 | The author's answers on the cover: an optional `tagline` and `accent`, and his OK for Samantha's cat icon on the personal site. The title over his key art is merged (AlbertoMercado/project-silent-hill#13) and live | You tell the author |
 | 🚧 | A library page listing every series (today the root opens the first one; a second series is reachable only by its link) | A second series · the "Historias" mark on the cover is where its door goes |
-| 🚧 | Phones held upright: the game is landscape-only, with a screen asking to turn | A portrait layout, if readers ask |
+| 🚧 | Phones held upright: the game is landscape-only; the title screen shows upright, and past it a screen asks to turn (and mentions the rotation lock) | A portrait layout, if readers ask |
 | 🚧 | A custom domain and a save export code, then the Android app (a Trusted Web Activity of the site; Google Play US$25 once, content rating for horror) | Your decision: the domain costs money, and saves live per origin, so it comes before any promotion |

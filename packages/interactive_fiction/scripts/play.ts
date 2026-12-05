@@ -11,7 +11,8 @@
  *
  * Fails on a choice found nowhere, a hotspot with no place in its room, a fade
  * between rooms that never lifts, a path that does not reach its ending, a
- * title or panel that does not fit a small phone in landscape, any console
+ * title or panel that does not fit a small phone in landscape, a title screen covered
+ * or not fitting on a phone held upright, any console
  * error, a build with nothing to play, and — where this Chrome can draw 3D —
  * a scene with a world that was shown as its picture.
  *
@@ -155,6 +156,21 @@ async function checkSmallPhone(c: Devtools): Promise<string[]> {
   return problems;
 }
 
+/** Held upright, a phone shows the title screen whole, and asks to turn only once the title is gone. */
+async function checkUprightPhone(c: Devtools): Promise<string[]> {
+  const problems: string[] = [];
+  const shown = `getComputedStyle(document.querySelector('.rotate')).display !== 'none'`;
+  await c.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 664, deviceScaleFactor: 1, mobile: true });
+  await c.send("Page.navigate", { url: `${BASE}?upright=${Date.now()}` });
+  await until(c, `document.getElementById('menu-chapters')`);
+  if (await c.ev<boolean>(shown)) problems.push("held upright, the title screen is covered by the turn-your-phone screen");
+  if (await c.ev<boolean>(`(() => { const e = document.getElementById('title'); return e.scrollHeight > e.clientHeight; })()`)) problems.push("the title screen does not fit 390×664");
+  await c.ev(`document.getElementById('title').classList.add('gone'); true`);
+  if (!(await c.ev<boolean>(shown))) problems.push("held upright past the title, nothing asks to turn the phone");
+  await c.send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
+  return problems;
+}
+
 async function main(): Promise<number> {
   const library = readDist<SeriesEntry[]>(LIBRARY_FILE);
   const server = await serve(DIST, WEB_PORT);
@@ -165,7 +181,7 @@ async function main(): Promise<number> {
       CDP_PORT,
       async (c) => {
         await c.send("Page.enable");
-        for (const problem of await checkSmallPhone(c)) {
+        for (const problem of [...(await checkSmallPhone(c)), ...(await checkUprightPhone(c))]) {
           console.log(`✗ ${problem}`);
           failures++;
         }
