@@ -4,9 +4,10 @@ Biwenger scores no points and pays no prize to a manager whose balance is
 negative at a round's first kick-off. Two days, one day and three hours before
 it, the kick-off tick reads the cash and the waiting bids that close before
 the kick-off; if those bids, all won, would leave the balance below zero, it
-sends the balance and the offers already in the inbox, which are the quickest
-repair. It only warns:
-selling stays the owner's call. Spec:
+sends the balance and a plan to cover it from the offers already in the inbox,
+which are the quickest repair: the fewest sales of players outside the saved
+lineup, never a keeper, never below the minimum squad, each as a card with the
+offer's own buttons. It only proposes: selling stays the owner's tap. Spec:
 `openspec/specs/biwenger_tools/league-cash/spec.md`.
 """
 
@@ -17,7 +18,8 @@ from core.sdk import firestore
 from core.sdk.telegram import send_telegram_message_or_raise
 from core.utils import format_euros, get_logger
 from packages.biwenger_tools.api import config
-from packages.biwenger_tools.api.logic import kickoff_lineup
+from packages.biwenger_tools.api.logic import kickoff_lineup, lineup
+from packages.biwenger_tools.api.logic.offers import decision_keyboard
 from packages.biwenger_tools.api.logic.orchestration import (
     build_biwenger_session,
     require_telegram,
@@ -54,34 +56,97 @@ def _claim(key: str, now: float) -> bool:
     return firestore.run_transaction(txn)
 
 
-def _names() -> dict[int, str]:
-    """Player names from the public catalogue; `{}` when it cannot be read."""
+def _catalogue() -> dict[int, dict]:
+    """The public catalogue by player id; `{}` when it cannot be read."""
     try:
         players, _ = BiwengerClient.get_competition_maps(config.ALL_PLAYERS_DATA_URL)
     except Exception:
         return {}
-    return {pid: p.get("name") or str(pid) for pid, p in players.items()}
+    return players
 
 
-def message(balance: int, lead: timedelta, offers: list[dict], names: dict) -> str:
-    """The warning, in Spanish, HTML-escaped."""
+def cover_plan(
+    offers: list[dict],
+    gap: int,
+    *,
+    lineup_ids: set,
+    keeper_ids: set,
+    squad_size: int,
+    min_squad: int,
+) -> tuple[list[dict], bool]:
+    """The fewest offers whose sum covers `gap`, highest first: one player
+    each, never one in the saved lineup or a keeper, one offer per player (his
+    best), and never below `min_squad`. Returns the picks and whether they
+    cover the gap."""
+    best: dict = {}
+    for offer in offers:
+        players = offer.get("requestedPlayers") or []
+        if len(players) != 1:
+            continue
+        pid = players[0]
+        if pid in lineup_ids or pid in keeper_ids:
+            continue
+        if int(offer.get("amount") or 0) > int(best.get(pid, {}).get("amount") or 0):
+            best[pid] = offer
+    picks: list[dict] = []
+    raised = 0
+    for offer in sorted(best.values(), key=lambda o: -int(o.get("amount") or 0)):
+        if raised >= gap or squad_size - len(picks) <= min_squad:
+            break
+        picks.append(offer)
+        raised += int(offer.get("amount") or 0)
+    return picks, raised >= gap
+
+
+def _who(offer: dict, catalogue: dict) -> str:
+    return ", ".join(
+        escape(str((catalogue.get(pid) or {}).get("name") or pid))
+        for pid in offer.get("requestedPlayers") or []
+    )
+
+
+def message(
+    balance: int,
+    lead: timedelta,
+    offers: list[dict],
+    catalogue: dict,
+    plan: list[dict] | None = None,
+    covered: bool = False,
+) -> str:
+    """The warning, in Spanish, HTML-escaped: the plan first, then the other
+    offers."""
+    plan = plan or []
     hours = int(lead.total_seconds() // 3600)
     lines = [
         f"🚨 <b>Saldo en negativo a {hours} h de la jornada</b>",
         f"Si ganas las pujas pendientes, empiezas con {format_euros(balance)}: "
         "en negativo no puntúas ni cobras la jornada.",
     ]
-    if offers:
-        lines.append("Ofertas que ya tienes (tú eliges cuál, si alguna):")
-        for offer in offers[:_MAX_OFFERS]:
-            who = ", ".join(
-                escape(str(names.get(pid, pid)))
-                for pid in offer.get("requestedPlayers") or []
-            )
-            lines.append(f"• {who}: {format_euros(int(offer.get('amount') or 0))}")
-    else:
+    if plan:
+        lines.append(
+            "Para cubrirlo, sin tocar tu alineación (una tarjeta por venta):"
+            if covered
+            else "Lo que puedes vender sin tocar tu alineación no llega a cubrirlo:"
+        )
+        for offer in plan:
+            amount = format_euros(int(offer.get("amount") or 0))
+            lines.append(f"• {_who(offer, catalogue)}: {amount}")
+    planned = {id(o) for o in plan}
+    rest = [o for o in offers if id(o) not in planned]
+    if rest:
+        lines.append("Otras ofertas que tienes:" if plan else "Ofertas que ya tienes:")
+        for offer in rest[:_MAX_OFFERS]:
+            amount = format_euros(int(offer.get("amount") or 0))
+            lines.append(f"• {_who(offer, catalogue)}: {amount}")
+    if not offers:
         lines.append("No tienes ofertas: pon alguien a la venta.")
     return "\n".join(lines)
+
+
+def card(offer: dict, catalogue: dict) -> str:
+    """One proposed sale, answered with the offer's own buttons."""
+    amount = format_euros(int(offer.get("amount") or 0))
+    return f"💸 <b>Venta para cubrir el saldo</b>\n{_who(offer, catalogue)}: {amount}"
 
 
 def run(round_data: dict, now: datetime) -> dict:
@@ -127,12 +192,55 @@ def _check(round_id: int, lead: timedelta, now: datetime) -> dict:
         key=lambda o: int(o.get("amount") or 0),
         reverse=True,
     )
+    catalogue = _catalogue()
+    plan, covered = _plan(biwenger, offers, -balance, catalogue)
     telegram = require_telegram()
     if telegram is not None:
         token, chat_id = telegram
         send_telegram_message_or_raise(
             bot_token=token,
             chat_id=chat_id,
-            text=message(balance, lead, offers, _names()),
+            text=message(balance, lead, offers, catalogue, plan, covered),
         )
-    return {"round": round_id, "balance": balance, "warned": True}
+        for offer in plan:
+            # The warning is out: a lost card must not send it again.
+            try:
+                send_telegram_message_or_raise(
+                    bot_token=token,
+                    chat_id=chat_id,
+                    text=card(offer, catalogue),
+                    reply_markup=decision_keyboard(int(offer["id"])),
+                )
+            except Exception:
+                logger.exception(
+                    "Kick-off cash card not sent.", extra={"offer_id": offer.get("id")}
+                )
+    return {
+        "round": round_id,
+        "balance": balance,
+        "warned": True,
+        "plan": [o["id"] for o in plan],
+        "covered": covered,
+    }
+
+
+def _plan(biwenger, offers: list, gap: int, catalogue: dict) -> tuple[list, bool]:
+    """`cover_plan` on the live squad and saved lineup. Without either read
+    there is no plan: the warning still goes, with the offers listed."""
+    try:
+        squad = biwenger.get_manager_squad(config.USER_SQUAD_URL, biwenger.user_id)
+        lineup_ids = biwenger.get_current_lineup_player_ids()
+    except Exception:
+        logger.exception("Kick-off cash plan skipped: squad or lineup unread.")
+        return [], False
+    keepers = {
+        pid for pid, player in catalogue.items() if player.get("position") == lineup.GK
+    }
+    return cover_plan(
+        offers,
+        gap,
+        lineup_ids=set(lineup_ids),
+        keeper_ids=keepers,
+        squad_size=len(squad),
+        min_squad=config.TRADER_MIN_SQUAD,
+    )

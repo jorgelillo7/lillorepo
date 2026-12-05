@@ -259,7 +259,7 @@ def run_offers_inbox(
             bot_token=token,
             chat_id=chat_id,
             text=_format_offer_message(scored),
-            reply_markup=_decision_keyboard(scored["offer_id"]),
+            reply_markup=decision_keyboard(scored["offer_id"]),
         )
         sent += 1
 
@@ -914,7 +914,7 @@ def _recommend(
 # ---------------------------------------------------------------------------
 
 
-def _decision_keyboard(offer_id: int) -> dict:
+def decision_keyboard(offer_id: int) -> dict:
     """Inline keyboard with accept / reject / ignore for a single offer."""
     return {
         "inline_keyboard": [
