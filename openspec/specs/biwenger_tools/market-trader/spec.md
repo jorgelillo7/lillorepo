@@ -184,8 +184,10 @@ first kick-off — the moment the eleven freezes — so an international break
 costs nothing. An indefinite return is long; without a calendar, 14 days
 stand in for two rounds. A shorter absence, or one with no estimate, is held
 as above, and a doubtful player coming back soon is not deadwood for his
-zero projection. A player priced at `TRADER_STAR_PRICE` (6.4 M, the 40th most
-expensive in LaLiga on 9/11) or more is never sold for an absence: a star's
+zero projection. A player priced at the star line or more is never sold for
+an absence: the price of the `TRADER_STAR_RANK`-th (40th) most expensive player
+in the day's catalogue, or `TRADER_STAR_PRICE` (6.4 M, that line on 9/11) when
+the catalogue is not read. A star's
 price comes back with him, and he is not bought again at the same price.
 The plan names it: "baja larga: vuelve \<estimate\>".
 
@@ -207,6 +209,7 @@ starts 27/11 — so under this rule he would have been held.
   December), an earlier one is next year's, indefinite is infinite
 - *Verifies:* `test_absence_days_reads_jornada_perfectas_return_estimates`,
   `test_absence_days_reads_a_stale_estimate_across_the_new_year_as_back`,
+  `test_the_star_line_is_the_price_of_the_fortieth_most_expensive_player`,
   `test_a_long_absence_is_sold_off_the_bench`,
   `test_an_indefinite_absence_is_sold`,
   `test_a_short_absence_is_held_whatever_his_projection`,

@@ -152,6 +152,9 @@ def annotate(
     - Jornada Perfecta's number is for another game and Oráculo has the
       round's game: the row takes Oráculo's number, converted to Jornada
       Perfecta's scale, as `custom_prediction` (`round_source` `"oraculo"`).
+      Every value set here is also kept as `round_value`: it is the round's
+      own number, not the Oráculo blend, and survives the ledger's "JP
+      alone" counterfactual.
     - It is for another game and nobody has the round's game: the row keeps
       its number as the best guide left (`round_source` `"other_fixture"`).
       When that game is played in another week the number is a stand-in for
@@ -183,7 +186,7 @@ def annotate(
             row["oraculo_points"] = points
             row["oraculo_chance"] = entry.get("chance")
             floor = _stand_in_value(row) if split else None
-            row["custom_prediction"] = max(
+            row["custom_prediction"] = row["round_value"] = max(
                 round(equivalent_jp(scale, points)), floor or 0
             )
             row["round_source"] = ORACULO
@@ -191,7 +194,7 @@ def annotate(
             row["round_source"] = OTHER_FIXTURE
             stand_in = _stand_in_value(row) if _far(fixture, first) else None
             if stand_in is not None:
-                row["custom_prediction"] = stand_in
+                row["custom_prediction"] = row["round_value"] = stand_in
 
 
 def _far(fixture: Fixture, first: float | None) -> bool:

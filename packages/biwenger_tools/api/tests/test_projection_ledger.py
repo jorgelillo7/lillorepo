@@ -133,6 +133,24 @@ def _squad_where_nothing_moves():
     )
 
 
+def test_jp_alone_keeps_the_round_s_own_number_and_drops_only_the_blend():
+    """Forward 32's Jornada Perfecta number is for a game months away; the
+    round's value (Oráculo's for this week's game, or the stand-in) is not
+    the blend, so the "JP alone" eleven keeps it and the two elevens agree."""
+    rows = _squad_where_nothing_moves()
+    rows[-1]["jp_player"]["predict"][0]["rate"] = 900
+    rows[-1]["custom_prediction"] = 40
+    rows[-1]["round_value"] = 40
+    rows[-1]["round_source"] = "oraculo"
+
+    snapshot = pl.build_snapshot(4921, "Jornada 23", "26-27", rows, NOW)
+
+    assert snapshot["xi_differs"] is False
+    assert 32 not in snapshot["jp_only_xi"]["player_ids"]
+    forward = next(p for p in snapshot["players"] if p["bw_id"] == 32)
+    assert forward["round_source"] == "oraculo"
+
+
 def test_the_snapshot_reports_two_elevens_that_actually_differ():
     rows = _squad_where_the_blend_swaps_a_forward()
 
@@ -173,6 +191,11 @@ def test_the_snapshot_carries_every_provider_number_per_player():
         "oraculo_chance": 90,
         "oraculo_lists": [],
         "custom_prediction": 200,
+        "round_source": None,
+        "no_round_game": False,
+        "price": 500_000,
+        "jp_status": "ok",
+        "jp_in_lineup": True,
     }
     assert snapshot["season"] == "26-27"
     assert snapshot["round_id"] == 4901
@@ -393,6 +416,57 @@ def test_the_league_round_is_read_for_every_manager_who_played():
     ]
 
 
+def test_a_manager_who_renames_his_team_is_matched_by_id():
+    """The name at capture and the name at collection can differ; the id
+    stored beside the projection is what joins them."""
+    doc = {
+        "league_projection": {"Old name": 5200, "B": 5600},
+        "league_managers": {"Old name": 1, "B": 2},
+        "actual": {
+            "league_points": [
+                {"id": 1, "name": "New name", "points": 99},
+                {"id": 2, "name": "B", "points": 63},
+            ]
+        },
+    }
+    ranking = pl.league_ranking(doc)
+    assert [row["manager"] for row in ranking] == ["B", "New name"]
+    assert ranking[1]["points_rank"] == 1
+
+
+def test_league_squads_keeps_each_rival_s_players_with_clause_cost_and_lock():
+    squads = {
+        "Rival": {
+            "manager_id": 8,
+            "rows": [
+                {
+                    "bw_id": 30477,
+                    "price": 30_000_000,
+                    "clause_value": 40_000_000,
+                    "clause_invested": 2_000_000,
+                    "clause_locked_until": 1_797_000_000,
+                    "acq_price": 25_000_000,
+                    "acq_date": 1_790_000_000,
+                    "name": "not kept",
+                }
+            ],
+        }
+    }
+    assert pl.league_squads(squads) == {
+        "8": [
+            {
+                "bw_id": 30477,
+                "price": 30_000_000,
+                "clause": 40_000_000,
+                "clause_invested": 2_000_000,
+                "clause_locked_until": 1_797_000_000,
+                "acq_price": 25_000_000,
+                "acq_date": 1_790_000_000,
+            }
+        ]
+    }
+
+
 def test_each_squads_projected_rank_is_set_against_its_real_rank():
     """The question the ledger could not answer: whether the projection that
     ranks a squad second is the one that finishes it last."""
@@ -500,24 +574,40 @@ def _pending(captured_at: str) -> dict:
     return {"round_id": 5176, "captured_at": captured_at}
 
 
-def test_a_refusal_is_final_once_the_capture_is_a_week_old():
+def test_a_refusal_is_final_once_it_has_stood_a_week():
     """Round 5176 holds one postponed match; ten of the eleven fielded
     played their matchday under another round id, so their reports are never
     filed under this one. Retried every morning, it re-read ~20 players a
     day from the window shared with the phone app, for weeks."""
-    old = _pending(datetime(2026, 9, 12, 9, 0, tzinfo=MADRID_TZ).isoformat())
+    old = {
+        "round_id": 5176,
+        "refused_since": datetime(2026, 9, 12, 9, 0, tzinfo=MADRID_TZ).isoformat(),
+    }
     assert pl.refusal_is_final(old, NOW) is True
 
 
 def test_a_recent_refusal_is_retried():
     """A report Biwenger has not filed yet arrives a day or two late."""
-    recent = _pending(datetime(2026, 9, 17, 9, 0, tzinfo=MADRID_TZ).isoformat())
+    recent = {
+        "round_id": 5176,
+        "refused_since": datetime(2026, 9, 17, 9, 0, tzinfo=MADRID_TZ).isoformat(),
+    }
     assert pl.refusal_is_final(recent, NOW) is False
 
 
-def test_a_round_with_no_capture_date_is_retried():
+def test_a_matchday_captured_long_ago_is_not_refused_on_its_first_missing_report():
+    """A split matchday finishes weeks after its capture (J8, captured in
+    October, its last game on 10 December): the week starts at the first
+    refusal, not at the capture."""
+    old_capture = _pending(datetime(2026, 9, 12, 9, 0, tzinfo=MADRID_TZ).isoformat())
+    assert pl.refusal_is_final(old_capture, NOW) is False
+
+
+def test_a_round_with_no_refusal_date_is_retried():
     assert pl.refusal_is_final({"round_id": 1}, NOW) is False
-    assert pl.refusal_is_final({"round_id": 1, "captured_at": "nonsense"}, NOW) is False
+    assert (
+        pl.refusal_is_final({"round_id": 1, "refused_since": "nonsense"}, NOW) is False
+    )
 
 
 def test_a_refused_outcome_names_who_was_missing_and_scores_nobody():

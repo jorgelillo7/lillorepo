@@ -915,8 +915,9 @@ def run_auto_pick_lineup(
 
     Used by POST /lineups/auto-pick (was /alinear). With `dry_run=True`
     skips the Biwenger PUT and sends the would-be lineup to Telegram as
-    a preview — useful before a high-stakes matchday. A preview still runs
-    the projection ledger's capture and collection, as the real pick does.
+    a preview — useful before a high-stakes matchday. A preview still
+    captures the round's projection, as the real pick does, but collects no
+    finished round: that read spends the rate-limited player route.
 
     `ctx` lets the daily digest hand over the context it already built, so
     chaining this step costs no extra JP + Biwenger round-trip.
@@ -924,10 +925,9 @@ def run_auto_pick_lineup(
     ctx = ctx or build_context()
     # Before anything reaches Biwenger: a failure applying the lineup must not
     # cost the record of what was projected.
-    ledger = {
-        "capture": projection_ledger_capture.capture(ctx),
-        "collect": projection_ledger_capture.collect(ctx),
-    }
+    ledger = {"capture": projection_ledger_capture.capture(ctx)}
+    if not dry_run:
+        ledger["collect"] = projection_ledger_capture.collect(ctx)
     logger.info("Projection ledger ran.", extra=ledger)
     biwenger, biwenger_players, jp_index, oraculo_index, oraculo_scale = (
         ctx.biwenger,

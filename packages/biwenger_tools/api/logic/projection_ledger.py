@@ -63,9 +63,11 @@ def _jp_sf(row: dict) -> int | None:
 
 def _strip_blend(rows: list) -> list:
     """`rows` with the blend switched off, so `solve_lineup` falls back to
-    `jp_sf` for every player (`shown_score`'s own contract) — the eleven
-    Jornada Perfecta alone would field."""
-    return [{**row, "custom_prediction": None} for row in rows]
+    `jp_sf` (`shown_score`'s own contract) — the eleven Jornada Perfecta alone
+    would field. A row whose number the round itself set (`round_value`:
+    Oráculo's for this week's game, or a stand-in) keeps it: that is not the
+    blend, and dropping it would grade the stand-in rule as the blend."""
+    return [{**row, "custom_prediction": row.get("round_value")} for row in rows]
 
 
 def _xi_summary(result: dict | None) -> dict | None:
@@ -124,6 +126,13 @@ def build_snapshot(
                 "oraculo_chance": row.get("oraculo_chance"),
                 "oraculo_lists": list(row.get("oraculo_lists") or []),
                 "custom_prediction": row.get("custom_prediction"),
+                "round_source": row.get("round_source"),
+                "no_round_game": bool(row.get("no_round_game")),
+                "price": row.get("price"),
+                "jp_status": (row.get("jp_player") or {}).get("status"),
+                "jp_in_lineup": (
+                    (row.get("jp_player") or {}).get("nextMatch") or {}
+                ).get("playerInLineup"),
             }
             for row in rows
         ],
@@ -249,6 +258,31 @@ def extract_league_points(round_league_data: dict) -> list[dict]:
     return out
 
 
+_SQUAD_FIELDS = {
+    "bw_id": "bw_id",
+    "price": "price",
+    "clause": "clause_value",
+    "clause_invested": "clause_invested",
+    "clause_locked_until": "clause_locked_until",
+    "acq_price": "acq_price",
+    "acq_date": "acq_date",
+}
+
+
+def league_squads(squads: dict) -> dict[str, list[dict]]:
+    """Every manager's squad as `league_compare.collect_with_squads` read it,
+    keyed by manager id as a string: each player's id, price, clause, what
+    was invested in it, when it can be paid, and what he cost and when."""
+    return {
+        str(entry["manager_id"]): [
+            {key: row.get(field) for key, field in _SQUAD_FIELDS.items()}
+            for row in entry.get("rows") or []
+        ]
+        for entry in squads.values()
+        if entry.get("manager_id") is not None
+    }
+
+
 def league_ranking(document: dict) -> list[dict]:
     """Every squad's projected eleven against what it scored, for one round:
     `[{manager, projected, projected_rank, points, points_rank}]`, best
@@ -256,14 +290,22 @@ def league_ranking(document: dict) -> list[dict]:
 
     The check the ledger exists to allow beyond the blend: whether the
     projection that ranks a squad near the top is the one that finishes it at
-    the bottom. Managers are matched by name, the key both reads share; equal
-    values keep their stored order.
+    the bottom. Managers are matched by id when the capture stored them
+    (`league_managers`), so a renamed team still joins, and by name before
+    that; a renamed manager is shown by his name at collection. Equal values
+    keep their stored order.
     """
-    projected = document.get("league_projection") or {}
-    scored = {
-        row["name"]: row["points"]
-        for row in (document.get("actual") or {}).get("league_points") or []
-    }
+    stored = document.get("league_projection") or {}
+    ids = document.get("league_managers") or {}
+    points_rows = (document.get("actual") or {}).get("league_points") or []
+    if ids:
+        current = {row.get("id"): row["name"] for row in points_rows}
+        projected = {
+            current.get(ids.get(name), name): value for name, value in stored.items()
+        }
+    else:
+        projected = dict(stored)
+    scored = {row["name"]: row["points"] for row in points_rows}
     names = [name for name in projected if name in scored]
     by_projection = sorted(names, key=lambda name: -projected[name])
     by_points = sorted(names, key=lambda name: -scored[name])
@@ -515,23 +557,23 @@ def league_jp(rows: list) -> dict[str, int]:
     return out
 
 
-# A capture is the last projection before the round's first kick-off, and a
-# round is over within a few days of it. A refusal still standing a week on is
-# not a report Biwenger has yet to file; it is one it filed somewhere else.
+# A refusal still standing a week after the first one is not a report Biwenger
+# has yet to file; it is one it filed somewhere else. The week starts at the
+# first refusal, not at the capture: a split matchday finishes weeks after it.
 REFUSAL_FINAL_AFTER = timedelta(days=7)
 
 
 def refusal_is_final(document: dict, now: datetime) -> bool:
     """Whether a round refused for missing reports should stop being retried:
-    its capture is at least `REFUSAL_FINAL_AFTER` old. A document with no
-    readable capture date is retried, never given up on."""
+    its first refusal (`refused_since`) is at least `REFUSAL_FINAL_AFTER` old.
+    A document with no readable refusal date is retried, never given up on."""
     try:
-        captured = datetime.fromisoformat(document["captured_at"])
+        since = datetime.fromisoformat(document["refused_since"])
     except (KeyError, TypeError, ValueError):
         return False
-    if captured.tzinfo is None:
-        captured = captured.replace(tzinfo=now.tzinfo)
-    return now - captured >= REFUSAL_FINAL_AFTER
+    if since.tzinfo is None:
+        since = since.replace(tzinfo=now.tzinfo)
+    return now - since >= REFUSAL_FINAL_AFTER
 
 
 def refused_outcome(missing: list, now: datetime) -> dict:
@@ -587,6 +629,14 @@ def covering_round(round_id: int, matchday: list, documents: list) -> int | None
             continue
         return other
     return None
+
+
+def holder_misses(document: dict, round_id: int) -> bool:
+    """Whether a holder's outcome was read over a matchday that did not yet
+    include `round_id` (an "(aplazada)" id Biwenger added later), so its total
+    lacks that game. An outcome that does not record its matchday is trusted."""
+    read = (document.get("actual") or {}).get("matchday")
+    return isinstance(read, list) and round_id not in read
 
 
 def covered_outcome(covering: int, now: datetime) -> dict:

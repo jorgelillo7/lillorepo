@@ -1205,3 +1205,12 @@ def test_at_the_squad_floor_the_spare_keeper_waits_for_a_signing():
     )
     assert result.sells == []
     assert (2, "plantilla mínima") in {(r["bw_id"], why) for r, why in result.held}
+
+
+def test_the_star_line_is_the_price_of_the_fortieth_most_expensive_player():
+    """A fixed 6.4 M, taken on 9/11, would be wrong by next season."""
+    from packages.biwenger_tools.api.logic.trader import star_price
+
+    prices = {pid: pid * 100_000 for pid in range(1, 61)}
+    assert star_price(prices, 40) == 21 * 100_000
+    assert star_price({1: 5}, 40) is None

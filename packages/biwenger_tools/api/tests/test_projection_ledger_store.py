@@ -187,3 +187,15 @@ def test_the_schema_version_is_stamped_without_touching_the_rest(monkeypatch):
     doc = store.read("26-27", 4900)
     assert doc["schema_version"] == pl.SCHEMA_VERSION
     assert doc["actual"] == {"applied_total": 40}
+
+
+def test_the_first_refusal_is_stamped_without_touching_the_rest(monkeypatch):
+    fake = _FakeFirestore()
+    monkeypatch.setattr(store, "fs", fake)
+    store.write_backfill("26-27", 4906, "Jornada 8", "t", {"applied_total": 40})
+
+    store.write_refused_since("26-27", 4906, "2026-12-10T07:15:00+01:00")
+
+    doc = store.read("26-27", 4906)
+    assert doc["refused_since"] == "2026-12-10T07:15:00+01:00"
+    assert doc["actual"] == {"applied_total": 40}

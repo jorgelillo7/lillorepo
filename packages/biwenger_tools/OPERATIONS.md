@@ -656,7 +656,19 @@ and opens the PR; the manual pieces are here.
 4. **Local `.env` files** — update `TEMPORADA_ACTUAL` in `web/.env` and
    `scraper_job/.env`.
 
-5. **PR → green checks → merge** — CI redeploys the web and the scraper job.
+5. **Stop the money switches until the draft closes.** The squad the draft
+   resets must not keep bidding, selling and accepting offers through the
+   summer. They are repository variables, read at every api deploy:
+   ```bash
+   gh variable set TRADER_MODE --body off
+   gh variable set AUTO_BID_PAUSED_UNTIL --body <the day after the draft closes>
+   gh variable set OFFERS_AUTO_ACCEPT --body dry_run
+   gh variable set TRADER_KEEPER_SALE --body dry_run
+   ```
+   Then redeploy the api (Actions → Deploy with only `deploy_api`). Step 7 of
+   the draft switches them back.
+
+6. **PR → green checks → merge** — CI redeploys the web and the scraper job.
    The api is not redeployed by this PR (its paths-filter matches none of the
    files above): run Actions → Deploy with only `deploy_api`, or the
    `gcloud run services update biwenger-api` line below.
@@ -841,6 +853,12 @@ restores them on another machine.
 
 Turn `DRAFT_APPLY_TO_BIWENGER` back off (step 3, both commands with `false`),
 so next year's rehearsal cannot move a real player.
+
+Switch the money back on: the rollover stopped it (Season rollover, step 5).
+`gh variable delete TRADER_MODE` (back to `live`) and
+`gh variable delete AUTO_BID_PAUSED_UNTIL`; `OFFERS_AUTO_ACCEPT` and
+`TRADER_KEEPER_SALE` go back to whatever they were before the summer. Then
+redeploy the api (Actions → Deploy with only `deploy_api`).
 
 Sell the reserve keeper: the plan buys him at the floor only to complete the
 squad, and with two keepers both can be claused all season.
