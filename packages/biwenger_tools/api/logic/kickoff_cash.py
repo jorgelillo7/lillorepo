@@ -81,21 +81,29 @@ def cover_plan(
     best: dict = {}
     for offer in offers:
         players = offer.get("requestedPlayers") or []
-        if len(players) != 1:
+        if len(players) != 1 or offer.get("id") is None or _amount(offer) is None:
             continue
         pid = players[0]
         if pid in lineup_ids or pid in keeper_ids:
             continue
-        if int(offer.get("amount") or 0) > int(best.get(pid, {}).get("amount") or 0):
+        if pid not in best or (_amount(offer) or 0) > (_amount(best[pid]) or 0):
             best[pid] = offer
     picks: list[dict] = []
     raised = 0
-    for offer in sorted(best.values(), key=lambda o: -int(o.get("amount") or 0)):
+    for offer in sorted(best.values(), key=lambda o: -(_amount(o) or 0)):
         if raised >= gap or squad_size - len(picks) <= min_squad:
             break
         picks.append(offer)
-        raised += int(offer.get("amount") or 0)
+        raised += _amount(offer) or 0
     return picks, raised >= gap
+
+
+def _amount(offer: dict) -> int | None:
+    """The offer's amount in euros, or `None` when it is not a number."""
+    try:
+        return int(offer.get("amount"))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
 
 
 def _who(offer: dict, catalogue: dict) -> str:
@@ -225,13 +233,20 @@ def _check(round_id: int, lead: timedelta, now: datetime) -> dict:
 
 
 def _plan(biwenger, offers: list, gap: int, catalogue: dict) -> tuple[list, bool]:
-    """`cover_plan` on the live squad and saved lineup. Without either read
+    """`cover_plan` on the live squad and saved lineup. Without either read,
+    with no saved lineup, or without the catalogue (which names the keepers)
     there is no plan: the warning still goes, with the offers listed."""
+    if not catalogue:
+        logger.warning("Kick-off cash plan skipped: catalogue unread.")
+        return [], False
     try:
         squad = biwenger.get_manager_squad(config.USER_SQUAD_URL, biwenger.user_id)
         lineup_ids = biwenger.get_current_lineup_player_ids()
     except Exception:
         logger.exception("Kick-off cash plan skipped: squad or lineup unread.")
+        return [], False
+    if not lineup_ids:
+        logger.warning("Kick-off cash plan skipped: no saved lineup.")
         return [], False
     keepers = {
         pid for pid, player in catalogue.items() if player.get("position") == lineup.GK

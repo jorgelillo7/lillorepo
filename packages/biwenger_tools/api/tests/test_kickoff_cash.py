@@ -83,6 +83,7 @@ def test_a_negative_balance_warns_with_the_gap_and_the_offers_that_cover_it():
         KICKOFF - timedelta(hours=24),
         cash=2_000_000,
         pending=[{"amount": 5_000_000}],
+        lineup=[99],
         offers=[
             {"id": 1, "amount": 4_100_000, "requestedPlayers": [7]},
             {"id": 2, "amount": 900_000, "requestedPlayers": [8]},
@@ -228,3 +229,30 @@ def test_the_warning_brings_a_card_with_buttons_for_each_sale_in_the_plan():
     assert buttons[0]["callback_data"] == "o:a:41"
     assert result["plan"] == [41]
     assert result["covered"] is True
+
+
+def _plan_on(catalogue, lineup_ids, offers=None):
+    biwenger = MagicMock()
+    biwenger.get_manager_squad.return_value = [{"id": i} for i in range(20)]
+    biwenger.get_current_lineup_player_ids.return_value = set(lineup_ids)
+    return kickoff_cash._plan(
+        biwenger, offers or [_offer(1, 8, 5_000_000)], 1_000_000, catalogue
+    )
+
+
+def test_without_the_catalogue_there_is_no_plan_since_keepers_are_unknown():
+    assert _plan_on({}, {1, 2, 3}) == ([], False)
+
+
+def test_an_empty_saved_lineup_gives_no_plan_rather_than_selling_anyone():
+    assert _plan_on({8: {"position": 2}}, set()) == ([], False)
+
+
+def test_a_malformed_offer_is_ignored_by_the_plan():
+    picks, covered = _plan_on(
+        {8: {"position": 2}},
+        {1},
+        offers=[{"amount": "x", "requestedPlayers": [8]}, _offer(2, 9, 2_000_000)],
+    )
+    assert [p["id"] for p in picks] == [2]
+    assert covered
