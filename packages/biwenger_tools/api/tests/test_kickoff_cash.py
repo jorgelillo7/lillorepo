@@ -256,3 +256,9 @@ def test_a_malformed_offer_is_ignored_by_the_plan():
     )
     assert [p["id"] for p in picks] == [2]
     assert covered
+
+
+def test_an_offer_of_nothing_is_never_a_sale_in_the_plan():
+    picks, covered = _plan([_offer(1, 8, 0), _offer(2, 9, 1_000_000)], 5_000_000)
+    assert [p["id"] for p in picks] == [2]
+    assert not covered

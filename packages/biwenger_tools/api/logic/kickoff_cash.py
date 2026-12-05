@@ -81,7 +81,7 @@ def cover_plan(
     best: dict = {}
     for offer in offers:
         players = offer.get("requestedPlayers") or []
-        if len(players) != 1 or offer.get("id") is None or _amount(offer) is None:
+        if len(players) != 1 or offer.get("id") is None or (_amount(offer) or 0) <= 0:
             continue
         pid = players[0]
         if pid in lineup_ids or pid in keeper_ids:

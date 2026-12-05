@@ -179,8 +179,8 @@ sale in the plan SHALL follow as its own card with the offer's own buttons
 (accept, reject, ignore), so the bot's offer handler settles it; the other
 offers are listed under the plan. Without the squad, the saved lineup or the
 catalogue (which names the keepers), or with an empty saved lineup, there is no
-plan and the offers are listed as before; an offer with no id or no numeric
-amount is left out of the plan; a card that fails to send is
+plan and the offers are listed as before; an offer with no id, or with no positive
+amount, is left out of the plan; a card that fails to send is
 logged and does not repeat the warning. A balance at or above zero sends
 nothing. It never sells: every sale is the owner's tap. Each lead is claimed once per round, so a duplicate tick stays quiet; a
 read or send that fails releases the claim, so the next tick retries it. The
@@ -211,7 +211,8 @@ tick runs from 07:00 to 23:45, so a lead that falls overnight is skipped.
   `test_the_warning_brings_a_card_with_buttons_for_each_sale_in_the_plan`,
   `test_without_the_catalogue_there_is_no_plan_since_keepers_are_unknown`,
   `test_an_empty_saved_lineup_gives_no_plan_rather_than_selling_anyone`,
-  `test_a_malformed_offer_is_ignored_by_the_plan`
+  `test_a_malformed_offer_is_ignored_by_the_plan`,
+  `test_an_offer_of_nothing_is_never_a_sale_in_the_plan`
 
 ### Requirement: The figures check themselves, and doubt is shown, not hidden
 
