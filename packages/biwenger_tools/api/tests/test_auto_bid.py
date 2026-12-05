@@ -6,6 +6,7 @@ of these tests on purpose so a future change is forced to re-read the
 contract.
 """
 
+from datetime import datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -428,6 +429,7 @@ def run_env():
             )
         )
         stack.enter_context(patch(_patches("_log_bid")))
+        stack.enter_context(patch(_patches("_snapshot_market")))
         # Pin jitter to 0 so the run-level assertions can stay on exact euros.
         # The jitter behaviour itself is covered by the tier_bid-level tests.
         stack.enter_context(patch(_patches("_jitter"), return_value=0))
@@ -1874,3 +1876,116 @@ def test_a_captain_target_must_not_score_less_than_the_squad_s_captain():
     assert auto_bid.captain_upgrade(weaker, squad) is False
     assert auto_bid.captain_upgrade(stronger, squad) is True
     assert auto_bid.captain_upgrade(unproven, squad) is True
+
+
+# --- what the market showed, and what was done with it ---------------------
+
+
+class _SnapFs:
+    def __init__(self):
+        self.docs = {}
+
+    def set_document(self, path, doc_id, data, merge=False):
+        key = (path, doc_id)
+        old = self.docs.get(key, {})
+        if merge is True:
+            data = {
+                k: ({**old.get(k, {}), **v} if isinstance(v, dict) else v)
+                for k, v in data.items()
+            }
+            data = {**old, **data}
+        self.docs[key] = data
+
+
+def test_the_day_s_market_is_kept_with_what_was_done_with_each_listing():
+    """A skip reason lives only in that morning's Telegram message; without it
+    no bidding rule can be checked against the players it let go."""
+    fs = _SnapFs()
+    market = [
+        {"player": {"id": 1}, "price": 5_000_000, "date": 1_796_000_000, "user": None},
+        {
+            "player": {"id": 2},
+            "price": 900_000,
+            "date": 1_796_000_100,
+            "user": {"id": 8},
+        },
+        {"player": {"id": 3}, "price": 2_000_000, "date": 1_796_000_000, "user": None},
+    ]
+    candidates = [{"player_id": 1, "sf": 640}, {"player_id": 3, "sf": 300}]
+    placed = [{"player_id": 1, "bid": 5_500_000, "tier_label": "T2"}]
+    skipped = [
+        {"player_id": 3, "kind": "no_cash", "tier_label": "T3", "bid": 2_100_000}
+    ]
+
+    auto_bid._snapshot_market("2026-12-06", market, candidates, placed, skipped, fs=fs)
+
+    doc = fs.docs[("market_snapshots", "2026-12-06")]
+    assert doc["listings"] == [
+        {
+            "player_id": 1,
+            "price": 5_000_000,
+            "listed_at": 1_796_000_000,
+            "seller_id": None,
+            "sf": 640,
+        },
+        {
+            "player_id": 2,
+            "price": 900_000,
+            "listed_at": 1_796_000_100,
+            "seller_id": 8,
+            "sf": None,
+        },
+        {
+            "player_id": 3,
+            "price": 2_000_000,
+            "listed_at": 1_796_000_000,
+            "seller_id": None,
+            "sf": 300,
+        },
+    ]
+    assert doc["outcomes"] == {
+        "1": {"kind": "bid", "bid": 5_500_000, "tier_label": "T2"},
+        "3": {"kind": "no_cash", "bid": 2_100_000, "tier_label": "T3"},
+    }
+    assert "expires_at" in doc
+
+
+def test_a_second_pass_does_not_overwrite_the_first_pass_s_bid():
+    fs = _SnapFs()
+    market = [{"player": {"id": 1}, "price": 5, "date": 1, "user": None}]
+    candidates = [{"player_id": 1, "sf": 640}]
+    auto_bid._snapshot_market(
+        "d",
+        market,
+        candidates,
+        [{"player_id": 1, "bid": 6, "tier_label": "T2"}],
+        [],
+        fs=fs,
+    )
+    auto_bid._snapshot_market(
+        "d", market, candidates, [], [{"player_id": 1, "kind": "already_bid"}], fs=fs
+    )
+    assert fs.docs[("market_snapshots", "d")]["outcomes"]["1"]["kind"] == "bid"
+
+
+def test_a_failed_market_snapshot_never_stops_the_bids():
+    class _Down:
+        def set_document(self, *a, **k):
+            raise RuntimeError("down")
+
+    auto_bid._snapshot_market("d", [], [], [], [], fs=_Down())
+
+
+def test_the_bid_log_keeps_the_tier_and_lasts_a_season():
+    """90 days lost October's bids before the season's review."""
+    with patch(_patches("firestore")) as fs:
+        auto_bid._log_bid(
+            "2026-12-06",
+            {"player_id": 1, "name": "X", "sf": 640, "price": 5},
+            6,
+            {"id": 9, "status": "waiting"},
+            label="T2",
+        )
+    doc = fs.set_document.call_args.args[2]
+    assert doc["tier_label"] == "T2"
+    assert (doc["expires_at"] - datetime.fromisoformat(doc["created_at"])).days == 400

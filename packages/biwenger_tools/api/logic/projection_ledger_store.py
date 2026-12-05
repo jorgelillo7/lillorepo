@@ -34,23 +34,34 @@ def read(season: str, round_id: int) -> Optional[dict]:
     return fs.get_document(COLLECTION, doc_id(season, round_id))
 
 
+_ID_KEYED = ("player_points", "player_minutes")
+
+
 def _for_firestore(actual: dict) -> dict:
-    """`player_points` keyed by string, because Firestore refuses anything
-    else for a map key. Callers work in Biwenger ids, which are integers, so
-    the conversion lives here rather than in each of them — the backfill died
-    on exactly this, three modules away from where it could be fixed once."""
-    points = (actual or {}).get("player_points")
-    if not isinstance(points, dict):
-        return actual
-    return {**actual, "player_points": {str(k): v for k, v in points.items()}}
+    """`player_points` and `player_minutes` keyed by string, because Firestore
+    refuses anything else for a map key. Callers work in Biwenger ids, which
+    are integers, so the conversion lives here rather than in each of them —
+    the backfill died on exactly this, three modules away from where it could
+    be fixed once."""
+    return _rekey(actual, str)
 
 
 def _from_firestore(actual: dict) -> dict:
     """The inverse, so a reader never has to know it was ever a string."""
-    points = (actual or {}).get("player_points")
-    if not isinstance(points, dict):
+    return _rekey(actual, int)
+
+
+def _rekey(actual: dict, key) -> dict:
+    if not isinstance(actual, dict):
         return actual
-    return {**actual, "player_points": {int(k): v for k, v in points.items()}}
+    return {
+        **actual,
+        **{
+            field: {key(k): v for k, v in actual[field].items()}
+            for field in _ID_KEYED
+            if isinstance(actual.get(field), dict)
+        },
+    }
 
 
 def write_actual(season: str, round_id: int, actual: dict) -> None:

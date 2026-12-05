@@ -190,7 +190,9 @@ contents. A round Biwenger has not finished SHALL NOT be collected: under
 
 The outcome SHALL hold the league's own points (`personalizado`, rebuilt from
 raw stats) for **the whole squad**, the eleven fielded with its captain, the
-eleven's total with the captain doubled, and what every manager scored
+eleven's total with the captain doubled, each player's minutes
+(`player_minutes`, so a bench zero reads as unplayed or played badly), and
+what every manager scored
 (`league_points`; one who fielded nothing is left out, not zeroed). If any
 fielded player has no report for the round, the round SHALL be refused rather
 than stored short: no report scores zero, the same number as a dreadful
@@ -204,6 +206,8 @@ afternoon.
 - **WHEN** a keeper scores or assists **THEN** it is paid once, at its value
 - *Verifies:* `test_a_finished_round_scores_the_whole_squad_not_only_the_eleven`,
   `test_xi_real_points_sums_and_doubles_the_captain`,
+  `test_the_outcome_keeps_each_players_minutes`,
+  `test_minutes_are_keyed_by_string_for_firestore_and_back`,
   `test_xi_real_points_treats_a_player_with_no_data_as_zero`,
   `test_extract_applied_lineup_finds_the_manager_by_id`,
   `test_extract_applied_lineup_drops_null_bench_slots`,

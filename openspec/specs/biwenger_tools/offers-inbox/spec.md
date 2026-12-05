@@ -305,6 +305,30 @@ only an id to quote.
   `test_extract_webhook_callback_carries_the_tapped_message_text`,
   `test_extract_webhook_callback_defaults_the_text_when_absent`
 
+### Requirement: Every received offer is kept, with what became of it
+
+Biwenger withdraws a market offer after two days and a manager's after seven,
+so the inbox SHALL write each scored offer to `received_offers/{offer_id}`
+every time it is read: the player, the amount, who offered (`offerer_id`,
+`None` for the public market), the player's value, what he cost and when, his
+SF, whether he starts and what the eleven loses, the deadline, and our
+recommendation. A decision that Biwenger settled as asked SHALL add
+`decision`, `decided_by` (`owner` for a tap, `auto` for `OFFERS_AUTO_ACCEPT`)
+and `decided_at`. Each write carries `expires_at`, 400 days on. A failed write
+SHALL never stop the inbox or the decision.
+
+#### Scenario: an offer and its fate
+- **WHEN** the inbox is read **THEN** each offer is stored with who made it
+  and our verdict
+- **WHEN** the owner's tap settles **THEN** the decision is added without
+  erasing the offer; an auto-accept is recorded as `auto`
+- **WHEN** Firestore refuses **THEN** nothing raises
+- *Verifies:* `test_each_offer_is_kept_with_who_made_it_and_our_verdict`,
+  `test_the_decision_is_added_without_erasing_the_offer`,
+  `test_a_failing_write_never_raises`,
+  `test_the_inbox_and_a_settled_decision_are_logged`,
+  `test_an_auto_accepted_offer_is_logged_with_who_decided`
+
 ### Requirement: Inbox delivery
 
 `run_offers_inbox` SHALL send one Telegram message per offer (with decide
