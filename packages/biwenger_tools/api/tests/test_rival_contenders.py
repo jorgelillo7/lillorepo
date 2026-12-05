@@ -49,3 +49,25 @@ def test_the_newest_snapshot_with_each_part_is_read():
     squads, cash = rc.latest(date(2026, 12, 6), fs=_Fs())
     assert squads == {"8": []}
     assert cash == {"8": 5}
+
+
+def test_a_player_with_no_known_position_has_no_contenders():
+    found = rc.contenders(
+        [{"player_id": 1, "position_id": None, "price": 1}],
+        {"8": _squad(0)},
+        {"8": 9},
+        POSITIONS,
+        ME,
+    )
+    assert found == {1: []}
+
+
+def test_a_manager_key_that_is_not_an_id_is_skipped_not_fatal():
+    found = rc.contenders(
+        [{"player_id": 1, "position_id": 2, "price": 1}],
+        {"junk": _squad(0), "8": _squad(0)},
+        {"8": 9, "junk": 9},
+        POSITIONS,
+        ME,
+    )
+    assert found == {1: [8]}

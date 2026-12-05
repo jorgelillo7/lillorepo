@@ -534,7 +534,9 @@ snapshot leaves the contenders empty and never delays a bid.
   `test_unreadable_snapshots_leave_the_contenders_empty_and_the_bids_alone`,
   `test_a_rival_with_the_cash_and_a_short_line_is_a_contender`,
   `test_a_rival_whose_balance_is_unknown_is_left_out`,
-  `test_the_newest_snapshot_with_each_part_is_read`
+  `test_the_newest_snapshot_with_each_part_is_read`,
+  `test_a_player_with_no_known_position_has_no_contenders`,
+  `test_a_manager_key_that_is_not_an_id_is_skipped_not_fatal`
 
 ### Requirement: Every bid's outcome is written back
 

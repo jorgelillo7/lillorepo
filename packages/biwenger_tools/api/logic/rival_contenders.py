@@ -28,11 +28,14 @@ def contenders(
     my_id: int,
 ) -> dict[int, list[int]]:
     """`{player id: [rival ids]}` for each candidate: rivals whose `cash`
-    covers his price and whose squad (`squads`: `{manager id: [{bw_id}]}`)
-    holds fewer than `LINE_NEED` players of his position (`positions`:
-    `{bw_id: position id}`). Rivals without a known balance are left out."""
+        covers his price and whose squad (`squads`: `{manager id: [{bw_id}]}`)
+        holds fewer than `LINE_NEED` players of his position (`positions`:
+        `{bw_id: position id}`). Rivals without a known balance, or keyed by
+    anything but an id, are left out."""
     counts: dict[int, dict[int, int]] = {}
     for manager, rows in squads.items():
+        if not str(manager).isdigit():
+            continue
         line: dict[int, int] = {}
         for row in rows or []:
             pos = positions.get(row.get("bw_id"))
