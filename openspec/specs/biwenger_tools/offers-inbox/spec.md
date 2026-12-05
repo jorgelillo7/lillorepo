@@ -326,6 +326,7 @@ SHALL never stop the inbox or the decision.
 - *Verifies:* `test_each_offer_is_kept_with_who_made_it_and_our_verdict`,
   `test_the_decision_is_added_without_erasing_the_offer`,
   `test_a_failing_write_never_raises`,
+  `test_a_malformed_inbox_entry_does_not_cost_the_others`,
   `test_the_inbox_and_a_settled_decision_are_logged`,
   `test_an_auto_accepted_offer_is_logged_with_who_decided`
 

@@ -68,3 +68,9 @@ def test_a_failing_write_never_raises(monkeypatch):
     monkeypatch.setattr(offers_log, "fs", _Down())
     assert offers_log.record([{"offer_id": 1}], [], NOW) == 0
     offers_log.record_decision(1, "rejected", "owner", NOW)
+
+
+def test_a_malformed_inbox_entry_does_not_cost_the_others(monkeypatch):
+    fs = _Fs()
+    monkeypatch.setattr(offers_log, "fs", fs)
+    assert offers_log.record([{"offer_id": 11}], ["junk", {"id": 11}], NOW) == 1
