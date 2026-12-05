@@ -506,8 +506,10 @@ when listed, seller, `None` for the computer's, and our SF) and, per
 candidate, what was done: `bid` with its amount and tier, or the skip's kind
 with its tier and amount where it has them. A skip reason otherwise lives only
 in that morning's Telegram message, and no bidding rule can be checked against
-the players it let go. A retry's `already_bid` SHALL NOT overwrite the pass
-that bid. The write carries `expires_at`, 400 days on, and SHALL never stop the
+the players it let go. Both are keyed by player id, and a pass SHALL write only
+the players it saw, each entry whole: a later pass with nothing new, or a
+smaller market, never wipes what an earlier pass recorded, and a retry's
+`already_bid` SHALL NOT overwrite the pass that bid. The write carries `expires_at`, 400 days on, and SHALL never stop the
 bids.
 
 #### Scenario: the market and its outcomes
@@ -518,6 +520,7 @@ bids.
 - **WHEN** Firestore refuses **THEN** nothing raises
 - *Verifies:* `test_the_day_s_market_is_kept_with_what_was_done_with_each_listing`,
   `test_a_second_pass_does_not_overwrite_the_first_pass_s_bid`,
+  `test_a_later_pass_adds_to_the_day_and_replaces_only_its_own_players`,
   `test_a_failed_market_snapshot_never_stops_the_bids`
 
 ### Requirement: Every bid's outcome is written back

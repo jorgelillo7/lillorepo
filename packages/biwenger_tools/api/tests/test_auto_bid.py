@@ -1882,19 +1882,22 @@ def test_a_captain_target_must_not_score_less_than_the_squad_s_captain():
 
 
 class _SnapFs:
+    """Merges like Firestore with a list of field paths: each named path is
+    replaced whole, everything else is kept."""
+
     def __init__(self):
         self.docs = {}
 
     def set_document(self, path, doc_id, data, merge=False):
-        key = (path, doc_id)
-        old = self.docs.get(key, {})
-        if merge is True:
-            data = {
-                k: ({**old.get(k, {}), **v} if isinstance(v, dict) else v)
-                for k, v in data.items()
-            }
-            data = {**old, **data}
-        self.docs[key] = data
+        assert isinstance(merge, list), "the snapshot names the fields it writes"
+        doc = self.docs.setdefault((path, doc_id), {})
+        for field in merge:
+            parts = [p.strip("`") for p in field.split(".")]
+            src, dst = data, doc
+            for part in parts[:-1]:
+                src = src[part]
+                dst = dst.setdefault(part, {})
+            dst[parts[-1]] = src[parts[-1]]
 
 
 def test_the_day_s_market_is_kept_with_what_was_done_with_each_listing():
@@ -1920,29 +1923,21 @@ def test_the_day_s_market_is_kept_with_what_was_done_with_each_listing():
     auto_bid._snapshot_market("2026-12-06", market, candidates, placed, skipped, fs=fs)
 
     doc = fs.docs[("market_snapshots", "2026-12-06")]
-    assert doc["listings"] == [
-        {
-            "player_id": 1,
+    assert doc["listings"] == {
+        "1": {
             "price": 5_000_000,
             "listed_at": 1_796_000_000,
             "seller_id": None,
             "sf": 640,
         },
-        {
-            "player_id": 2,
-            "price": 900_000,
-            "listed_at": 1_796_000_100,
-            "seller_id": 8,
-            "sf": None,
-        },
-        {
-            "player_id": 3,
+        "2": {"price": 900_000, "listed_at": 1_796_000_100, "seller_id": 8, "sf": None},
+        "3": {
             "price": 2_000_000,
             "listed_at": 1_796_000_000,
             "seller_id": None,
             "sf": 300,
         },
-    ]
+    }
     assert doc["outcomes"] == {
         "1": {"kind": "bid", "bid": 5_500_000, "tier_label": "T2"},
         "3": {"kind": "no_cash", "bid": 2_100_000, "tier_label": "T3"},
@@ -1965,7 +1960,44 @@ def test_a_second_pass_does_not_overwrite_the_first_pass_s_bid():
     auto_bid._snapshot_market(
         "d", market, candidates, [], [{"player_id": 1, "kind": "already_bid"}], fs=fs
     )
-    assert fs.docs[("market_snapshots", "d")]["outcomes"]["1"]["kind"] == "bid"
+    assert fs.docs[("market_snapshots", "d")]["outcomes"]["1"] == {
+        "kind": "bid",
+        "bid": 6,
+        "tier_label": "T2",
+    }
+
+
+def test_a_later_pass_adds_to_the_day_and_replaces_only_its_own_players():
+    """A pass with nothing new to say, or a smaller market, must not wipe what
+    an earlier pass recorded; a player it does report is replaced whole."""
+    fs = _SnapFs()
+    market = [
+        {"player": {"id": 1}, "price": 5, "date": 1, "user": None},
+        {"player": {"id": 2}, "price": 7, "date": 1, "user": None},
+    ]
+    candidates = [{"player_id": 1, "sf": 640}, {"player_id": 2, "sf": 500}]
+    auto_bid._snapshot_market(
+        "d",
+        market,
+        candidates,
+        [{"player_id": 1, "bid": 6, "tier_label": "T2"}],
+        [{"player_id": 2, "kind": "no_cash", "bid": 8, "tier_label": "T3"}],
+        fs=fs,
+    )
+    auto_bid._snapshot_market("d", [], [], [], [], fs=fs)
+    auto_bid._snapshot_market(
+        "d",
+        market[1:],
+        candidates[1:],
+        [],
+        [{"player_id": 2, "kind": "club_full"}],
+        fs=fs,
+    )
+
+    doc = fs.docs[("market_snapshots", "d")]
+    assert set(doc["listings"]) == {"1", "2"}
+    assert doc["outcomes"]["1"]["kind"] == "bid"
+    assert doc["outcomes"]["2"] == {"kind": "club_full"}
 
 
 def test_a_failed_market_snapshot_never_stops_the_bids():

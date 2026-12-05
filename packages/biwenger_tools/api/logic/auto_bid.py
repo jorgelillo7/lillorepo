@@ -582,20 +582,23 @@ def _snapshot_market(
 ) -> None:
     """`market_snapshots/{day}`: every listing (price, when listed, seller,
     our SF) and, per candidate, what was done: `bid` with its amount and tier,
-    or the skip's `kind`. A retry's `already_bid` never overwrites the pass
-    that bid. Never raises: the bids are the job, this is their record."""
+    or the skip's `kind`. Both maps are keyed by player id, and a pass writes
+    only the players it saw, each whole: an earlier pass's entries stay, and a
+    retry's `already_bid` never replaces the pass that bid. Never raises: the
+    bids are the job, this is their record."""
     try:
         sf = {c["player_id"]: c.get("sf") for c in candidates}
-        listings = [
-            {
-                "player_id": (sale.get("player") or {}).get("id"),
+        listings = {}
+        for sale in market_players:
+            player_id = (sale.get("player") or {}).get("id")
+            if player_id is None:
+                continue
+            listings[str(player_id)] = {
                 "price": sale.get("price"),
                 "listed_at": sale.get("date"),
                 "seller_id": (sale.get("user") or {}).get("id"),
-                "sf": sf.get((sale.get("player") or {}).get("id")),
+                "sf": sf.get(player_id),
             }
-            for sale in market_players
-        ]
         outcomes = {
             str(p["player_id"]): {
                 "kind": "bid",
@@ -612,6 +615,10 @@ def _snapshot_market(
                 for key in ("kind", "bid", "tier_label", "reason")
                 if key in s
             }
+        # A numeric key is not a simple field name: each path segment is quoted.
+        fields = [f"listings.`{pid}`" for pid in listings] + [
+            f"outcomes.`{pid}`" for pid in outcomes
+        ]
         fs.set_document(
             MARKET_SNAPSHOTS,
             day,
@@ -621,7 +628,7 @@ def _snapshot_market(
                 "expires_at": datetime.now(timezone.utc)
                 + timedelta(days=_LOG_TTL_DAYS),
             },
-            merge=True,
+            merge=["expires_at", *fields],
         )
     except Exception:
         logger.exception("Market snapshot not stored.", extra={"day": day})
