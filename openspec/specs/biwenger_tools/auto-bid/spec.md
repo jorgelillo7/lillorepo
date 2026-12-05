@@ -135,7 +135,9 @@ cash it bids with: `bonusPoint` (75 k) times the points of the manager in the
 mirror position — the last is paid the winner's points
 (`league_cash.round_prize`, to the euro on round 11). A tie counts the lower
 mirror and bonuses on top are left out, so it never overstates. Any read
-failing adds nothing. The summary names the prize. Once the round's last game
+failing adds nothing. The summary names the prize. The round counts as paid
+when the board carries the payout under any id of its matchday (a split
+matchday is paid once, and may be stamped with its other id). Once the round's last game
 kicked off more than 36 h ago nothing is added either: the board read is one
 page, and in a break the payout scrolls off it while the round is still the
 current one, which would count the prize twice.
@@ -155,6 +157,7 @@ kick-off. On 9/11 Aubameyang was skipped at 9.6 M with 4.25 M free and
   added, whatever the board shows
 - *Verifies:* `test_a_closed_round_not_yet_paid_counts_its_prize_as_cash`,
   `test_a_round_that_ended_days_ago_adds_nothing_whatever_the_board_shows`,
+  `test_a_split_matchday_paid_under_its_other_id_adds_nothing`,
   `test_a_paid_round_or_one_still_playing_adds_nothing`,
   `test_the_round_prize_is_the_mirror_positions_points`,
   `test_a_tie_takes_the_lower_of_the_mirror_points`,

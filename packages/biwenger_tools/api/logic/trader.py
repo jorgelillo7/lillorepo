@@ -153,6 +153,13 @@ _MONTHS = (
 _ABSENT = CANNOT_PLAY | {"doubt"}
 
 
+def star_price(prices: dict[int, int], rank: int) -> int | None:
+    """The price of the `rank`-th most expensive player, or `None` when the
+    catalogue holds fewer."""
+    ordered = sorted(prices.values(), reverse=True)
+    return ordered[rank - 1] if len(ordered) >= rank else None
+
+
 def absence_days(jp_player: dict | None, now: float) -> float | None:
     """Days until an absent player is expected back, from Jornada Perfecta's
     `estimatedReturn` ("Finales de noviembre", "Vuelta indefinida", "Vuelta

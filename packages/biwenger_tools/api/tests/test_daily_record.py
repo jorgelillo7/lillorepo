@@ -206,6 +206,15 @@ def test_the_cash_snapshot_is_rebuilt_from_the_board_with_no_extra_read():
     assert "expires_at" in doc
 
 
+def test_the_day_s_squads_and_its_cash_share_a_document_and_neither_erases_the_other():
+    fs = _Fs()
+    daily_record.write_squads(date(2026, 12, 2), {"8": [{"bw_id": 1}]}, fs=fs)
+    daily_record.snapshot_cash([_START], date(2026, 12, 2), fs=fs)
+    doc = fs.docs["league_snapshots"]["2026-12-02"]
+    assert doc["squads"] == {"8": [{"bw_id": 1}]}
+    assert "cash" in doc and "expires_at" in doc
+
+
 # --- the digest's own decisions ---------------------------------------------
 
 

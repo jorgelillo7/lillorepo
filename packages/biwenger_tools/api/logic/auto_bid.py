@@ -58,6 +58,7 @@ from packages.biwenger_tools.api.logic import (
     lineup,
     price_history,
     price_history_store,
+    projection_ledger,
     rows,
 )
 from packages.biwenger_tools.api.logic.lineup import GK
@@ -246,7 +247,8 @@ _PRIZE_WINDOW_HOURS = 36
 def _pending_prize(biwenger) -> int:
     """The current round's prize when every game is played, the last kicked
     off less than `_PRIZE_WINDOW_HOURS` ago, and the board has not paid it
-    yet, else 0. It lands hours after the last match, before tomorrow's 07:00
+    yet under any id of its matchday, else 0. It lands hours after the last
+    match, before tomorrow's 07:00
     settles a bid placed now; past the window the payout may have scrolled
     off the one board page read, so it is never counted twice. Never raises."""
     try:
@@ -261,7 +263,10 @@ def _pending_prize(biwenger) -> int:
         if last and time.time() - last > _PRIZE_WINDOW_HOURS * 3600:
             return 0
         board = biwenger.get_board_messages(f"{config.LEAGUE_BOARD_ALL_URL}&limit=50")
-        if league_cash.round_paid((board or {}).get("data") or [], int(round_id)):
+        entries = (board or {}).get("data") or []
+        season_rounds = (current.get("season") or {}).get("rounds") or []
+        matchday = projection_ledger.matchday_ids(int(round_id), season_rounds)
+        if any(league_cash.round_paid(entries, rid) for rid in matchday or [round_id]):
             return 0
         return league_cash.round_prize(
             biwenger.get_round_league(int(round_id)), biwenger.user_id

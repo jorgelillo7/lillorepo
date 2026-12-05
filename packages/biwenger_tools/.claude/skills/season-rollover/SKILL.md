@@ -305,6 +305,25 @@ Nothing inside the workbook is configured. A tab whose header row starts
 la liga` is a table competition; anything else is reported on the page. The
 league adds a competition by adding a tab.
 
+# Step 4c — Stop the money switches until the draft
+
+Until the draft closes, the squad it will reset must not bid, sell or accept
+offers. Ask the owner for the draft's closing date, then propose these
+commands (they change production at the next api deploy; run them only with
+the owner's yes):
+
+```bash
+gh variable set TRADER_MODE --body off
+gh variable set AUTO_BID_PAUSED_UNTIL --body <the day after the draft closes>
+gh variable set OFFERS_AUTO_ACCEPT --body dry_run
+gh variable set TRADER_KEEPER_SALE --body dry_run
+```
+
+Note in the report what `OFFERS_AUTO_ACCEPT` and `TRADER_KEEPER_SALE` were
+before (`gh variable list`), so the draft's step 7 in `OPERATIONS.md` can put
+them back. A `gcloud run services update --update-env-vars` is not enough: the
+deploy replaces every env var.
+
 # Step 5 — Commit
 
 Stage only the files changed above (never use `git add -A`):
@@ -359,6 +378,8 @@ Show the user:
 - The PR URL
 - A reminder to update `.env` files on any other local machine
 - Reminder that merging to `master` triggers the full CI deploy
+- The money switches (Step 4c): set or still to set, their values before, and
+  that `OPERATIONS.md` § Annual draft, step 7, switches them back
 - **Special-cup winner images**: once the `palmares/<ending_season>` doc exists
   (Step 2b), the `/palmares` "Copas especiales" block renders for that season.
   Remind the user they can upload the winner graphics — no redeploy needed —

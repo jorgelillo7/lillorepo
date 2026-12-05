@@ -98,8 +98,8 @@ def settle_bids(entries: list[dict], my_id: int, today: date, *, fs=firestore) -
 
 def snapshot_cash(entries: list[dict], today: date, *, fs=firestore) -> dict:
     """`league_snapshots/{day}`: every manager's cash rebuilt from the board,
-    kept `SNAPSHOT_TTL_DAYS`. Squads with their clauses would need one read
-    per manager and are not taken here."""
+    kept `SNAPSHOT_TTL_DAYS`. Only its own fields are written: the squads the
+    projection capture stored that morning (`write_squads`) stay."""
     book = league_cash.rebuild(entries, draft.DEFAULT_BUDGET)
     doc = {
         "date": today.isoformat(),
@@ -108,8 +108,14 @@ def snapshot_cash(entries: list[dict], today: date, *, fs=firestore) -> dict:
         "expires_at": datetime(today.year, today.month, today.day, tzinfo=timezone.utc)
         + timedelta(days=SNAPSHOT_TTL_DAYS),
     }
-    fs.set_document(SNAPSHOTS, today.isoformat(), doc)
+    fs.set_document(SNAPSHOTS, today.isoformat(), doc, merge=list(doc))
     return doc
+
+
+def write_squads(today: date, squads: dict, *, fs=firestore) -> None:
+    """Every manager's squad with clauses into `league_snapshots/{day}`, beside
+    the cash and without touching it."""
+    fs.set_document(SNAPSHOTS, today.isoformat(), {"squads": squads}, merge=["squads"])
 
 
 def storable(value: Any) -> Any:

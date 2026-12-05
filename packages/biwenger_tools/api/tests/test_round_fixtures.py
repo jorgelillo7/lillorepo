@@ -142,6 +142,8 @@ def test_jps_number_for_another_game_gives_way_to_oraculos_for_the_rounds_game()
 
     assert row["round_source"] == round_fixtures.ORACULO
     assert (row["custom_prediction"], row["oraculo_chance"]) == (700, 90)
+    # Kept apart from the blend, so the ledger's "JP alone" eleven keeps it.
+    assert row["round_value"] == 700
     # Jornada Perfecta leaving him out of the weekend's eleven says nothing
     # about tonight.
     assert lineup.projected_sf(row) == 700

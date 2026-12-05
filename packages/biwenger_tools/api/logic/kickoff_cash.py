@@ -15,7 +15,7 @@ from html import escape
 
 from core.sdk import firestore
 from core.sdk.telegram import send_telegram_message_or_raise
-from core.utils import format_euros
+from core.utils import format_euros, get_logger
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import kickoff_lineup
 from packages.biwenger_tools.api.logic.orchestration import (
@@ -23,6 +23,8 @@ from packages.biwenger_tools.api.logic.orchestration import (
     require_telegram,
 )
 from packages.biwenger_tools.sdk.biwenger import BiwengerClient
+
+logger = get_logger(__name__)
 
 COLLECTION = "kickoff_cash"
 LEADS = (timedelta(hours=48), timedelta(hours=24), timedelta(hours=3))
@@ -105,7 +107,7 @@ def _release(key: str) -> None:
     try:
         firestore.delete_document(COLLECTION, key)
     except Exception:
-        pass
+        logger.exception("Kick-off cash claim not released.", extra={"key": key})
 
 
 def _check(round_id: int, lead: timedelta, now: datetime) -> dict:

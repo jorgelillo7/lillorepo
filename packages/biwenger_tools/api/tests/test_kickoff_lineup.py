@@ -216,3 +216,18 @@ def test_the_pick_values_the_squad_for_the_round_it_lands_on_and_says_so():
     text = send.call_args.kwargs["text"]
     assert "Jornada 23" in text and "jornada partida" in text
     assert text.endswith("once")
+
+
+def test_a_preview_captures_the_projection_but_collects_no_round():
+    """The collection reads ~20 players from the rate-limited route; a preview
+    is a look, not the morning's run."""
+    ctx = MagicMock()
+    with (
+        patch.object(actions.projection_ledger_capture, "capture") as capture,
+        patch.object(actions.projection_ledger_capture, "collect") as collect,
+        patch.object(actions, "require_telegram", return_value=None),
+    ):
+        actions.run_auto_pick_lineup(dry_run=True, ctx=ctx)
+
+    capture.assert_called_once_with(ctx)
+    collect.assert_not_called()

@@ -638,6 +638,33 @@ def test_a_round_that_ended_days_ago_adds_nothing_whatever_the_board_shows(run_e
     assert result["pending_prize_eur"] == 0
 
 
+def test_a_split_matchday_paid_under_its_other_id_adds_nothing(run_env):
+    """J8's last game is 5202, "(aplazada)"; the league pays the matchday
+    once, and the board may stamp it with 4906."""
+    biwenger, _ = run_env(
+        market_players=[_sale(1)],
+        biwenger_players={1: _bw(1, "Vinicius", 12_000_000)},
+        jp_players=[_jp_with_sf("Vinicius", 910)],
+        cash=10_000_000,
+        round_data={
+            "id": 5202,
+            "name": "Jornada 8 (aplazada)",
+            "games": [{"status": "finished"}],
+            "season": {
+                "rounds": [
+                    {"id": 4906, "name": "Jornada 8"},
+                    {"id": 5202, "name": "Jornada 8 (aplazada)"},
+                ]
+            },
+        },
+        board=[{"type": "roundFinished", "content": {"round": {"id": 4906}}}],
+        round_league=_ROUND_12,
+    )
+    result = auto_bid.run_auto_bid()
+
+    assert result["pending_prize_eur"] == 0
+
+
 def test_a_paid_round_or_one_still_playing_adds_nothing(run_env):
     for round_data, board in (
         (

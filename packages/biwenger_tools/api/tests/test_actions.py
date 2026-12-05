@@ -143,14 +143,19 @@ def test_the_comparison_is_cached_so_a_second_tap_costs_nothing():
     shares."""
     league_compare.reset_cache()
     ctx = object()
+    squads = {"A": {"manager_id": 1, "rows": []}}
     with patch.object(
-        league_compare, "collect", return_value={"A": _squad(1, 1)}
+        league_compare,
+        "collect_with_squads",
+        return_value=({"A": _squad(1, 1)}, squads),
     ) as collect:
         league_compare.collect_cached(ctx)
         league_compare.collect_cached(ctx)
 
     collect.assert_called_once()
+    assert league_compare.cached_squads() == squads
     league_compare.reset_cache()
+    assert league_compare.cached_squads() == {}
 
 
 def test_collect_survives_a_player_jornada_perfecta_does_not_carry():

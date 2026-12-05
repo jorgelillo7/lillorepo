@@ -62,16 +62,18 @@ JP_SCORE_TYPE = 2  # SofaScore (Automanager system)
 # --- AUTO-BID PAUSE (daily digest only) ---
 # While today (Madrid) is before this ISO date, the daily digest skips the
 # auto-bid step. The manual `POST /market/auto-bid` (bot's /pujar) always
-# works. Empty string = never paused. Override via env without a deploy:
-#   gcloud run services update biwenger-api --update-env-vars AUTO_BID_PAUSED_UNTIL=...
-AUTO_BID_PAUSED_UNTIL = os.getenv("AUTO_BID_PAUSED_UNTIL", "2026-09-01")
+# works. Empty string = never paused. Set the repository variable (the deploy
+# replaces every env var, so a gcloud override lasts only until the next one):
+#   gh variable set AUTO_BID_PAUSED_UNTIL --body 2027-08-20
+AUTO_BID_PAUSED_UNTIL = os.getenv("AUTO_BID_PAUSED_UNTIL", "")
 
 # --- MARKET TRADER (daily digest only) ---
 # Sells the squad's price fallers and bids on the market's risers. `live` lists
 # the squad, accepts the planned sells' offers and places the bids; `dry_run`
 # plans and reports to Telegram without touching Biwenger; `off` skips the step
-# (the day's price snapshot is still stored). Switch without a deploy:
-#   gcloud run services update biwenger-api --update-env-vars TRADER_MODE=dry_run
+# (the day's price snapshot is still stored). Set the repository variable; the
+# deploy replaces every env var, so a gcloud override lasts only until then:
+#   gh variable set TRADER_MODE --body off
 TRADER_MODE = os.getenv("TRADER_MODE", "live").lower()
 # The keeper the best eleven leaves out, once the starting keeper's clause lock
 # has ended: a second keeper exposes both to a clause and holds money the
@@ -96,9 +98,12 @@ TRADER_HOLD_DAYS = 7
 # Biwenger locks a signing's clause for two weeks.
 CLAUSE_LOCK_DAYS = 14
 # An injured or doubtful bench player is sold once his expected return misses
-# this many rounds, unless his price reaches the star line (the 40th most
-# expensive player in LaLiga, 9/11): a star's price comes back with him.
+# this many rounds, unless his price reaches the star line: the price of the
+# `TRADER_STAR_RANK`-th most expensive player in today's catalogue, or
+# `TRADER_STAR_PRICE` when the catalogue is not read. A star's price comes back
+# with him.
 TRADER_ABSENCE_ROUNDS = 2
+TRADER_STAR_RANK = 40
 TRADER_STAR_PRICE = 6_400_000
 # Signings stop at this many players from one club: a bad day for a club costs
 # every player you own from it. Auto-bid and the trader both read it.

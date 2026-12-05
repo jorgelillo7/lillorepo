@@ -91,6 +91,17 @@ def write_league_points(season: str, round_id: int, points: list[dict]) -> None:
     )
 
 
+def write_refused_since(season: str, round_id: int, at: str) -> None:
+    """Mark when a round was first refused for missing reports; its week of
+    retries counts from here."""
+    fs.set_document(
+        COLLECTION,
+        doc_id(season, round_id),
+        {"refused_since": at},
+        merge=["refused_since"],
+    )
+
+
 def write_schema_version(season: str, round_id: int) -> None:
     """Stamp a round written before the schema was named with its version."""
     fs.set_document(
