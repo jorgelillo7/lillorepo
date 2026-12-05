@@ -49,7 +49,9 @@ audio is suspended while the page is hidden.
 
 The condition SHALL be read from where the config says the story keeps it — a
 story variable, or a key inside its datamaps (`state's sanity`) — and
-shown with the author's own word for each value; an unknown value shows none.
+shown with the author's own word for each value; an unknown value (the 0
+before the Game Over) shows none, and the status button then draws no
+heartbeat, never a calm one.
 The inventory SHALL be the story's own array of item names, read the same way,
 absent in chapters that do not track one. A chapter that does not keep the
 variable, or whose datamap lacks the key, has neither, and nothing fails.
@@ -59,7 +61,8 @@ variable, or whose datamap lacks the key, has neither, and nothing fails.
 - **THEN** the condition label and the item list come from them unchanged
 - *Verifies:* `game.test.ts: the condition is the author's own state for the variable's value`,
   `game.test.ts: the inventory is read from the story's array, and absent when the chapter has none`,
-  `game.test.ts: the condition and the inventory may live inside a datamap, and a chapter without it has neither`
+  `game.test.ts: the condition and the inventory may live inside a datamap, and a chapter without it has neither`,
+  `dom.test.ts: a value with no state of its own, such as the 0 of a Game Over, draws no heartbeat`
 
 ### Requirement: Text is read paragraph by paragraph, and nothing is ever hidden for good
 
