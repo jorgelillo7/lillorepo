@@ -894,6 +894,16 @@ Scripts that read Jornada Perfecta or Oráculo (`league_compare.py`,
   eleven by season points per game, its weakest line, starters' clause over
   value and how many rivals could pay it, and the best unowned players. Same
   squad reads as the ranking; rival cash comes from the board archive.
+- **`schedule_bid.py`** and **`snipe_bid.py`** — a bid placed in an auction's
+  last minutes, so the app's bid count does not tell rivals to raise theirs
+  (amounts are secret either way; a late bid loses a tie). Schedule it with
+  the Mac's own `python3`:
+  `python3 packages/biwenger_tools/scripts/schedule_bid.py --player <id> --amount <eur> --at "YYYY-MM-DD HH:MM" --apply`.
+  It writes a launchd job (`com.lillorepo.bid.<id>`) that runs `snipe_bid.py`
+  from `venv-scripts/` (built from the lock if missing) and keeps the Mac awake
+  until five minutes after; the lid must stay open. The result goes to your own
+  Telegram chat and `~/Library/Logs/bid-<id>.log`. `--cancel --player <id>`
+  removes it. Free-agent auctions close at 07:00, before the morning digest.
 - **`projections/coverage.py`** — read-only, one season (`--season`, current by
   default, `all` for every one): one row per stored ledger round,
   one column per part (projection, league extras, outcome, every manager's
