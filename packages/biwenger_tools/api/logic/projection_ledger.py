@@ -57,6 +57,34 @@ def target_round(round_data: dict, now: datetime) -> int | None:
     return None
 
 
+def lineup_round(get_round, now: datetime) -> dict | None:
+    """The round this morning's eleven scores, read whole by id, or `None`.
+
+    `target_round`'s answer, unless that round's first game read by id has
+    already kicked off: then it is the rest of a matchday played earlier
+    ("Jornada 8 (aplazada)" with nine games in October and one in December),
+    whose games score with the eleven frozen at that first kick-off, and the
+    eleven set now lands on the round after it. Raises what `get_round` raises.
+    """
+    round_id = target_round(get_round(), now)
+    if round_id is None:
+        return None
+    target = get_round(round_id)
+    if not isinstance(target, dict):
+        return None
+    first = round_context.first_kickoff(target.get("games"))
+    if first is None or now < first:
+        return target
+    following_id = (target.get("next") or {}).get("id")
+    if following_id is None:
+        return None
+    following = get_round(following_id)
+    if not isinstance(following, dict):
+        return None
+    kickoff = round_context.first_kickoff(following.get("games"))
+    return following if kickoff is not None and now < kickoff else None
+
+
 def _jp_sf(row: dict) -> int | None:
     return get_predict_rate(row.get("jp_player"), SCORE_SF)
 

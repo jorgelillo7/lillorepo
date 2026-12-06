@@ -102,6 +102,60 @@ def test_an_ordinary_round_is_both_the_target_and_jps():
     assert rounds.split is False
 
 
+# "Jornada 8 (aplazada)" on 6 December 2026: read by id it lists the whole
+# matchday, nine games played in October and one left for Wednesday. Its games
+# score with the eleven frozen in October; the next eleven lands on Jornada 16.
+OCTOBER = datetime(2026, 10, 9, 21, 0, tzinfo=MADRID_TZ).timestamp()
+WEDNESDAY = datetime(2026, 12, 9, 20, 0, tzinfo=MADRID_TZ).timestamp()
+DEC_FRIDAY = datetime(2026, 12, 11, 21, 0, tzinfo=MADRID_TZ).timestamp()
+DEC_6 = datetime(2026, 12, 6, 7, 15, tzinfo=MADRID_TZ)
+CONTINUED = {
+    "id": 5202,
+    "name": "Jornada 8 (aplazada)",
+    "games": [
+        {**_game(300, 1, 2, OCTOBER), "status": "finished"},
+        _game(301, 3, 4, WEDNESDAY),
+    ],
+    "next": {"id": 4914},
+}
+J16 = {
+    "id": 4914,
+    "name": "Jornada 16",
+    "games": [_game(400, 1, 4, DEC_FRIDAY), _game(401, 3, 2, DEC_FRIDAY)],
+}
+DEC_ROUND_LESS = {
+    "id": 4913,
+    "name": "Jornada 15",
+    "games": [{**_game(290, 1, 3, FRIDAY), "status": "finished"}],
+    "next": {
+        "id": 5202,
+        "name": "Jornada 8 (aplazada)",
+        "games": [_game(301, 3, 4, WEDNESDAY)],
+    },
+}
+JP_ON_J16 = [_jp(1, 4), _jp(4, 1), _jp(3, 2), _jp(2, 3)]
+
+
+def _dec_round(round_id=None):
+    return {None: DEC_ROUND_LESS, 5202: CONTINUED, 4914: J16}[round_id]
+
+
+def test_a_round_whose_first_game_is_played_is_skipped_for_the_one_after():
+    rounds = round_fixtures.read_open(_dec_round, JP_ON_J16, DEC_6)
+
+    assert rounds.target["id"] == 4914
+    assert rounds.jp["id"] == 4914
+    assert rounds.split is False
+
+
+def test_the_note_stays_quiet_once_the_eleven_lands_on_the_round_after():
+    rounds = round_fixtures.read_open(_dec_round, JP_ON_J16, DEC_6)
+    rows = [_row(1, team=1, rival=4), _row(2, team=3, rival=2)]
+    round_fixtures.annotate(rows, rounds)
+
+    assert round_fixtures.note(rows, rounds) == ""
+
+
 def test_an_unreadable_calendar_is_no_rounds_not_an_error():
     def broken(round_id=None):
         raise RuntimeError("boom")

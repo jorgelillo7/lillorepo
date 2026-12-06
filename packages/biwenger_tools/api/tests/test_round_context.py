@@ -150,3 +150,40 @@ def test_a_split_round_says_how_many_games_wait_and_until_when():
     assert "📅 Jornada 23 — 2/10 jugados, 8 aplazados al 07/02" in line
     assert "en juego" not in line
     assert "Siguiente: Jornada 15" in line
+
+
+def test_a_next_round_that_continues_an_earlier_matchday_says_its_eleven_is_set():
+    """6 December 2026: `next` was "Jornada 8 (aplazada)", one game left of a
+    matchday begun on 9 October. That game scores with October's eleven, and
+    the digest's line read as if the eleven were still to be chosen."""
+    wednesday = int(datetime(2026, 12, 9, 20, 0, tzinfo=MADRID_TZ).timestamp())
+    payload = {
+        **_payload(),
+        "next": {
+            "id": 5202,
+            "name": "Jornada 8 (aplazada)",
+            "games": [{"date": wednesday}],
+        },
+        "season": {
+            "rounds": [
+                {"id": 4901, "name": "Jornada 3", "status": "active"},
+                {"id": 5202, "name": "Jornada 8 (aplazada)", "part": 2},
+            ]
+        },
+    }
+
+    context = round_context.read(payload)
+    line = round_context.format_line(context, clauses=False)
+
+    assert context.next_continues
+    assert "Siguiente: Jornada 8 (aplazada)" in line
+    assert "puntúa con el once ya fijado de su jornada" in line
+
+
+def test_an_ordinary_next_round_is_not_marked():
+    payload = {**_payload(), "season": {"rounds": [{"id": 4904, "name": "Jornada 6"}]}}
+
+    context = round_context.read(payload)
+
+    assert not context.next_continues
+    assert "once ya fijado" not in round_context.format_line(context, clauses=False)

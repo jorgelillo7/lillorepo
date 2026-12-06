@@ -83,6 +83,57 @@ def test_target_round_survives_a_malformed_payload():
 
 
 # ---------------------------------------------------------------------------
+# lineup_round
+# ---------------------------------------------------------------------------
+
+
+def _reader(rounds: dict):
+    return lambda round_id=None: rounds[round_id]
+
+
+def test_lineup_round_is_the_target_read_whole_when_it_has_not_started():
+    current = {"id": 4901, "games": [], "next": {"id": 4904, "games": _games(21)}}
+    whole = {"id": 4904, "name": "Jornada 6", "games": _games(21, 23)}
+
+    assert pl.lineup_round(_reader({None: current, 4904: whole}), NOW) == whole
+
+
+def test_lineup_round_skips_a_round_continuing_a_matchday_already_begun():
+    """Read by id, the round lists games played weeks ago: its eleven froze
+    at the first of them, so the eleven set now lands on the round after."""
+    current = {
+        "id": 4901,
+        "games": [{"status": "finished", "date": _kickoff(17, 21)}],
+        "next": {"id": 5202, "games": _games(21)},
+    }
+    continued = {
+        "id": 5202,
+        "games": [{"status": "finished", "date": _kickoff(1, 21)}, *_games(21)],
+        "next": {"id": 4914},
+    }
+    following = {"id": 4914, "name": "Jornada 16", "games": _games(22, day=25)}
+    rounds = {None: current, 5202: continued, 4914: following}
+
+    assert pl.lineup_round(_reader(rounds), NOW) == following
+
+
+def test_lineup_round_is_none_when_the_round_after_cannot_be_confirmed():
+    current = {"id": 4901, "games": [], "next": {"id": 5202, "games": _games(21)}}
+    continued = {
+        "id": 5202,
+        "games": [{"status": "finished", "date": _kickoff(1, 21)}],
+        "next": {"id": 4914},
+    }
+    rounds = {None: current, 5202: continued, 4914: {"id": 4914, "games": []}}
+
+    assert pl.lineup_round(_reader(rounds), NOW) is None
+
+
+def test_lineup_round_is_none_without_a_target():
+    assert pl.lineup_round(_reader({None: {}}), NOW) is None
+
+
+# ---------------------------------------------------------------------------
 # build_snapshot
 # ---------------------------------------------------------------------------
 
