@@ -5,8 +5,8 @@
   "folder": "Google Drive: Proyectos personales/backups/game-assets/interactive-fiction/chapter3-art/",
   "ledger": "ledger.csv",
   "model": "gemini-3.1-flash-image",
-  "calls": 24,
-  "usd": 2.88,
+  "calls": 28,
+  "usd": 3.29,
   "rooms": [
     {
       "room": "hall",
@@ -41,15 +41,17 @@
         "D-28",
         "D-38"
       ],
-      "file": "recepcion/ch3-recepcion-a.jpg",
-      "sha256": "988e4e50a17fd852935ff08bfa46ae8491fb25b03407304343751c6f2d20cd8e",
+      "file": "recepcion/ch3-recepcion-d.jpg",
+      "sha256": "27f4247cbae14829ad421916542ebcdc8620c3b8d792b5a91e80119efc36134d",
       "size": "2752x1536",
-      "prompt": "recepcion.txt",
+      "prompt": "recepcion-2-edit.txt",
       "references": [
-        "ch3-hall-c.jpg"
+        "ch3-recepcion-b.jpg"
       ],
-      "alternates": [],
-      "takes": 1
+      "alternates": [
+        "recepcion/ch3-recepcion-a.jpg"
+      ],
+      "takes": 4
     },
     {
       "room": "aseos",
@@ -142,15 +144,18 @@
       "canon": [
         "HOS-04"
       ],
-      "file": "patio/ch3-patio-c.jpg",
-      "sha256": "f6d9f0d9d91e291ddc5cbfac40c272cd692dd0b9f5a8239deb72e2a33a4d3eae",
+      "file": "patio/ch3-patio-d.jpg",
+      "sha256": "3003866343c0704cdfd7fbead38ef740a1c7b93009c8910e92abcb92566e41f6",
       "size": "2752x1536",
-      "prompt": "patio-edit.txt",
+      "prompt": "patio-fence-edit.txt",
       "references": [
-        "ch3-patio-b.jpg"
+        "ch3-patio-c.jpg",
+        "ch3-patio-valla-d.jpg"
       ],
-      "alternates": [],
-      "takes": 3
+      "alternates": [
+        "patio/ch3-patio-c.jpg"
+      ],
+      "takes": 4
     },
     {
       "room": "patio-valla",
