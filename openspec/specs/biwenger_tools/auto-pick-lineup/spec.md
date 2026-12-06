@@ -82,7 +82,12 @@ eleven and its own kick-off tick.
 
 The round's games SHALL come from Biwenger's round read by id
 (`round_fixtures.read_open`): the round-less read's `next.games` lists only
-the games about to be played. Before the search, `round_fixtures.annotate`
+the games about to be played. A round whose first game read by id has already
+kicked off continues a matchday begun earlier ("Jornada 8 (aplazada)", nine
+games on 9–12 October and one on 9 December): its games score with the eleven
+frozen at that first kick-off, so it SHALL NOT be the round the eleven is
+valued for, and the round after it (its own `next`) SHALL be
+(`projection_ledger.lineup_round`). Before the search, `round_fixtures.annotate`
 SHALL value each squad row for his club's game in that round:
 
 - a club with no game in the round scores 0 in the search, so he is fielded
@@ -130,9 +135,14 @@ trader, clauses) keeps valuing a player on his next game.
   play later and how many are valued on another game; an ordinary round, or
   one targeted while the previous is in play, adds nothing; a starter with no
   game is named
+- **WHEN** the next round continues a matchday whose first game is already
+  played **THEN** the eleven is valued for the round after it, with no
+  split-round line
 - **WHEN** the calendar cannot be read **THEN** the pick goes ahead on each
   player's next game
 - *Verifies:* `test_an_advanced_game_is_the_deadline_of_its_own_round`,
+  `test_a_round_whose_first_game_is_played_is_skipped_for_the_one_after`,
+  `test_the_note_stays_quiet_once_the_eleven_lands_on_the_round_after`,
   `test_the_matchday_number_is_read_from_the_round_name`,
   `test_every_club_of_the_round_has_its_game_from_the_round_read_by_id`,
   `test_the_target_round_is_read_whole_and_jp_is_placed_on_the_round_after`,
@@ -226,7 +236,12 @@ unreachable is the wrong trade.
   started **THEN** they count as postponed: the line reads "N aplazados al
   dd/mm" with the earliest of them, and the round is not "en juego" when every
   unplayed game is postponed
+- **WHEN** the next round is a later part of its matchday (`part` above 1 in
+  `season.rounds`) **THEN** the "Siguiente" line says it scores with the
+  eleven already set; its kick-off still dates the clause freeze
 - *Verifies:* `test_an_open_round_is_read_from_its_games_not_assumed`,
+  `test_a_next_round_that_continues_an_earlier_matchday_says_its_eleven_is_set`,
+  `test_an_ordinary_next_round_is_not_marked`,
   `test_a_split_round_says_how_many_games_wait_and_until_when`,
   `test_a_finished_round_is_not_open`,
   `test_the_next_round_is_not_the_next_number`,

@@ -29,7 +29,7 @@ from packages.biwenger_tools.api.logic.custom_prediction import (
     equivalent_jp,
 )
 from packages.biwenger_tools.api.logic.player_matching import find_player_match
-from packages.biwenger_tools.api.logic.projection_ledger import target_round
+from packages.biwenger_tools.api.logic.projection_ledger import lineup_round
 from packages.biwenger_tools.api.player_formatting import shown_score
 
 # A game this long after the round's first kick-off is played in another week.
@@ -117,11 +117,7 @@ def read_open(get_round, jp_players: list, now: datetime) -> OpenRounds | None:
     the calendar cannot be read or no round is still to start. Never raises:
     every caller has a way to work without it."""
     try:
-        current = get_round()
-        target_id = target_round(current, now)
-        if target_id is None:
-            return None
-        target = get_round(target_id)
+        target = lineup_round(get_round, now)
         if not isinstance(target, dict) or not by_team(target):
             return None
         if jp_share(target, jp_players) >= _JP_ROUND_SHARE:

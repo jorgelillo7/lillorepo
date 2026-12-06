@@ -47,6 +47,9 @@ class RoundContext:
     # and they are played from `postponed_from`.
     postponed: int = 0
     postponed_from: datetime | None = None
+    # The next round continues a matchday begun earlier (`season.rounds[].part`
+    # above 1): its games score with the eleven frozen at that first part.
+    next_continues: bool = False
 
     @property
     def clause_deadline(self) -> datetime | None:
@@ -75,6 +78,16 @@ def first_kickoff(games: list | None) -> datetime | None:
         k for k in (_kickoff(g) for g in (games or []) if isinstance(g, dict)) if k
     ]
     return min(kickoffs) if kickoffs else None
+
+
+def _part(round_data: dict, round_id) -> int:
+    """The `part` `season.rounds[]` gives `round_id`, 1 when it gives none."""
+    rounds = (round_data.get("season") or {}).get("rounds") or []
+    for entry in rounds:
+        if isinstance(entry, dict) and entry.get("id") == round_id:
+            part = entry.get("part")
+            return part if isinstance(part, int) else 1
+    return 1
 
 
 def read(round_data: dict | None) -> RoundContext:
@@ -111,6 +124,7 @@ def read(round_data: dict | None) -> RoundContext:
         next_kickoff=next_kickoff,
         postponed=len(later),
         postponed_from=min(later) if later else None,
+        next_continues=_part(round_data, nxt.get("id")) > 1,
     )
 
 
@@ -137,6 +151,8 @@ def format_line(
     if context.next_name and context.next_kickoff:
         kickoff = context.next_kickoff.strftime("%a %d/%m %H:%M")
         line += f"\n   Siguiente: {context.next_name}, primer partido {kickoff}"
+        if context.next_continues:
+            line += " (puntúa con el once ya fijado de su jornada)"
         deadline = context.clause_deadline if clauses else None
         if deadline is not None and deadline.timestamp() <= (
             time.time() if now is None else now

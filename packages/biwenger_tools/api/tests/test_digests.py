@@ -105,6 +105,7 @@ def _digest_env(
     paused_until="",
     round_data=None,
     round_raises=None,
+    rounds_by_id=None,
 ):
     """Helper: wire `run_daily`'s collaborators so only the varying step changes.
 
@@ -112,6 +113,7 @@ def _digest_env(
     projection ledger step; left unset, it returns `None`, which
     `projection_ledger.target_round` treats as "cannot confirm a kickoff" —
     the step skips, exactly as it did before this step existed.
+    `rounds_by_id` answers `get_round(id)`, the round read whole.
     """
     stack = ExitStack()
     mock_cfg = stack.enter_context(patch(_patches("config")))
@@ -121,6 +123,10 @@ def _digest_env(
     biwenger.get_market_players.return_value = []
     if round_raises is not None:
         biwenger.get_round.side_effect = round_raises
+    elif rounds_by_id is not None:
+        biwenger.get_round.side_effect = lambda round_id=None: (
+            round_data if round_id is None else rounds_by_id.get(round_id)
+        )
     else:
         biwenger.get_round.return_value = round_data
     stack.enter_context(
@@ -256,7 +262,10 @@ def test_run_daily_writes_the_projection_ledger_for_the_round_it_targets():
         "games": [{"status": "finished", "date": past}],
         "next": {"id": 4904, "name": "Jornada 6", "games": [{"date": future}]},
     }
-    stack, mock_send, _, _ = _digest_env(round_data=round_data)
+    whole = {"id": 4904, "name": "Jornada 6", "games": [{"date": future}]}
+    stack, mock_send, _, _ = _digest_env(
+        round_data=round_data, rounds_by_id={4904: whole}
+    )
     capture_store = (
         "packages.biwenger_tools.api.logic.projection_ledger_capture"
         ".projection_ledger_store.write"

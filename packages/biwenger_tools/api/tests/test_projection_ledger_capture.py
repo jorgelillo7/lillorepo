@@ -84,6 +84,12 @@ def _capture_ctx():
     return ctx
 
 
+def _round_4910(get_round, now):
+    """`lineup_round` landing on 4910, named as the stubbed read names it."""
+    read = get_round()
+    return {"id": 4910, "name": read.get("name") if isinstance(read, dict) else None}
+
+
 def _capture(
     ctx,
     league,
@@ -100,7 +106,11 @@ def _capture(
         patch.object(cap.oraculo, "fetch_picks", picks or (lambda: {})),
         patch.object(cap, "_oraculo_scales", scales or (lambda: {})),
         patch.object(cap, "_league_oraculo", everyone or (lambda players: {})),
-        patch.object(cap.projection_ledger, "target_round", lambda data, now: 4910),
+        patch.object(
+            cap.projection_ledger,
+            "lineup_round",
+            _round_4910,
+        ),
         patch.object(cap, "build_squad_rows", rows),
         patch.object(
             cap.projection_ledger,
@@ -442,7 +452,11 @@ def test_the_capture_keeps_each_player_s_biwenger_slug():
             patch.object(cap.oraculo, "fetch_picks", lambda: {}),
             patch.object(cap, "_oraculo_scales", lambda: {}),
             patch.object(cap, "_league_oraculo", lambda players: {}),
-            patch.object(cap.projection_ledger, "target_round", lambda d, n: 4910),
+            patch.object(
+                cap.projection_ledger,
+                "lineup_round",
+                _round_4910,
+            ),
             patch.object(cap, "build_squad_rows", rows),
             patch.object(cap.projection_ledger_store, "write", written.append),
             patch.object(cap.projection_ledger_store, "read", lambda s, r: None),

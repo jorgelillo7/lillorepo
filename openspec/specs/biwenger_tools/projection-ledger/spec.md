@@ -33,6 +33,12 @@ when neither kick-off is confirmed in the future or the payload is malformed.
 A capture with no target SHALL write nothing: a stale silence beats a snapshot
 that overwrites a round already under way.
 
+The capture SHALL write for `lineup_round`: `target_round`'s round read by id,
+unless its first game has already kicked off. Such a round continues a matchday
+begun earlier, scored by the eleven frozen then, so the capture SHALL go to the
+round after it (its `next`), or write nothing when that round's kick-off is not
+confirmed ahead.
+
 #### Scenario: which round
 - **WHEN** the current round has not kicked off **THEN** it is the target
 - **WHEN** it has kicked off and the next has not **THEN** the next is
@@ -43,6 +49,14 @@ that overwrites a round already under way.
   `test_target_round_is_none_when_neither_kickoff_is_confirmed`,
   `test_target_round_is_none_once_both_are_in_the_past`,
   `test_target_round_survives_a_malformed_payload`
+
+#### Scenario: a round continuing a matchday already begun
+- **WHEN** the target read by id has a game already played **THEN** the round
+  after it is captured, or nothing when its kick-off is not confirmed
+- *Verifies:* `test_lineup_round_is_the_target_read_whole_when_it_has_not_started`,
+  `test_lineup_round_skips_a_round_continuing_a_matchday_already_begun`,
+  `test_lineup_round_is_none_when_the_round_after_cannot_be_confirmed`,
+  `test_lineup_round_is_none_without_a_target`
 
 ### Requirement: The snapshot holds both elevens and every provider number
 
