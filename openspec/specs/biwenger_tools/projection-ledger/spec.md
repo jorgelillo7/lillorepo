@@ -16,7 +16,7 @@ How to read its output, and the ways it is easy to misread:
   `oraculo_backtest.py`, `eleven.py` (pure);
   `packages/biwenger_tools/scripts/projections/report.py`,
   `opponent_effect.py`, `repair_matchday.py`, `squad_gap.py`,
-  `oraculo_backtest.py`
+  `oraculo_backtest.py`, `coverage.py`, `backfill_league.py`
 - **Verified by:** `packages/biwenger_tools/api/tests/test_projection_ledger.py`,
   `test_projection_ledger_capture.py`, `test_projection_ledger_store.py`,
   `test_real_points.py`, `test_opponent_effect.py`, `test_squad_gap.py`,
@@ -47,10 +47,16 @@ that overwrites a round already under way.
 ### Requirement: The snapshot holds both elevens and every provider number
 
 `build_snapshot` SHALL solve the lineup twice, on the blend and with the blend
-stripped, and store both elevens, whether they differ and how. Per player it
-SHALL store Jornada Perfecta's SF, Oráculo's points, chance and the lists the
-player was on, and the blend. A squad with no legal eleven SHALL still produce
-a snapshot.
+stripped, and store both elevens, whether they differ and how. Stripping the
+blend SHALL keep a row's `round_value`: the number the round itself set when
+Jornada Perfecta's is for another game (Oráculo's for this week's game, or the
+stand-in). That is not the blend, and dropping it would grade the stand-in rule
+as the blend. Per player it SHALL store Jornada Perfecta's SF, Oráculo's
+points, chance and the lists the player was on, the blend, `round_source`,
+`no_round_game`, his price, Jornada Perfecta's status and whether it has him in
+its eleven (`jp_in_lineup`), and his Biwenger slug, so a player who later leaves
+the catalogue can still be read. A squad with no legal eleven SHALL still
+produce a snapshot.
 
 #### Scenario: the two elevens and the numbers behind them
 - **WHEN** the blend swaps a player **THEN** the snapshot says the elevens
@@ -61,7 +67,10 @@ a snapshot.
   `test_the_snapshot_says_so_when_the_two_elevens_agree`,
   `test_the_snapshot_carries_every_provider_number_per_player`,
   `test_the_snapshot_survives_a_squad_with_no_legal_eleven`,
-  `test_the_snapshot_keeps_the_oraculo_lists_each_player_was_on`
+  `test_the_snapshot_keeps_the_oraculo_lists_each_player_was_on`,
+  `test_jp_alone_keeps_the_round_s_own_number_and_drops_only_the_blend`,
+  `test_jps_number_for_another_game_gives_way_to_oraculos_for_the_rounds_game`,
+  `test_the_capture_keeps_each_player_s_biwenger_slug`
 
 ### Requirement: The league halves are extras that never cost our own record
 
@@ -69,14 +78,21 @@ The capture SHALL add, each in its own guard so a failure leaves our own
 projection stored:
 
 - `league_projection`: every squad's projected eleven (total SF), from the
-  same morning;
+  same morning, keyed by team name, with `league_managers` mapping each name
+  to the manager's id so a renamed team still joins its result. The squads
+  that read fetched, with each player's price, clause, what was invested in
+  it, when it can be paid, and what he cost and when, SHALL be kept for the day
+  in `league_snapshots/{day}.squads`, keyed by manager id: they cost no extra
+  request, and a rival's squad on a past day cannot be read later;
 - `league_jp`: Jornada Perfecta's SF for **every player it projects** in the
   competition, keyed by the Biwenger id as a string. A player it does not
   project is left out, never stored as zero;
 - `team_outlook`: each team's win, draw and loss chances, expected goals for
   and against, and clean-sheet chance (`exp(-goals_against)`) for the round
   the projection lands on, from Analítica Fantasy's calendar predictor
-  (`packages/biwenger_tools/sdk/oraculo.py`, `fetch_team_outlook`). Team names are the site's;
+  (`packages/biwenger_tools/sdk/oraculo.py`, `fetch_team_outlook`). The matchday is the
+  number in the round's name, so "Jornada 8 (aplazada)" keeps matchday 8; a round
+  with no rows has the key left out. Team names are the site's;
 - `oraculo_scales`: for every player Oráculo projects both on its predictions
   page and in its API lists for the same fixture, both numbers and his
   `chance`, keyed by Oráculo's slug. The two disagree by more than a constant
@@ -122,6 +138,9 @@ uses it (`PENDING.md`).
   `first_read` stays the earliest capture, also when this capture's Oráculo
   read failed
 - *Verifies:* `test_the_snapshot_carries_every_squads_projected_eleven`,
+  `test_every_squad_read_for_the_projection_is_kept_for_the_day`,
+  `test_league_squads_keeps_each_rival_s_players_with_clause_cost_and_lock`,
+  `test_the_day_s_squads_and_its_cash_share_a_document_and_neither_erases_the_other`,
   `test_the_snapshot_carries_oraculo_for_every_player`,
   `test_a_failed_league_oraculo_read_still_writes_our_own_projection`,
   `test_league_oraculo_keeps_the_page_points_chance_and_fixture_day`,
@@ -141,6 +160,7 @@ uses it (`PENDING.md`).
   `test_league_jp_keeps_every_projected_player_by_string_id`,
   `test_league_jp_leaves_out_a_player_jp_does_not_project`,
   `test_the_snapshot_carries_each_teams_outlook_for_its_round`,
+  `test_a_postponed_round_keeps_its_matchday_s_outlook_and_none_is_left_out`,
   `test_a_failed_outlook_read_still_writes_our_own_projection`,
   `test_team_outlook_reads_each_upcoming_fixture_per_team`,
   `test_a_played_fixture_is_not_an_outlook`,
@@ -170,7 +190,9 @@ contents. A round Biwenger has not finished SHALL NOT be collected: under
 
 The outcome SHALL hold the league's own points (`personalizado`, rebuilt from
 raw stats) for **the whole squad**, the eleven fielded with its captain, the
-eleven's total with the captain doubled, and what every manager scored
+eleven's total with the captain doubled, each player's minutes
+(`player_minutes`, so a bench zero reads as unplayed or played badly), and
+what every manager scored
 (`league_points`; one who fielded nothing is left out, not zeroed). If any
 fielded player has no report for the round, the round SHALL be refused rather
 than stored short: no report scores zero, the same number as a dreadful
@@ -184,6 +206,8 @@ afternoon.
 - **WHEN** a keeper scores or assists **THEN** it is paid once, at its value
 - *Verifies:* `test_a_finished_round_scores_the_whole_squad_not_only_the_eleven`,
   `test_xi_real_points_sums_and_doubles_the_captain`,
+  `test_the_outcome_keeps_each_players_minutes`,
+  `test_minutes_are_keyed_by_string_for_firestore_and_back`,
   `test_xi_real_points_treats_a_player_with_no_data_as_zero`,
   `test_extract_applied_lineup_finds_the_manager_by_id`,
   `test_extract_applied_lineup_drops_null_bench_slots`,
@@ -210,7 +234,12 @@ matchday is finished. Each player SHALL be scored from his reports under any
 id of the matchday. When another round of the same matchday already holds a
 real outcome, the round SHALL be stored as `covered_by` it — no read, no
 points — so the matchday is never graded or ranked twice, and a projection
-captured for an id Biwenger never applied a lineup to is never graded.
+captured for an id Biwenger never applied a lineup to is never graded. Every
+outcome SHALL record the ids it was read over (`matchday`); when the holder's
+`matchday` lacks the round (an id Biwenger added after the holder was
+collected), the holder SHALL be read again over the whole matchday before the
+round is covered, so its total does not miss the replayed game. A holder that
+does not record its matchday is trusted.
 
 #### Scenario: J6, split three ways
 - **WHEN** a postponed round is named after J6 **THEN** it belongs to J6's
@@ -227,42 +256,56 @@ captured for an id Biwenger never applied a lineup to is never graded.
   `test_a_matchday_split_across_round_ids_reads_every_one`,
   `test_a_player_whose_game_was_postponed_is_scored_from_the_sibling_round`,
   `test_a_sibling_of_a_collected_matchday_is_covered_without_a_read`,
+  `test_a_holder_read_before_its_matchday_grew_is_read_again_over_all_of_it`,
+  `test_a_holder_that_read_the_whole_matchday_covers_without_a_read`,
   `test_a_matchday_with_a_game_still_to_play_is_not_collected`,
   `test_a_collected_matchday_reads_every_part_of_it`
 
-### Requirement: A refusal still standing a week after the capture is final
+### Requirement: A refusal still standing a week after the first one is final
 
 A round refused for missing reports SHALL be retried on later mornings, since
-Biwenger can file a report a day or two late. Once the snapshot's
-`captured_at` is at least `REFUSAL_FINAL_AFTER` (7 days) old, the refusal
-SHALL be stored as the round's outcome: the reason, the ids with no report and
+Biwenger can file a report a day or two late. The first refusal SHALL stamp
+`refused_since` on the document; once that is at least `REFUSAL_FINAL_AFTER`
+(7 days) old, the refusal SHALL be stored as the round's outcome: the reason, the ids with no report and
 when — and **no points of any kind**, so no zero is ever stored for a fielded
 player. Its presence keeps the round from being chosen again; grading and the
-league ranking ignore it. A snapshot with no readable capture date SHALL be
-retried, never given up on.
+league ranking ignore it. A document with no readable `refused_since` SHALL be
+retried, never given up on. The week counts from the first refusal, not from
+the capture: a split matchday finishes weeks after it was captured (J8,
+captured in October, last game on 10 December). A fielded player who has left
+the catalogue SHALL be read by the slug stored at capture.
 
 Retried for ever, such a round re-read about twenty players a day from the
 window shared with the phone app.
 
 Every run SHALL log what the capture and the collection did ("Projection
 ledger ran.", results in `extra`), so a round that never collects is visible.
+A preview (`/preview`, `dry_run`) captures the projection but collects no
+round: the collection spends the rate-limited player route.
 
 #### Scenario: given up after a week, retried before
-- **WHEN** a refusal's capture is a week old **THEN** the refusal is stored
+- **WHEN** the first refusal is a week old **THEN** the refusal is stored
   with who was missing and no points, and the round is never read again
-- **WHEN** the capture is recent, or its date unreadable **THEN** nothing is
-  written and the round is retried the next morning
+- **WHEN** a round is refused for the first time, however old its capture
+  **THEN** `refused_since` is stamped and it is retried the next morning
+- **WHEN** the first refusal is recent, or its date unreadable **THEN**
+  nothing else is written and the round is retried the next morning
 - **WHEN** a round holds a refused outcome **THEN** it is neither collected,
   graded nor ranked, and it survives the store's round trip unchanged
-- *Verifies:* `test_a_refusal_is_final_once_the_capture_is_a_week_old`,
+- *Verifies:* `test_a_refusal_is_final_once_it_has_stood_a_week`,
   `test_a_recent_refusal_is_retried`,
-  `test_a_round_with_no_capture_date_is_retried`,
+  `test_a_matchday_captured_long_ago_is_not_refused_on_its_first_missing_report`,
+  `test_a_round_with_no_refusal_date_is_retried`,
+  `test_the_first_refusal_starts_the_week_however_old_the_capture`,
+  `test_the_first_refusal_is_stamped_without_touching_the_rest`,
+  `test_a_player_gone_from_the_catalogue_is_read_by_the_slug_stored_at_capture`,
   `test_a_refused_outcome_names_who_was_missing_and_scores_nobody`,
   `test_a_refused_round_is_not_collected_again`,
   `test_a_refused_round_is_neither_graded_nor_ranked`,
   `test_a_round_refused_for_a_week_is_marked_and_never_read_again`,
   `test_a_fresh_refusal_writes_nothing_and_is_retried_tomorrow`,
-  `test_a_refused_outcome_round_trips_unchanged`
+  `test_a_refused_outcome_round_trips_unchanged`,
+  `test_a_preview_captures_the_projection_but_collects_no_round`
 
 ### Requirement: Only rounds where the elevens differed are evidence, and a verdict needs enough of them
 
@@ -289,12 +332,15 @@ per-player points, and only when every player of both elevens has them. Below
 ### Requirement: The league ranking sets each squad's projected rank against its real one
 
 `league_ranking` SHALL rank every squad by projected eleven and by real
-points, side by side, and SHALL be empty unless a round holds both halves.
+points, side by side, and SHALL be empty unless a round holds both halves. It
+SHALL join them by manager id through `league_managers` when the capture stored
+it, so a renamed team still joins, and by name otherwise.
 
 #### Scenario: projected second, finished last
 - **WHEN** a round holds both halves **THEN** each squad carries both ranks
 - **WHEN** either half is missing **THEN** the ranking is empty
 - *Verifies:* `test_each_squads_projected_rank_is_set_against_its_real_rank`,
+  `test_a_manager_who_renames_his_team_is_matched_by_id`,
   `test_a_round_without_both_halves_has_no_league_ranking`
 
 ### Requirement: One document per season and round, outcomes merged in
@@ -320,9 +366,10 @@ projection, and round-trip per-player points as integer keys.
 
 When a finished round's payload is read for its outcome, the ledger SHALL store
 every manager's fielded lineup as `league_lineups` on the round's document:
-formation, the ids fielded (empty slots dropped), captain, round points,
-standing position, `saved_at` when the payload dates it, and the raw lineup as
-JSON. It is written whenever the payload was read, even when the outcome itself
+formation, the ids fielded (empty slots dropped), the reserves with their empty
+slots kept (the index is the line covered), captain, the round's points and
+position, the standing's season points and position, `saved_at` when the
+payload dates it, and the raw lineup as JSON. It is written whenever the payload was read, even when the outcome itself
 is refused for a missing report, and a failed write never costs the outcome. It
 costs no extra read: the payload is the one the outcome already reads.
 
@@ -333,7 +380,65 @@ costs no extra read: the payload is the one the outcome already reads.
 - *Verifies:* `test_a_finished_round_stores_every_manager_s_lineup`,
   `test_the_lineups_are_stored_even_when_the_outcome_is_incomplete`,
   `test_a_failed_lineup_write_never_costs_the_outcome`,
-  `test_league_lineups_keep_every_manager_and_the_raw_lineup`
+  `test_league_lineups_keep_every_manager_and_the_raw_lineup`,
+  `test_league_lineups_keep_the_bench_by_line_and_both_scores`
+
+### Requirement: Every document names its schema, and every part reads captured or why not
+
+A projection (`build_snapshot`) and a backfilled record (`write_backfill`)
+SHALL carry `schema_version` (`SCHEMA_VERSION`). `coverage` SHALL give, for
+every part in `LEDGER_PARTS` and in that order, `captured`, or `not captured`
+when the round never stored it — never silence — and for the outcome's parts
+of a round not yet collected, covered by a sibling or refused, `pending`,
+`covered` or `refused`. An empty value is captured. Nothing is stored to say a
+part is missing: a placeholder in `actual` would keep the round from ever
+being collected.
+
+#### Scenario: the coverage of one round
+- **WHEN** a round lacks a part **THEN** it reads not captured
+- **WHEN** a round was backfilled without a projection **THEN** every
+  projection part reads not captured
+- **WHEN** a round is not yet collected, covered or refused **THEN** its
+  outcome parts say which, except lineups stored beside a refusal
+- *Verifies:* `test_the_snapshot_carries_every_provider_number_per_player`,
+  `test_write_backfill_marks_the_record_as_having_no_projection`,
+  `test_a_part_a_round_never_captured_reads_not_captured`,
+  `test_a_round_backfilled_without_a_projection_says_so_for_every_projection_part`,
+  `test_an_empty_lineup_list_is_captured_not_missing`,
+  `test_the_outcome_parts_of_a_round_not_yet_collected_are_pending`,
+  `test_a_covered_or_refused_round_names_why_it_holds_no_outcome`,
+  `test_lineups_stored_beside_a_refused_outcome_still_count`
+
+### Requirement: Closed rounds are backfilled with every manager's points and lineup
+
+`backfill_targets` SHALL choose the finished rounds that hold a real outcome
+and lack `league_lineups` or `actual.league_points`; a covered, refused or
+uncollected round SHALL NOT be chosen, since every id of a matchday answers its
+totals. `rounds_without_a_document` SHALL name each finished round with no
+document and the round holding its matchday, if any. The store SHALL add
+`actual.league_points` and `schema_version` by field path, leaving the rest of
+the document alone.
+
+#### Scenario: what is backfilled
+- **WHEN** a round holds its outcome and lacks a league part **THEN** it is
+  read; **WHEN** it is covered, refused, pending or complete **THEN** it is not
+- **WHEN** a finished round has no document **THEN** it is named with the
+  round holding its matchday
+- *Verifies:* `test_only_rounds_holding_a_real_outcome_and_missing_a_league_part_are_backfilled`,
+  `test_a_finished_round_with_no_document_is_named_with_its_matchday_holder`,
+  `test_league_points_are_added_to_an_outcome_without_touching_the_rest`,
+  `test_the_schema_version_is_stamped_without_touching_the_rest`
+
+### Requirement: The ledger is read one season at a time
+
+`of_season` SHALL keep only the documents of the given season, and every
+document when none is given. The grading and coverage scripts SHALL read the
+current season unless told otherwise: the dials may change between seasons.
+
+#### Scenario: two seasons stored
+- **WHEN** documents of two seasons are stored **THEN** a season reads only
+  its own; no season reads them all
+- *Verifies:* `test_a_season_reads_only_its_own_rounds`
 
 ### Requirement: The opponent effect compares each player with himself
 

@@ -3,13 +3,16 @@
  * reader would: the explorer's shortest path to each ending of a published
  * chapter — every end code, or every ending passage — is played by its choice
  * labels, each choice made where a reader finds it: on its thing in the room,
- * else in the text, typing any code the chapter asks for. A draft is played
+ * else in the text, typing any code the chapter asks for — except the code the
+ * previous chapter ends with, which the reader carries over: the passage that
+ * asks for it must show, its field already filled. A draft is played
  * to its first ending only. The site is served with its own response headers
  * (scripts/serve.ts), so what the policy blocks fails here.
  *
  * Fails on a choice found nowhere, a hotspot with no place in its room, a fade
  * between rooms that never lifts, a path that does not reach its ending, a
- * title or panel that does not fit a small phone in landscape, any console
+ * title or panel that does not fit a small phone in landscape, a title screen covered
+ * or not fitting on a phone held upright, any console
  * error, a build with nothing to play, and — where this Chrome can draw 3D —
  * a scene with a world that was shown as its picture.
  *
@@ -17,6 +20,7 @@
  *   node scripts/play.ts  plays the dist/ already built (what `npm run verify` does)
  *
  * `--shots <dir>` saves a picture of each chapter's first room and of its ending.
+ * `PLAY_ROOMS=preview` plays a build's preview rooms (`?rooms=preview`).
  * Needs Google Chrome; set CHROME_PATH if it is not in the usual place.
  */
 
@@ -33,6 +37,9 @@ const DIST = join(ROOT, "dist");
 const WEB_PORT = Number(process.env.PLAY_PORT ?? 4179);
 const CDP_PORT = Number(process.env.PLAY_CDP_PORT ?? 9399);
 const BASE = `http://127.0.0.1:${WEB_PORT}/`;
+/** PLAY_ROOMS=preview plays the rooms a build was given to try (IF_WORLDS_PREVIEW) in place of the series' own. */
+const ROOMS = process.env.PLAY_ROOMS;
+const ROOMS_QUERY = ROOMS ? `&rooms=${encodeURIComponent(ROOMS)}` : "";
 const shotsAt = process.argv.indexOf("--shots");
 const SHOTS = shotsAt > 0 ? process.argv[shotsAt + 1] : undefined;
 
@@ -79,15 +86,26 @@ async function choose(c: Devtools, step: string): Promise<string> {
   return (await c.click(offered)) ? `room: ${name}` : "";
 }
 
-async function playChapter(c: Devtools, series: SeriesEntry, chapter: string, path: string[], worlds: Served["worlds"], name: string): Promise<string | null> {
+/**
+ * Play `path` through `chapter`. `carried` is the previous chapter's end code when the path starts by
+ * giving it: the reader is left holding that code, as after finishing that chapter, and must offer it.
+ */
+async function playChapter(c: Devtools, series: SeriesEntry, chapter: string, path: string[], worlds: Served["worlds"], name: string, carried?: { from: string; code: string }): Promise<string | null> {
   // A fresh document at the chapter's own address, with no game saved for it.
-  await c.send("Page.navigate", { url: `${BASE}?play=${Date.now()}` });
+  await c.send("Page.navigate", { url: `${BASE}?play=${Date.now()}${ROOMS_QUERY}` });
   await until(c, `document.getElementById('menu-chapters')`);
-  await c.ev(`localStorage.removeItem('if:v1:${series.id}:${chapter}'); location.hash = '#/${series.id}/${chapter}'; true`);
+  const codes = JSON.stringify(carried ? { [carried.from]: carried.code } : {});
+  await c.ev(`localStorage.removeItem('if:v1:${series.id}:${chapter}'); localStorage.setItem('if:v1:${series.id}:codes', ${JSON.stringify(codes)}); location.hash = '#/${series.id}/${chapter}'; true`);
   if (!(await until(c, `!document.getElementById('bar').hidden && ${SETTLED}`))) return "the chapter did not open";
   const can3d = await c.ev<boolean>(`document.documentElement.dataset.webgl2 === 'true'`);
   for (const [n, step] of path.entries()) {
     const typed = /^«(.*)»$/.exec(step);
+    if (typed && carried && n === path.findIndex((p) => /^«.*»$/.test(p))) {
+      const shown = await c.ev<string | null>(`document.querySelector('#subs-text input[data-bind]')?.value ?? null`);
+      if (shown === null) return `the passage that asks for the code of chapter ${carried.from} was not shown`;
+      if (shown !== carried.code) return `the code field holds «${shown}», not the carried code «${carried.code}»`;
+      continue;
+    }
     if (typed) {
       const ok = await c.ev<boolean>(`(() => { const i = document.querySelector('#subs-text input[data-bind]'); if (!i) return false;
         i.value = ${JSON.stringify(typed[1])}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
@@ -138,6 +156,21 @@ async function checkSmallPhone(c: Devtools): Promise<string[]> {
   return problems;
 }
 
+/** Held upright, a phone shows the title screen whole, and asks to turn only once the title is gone. */
+async function checkUprightPhone(c: Devtools): Promise<string[]> {
+  const problems: string[] = [];
+  const shown = `getComputedStyle(document.querySelector('.rotate')).display !== 'none'`;
+  await c.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 664, deviceScaleFactor: 1, mobile: true });
+  await c.send("Page.navigate", { url: `${BASE}?upright=${Date.now()}` });
+  await until(c, `document.getElementById('menu-chapters')`);
+  if (await c.ev<boolean>(shown)) problems.push("held upright, the title screen is covered by the turn-your-phone screen");
+  if (await c.ev<boolean>(`(() => { const e = document.getElementById('title'); return e.scrollHeight > e.clientHeight; })()`)) problems.push("the title screen does not fit 390×664");
+  await c.ev(`document.getElementById('title').classList.add('gone'); true`);
+  if (!(await c.ev<boolean>(shown))) problems.push("held upright past the title, nothing asks to turn the phone");
+  await c.send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
+  return problems;
+}
+
 async function main(): Promise<number> {
   const library = readDist<SeriesEntry[]>(LIBRARY_FILE);
   const server = await serve(DIST, WEB_PORT);
@@ -148,18 +181,18 @@ async function main(): Promise<number> {
       CDP_PORT,
       async (c) => {
         await c.send("Page.enable");
-        for (const problem of await checkSmallPhone(c)) {
+        for (const problem of [...(await checkSmallPhone(c)), ...(await checkUprightPhone(c))]) {
           console.log(`✗ ${problem}`);
           failures++;
         }
         const can3d = await c.ev<boolean>(`document.documentElement.dataset.webgl2 === 'true'`);
         for (const series of library) {
           const data = series.chapters.map((ch) => readDist<ChapterData>(chapterFile(series.id, ch.id)));
-          const { worlds } = readDist<Served>(worldsFile(series.id));
+          const { worlds } = readDist<Served>(worldsFile(series.id, ROOMS));
           const count = Object.keys(worlds).length;
           const how = !count ? "no rooms to show: played on its pictures and text" : can3d ? "played in 3D" : "this Chrome has no WebGL2: played on the still pictures";
           console.log(`· ${series.id}: ${count} worlds, ${how}`);
-          const reports = exploreSeries(data, series.carry ?? undefined);
+          const reports = exploreSeries(data, series.carry ?? undefined, undefined, series.game.gameOver);
           for (const [i, ch] of series.chapters.entries()) {
             const d = data[i].discoveries;
             const report = reports[i];
@@ -171,10 +204,13 @@ async function main(): Promise<number> {
             }
             for (const [n, ending] of endings.entries()) {
               const path = d!.kind === "codes" ? report.endPaths[ending] : report.deadEndPaths[ending];
+              // The first code a path gives, when the previous chapter ends with it, is carried over instead of typed.
+              const first = path?.map((p) => /^«(.*)»$/.exec(p)?.[1]).find((p) => p !== undefined);
+              const carried = i > 0 && first !== undefined && first in reports[i - 1].endCodes ? { from: series.chapters[i - 1].id, code: first } : undefined;
               const before = c.errors.length;
               const problem = !path
                 ? "the explorer found no path to it"
-                : ((await playChapter(c, series, ch.id, path, worlds, `${series.id}-${ch.id}-${n + 1}`)) ?? (c.errors.length > before ? `console: ${c.errors.slice(before).join(" / ")}` : null));
+                : ((await playChapter(c, series, ch.id, path, worlds, `${series.id}-${ch.id}-${n + 1}`, carried)) ?? (c.errors.length > before ? `console: ${c.errors.slice(before).join(" / ")}` : null));
               console.log(`${problem ? "✗" : "✓"} ${series.id}/${ch.id} → ${ending}${path ? ` in ${path.length} choices` : ""}${problem ? ` — ${problem}` : ""}`);
               if (problem) failures++;
               else played++;

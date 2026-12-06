@@ -37,7 +37,7 @@ Python rules load from `.claude/rules/python.md` when a Python file is opened.
 /infra          Terraform for the static GCP layer of both projects (see infra/README.md)
 /docs           Documentation (operations.md = repo-wide runbook + index; per-package commands in packages/*/OPERATIONS.md; setup/linter.md = lint/format)
 /openspec       Behaviour specs — the canonical source of project decisions (see "Specs")
-/scripts        CI guards and lint (lint.sh, check_*.py, affected_tests.py, coverage_report.py), the security sweep, GCP cost and cleanup, system install and skill sync, browser checks of the web pages (web_*.py) and their fixtures, image generators (site_share_images.py, generate_web_icons.py), install-blender.sh
+/scripts        Repo-wide scripts: lint and CI guards, tests, merging, GCP cost and cleanup, browser checks of the webs, image generators, system install and skill sync. Indexed in scripts/README.md; each package's scripts/ has its own
 /system         Personal skills, rules and subagent roles, installed into ~/.claude/ (see .claude/CLAUDE.md)
 /tools          Bazel extensions and tools
 /platforms      Platform definitions (linux_amd64, etc.)

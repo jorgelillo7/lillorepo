@@ -71,6 +71,7 @@ def collect_with_squads(ctx) -> tuple[dict, dict]:
         )
         best = xi_snapshot(rows)
         out[name] = {
+            "manager_id": manager_id,
             "value": sum(r.get("price") or 0 for r in rows),
             "projection": sum(shown_score(r) or 0 for r in rows),
             "eleven": best["total_sf"] if best else 0,
@@ -90,7 +91,7 @@ def collect(ctx) -> dict:
 # shares, and this hangs off a button. Repeat taps within the window reuse the
 # answer instead of re-asking Biwenger the same question.
 _CACHE_TTL_SECONDS = 300
-_cache: tuple[float, dict] | None = None
+_cache: tuple[float, dict, dict] | None = None
 
 
 def collect_cached(ctx) -> dict:
@@ -100,9 +101,15 @@ def collect_cached(ctx) -> dict:
     if _cache and now - _cache[0] < _CACHE_TTL_SECONDS:
         logger.info("League comparison served from cache.")
         return _cache[1]
-    summary = collect(ctx)
-    _cache = (now, summary)
+    summary, squads = collect_with_squads(ctx)
+    _cache = (now, summary, squads)
     return summary
+
+
+def cached_squads() -> dict:
+    """The squads behind the last cached comparison (`collect_with_squads`'
+    second half), or `{}` when nothing is cached."""
+    return _cache[2] if _cache else {}
 
 
 def reset_cache() -> None:

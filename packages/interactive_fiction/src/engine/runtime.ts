@@ -1,5 +1,6 @@
 /** Runs passages of a story against a state and renders them to HTML plus the actions they offer. */
 
+import { valueAt } from "./address.ts";
 import type { Expr } from "./expr.ts";
 import { parseMarkup, parseLink, type Node } from "./markup.ts";
 import type { Passage, Story } from "./source.ts";
@@ -47,6 +48,32 @@ export interface Rendered {
   actions: Action[];
   /** Variables bound to `(input:)` fields, in page order. */
   inputs: string[];
+  /** Set when the Game Over rule holds on this page: the passage every click on it leads to. */
+  diverted?: string;
+}
+
+/**
+ * A series' Game Over rule: once the number at `variable` is below `below`, a passage still shows
+ * in full, and every link on it leads to `passage` without doing what it would have done. It does
+ * not apply on `passage` itself, nor where the story does not keep the variable.
+ */
+export interface GameOverRule {
+  /** Where the number is, as the story writes it: `sanity`, or `state's sanity` for a datamap key. */
+  variable: string;
+  below: number;
+  passage: string;
+}
+
+export interface RuntimeOptions {
+  gameOver?: GameOverRule;
+}
+
+/**
+ * Where a click on `action` leads from `page`: the Game Over passage on a diverted page (one that
+ * rendered below the threshold, or whose `(link:)` hook left it there), else a link's own target. Undefined for a `(link:)` whose hook is to be run with `Runtime.reveal`.
+ */
+export function destinationOf(page: Pick<Rendered, "diverted">, action: Action): string | undefined {
+  return page.diverted ?? (action.kind === "link" ? action.target : undefined);
 }
 
 export interface Revealed {
@@ -57,6 +84,8 @@ export interface Revealed {
   goto?: string;
   /** Set when the hook ran `(restart:)`: the story starts over, with nothing kept of its state. */
   restart?: true;
+  /** The Game Over passage, when the hook left the number below the threshold: the page's next click leads there. */
+  diverted?: string;
 }
 
 class Goto {
@@ -69,6 +98,8 @@ class Goto {
 class Restart {}
 
 const MAX_GOTOS = 100;
+
+const VOID_ELEMENTS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 
 /**
  * Temp variables as Harlowe scopes them: a hook, a lambda or a displayed passage reads and sets
@@ -115,6 +146,8 @@ interface Ctx {
   inputs: string[];
   collapse: boolean;
   depth: number;
+  /** The raw HTML element with a `hidden` attribute being written, shared by the whole page. */
+  page: { hidden: { tag: string; depth: number } | null };
 }
 
 /** The same context one hook deeper: temp variables first set inside end with it. */
@@ -136,9 +169,11 @@ export class Runtime {
   private readonly passageMaps: DataMap[];
   /** Called with every passage shown through `(display:)`. */
   onDisplay?: (name: string) => void;
+  private readonly gameOver?: GameOverRule;
 
-  constructor(story: Story) {
+  constructor(story: Story, options: RuntimeOptions = {}) {
     this.story = story;
+    this.gameOver = options.gameOver;
     for (const p of story.passages) this.byName.set(p.name, p);
     this.passageMaps = [...story.passages].sort((a, b) => naturalCompare(a.name, b.name)).map(passageMap);
   }
@@ -178,7 +213,7 @@ export class Runtime {
   }
 
   private ctx(vars: Vars, passage: string, temps: Vars = {}): Ctx {
-    return { vars, temps: new Scope(temps), passage, actions: [], inputs: [], collapse: false, depth: 0 };
+    return { vars, temps: new Scope(temps), passage, actions: [], inputs: [], collapse: false, depth: 0, page: { hidden: null } };
   }
 
   /** Show `name` with `vars` (mutated in place), following `(goto:)`s. */
@@ -195,7 +230,8 @@ export class Runtime {
           .join("");
       try {
         const html = around("header") + this.renderNodes(this.tree(p.text), ctx) + around("footer");
-        return { passage: target, tags: p.tags, html, actions: ctx.actions, inputs: ctx.inputs };
+        const diverted = this.divertedFrom(vars, target);
+        return { passage: target, tags: p.tags, html, actions: ctx.actions, inputs: ctx.inputs, ...(diverted ? { diverted } : {}) };
       } catch (e) {
         if (e instanceof Goto) {
           target = e.target;
@@ -208,12 +244,23 @@ export class Runtime {
     throw new StoryError(`More than ${MAX_GOTOS} (goto:) in a row from "${name}".`);
   }
 
+  /** The Game Over passage, when the rule holds for `vars` as `passage` left them. */
+  private divertedFrom(vars: Vars, passage: string): string | undefined {
+    const rule = this.gameOver;
+    if (!rule || passage === rule.passage) return undefined;
+    const value = valueAt(vars, rule.variable);
+    if (typeof value !== "number" || value >= rule.below) return undefined;
+    if (!this.has(rule.passage)) throw new StoryError(`${rule.variable} is below ${rule.below} and there is no passage named "${rule.passage}".`);
+    return rule.passage;
+  }
+
   /** Run a `(link:)` hook that was clicked. */
   reveal(vars: Vars, action: Extract<Action, { kind: "reveal" }>): Revealed {
     const ctx = this.ctx(vars, action.passage, { ...action.temps });
     try {
       const html = this.renderNodes(action.body, ctx);
-      return { html, actions: ctx.actions, inputs: ctx.inputs };
+      const diverted = this.divertedFrom(vars, action.passage);
+      return { html, actions: ctx.actions, inputs: ctx.inputs, ...(diverted ? { diverted } : {}) };
     } catch (e) {
       if (e instanceof Goto) return { html: "", actions: [], inputs: [], goto: e.target };
       if (e instanceof Restart) return { html: "", actions: [], inputs: [], restart: true };
@@ -259,6 +306,7 @@ export class Runtime {
       case "br":
         return ctx.collapse ? " " : "<br>";
       case "html":
+        this.trackHidden(node.s, ctx);
         return node.s;
       case "var": {
         let v = node.temp ? ctx.temps.get(node.name) : ctx.vars[node.name];
@@ -281,7 +329,22 @@ export class Runtime {
     }
   }
 
+  /** Follow raw HTML into and out of an element with the `hidden` attribute; an element with no content hides nothing. */
+  private trackHidden(tag: string, ctx: Ctx): void {
+    const m = /^<(\/?)([A-Za-z][\w-]*)/.exec(tag);
+    if (!m || tag.endsWith("/>")) return;
+    const name = m[2].toLowerCase();
+    if (VOID_ELEMENTS.has(name)) return;
+    const hidden = ctx.page.hidden;
+    if (hidden) {
+      if (name === hidden.tag) hidden.depth += m[1] ? -1 : 1;
+      if (hidden.depth === 0) ctx.page.hidden = null;
+    } else if (!m[1] && /\shidden(?=[\s=>])/i.test(tag.replace(/"[^"]*"|'[^']*'/g, '""'))) ctx.page.hidden = { tag: name, depth: 1 };
+  }
+
   private linkHtml(ctx: Ctx, action: Action): string {
+    // A link the page hides is written, as Harlowe writes it, and is not a choice: nobody can click it.
+    if (ctx.page.hidden) return `<tw-link>${this.renderLabel(action.label, ctx)}</tw-link>`;
     const i = ctx.actions.push(action) - 1;
     return `<tw-link tabindex="0" role="link" data-action="${i}" data-choice="${escapeHtml(action.label)}">${this.renderLabel(action.label, ctx)}</tw-link>`;
   }

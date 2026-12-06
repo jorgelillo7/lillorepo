@@ -5,10 +5,14 @@
  * every local check and fail only in production.
  *
  *   node scripts/serve.ts [port] [dir]     default: 4173, dist/
+ *
+ * It answers this Mac only. `SERVE_LAN=1` makes it answer the local network
+ * too, so a phone on the same Wi-Fi can open the build before it is deployed.
  */
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type Server } from "node:http";
+import { networkInterfaces } from "node:os";
 import { extname, join, normalize } from "node:path";
 
 const TYPES: Record<string, string> = {
@@ -57,8 +61,8 @@ export function headersFor(headersFile: string, path: string): [string, string][
   return headerBlocks(headersFile).flatMap((b) => (patternMatches(b.pattern, path) ? b.headers : []));
 }
 
-/** Serve `dir` on `port` with its `_headers`; resolves once it listens. */
-export function serve(dir: string, port: number): Promise<Server> {
+/** Serve `dir` on `port` with its `_headers`, to this machine alone unless `host` says otherwise; resolves once it listens. */
+export function serve(dir: string, port: number, host = "127.0.0.1"): Promise<Server> {
   const headersFile = existsSync(join(dir, "_headers")) ? readFileSync(join(dir, "_headers"), "utf8") : "";
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
@@ -80,13 +84,18 @@ export function serve(dir: string, port: number): Promise<Server> {
   });
   return new Promise((resolve, reject) => {
     server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => resolve(server));
+    server.listen(port, host, () => resolve(server));
   });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.argv[2] ?? 4173);
   const dir = process.argv[3] ?? new URL("../dist", import.meta.url).pathname;
-  await serve(dir, port);
+  const lan = process.env.SERVE_LAN === "1";
+  await serve(dir, port, lan ? "0.0.0.0" : "127.0.0.1");
   console.log(`Serving ${dir} with its _headers at http://127.0.0.1:${port}/`);
+  if (lan) {
+    const addresses = Object.values(networkInterfaces()).flatMap((all) => all ?? []).filter((a) => a.family === "IPv4" && !a.internal);
+    for (const a of addresses) console.log(`  on the local network: http://${a.address}:${port}/`);
+  }
 }

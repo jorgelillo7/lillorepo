@@ -74,6 +74,19 @@ illegal — each written alongside the code it tested.
 **`qa`.** Do not touch production: no `gcloud run deploy`, no writes to
 Firestore, no Telegram sends, no `--write` flags.
 
+- **Edge cases go in as real tests before the QA.** The role cannot write a
+  throwaway test, and twice it reviewed by reading instead of running. Add the
+  cases to the suite, then ask it to run and judge them.
+- **A Firestore write with `merge` is checked against the real client,
+  offline.** Run `google.cloud.firestore_v1._helpers.pbs_for_set_with_merge`
+  from the Bazel lock's site-packages on the exact data and merge argument, and
+  read the update mask. A fake that merges in Python proved nothing: an empty
+  map under `merge=True` replaced the whole map and wiped the morning's market
+  record, and only the real mask showed it.
+- **Brief it with the commit and the criteria**, and ask for the verdict on
+  that commit. A fix, or a merge of `master` into the branch, is a new commit:
+  ask again.
+
 **`reviewer`.** The traps that have shipped here:
 
 - Biwenger facts held as constants and never measured against the API —

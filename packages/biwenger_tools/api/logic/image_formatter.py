@@ -18,7 +18,8 @@ from matplotlib.offsetbox import (  # noqa: E402
     TextArea,
     VPacker,
 )
-from matplotlib.transforms import Bbox  # noqa: E402
+from matplotlib.patches import Rectangle  # noqa: E402
+from matplotlib.transforms import Bbox, ScaledTranslation  # noqa: E402
 
 from core.constants import MADRID_TZ  # noqa: E402
 from packages.biwenger_tools.api.logic import custom_prediction as cp  # noqa: E402
@@ -57,49 +58,48 @@ from packages.biwenger_tools.sdk.jp import get_predict_rate  # noqa: E402
 # used to be green/amber/grey, which is a rainbow for a quantity: three hues
 # imply three kinds, not three amounts.
 #
-# Violet, not the more obvious green: green sits ΔE 4.1 from the reserved red
-# under deuteranopia, and both appear in this same table — a reader with the
-# commonest colour blindness could not tell "projects well" from "does not
-# play". The ramp is monotone in lightness (relative luminance 0.12 → 0.19 →
-# 0.33 → 0.56), a single hue, and every step clears 3:1 on the surface. The
-# status trio clears the normal-vision floor as a set; the green↔red pair sits
-# in the CVD floor band, which is legal here precisely because neither ever
-# appears without its word beside it.
-_SURFACE = "#101317"
-_INK = "#eef0f6"
-_INK_SOFT = "#a8adbd"
-_INK_FAINT = "#7c8194"
+# The chrome is the web's dark theme (`web/DESIGN.md`): the pitch-green
+# surfaces, lines and inks, with amber and red from its warn and danger tokens.
+# The projection ramp is blue, not the web's green: green sits close to the
+# reserved red under deuteranopia, and both appear in this same table, so a
+# reader with the commonest colour blindness could not tell "projects well"
+# from "does not play". The ramp is one hue, monotone in lightness, every step
+# clears 3:1 on the row, and a test holds each step far from the red.
+_SURFACE = "#0b120e"
+_INK = "#edf2ee"
+_INK_SOFT = "#c3cfc7"
+_INK_FAINT = "#93a399"
 
 # Row tints are the faintest legible step off the surface: the row's job is to
 # group, and anything stronger competes with the data for the reader's eye.
 _ROW_BG = {
-    "plays": "#161a20",
-    "out": "#241519",
-    "unknown": "#15171c",
+    "plays": "#131c17",
+    "out": "#3a1613",
+    "unknown": "#111915",
 }
-_BENCH_BG = "#231d15"
-_CRITICAL = "#ff6b6b"
-_GOOD = "#3ddc84"
-_BENCH = "#f0a63a"
+_BENCH_BG = "#3a2a0a"
+_CRITICAL = "#ff9d92"
+_GOOD = "#4fcb86"
+_BENCH = "#f5c069"
 
 # Projected score, low -> high.
 _BAND_FG = {
-    "low": "#7b6ad2",
-    "mid": "#a08cf5",
-    "high": "#cbbcff",
-    "none": "#5f6070",
+    "low": "#5b8fd6",
+    "mid": "#86aef0",
+    "high": "#bcd3ff",
+    "none": "#6b7d72",
 }
 
 # Chrome stays neutral so a hue never means "header" and "high projection" at
 # once — a colour that labels furniture cannot also label data.
-_HEADER_BG = "#1e2430"
-_HEADER_FG = "#eef0f6"
-_TITLE_FG = "#cbbcff"
-_EDGE = "#252a33"
+_HEADER_BG = "#1a2620"
+_HEADER_FG = "#edf2ee"
+_TITLE_FG = "#edf2ee"
+_EDGE = "#26332b"
 # The marker for a player with nothing to report. Deliberately near the
 # surface: eleven of these in a column of fifteen, and anything more legible
 # competes with the three that are the reason the column exists.
-_MARK_QUIET = "#3c4354"
+_MARK_QUIET = "#3a4a40"
 # A row the reader may skip (`dim`): the "no projection" grey, far enough
 # below the body ink to read as set aside, still legible on the surface.
 _DIM_INK = _BAND_FG["none"]
@@ -126,14 +126,26 @@ _MARK_OUT = "\u2715"
 _BASE_COLUMNS: list[tuple[str, float]] = [
     ("", 0.03),
     ("Jugador", 0.18),
-    ("Pos", 0.07),
+    ("Pos", 0.14),
     ("Precio", 0.09),
     ("JP", 0.08),
-    ("Oráculo", 0.09),
-    ("Proyección", 0.15),
-    ("Juega", 0.16),
+    ("Oráculo", 0.26),
+    ("Proyección", 0.16),
+    ("Juega", 0.12),
 ]
+# Extra columns by what they hold: the clause pair is short ("No (6d)",
+# "54.1M"); anything else (the fixture run) keeps the wide default.
+_EXTRA_COL_WIDTHS = {"Clausulable": 0.14, "Cláusula": 0.10}
 _EXTRA_COL_WIDTH = 0.18
+# The least height a row needs for its type (8.5 pt plus its padding).
+_ROW_MIN_IN = 0.21
+# Where the legend starts, under the top of the canvas.
+_LEGEND_BELOW_TITLE_IN = 0.36
+
+
+def _extra_width(header: str) -> float:
+    return _EXTRA_COL_WIDTHS.get(header, _EXTRA_COL_WIDTH)
+
 
 # Canvas width for a table with no extra columns; the clause views scale up
 # from it in proportion to what they add.
@@ -141,9 +153,9 @@ _EXTRA_COL_WIDTH = 0.18
 # `fig_w` below only rescales for `extra_cols`, so a change to the *base*
 # columns has to move the canvas here too — the clause view once came out at
 # 1122px for a 15-player squad when extra weight landed on an unwidened
-# canvas. Scaled with the base weight (0.85) so every column keeps its
+# canvas. Scaled with the base weight (1.06) so every column keeps its
 # absolute width.
-_BASE_FIG_WIDTH_IN = 8.9
+_BASE_FIG_WIDTH_IN = 11.0
 
 # These are read on a phone, and read by zooming in — the row you care about
 # is one of fifteen at six-point type. 200 dpi over the old 150 is a third
@@ -364,8 +376,11 @@ def _draw_status_summary(ax, rows: list[dict], show_total_value: bool) -> None:
     box = AnchoredOffsetbox(
         loc="upper left",
         child=VPacker(children=lines, pad=0, sep=3, align="left"),
-        bbox_to_anchor=(0.0, 0.955),
-        bbox_transform=ax.transAxes,
+        # A fixed distance under the title, whatever the canvas height: as a
+        # fraction of the axes it sat right against the title on short tables.
+        bbox_to_anchor=(0.0, 1.0),
+        bbox_transform=ax.transAxes
+        + ScaledTranslation(0, -_LEGEND_BELOW_TITLE_IN, ax.figure.dpi_scale_trans),
         frameon=False,
         borderpad=0,
         pad=0,
@@ -465,7 +480,7 @@ def build_table_image(
     def _cells(row: dict) -> list[str]:
         if _GROUP_HEADER in row:
             cells = [""] * (len(base_headers) + len(extra_cols))
-            cells[name_col] = _strip_emoji(row[_GROUP_HEADER])
+            cells[name_col] = _plain(row[_GROUP_HEADER])
             return cells
         return _row_data(row, extra_cols)
 
@@ -493,15 +508,19 @@ def build_table_image(
     # out 1122 px wide — narrower per column than the seven-column view — and
     # unreadable as soon as anyone zoomed in.
     base_weight = sum(base_widths)
-    total_weight = base_weight + _EXTRA_COL_WIDTH * len(extra_cols)
+    total_weight = base_weight + sum(_extra_width(h) for h in extra_cols)
     fig_w = _BASE_FIG_WIDTH_IN * total_weight / base_weight
     # Slow height growth so all images stay in the ~750–975 px range at 150 dpi.
     # This keeps Telegram's display-scale consistent across small and large squads.
     fig_h = min(6.5, max(3.5, 4.5 + 0.06 * n_rows))
+    # The type is never shrunk (below), so the rows need room for it: past a
+    # squad's worth of rows, as in `/top`'s seven blocks of five, the canvas
+    # grows rather than letting the lines run into each other.
+    fig_h = max(fig_h, 1.2 + (n_rows + 1) * _ROW_MIN_IN)
     # Title plus two legend lines need a fixed number of inches, not a fixed
     # fraction: the figure is 3.5in tall for three players and 6.5in for
     # thirty, so a constant fraction let the table climb into the legend.
-    _HEADROOM_IN = 1.05
+    _HEADROOM_IN = 1.2
     table_top = 1 - _HEADROOM_IN / fig_h
 
     fig, ax = plt.subplots(figsize=(fig_w, fig_h))
@@ -522,7 +541,7 @@ def build_table_image(
     )
     _draw_status_summary(ax, sorted_rows, show_total_value)
 
-    col_widths = base_widths + [_EXTRA_COL_WIDTH] * len(extra_cols)
+    col_widths = base_widths + [_extra_width(h) for h in extra_cols]
     col_widths = [col_widths[j] for j in keep]
     total = sum(col_widths)
     col_widths = [w / total for w in col_widths]
@@ -549,6 +568,10 @@ def build_table_image(
             loc="center",
             bbox=Bbox.from_bounds(0, 0, 1, table_top),
         )
+        # matplotlib shrinks every cell to fit the widest text by default: one
+        # long Oráculo cell took a rival's whole squad down to 3.5 pt. The
+        # sizes set below are the sizes drawn; the column widths make room.
+        table.auto_set_font_size(False)
 
         for j in range(n_cols):
             cell = table[0, j]
@@ -567,11 +590,18 @@ def build_table_image(
         # density this has to stay legible at. Below ~18 rows the figure still
         # grows; past that it is capped, so the type gives back the room.
         body_size = 9.5 if n_rows <= 18 else 8.5
+        group_rows: list[int] = []
         for i in range(1, n_rows + 1):
             source_row = display_rows[i - 1]
             if _GROUP_HEADER in source_row:
+                # The label runs across the whole row: the cells after it are
+                # drawn later and would cover a long manager's name, so the
+                # row is one band and only the label cell is drawn on it.
                 for j in range(n_cols):
                     table[i, j].set_edgecolor(_EDGE)
+                    if j > row_name_col:
+                        table[i, j].set_visible(False)
+                group_rows.append(i)
                 text = table[i, row_name_col].get_text()
                 text.set_color(_TITLE_FG)
                 text.set_fontweight("bold")
@@ -619,6 +649,24 @@ def build_table_image(
         for j, width in enumerate(col_widths):
             for i in range(n_rows + 1):
                 table[i, j].set_width(width)
+        if group_rows:
+            fig.canvas.draw()  # lays the cells out, so their places are known
+            for i in group_rows:
+                first, label = table[i, 0], table[i, row_name_col]
+                band = Rectangle(
+                    (first.get_x(), first.get_y()),
+                    1 - first.get_x(),
+                    first.get_height(),
+                    transform=ax.transAxes,
+                    facecolor=_HEADER_BG,
+                    edgecolor=_EDGE,
+                    zorder=table.get_zorder() - 0.1,
+                )
+                ax.add_patch(band)
+                for j in range(row_name_col + 1):
+                    table[i, j].set_fill(False)
+                    table[i, j].visible_edges = ""
+                label.get_text().set_clip_on(False)
 
     _draw_generated_stamp(ax)
 
@@ -652,6 +700,8 @@ def _draw_cash_table(ax, headers, cells, widths, bottom, top, bold):
         loc="center",
         bbox=[0, bottom, 1, top - bottom],
     )
+    # The type is drawn at the sizes set below, never shrunk to fit.
+    table.auto_set_font_size(False)
     for (i, j), cell in table.get_celld().items():
         cell.set_edgecolor(_EDGE)
         text = cell.get_text()
@@ -662,17 +712,18 @@ def _draw_cash_table(ax, headers, cells, widths, bottom, top, bold):
             cell.set_facecolor(_HEADER_BG)
             text.set_color(_HEADER_FG)
             text.set_fontweight("bold")
-            text.set_fontsize(10)
+            text.set_fontsize(9)
             continue
         cell.set_facecolor(_ROW_BG["plays"])
         text.set_color(_INK)
-        text.set_fontsize(10.5)
+        text.set_fontsize(9.5)
         if bold(i - 1, j):
             text.set_fontweight("bold")
 
 
-# Characters of an 8.5 pt note that fit the 6.4 in cash canvas.
-_NOTE_WRAP_CHARS = 78
+# The cash canvas, and the characters of an 8.5 pt note that fit it.
+_CASH_WIDTH_IN = 8.6
+_NOTE_WRAP_CHARS = 105
 
 
 def build_cash_image(
@@ -706,7 +757,7 @@ def build_cash_image(
     main_in = 0.75 + line_in * (len(rows) + 1) + 0.25 * len(note_lines) + 0.25
     expo_in = (0.55 + line_in * (len(exposure) + 1)) if exposure else 0
     fig_h = main_in + expo_in + 0.2
-    fig, ax = plt.subplots(figsize=(6.4, fig_h))
+    fig, ax = plt.subplots(figsize=(_CASH_WIDTH_IN, fig_h))
     fig.patch.set_facecolor(_SURFACE)
     ax.set_facecolor(_SURFACE)
     ax.axis("off")
@@ -739,7 +790,7 @@ def build_cash_image(
             ]
             for r in rows
         ],
-        [0.34, 0.22, 0.22, 0.22],
+        [0.40, 0.20, 0.20, 0.20],
         y(main_bottom),
         y(main_top),
         lambda i, j: rows[i].get("is_me") or j == 3,
@@ -796,7 +847,7 @@ def build_cash_image(
                 "Clausulable",
             ],
             cells,
-            [0.19, 0.11, 0.17, 0.18, 0.10, 0.12, 0.13],
+            [0.16, 0.12, 0.16, 0.16, 0.12, 0.14, 0.14],
             y(expo_title + 0.45 + line_in * (len(exposure) + 1)),
             y(expo_title + 0.45),
             lambda i, j: False,

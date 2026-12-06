@@ -19,10 +19,31 @@ files, the art bible, `game.json`, the generated art.
 - Only the macros and markup listed in the README. Anything else fails
   `npm run stories` with the passage name; then we add support or he rewrites
   that line.
+- No story JavaScript. A passage tagged `script` is left out, and
+  `npm run stories` names it: he keeps it for his Harlowe build, and what it
+  does there must exist in the reader (his Game Over script is the `gameOver`
+  rule of `game.json`). A new script passage is a new thing to agree.
 - One `startup` passage per chapter that sets every variable.
 - The chapter's end code in one variable, asked for by the next chapter with
   `(input: bind $…)` and checked against a list — the `carry` pair in
   `series.json`.
+
+**The content warning.** His build puts a shared warning passage in front of
+every chapter (his `shared/aviso/`, his `docs/JUEGO.md` §6). The owner decided
+the site shows it from chapter 3 on, never in chapters 1–2. That is set in
+this package's `chapter-settings.json`, for each chapter that must not show it:
+
+```json
+{ "samantha": { "01": { "start": "Inicio", "skip": ["Aviso de contenido"] } } }
+```
+
+`start` is the chapter's own first screen and `skip` the warning's passage.
+With both, the chapter builds the same whether `web/series.json` lists the
+warning's folder or not, and whether his `_historia.twee` opens on it or not;
+the file wins over the same keys in `series.json`. Chapter 3 has no entry: it
+shows the warning once its sources list the folder. A chapter of his renamed
+or a first screen renamed means editing the file here. The line under the title (`title.warning`
+in `game.json`) is the site's own and is not part of this.
 
 **What we send back after each delivery**
 
@@ -51,21 +72,27 @@ bible. A variant of a room (someone on the bed, a door ajar) is an edit of the
 first image, not a new one, so the room stays the same.
 
 - **It costs money.** Image models have no free tier in the API (the free
-  key answers 429 with a limit of 0). About US$0.12 per 2K image with the
+  key answers 429 with a limit of 0). About US$0.10 per 2K image with the
   default `gemini-3.1-flash-image`; a chapter of a dozen rooms with a few
-  retries is about US$2–3.
-- **The key:** a paid Gemini API key in `GEMINI_API_KEY`, for the shell only,
-  never written to a file. Use a project with a daily cap on the image model,
-  so a mistake is bounded in money. `be_water`'s paid key works, and has one
-  (see its OPERATIONS, "Two Gemini keys"):
-  ```bash
-  gcloud secrets versions access latest --secret=be-water-secrets \
-    --project=be-water-app --out-file=/tmp/cfg.json
-  export GEMINI_API_KEY=$(python3 -c "import json; print(json.load(open('/tmp/cfg.json'))['gemini_api_key_paid'])")
-  rm /tmp/cfg.json
-  ```
+  retries is about US$2. Every call is logged ("Costs", below).
+- **The key** is the package's own, in the macOS Keychain of this Mac
+  under the service `lillo-gemini-historias`. `npm run art`,
+  `tools/worlds/view.ts` and `tools/worlds/own/room.py` read it from there
+  (`security find-generic-password -s lillo-gemini-historias -w`) each time
+  they pay; nothing is exported, and no tool prints or writes it. It
+  belongs to the Google Cloud project `lillo-historias`, which serves this
+  package only, so its bill is this package's.
+- **A mistake is bounded in money**: that project has a daily cap of 50
+  requests on `gemini-3.1-flash-image` and 50 on `gemini-3-pro-image`. Over
+  it Gemini answers 429 until the next day.
+- **Another key**, for once: `GEMINI_API_KEY` in the shell is used in place
+  of the Keychain's, and must come with `GEMINI_PROJECT`, the project that
+  key bills to — the ledger records it, and a call whose project is unknown
+  could not be reconciled.
 - **Before paying:** `--dry-run` prints each request and the estimated cost;
-  `--max N` (default 15) caps the calls of one run.
+  `--max N` (default 15) caps the calls of one run. A picture no scene file
+  shows yet has no chapter the ledger could file it under: a paid run with
+  one is refused until it says `--chapter NN`.
 - **A detail that comes out wrong** is fixed with `--note "…"` on that image,
   appended to its prompt and recorded with it. Each call is paid, so look at
   the result before asking again.
@@ -163,8 +190,10 @@ styles; scripts stay `'self'` only. A chapter stylesheet that loads a remote fon
 or image needs that origin added to `font-src` or `img-src` in `public/_headers`.
 `tests/headers.test.ts` fails when the source starts loading something the policy
 forbids, and `npm run play` runs the built site under these headers, so a room the
-policy blocks fails before a deploy. Hashed files — `/assets/*` and a series'
-`worlds/*` — are cached for a year. Check a deploy with
+policy blocks fails before a deploy. A mesh room's picture is embedded in its
+file and decoded from the bytes (`src/app/glb.ts`), not loaded through a
+`blob:` URL, so `img-src` and `connect-src` stay as they are. Hashed files —
+`/assets/*` and a series' `worlds/*` — are cached for a year. Check a deploy with
 `curl -sI https://interactive-fiction.jorgelillo.workers.dev/`. The worlds'
 rule (`/stories/:series/worlds/*`) is checked here only against
 `scripts/serve.ts`'s reading of `_headers`, and `check:live` does not look at
@@ -188,35 +217,254 @@ it would pull `stories/` from the private bucket first. Not set up.
 
 ## Where the worlds are kept
 
-The world binaries — each room's full splats, its 500k and 100k, and its
-collider mesh — live in the owner's Google Drive, one folder per scene, with
-their `worlds.json` and a `README.txt` at the top:
+The world binaries live in the owner's Google Drive, one folder per scene
+under the generator that made them: World Labs' worlds (each room's full
+splats, its 500k and 100k, and its collider mesh) with their `worlds.json` and
+a `README.txt`, the rooms built by `tools/worlds/own` (a mesh and its light
+copy, with the paid views they were built from), and the pictures painted for
+a world:
 
 ```
-~/Library/CloudStorage/GoogleDrive-<account>/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/marble-worlds/
-├── worlds.json
-├── README.txt
-└── <scene>/<scene>-{full,500k,100k}.spz, <scene>-collider.glb
+~/Library/CloudStorage/GoogleDrive-<account>/Mi unidad/Proyectos personales/backups/game-assets/interactive-fiction/
+├── marble-worlds/
+│   ├── worlds.json, README.txt
+│   └── <scene>/<scene>-{full,500k,100k}.spz, <scene>-collider.glb
+├── own-worlds/
+│   ├── worlds.json
+│   └── <scene>/<scene>-mesh.glb, <scene>-mesh-light.glb, views/
+└── pictures/
 ```
 
-- **`IF_WORLDS_DIR`** names that folder for `npm run stories`, `npm run fit`
-  and everything built on them; unset, it is the Drive folder above, found
-  under whichever Google account this Mac syncs.
+- **`IF_WORLDS_DIR`** names that folder for `npm run stories`, `npm run fit`,
+  the tools in `tools/worlds/` and everything built on them; unset, it is the
+  Drive folder above, found under whichever Google account this Mac syncs. A
+  folder that holds the `<scene>/` folders directly still works.
 - **Drive must be synced.** Google Drive for desktop has to be running and
   signed in. Files stream on demand: a build downloads the ones it reads the
   first time, and Drive may free them again later.
 - **What a build takes.** For each world of the series' `3d/worlds.json`: the
   500k splats and, when there is one, the 100k (served), and the collider
-  (read to place the hotspots, never served). A file the author's `web/3d/`
+  (read to place the hotspots, never served); for a mesh room, its mesh and
+  light mesh (served, and the mesh read to place the hotspots). A file the author's `web/3d/`
   holds is read from there first. Nothing else leaves Drive, and what is
   copied goes only to `public/stories/` and `dist/`, both gitignored.
-- **Without the folder** (another machine, Drive signed out) the build still
-  works on what the author's repository holds: every room at 500k, no light
-  copies. `npm run stories` says how many worlds have a light file.
-- **A new world** is downloaded by `tools/worlds/generate.ts` or `fetch.ts`
-  into `tools/worlds/worlds/`, a gitignored scratch folder: move its files
-  into `<scene>/` in the Drive folder once the world is right, and delete the
-  scratch copy.
+- **A new world** is written straight into the folder: `tools/worlds/generate.ts`
+  and `fetch.ts` into `marble-worlds/<scene>/`, `view.ts` into `pictures/`,
+  `tools/worlds/own/room.py` into `own-worlds/<scene>/`. Nothing is kept under
+  `tools/worlds/`. Then pin it (below).
+
+### The pinned worlds (`worlds.lock.json`)
+
+The worlds are in no repository, so the reader keeps a record of the ones it
+is built with: `worlds.lock.json`, committed in this package. For each series
+and each scene it holds the scene's folder in the worlds folder and the
+sha256 of every file a build reads:
+
+```json
+{
+  "<series>": {
+    "<scene>": {
+      "folder": "marble-worlds/<scene>",
+      "files": { "<scene>-100k.spz": "<sha256>", "<scene>-500k.spz": "<sha256>", "<scene>-collider.glb": "<sha256>" }
+    }
+  }
+}
+```
+
+- **`npm run stories` checks it** (so `npm run build`, `verify` and `deploy`
+  do too) and stops, naming the scene and the file, when a pinned file is
+  missing, when the file it reads is not the one pinned, when a world or a
+  file has no pin, and when a pin names a world the series no longer has. A
+  room changed in Drive, or a commit of the reader checked out against newer
+  worlds, fails the build instead of shipping rooms whose hotspots moved.
+- **`npm run worlds:lock [-- <series>]` refreshes it** from the worlds
+  folder. Run it after a world is added, replaced or removed, look at the
+  diff — it should name only the scenes you touched — and commit it with the
+  change that needs those worlds. It writes nothing when a file is not in the
+  worlds folder, or when the author's `web/3d/` copy of a file differs from
+  the Drive one.
+- **A mesh room** is pinned by its mesh and its light mesh. The rooms to try
+  (next section) are pinned beside the series' own, under `<series>:preview`:
+  the command pins the ones `own-worlds/worlds.json` records, or the ones
+  `IF_WORLDS_PREVIEW` names, and a build that carries them is held to those
+  pins like the rest.
+- **A scene in two generators' folders** (`marble-worlds/<scene>` and
+  `own-worlds/<scene>` holding files of the same name) keeps the folder it is
+  pinned to. To move it, edit its `"folder"` in the lock and run the command
+  again.
+- **Without the worlds folder** (another machine, Drive signed out) a series
+  with worlds does not build: the light splats are only there, and the pins
+  name them. Point `IF_WORLDS_DIR` at a copy with the same layout. A series
+  without a `3d/` folder, like the one CI builds, has nothing pinned.
+
+## Trying a room before it replaces one
+
+A room built by `tools/worlds/own` is recorded in `own-worlds/worlds.json` in
+the worlds folder, not in the author's `web/3d/worlds.json`: his file says
+which room a scene has. To see ours in the game first:
+
+```bash
+IF_WORLDS_PREVIEW=own npm run build     # also writes stories/<series>/worlds.preview.json
+npm run preview                         # then open http://127.0.0.1:4173/?rooms=preview
+SERVE_LAN=1 npm run preview             # the same, also for a phone on this Wi-Fi: it prints the address
+IF_WORLDS_PREVIEW=own npm run verify    # the gate, with every ending played a second time in those rooms
+```
+
+`npm run preview` answers this Mac only; `SERVE_LAN=1` opens it to the local
+network for as long as it runs, which is how a phone sees a room before
+anything is deployed. The author, who is not on this network, sees it only
+once it is published (below).
+
+- **What the variable does.** `own` reads `own-worlds/worlds.json`; a path
+  reads that file. Each entry takes the place of the series' entry for the
+  same scene, whole, in a second manifest; a scene the series does not show in
+  3D is ignored. The build checks and bakes both manifests, and stops on a
+  preview room that is not the one pinned: after building a room again, run
+  `npm run worlds:lock` and commit the lock.
+- **What a reader sees.** Nothing, without `?rooms=preview` in the address:
+  `worlds.json` and every file it names are the same bytes. With it, the page
+  reads `worlds.preview.json`; where there is none (a build made without the
+  variable), it reads the series' own.
+- **On the live site.** `IF_WORLDS_PREVIEW=own npm run deploy` publishes the
+  preview at the one address: it uploads the usual site plus
+  `worlds.preview.json` and the preview rooms' files (for room 207, two
+  meshes, 9.2 MiB), and `…workers.dev/?rooms=preview` then shows them to
+  whoever has the link. It is a deploy like any other: it ships the reader as
+  this checkout has it, the gate runs — with the variable set it also plays
+  every ending in the preview rooms — and the author's repository must be on
+  its published branch. The next plain `npm run deploy` takes the preview
+  away again.
+- **Making it the room.** Copy the scene's entry from `own-worlds/worlds.json`
+  into the author's `web/3d/worlds.json` in place of its splats entry, through
+  a PR to his repository.
+
+## Costs
+
+What the paid APIs have cost, per story and chapter:
+
+```bash
+npm run costs                                   # every story, chapter and provider
+npm run costs -- --story samantha --chapter 03  # one chapter
+npm run costs -- --month 2026-12                # one month (UTC)
+npm run costs -- --reconcile                    # the Gemini rows against Google (read-only; needs gcloud)
+```
+
+### The ledger
+
+One file holds every paid call: `costs/ledger.jsonl` in the worlds folder
+(`IF_WORLDS_DIR`, the synced Drive folder), never in git. It is JSON Lines,
+one line per call:
+
+| Field | What it holds |
+|---|---|
+| `time` | When the call was made, UTC |
+| `story`, `chapter`, `scene` | What it was for; `chapter` and `scene` are `null` when the tool could not tell |
+| `tool`, `provider`, `model` | `art.ts`, `view.ts`, `room.py` or `generate.ts`; `google` or `worldlabs`; the model's id |
+| `project` | Gemini only: the Google Cloud project the key bills to. A row without one is from before the package had its own key, and was billed to `gen-lang-client-0059905191` |
+| `input`, `output` | Gemini: input tokens, output image tokens, output text and thinking tokens, pictures. World Labs: pictures sent, credits charged |
+| `prices` | The unit prices the cost was worked out with: US$ per million tokens, or credits per US$ |
+| `usd` | The call's cost |
+| `basis` | `measured`, `metered` or `estimated` (below) |
+| `requestId` | Gemini's `responseId` or World Labs' operation id, `null` when the API gave none |
+| `calls`, `note`, `source` | Imported history only: how many calls a row stands for, what is known about it, where it came from |
+
+- **Who writes it.** `npm run art`, `tools/worlds/view.ts`,
+  `tools/worlds/generate.ts` and `tools/worlds/own/room.py` (through
+  `paint.py`) append a row for every answer that was charged, a picture or
+  not. Each finds the ledger before it calls and stops when there is no
+  worlds folder, so no call is paid for and then lost. A new tool that calls
+  a paid API must do the same: `tests/costs.test.ts` lists the files that
+  call one and fails on a file that does not write a row.
+- **`basis`** says how a row's cost is known, and `npm run costs` keeps the
+  three in separate columns:
+  - `measured` — the token counts Gemini returned for that call, or the
+    credits World Labs reported for that world.
+  - `metered` — the call was logged without token counts, and has an even
+    share of what Google's usage meter counted that day beyond the calls
+    that had their own.
+  - `estimated` — nothing logged the call when it was made; the row is
+    rebuilt from documents.
+- **Prices** come from one table, `prices.json` in the package: each model's
+  US$ per million tokens (input, text and thinking output, image output) or
+  credits, the page they were read from and the day. Gemini's are from
+  <https://aistudio.google.com/docs/pricing> and agree with the SKUs of the
+  Cloud Billing catalog. When Google changes a price, or a tool starts using
+  another model, edit the table from that page and set `checked`: a model
+  with no entry is refused before the call. Rows already written keep the
+  prices they were made with.
+- A 2K picture from `gemini-3.1-flash-image` is 1,680 image tokens,
+  US$0.1008, and with its input and thinking tokens about US$0.103 a call.
+  The US$0.12 these docs used before was a round guess.
+
+### The history
+
+Spend from before the ledger was imported once, with `npm run costs --
+--import` (`--dry-run` shows the rows first; a second run adds nothing, each
+row names its `source`):
+
+| What | Basis | From |
+|---|---|---|
+| Room 207 built by `own/room.py`, 15 calls | measured | Its `views/ledger.jsonl`, which kept Gemini's token counts but no times: the rows carry the file's day |
+| Chapter 3's pictures, 24 calls | metered | `chapter3-art/ledger.csv`, which kept times but no token counts |
+| Chapters 1–2: the scene pictures of 3 November 2026 and the pictures for the worlds of 8 November, 60 calls | estimated | Google's meter for those days, which has the calls and tokens; the split between the two chapters is ours, from the pictures kept and the figures in the PRs that made them |
+| Chapters 1–2: the World Labs worlds, 15 kept | estimated | `marble-worlds/worlds.json`, each at the price of a one-picture full world (1,580 credits) |
+| Chapter 1: the worlds thrown away while the method was found | estimated | US$6.50, the figure PR #685 reported |
+
+Chapter 1's first pictures were pasted into the Gemini app by hand and cost
+nothing through the API. The files the import read stay where they were.
+
+### Reconciling with Google
+
+`npm run costs -- --reconcile` checks the ledger's Gemini rows against what
+Google counted, and exits 1 when they disagree. It reads with the `gcloud`
+login of this Mac and changes nothing. `--month` narrows it; `--story` and
+`--chapter` do not, because Google knows neither.
+
+**Each project by itself.** Every Gemini row is checked against the
+project its key bills to:
+
+| Project | Whose | Rows |
+|---|---|---|
+| `lillo-historias` | This package's own key, in the Keychain | Every call made with it, which is every call from now on |
+| `gen-lang-client-0059905191` | `be_water`'s paid key (its OPERATIONS, "Two Gemini keys"), which the package borrowed until it had its own | The imported history, up to 3 December 2026 |
+
+Only the months a project has rows for are looked at, so what `be_water`
+spends on its key in later months is not this check's business.
+
+**Against the usage meter**, which is there today. Cloud Monitoring keeps,
+per model and day, the requests, input tokens and output tokens (image and
+text apart) of a project. For each model and UTC day the ledger has rows:
+
+- the ledger must not hold more calls than the meter has requests;
+- the image tokens must be equal, to the token — a picture is 98 % of a
+  call's cost, so a call that was not logged shows here;
+- the day's cost in the ledger must be the meter's tokens at the table's
+  prices, within 1 % or US$0.01, whichever is more (rounding).
+
+The Gemini projects have no Monitoring API of their own and none is enabled
+for this: the request is counted against `be-water-app`
+(`IF_METER_QUOTA_PROJECT` names another). The meter counts usage; it is not the bill, so it proves the ledger
+holds every call and not that the prices are the ones charged.
+
+**Other users of the key.** The borrowed key was shared with other
+repositories, and the meter cannot tell whose a call is. Usage on a day the
+ledger has no row for that model is listed as "other users of the key", with
+its requests and its cost at the table's prices, and is not a failure. A day
+when this package and another both paint with the same model fails, and says
+so: the two cannot be told apart. That is why the package now has a key and
+a project of its own, where every call is its own and anything listed under
+other users is a call some tool did not log. The Android apps have theirs
+too (`lilloapps-play-publishing`): what is spent there is Android's, and no
+part of this check.
+
+**The bill itself is not read.** A Cloud Billing export to BigQuery was
+considered and declined: the owner wants no service that could ever bill.
+The meter is the free source, with the prices of `prices.json`.
+
+**World Labs** offers nothing to read past spend from, so its rows are not
+reconciled: its billing page (<https://platform.worldlabs.ai/billing>) is the
+record while the account is open. To replace the estimates with what it
+shows, edit those rows in the ledger and set their `basis` to `measured`.
 
 ## Saved games
 

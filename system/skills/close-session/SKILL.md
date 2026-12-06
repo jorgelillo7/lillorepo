@@ -29,7 +29,9 @@ it, so a session closed without it leaves the memory to drift.
 | `~/Projects/ai-notes` | `inbox.md`, `log/`, `memory/` | Private; commits go straight to `main` (step 6) |
 
 Never enter `~/Projects/retrofit` (work). `~/Projects/project-silent-hill` is
-another person's repository: pull only, change nothing.
+the author Alberto's repository: keep the clone on `master` and clean; a change
+goes to him as a branch and a PR he reviews and merges, never pushed to his
+`master` or his working branches. Its open PRs are listed in step 1.
 
 ## 1. What the session touched
 

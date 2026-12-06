@@ -57,6 +57,40 @@ def _build_params(
     }
 
 
+# JP answers at most this many players a request, whatever `limit` asks for.
+_PAGE_SIZE = 100
+_MAX_PAGES = 20
+_FEW_PLAYERS = 300
+
+
+def _fetch_every_page(auth_token: str, competition: int, score_type: int) -> list[dict]:
+    """Every player, page by page until a short page, in JP's order, each once.
+
+    JP stopped honouring `limit` and caps an answer at `_PAGE_SIZE`; reading a
+    single page left four players in five without a projection. The first page
+    is checked for an auth error masked as HTTP 200.
+    """
+    players: list[dict] = []
+    seen: set = set()
+    for page_number in range(_MAX_PAGES):
+        params = _build_params(auth_token, competition, score_type, _PAGE_SIZE)
+        params["offset"] = str(page_number * _PAGE_SIZE)
+        response = requests.get(JP_URL, headers=JP_HEADERS, params=params, timeout=30)
+        response.raise_for_status()
+        payload = response.json()
+        if page_number == 0:
+            _raise_if_unhealthy(response.status_code, payload)
+        page = payload.get("players", [])
+        for player in page:
+            key = player.get("id", id(player))
+            if key not in seen:
+                seen.add(key)
+                players.append(player)
+        if len(page) < _PAGE_SIZE:
+            break
+    return players
+
+
 def _extract_updated_at(player: dict, score_type: int) -> Optional[int]:
     for entry in player.get("predict") or []:
         if entry.get("type") == score_type:
@@ -129,8 +163,9 @@ def fetch_all_players(
     cache, skips the probe — we'd fetch in full either way.
 
     Cache fingerprint is `max(updated_at)` across the probe sample; the
-    cached payload stores `max(updated_at)` across all ~549 players so
-    a strictly increasing snapshot triggers a refetch.
+    cached payload stores `max(updated_at)` across the same sample, so a
+    strictly increasing snapshot triggers a refetch. A full fetch reads every
+    page (`_fetch_every_page`): JP answers 100 players at most per request.
     """
     cache_key = (competition, score_type)
     cached_entry = _CACHE.get(cache_key)
@@ -158,12 +193,14 @@ def fetch_all_players(
         "Fetching JP players...",
         extra={"competition": competition, "score_type": score_type},
     )
-    params = _build_params(auth_token, competition, score_type)
-    response = requests.get(JP_URL, headers=JP_HEADERS, params=params, timeout=30)
-    response.raise_for_status()
-    payload = response.json()
-    _raise_if_unhealthy(response.status_code, payload)
-    players = payload.get("players", [])
+    players = _fetch_every_page(auth_token, competition, score_type)
+    if len(players) < _FEW_PLAYERS:
+        # A league reads ~550; far fewer means the paging broke again, and every
+        # player missing reads as "no projection" downstream, a zero in the lineup.
+        logger.error(
+            "JP returned far fewer players than a league holds.",
+            extra={"count": len(players), "expected_at_least": _FEW_PLAYERS},
+        )
 
     # Use the same `top N by priceIncrement DESC` sample the probe sees,
     # so the next probe's max is comparable to what we cache here.

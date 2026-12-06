@@ -163,6 +163,57 @@ that manager has no bid open, and the image SHALL say so.
 - *Verifies:* `test_max_bid_is_cash_plus_a_quarter_of_the_squad`,
   `test_squad_value_sums_catalogue_prices`
 
+### Requirement: A round never starts with the balance negative unannounced
+
+Biwenger scores no points and pays no prize to a manager whose balance is
+negative at a round's first kick-off. The kick-off tick SHALL read the owner's
+cash and waiting bids 48 h, 24 h and 3 h before the target round's first
+kick-off (`kickoff_cash`). Only bids that close before the kick-off count: one
+closing at 07:00 the day after settles once the round has started. When those
+bids, all won, would leave the balance below zero, it SHALL send the owner the
+balance and a plan to cover it from the offers already in the inbox
+(`cover_plan`): the fewest sales, largest offer first, each of one player
+outside the saved lineup, never a keeper, one offer per player, never taking
+the squad below `TRADER_MIN_SQUAD`, saying whether they cover the gap. Each
+sale in the plan SHALL follow as its own card with the offer's own buttons
+(accept, reject, ignore), so the bot's offer handler settles it; the other
+offers are listed under the plan. Without the squad, the saved lineup or the
+catalogue (which names the keepers), or with an empty saved lineup, there is no
+plan and the offers are listed as before; an offer with no id, or with no positive
+amount, is left out of the plan; a card that fails to send is
+logged and does not repeat the warning. A balance at or above zero sends
+nothing. It never sells: every sale is the owner's tap. Each lead is claimed once per round, so a duplicate tick stays quiet; a
+read or send that fails releases the claim, so the next tick retries it. The
+tick runs from 07:00 to 23:45, so a lead that falls overnight is skipped.
+
+#### Scenario: when it looks
+- **WHEN** a tick falls 48 h, 24 h or 3 h before the first kick-off
+- **THEN** it reads the balance; at any other tick it does not log in
+- *Verifies:* `test_it_is_due_two_days_one_day_and_three_hours_before_the_first_kick_off`,
+  `test_a_tick_off_the_windows_never_logs_in`
+
+#### Scenario: negative after the waiting bids
+- **WHEN** cash minus the waiting bids is below zero
+- **THEN** the owner gets the balance, the plan and the other inbox offers, and
+  a card with buttons for each planned sale; a positive balance says nothing
+- **WHEN** the offers are planned **THEN** the fewest sales cover the gap,
+  never from the saved lineup, a keeper, a multi-player offer or below the
+  minimum squad, and the plan says when it falls short
+- *Verifies:* `test_a_negative_balance_warns_with_the_gap_and_the_offers_that_cover_it`,
+  `test_a_balance_that_stays_positive_after_the_waiting_bids_says_nothing`,
+  `test_a_bid_that_closes_after_the_kick_off_does_not_count`,
+  `test_a_second_delivery_of_the_same_tick_stays_quiet`,
+  `test_a_failed_read_releases_the_lead_so_the_next_tick_retries`,
+  `test_the_plan_covers_the_gap_with_as_few_sales_as_it_can`,
+  `test_the_plan_never_sells_the_saved_lineup_or_a_keeper`,
+  `test_the_plan_keeps_the_minimum_squad_and_one_offer_per_player`,
+  `test_an_offer_for_several_players_is_left_to_the_owner`,
+  `test_the_warning_brings_a_card_with_buttons_for_each_sale_in_the_plan`,
+  `test_without_the_catalogue_there_is_no_plan_since_keepers_are_unknown`,
+  `test_an_empty_saved_lineup_gives_no_plan_rather_than_selling_anyone`,
+  `test_a_malformed_offer_is_ignored_by_the_plan`,
+  `test_an_offer_of_nothing_is_never_a_sale_in_the_plan`
+
 ### Requirement: The figures check themselves, and doubt is shown, not hidden
 
 Two things can make the rebuild wrong without an error, and each SHALL be
@@ -211,14 +262,17 @@ the image already makes); it is already out of his cash, and lowering a clause
 gives back 75 % of it on the spot.
 
 It goes to `TELEGRAM_CHAT_ID` only, like `/comparar`: the league hides these
-numbers from everyone, and the tooling is the owner's edge.
+numbers from everyone, and the tooling is the owner's edge. Its tables SHALL be
+drawn at the type size set, never shrunk to fit, with every figure inside its
+cell: the default fitting once drew them at 5 pt.
 
 #### Scenario: the command and the order
 - **WHEN** `/saldos` is sent **THEN** the bot dispatches `POST /league/cash`
 - **WHEN** rows are ranked **THEN** the highest maximum bid comes first
 - *Verifies:* `test_saldos_command_dispatches`,
   `test_league_cash_calls_the_action`, `test_league_cash_rejects_get`,
-  `test_rows_are_ranked_by_max_bid`, `test_build_cash_image_returns_a_png`
+  `test_rows_are_ranked_by_max_bid`, `test_build_cash_image_returns_a_png`,
+  `test_the_cash_tables_keep_their_type_size_and_every_cell_fits`
 
 ### Requirement: Who can pay a clause of mine, in two tiers
 

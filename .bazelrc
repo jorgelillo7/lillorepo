@@ -6,6 +6,11 @@ common --enable_bzlmod
 # Usa el Bazel Central Registry (BCR) para buscar paquetes
 common --registry=https://bcr.bazel.build
 
+# Every checkout (each agent worktree among them) starts its own Bazel server,
+# a JVM of ~500 MB that otherwise idles for three hours. On the 8 GB Mac, six
+# of them beside an Android build ran out of memory: stop after 15 idle minutes.
+startup --max_idle_secs=900
+
 # Mostrar solo errores en tests por defecto (pasar --test_output=streamed para debug)
 test --test_output=errors
 

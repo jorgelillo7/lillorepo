@@ -206,6 +206,39 @@ def test_the_cash_snapshot_is_rebuilt_from_the_board_with_no_extra_read():
     assert "expires_at" in doc
 
 
+def test_the_day_s_squads_and_its_cash_share_a_document_and_neither_erases_the_other():
+    fs = _Fs()
+    daily_record.write_squads(date(2026, 12, 2), {"8": [{"bw_id": 1}]}, fs=fs)
+    daily_record.snapshot_cash([_START], date(2026, 12, 2), fs=fs)
+    doc = fs.docs["league_snapshots"]["2026-12-02"]
+    assert doc["squads"] == {"8": [{"bw_id": 1}]}
+    assert "cash" in doc and "expires_at" in doc
+
+
+def test_jornada_perfecta_s_word_on_every_player_is_kept_for_the_day():
+    """An injury's estimated return is overwritten every day; without the
+    history no rule built on it can be checked."""
+    fs = _Fs()
+    players = {1: {"id": 1, "name": "Uno"}, 2: {"id": 2, "name": "Dos"}}
+    jp = {
+        "by_id": {
+            1: {
+                "status": "injured",
+                "estimatedReturn": "Finales de enero",
+                "nextMatch": {"playerInLineup": False},
+            }
+        }
+    }
+    daily_record.write_jp_status(players, jp, date(2026, 12, 6), fs=fs)
+    daily_record.snapshot_cash([_START], date(2026, 12, 6), fs=fs)
+
+    doc = fs.docs["league_snapshots"]["2026-12-06"]
+    assert doc["jp"] == {
+        "1": {"status": "injured", "return": "Finales de enero", "in_lineup": False}
+    }
+    assert "cash" in doc
+
+
 # --- the digest's own decisions ---------------------------------------------
 
 
@@ -218,7 +251,7 @@ def test_the_summary_is_made_storable():
     assert isinstance(summary["obj"], str)
 
 
-@pytest.mark.parametrize("step", ["archive", "settle", "cash"])
+@pytest.mark.parametrize("step", ["jp", "archive", "settle", "cash"])
 def test_one_failing_step_never_costs_the_others(monkeypatch, step):
     calls = []
 
@@ -242,6 +275,9 @@ def test_one_failing_step_never_costs_the_others(monkeypatch, step):
     )
     monkeypatch.setattr(
         daily_record, "snapshot_cash", boom if step == "cash" else ok("cash", {})
+    )
+    monkeypatch.setattr(
+        daily_record, "write_jp_status", boom if step == "jp" else ok("jp", 0)
     )
     ctx = MagicMock()
     ctx.biwenger.user_id = _ME

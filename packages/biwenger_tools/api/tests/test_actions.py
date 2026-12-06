@@ -143,14 +143,19 @@ def test_the_comparison_is_cached_so_a_second_tap_costs_nothing():
     shares."""
     league_compare.reset_cache()
     ctx = object()
+    squads = {"A": {"manager_id": 1, "rows": []}}
     with patch.object(
-        league_compare, "collect", return_value={"A": _squad(1, 1)}
+        league_compare,
+        "collect_with_squads",
+        return_value=({"A": _squad(1, 1)}, squads),
     ) as collect:
         league_compare.collect_cached(ctx)
         league_compare.collect_cached(ctx)
 
     collect.assert_called_once()
+    assert league_compare.cached_squads() == squads
     league_compare.reset_cache()
+    assert league_compare.cached_squads() == {}
 
 
 def test_collect_survives_a_player_jornada_perfecta_does_not_carry():
@@ -418,18 +423,9 @@ def _round_payload(round_id, games, rounds=None):
     return {"id": round_id, "games": games, "season": {"rounds": rounds or []}}
 
 
-def test_read_fixture_runs_walks_the_open_rounds():
-    import time
-
+def test_read_open_rounds_walks_the_open_rounds():
     from packages.biwenger_tools.api.logic import actions
 
-    soon = int(time.time()) + 86_400
-    game = {
-        "date": soon,
-        "status": "pending",
-        "home": {"id": 3, "difficulty": {"rating": 25}},
-        "away": {"id": 8, "difficulty": {"rating": 94}},
-    }
     current = _round_payload(
         4905,
         [],
@@ -437,21 +433,23 @@ def test_read_fixture_runs_walks_the_open_rounds():
     )
     biwenger = MagicMock()
     biwenger.get_round.side_effect = lambda round_id=None: (
-        current if round_id is None else _round_payload(round_id, [game])
+        current if round_id is None else _round_payload(round_id, [])
     )
-    upcoming = actions.read_fixture_runs(biwenger)
-    assert upcoming == {3: [25], 8: [94]}
+    rounds = actions.read_open_rounds(biwenger)
+    assert [r["id"] for r in rounds] == [4905, 4906]
 
 
-def test_read_fixture_runs_is_none_when_the_calendar_cannot_be_read():
+def test_read_open_rounds_is_none_when_the_calendar_cannot_be_read():
     from packages.biwenger_tools.api.logic import actions
 
     biwenger = MagicMock()
     biwenger.get_round.side_effect = RuntimeError("cloudflare")
-    assert actions.read_fixture_runs(biwenger) is None
+    assert actions.read_open_rounds(biwenger) is None
 
 
-def test_the_market_image_carries_the_fixture_column():
+def test_the_market_image_has_no_extra_columns():
+    """Biwenger stopped publishing fixture difficulty; the calendar column it
+    fed is gone rather than shown empty."""
     from packages.biwenger_tools.api.logic import actions
     from packages.biwenger_tools.api.logic.orchestration import OrchestratorContext
 
@@ -464,11 +462,10 @@ def test_the_market_image_carries_the_fixture_column():
         patch(_patches("build_context"), return_value=ctx),
         patch(_patches("require_telegram"), return_value=("tok", "chat")),
         patch(_patches("_send_image")),
-        patch(_patches("read_fixture_runs"), return_value={}),
         patch(_patches("build_table_image"), return_value=b"") as mock_image,
     ):
         actions.run_market()
-    assert mock_image.call_args.kwargs["extra_cols"] == ["Calendario (5)"]
+    assert not mock_image.call_args.kwargs.get("extra_cols")
 
 
 def _teams_ctx():
@@ -495,28 +492,24 @@ def _run_teams(manager_id):
         patch(_patches("_send_image")),
         patch(_patches("send_image_or_text_fallback"), return_value=True),
         patch(_patches("time")),
-        patch(_patches("read_fixture_runs"), return_value={}) as mock_read,
         patch(_patches("build_table_image"), return_value=b"") as mock_image,
     ):
         actions.run_teams(manager_id)
-    return {c.args[1]: c.kwargs.get("extra_cols") for c in mock_image.call_args_list}, (
-        mock_read
-    )
-
-
-def test_every_squad_image_carries_the_fixture_column():
-    cols, mock_read = _run_teams(None)
-    assert cols["🛡️ Mi equipo"] == ["Calendario (5)"]
-    assert cols["👤 Rival"] == ["Clausulable", "Cláusula", "Calendario (5)"]
-    assert cols["🛒 Mercado"] == ["Calendario (5)"]
-    mock_read.assert_called_once()
-
-
-def test_a_single_squad_image_carries_the_fixture_column():
-    assert _run_teams(1)[0] == {"🛡️ Mi equipo": ["Calendario (5)"]}
-    assert _run_teams(2)[0] == {
-        "👤 Rival": ["Clausulable", "Cláusula", "Calendario (5)"]
+    return {
+        c.args[1]: c.kwargs.get("extra_cols") or [] for c in mock_image.call_args_list
     }
+
+
+def test_only_a_rival_s_squad_image_carries_extra_columns():
+    cols = _run_teams(None)
+    assert cols["🛡️ Mi equipo"] == []
+    assert cols["👤 Rival"] == ["Clausulable", "Cláusula"]
+    assert cols["🛒 Mercado"] == []
+
+
+def test_a_single_squad_image_carries_the_clause_columns_for_a_rival_only():
+    assert _run_teams(1) == {"🛡️ Mi equipo": []}
+    assert _run_teams(2) == {"👤 Rival": ["Clausulable", "Cláusula"]}
 
 
 # --- public league info: /saldos and /movimientos for allowlisted members ---

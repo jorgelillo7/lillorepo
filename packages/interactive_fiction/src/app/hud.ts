@@ -20,7 +20,8 @@ function ecg(state: ConditionState | undefined, big = false): string {
 export function statusButton(state: ConditionState | undefined, items: string[] | undefined): { html: string; name: string } | null {
   if (!state && !items) return null;
   const label = state ? esc(state.label) : "Objetos";
-  return { html: `${ecg(state)}<span>${label}</span>`, name: `Estado: ${state ? state.label : "Objetos"}` };
+  // A value with no state (the 0 before the Game Over) shows no heartbeat at all, never a calm one.
+  return { html: `${state ? ecg(state) : ""}<span>${label}</span>`, name: `Estado: ${state ? state.label : "Objetos"}` };
 }
 
 /** The status screen over the page; closes on its button or a tap outside the sheet. */

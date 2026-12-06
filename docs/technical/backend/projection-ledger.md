@@ -100,7 +100,11 @@ as one matchday:
 - the first id collected holds the matchday; a later one is stored as
   `covered_by` it, with no read and no points, and is never graded. That
   matters for 5176: its eleven was captured on 21/10 but never applied —
-  Biwenger kept J6's September lineup.
+  Biwenger kept J6's September lineup;
+- every outcome records the ids it was read over (`actual.matchday`). When
+  Biwenger adds an "(aplazada)" id after the holder was collected, the holder
+  is read again over the whole matchday before the new id is covered, which is
+  what `repair_matchday.py` did by hand for J1 and J6.
 
 J1 (4899 + 4937) and J6 (5125 + 5176), collected before this, were rewritten
 with `scripts/projections/repair_matchday.py`: J1 38 → 49 (Catena and Dani
@@ -110,7 +114,10 @@ reserve, and the ledger scores the eleven as fielded (Yuri, captain in J1, did
 not play).
 
 A refusal that still stands is retried each morning for a week after the
-round's capture, long enough for a late report. After that it is stored as
+first refusal (`refused_since`), long enough for a late report. The week does
+not count from the capture: a split matchday such as J8 finishes weeks after
+it was captured. A fielded player who has since left the catalogue is read by
+the Biwenger slug stored with the projection. After that it is stored as
 final — the reason and who had no report, no points — and the round is not
 read again. Each run logs what the capture and the collection did
 (`Projection ledger ran.`).
@@ -323,6 +330,34 @@ How to read it:
   to 3 points a match. Only the second is the base of the league's scoring;
   the first gave a decomposition that put most of the gap in the bonuses, and
   it was wrong.
+
+## What each round holds
+
+`scripts/projections/coverage.py` prints one row per stored round and one
+column per part, from `projection_ledger.coverage`: captured, not captured,
+pending (the round is not collected yet), covered (a sibling round of its
+matchday holds it) or refused. A part a round never captured is absent from
+the document and reads *not captured*; nothing is written to say so, because a
+placeholder inside `actual` would stop the daily collection from ever choosing
+the round, and the capture replaces the whole document on every run.
+
+Rounds 1 to 11 never captured the league's extras: they began at round 12
+or 13, or later. Every manager's points and lineups, though, are Biwenger's
+to give for any closed round, so `scripts/projections/backfill_league.py`
+filled them in for every round that holds an outcome. Every id of a split
+matchday answers the same matchday totals, so only the round holding it is
+read. A round whose matchday still has a game to play (J8 until 5202 is
+played) waits, like the daily collection.
+
+Both `coverage.py` and `report.py` read one season, the current one unless
+`--season` says otherwise (`all` mixes them). Grading never mixes seasons by
+default: the dials may have changed between them. The season rollover
+(`season-rollover` skill) closes the ending season's ledger before the bump,
+since nothing collects a round once Biwenger has stopped listing it.
+
+`actual.applied.points` is our **season** total at that round, not the round's
+score: it is read from the standing, beside the lineup. The round's score is
+`applied_total` or our row in `league_points`.
 
 ## When the numbers look wrong
 

@@ -367,6 +367,7 @@ def test_collect_is_the_same_summary_as_before():
         league_compare.reset_cache()
 
     assert summary["Ana"] == {
+        "manager_id": summary["Ana"]["manager_id"],
         "value": 2_000_000,
         "projection": 0,
         "eleven": 7,

@@ -145,6 +145,31 @@ Show the user the Firestore doc preview and the per-user table. If `--write-fire
 landed, mention the doc has been written; otherwise tell them to either re-run with
 the flag or paste the JSON in the Firestore console manually.
 
+# Step 2b' — Close the ending season's round ledger
+
+`proyecciones/{season}-{round_id}` needs no code change: the season is in the
+document id, Biwenger's round ids do not repeat across seasons, and the daily
+collection only reads rounds of the season Biwenger is serving. What it needs is
+to be **complete before Biwenger switches seasons**, because after that the old
+season's rounds are no longer in the round list and nothing collects them.
+
+Before the bump, with the ending season's last round finished:
+
+```bash
+PYTHONPATH=. <venv>/bin/python packages/biwenger_tools/scripts/projections/coverage.py
+PYTHONPATH=. <venv>/bin/python packages/biwenger_tools/scripts/projections/backfill_league.py   # dry run
+```
+
+Every round should read ✓ for `out`, `pp`, `lpts` and `lxi`, or ⇢ (covered by a
+sibling round). A round still pending (`…`) is collected by the morning digest;
+one missing `lpts` or `lxi` is what `backfill_league.py --apply` fills, after the
+owner has seen its dry run. Show the table; do not apply without a yes.
+
+After the first round of the new season is collected, `coverage.py` (current
+season by default) should show it under the new season, and `--season <ending>`
+the closed one unchanged. `report.py` grades one season at a time (`--season`,
+`all` to mix them): the dials may have changed between seasons.
+
 # Step 2c — Draft parameters for the new season
 
 Three values change every season. They are code constants, so they drift
@@ -280,6 +305,25 @@ Nothing inside the workbook is configured. A tab whose header row starts
 la liga` is a table competition; anything else is reported on the page. The
 league adds a competition by adding a tab.
 
+# Step 4c — Stop the money switches until the draft
+
+Until the draft closes, the squad it will reset must not bid, sell or accept
+offers. Ask the owner for the draft's closing date, then propose these
+commands (they change production at the next api deploy; run them only with
+the owner's yes):
+
+```bash
+gh variable set TRADER_MODE --body off
+gh variable set AUTO_BID_PAUSED_UNTIL --body <the day after the draft closes>
+gh variable set OFFERS_AUTO_ACCEPT --body dry_run
+gh variable set TRADER_KEEPER_SALE --body dry_run
+```
+
+Note in the report what `OFFERS_AUTO_ACCEPT` and `TRADER_KEEPER_SALE` were
+before (`gh variable list`), so the draft's step 7 in `OPERATIONS.md` can put
+them back. A `gcloud run services update --update-env-vars` is not enough: the
+deploy replaces every env var.
+
 # Step 5 — Commit
 
 Stage only the files changed above (never use `git add -A`):
@@ -334,6 +378,8 @@ Show the user:
 - The PR URL
 - A reminder to update `.env` files on any other local machine
 - Reminder that merging to `master` triggers the full CI deploy
+- The money switches (Step 4c): set or still to set, their values before, and
+  that `OPERATIONS.md` § Annual draft, step 7, switches them back
 - **Special-cup winner images**: once the `palmares/<ending_season>` doc exists
   (Step 2b), the `/palmares` "Copas especiales" block renders for that season.
   Remind the user they can upload the winner graphics — no redeploy needed —

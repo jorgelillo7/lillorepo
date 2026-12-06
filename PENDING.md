@@ -25,10 +25,11 @@ in `STATUS.md` — neither belongs here.
 | | What is missing | Waiting on |
 |---|---|---|
 | ⏳ | Monthly review of the open measurements (squad floor, absence sales, captain upgrade, Oráculo blend, squad composition, captain by win chance, defenders against Barcelona or Madrid) — **next: late December** | The questions, their data so far and how to read each: [measurements.md § Monthly review](docs/technical/backend/measurements.md#monthly-review) |
-| 👤 | Hands-off switches start in `dry_run` (`TRADER_KEEPER_SALE`, `OFFERS_AUTO_ACCEPT`): watch two rounds of reports, then set each repository variable to `live` · `infra/` is applied (alarm, 07:00 tick, TTL); set the CI secret `TF_ALERT_EMAIL` to the alarm address so the weekly drift plan matches | You · [OPERATIONS § Hands-off switches](packages/biwenger_tools/OPERATIONS.md) |
+| 👤 | Hands-off switches start in `dry_run` (`TRADER_KEEPER_SALE`, `OFFERS_AUTO_ACCEPT`): watch two rounds of reports, then set each repository variable to `live` | You · [OPERATIONS § Hands-off switches](packages/biwenger_tools/OPERATIONS.md) |
 | ⏳ | Split rounds: grade the stand-in weight (`LINEUP_STAND_IN_WEIGHT` 0.85, set by hand) once Jornada 23 pays, and re-check the Oráculo blend (30 %, LaLiga Fantasy route) with about eight rounds of `league_jp`, around Jornada 21 | February 2027 · [README § How a player is valued](packages/biwenger_tools/README.md) |
 | 👤 | Clause raise and lower are not in the SDK: one browser capture with DevTools before a narrow clause defence can be built | You · the request shape, then `packages/biwenger_tools/sdk/biwenger.py` and the API spec |
-| 🔨 | Next hands-off steps: rivals' squads with clause, cost and lock in `league_snapshots` (one read per manager); trend-aware selling and declining refused offers; bid premium from the daily rise; buy on events; break and season-phase dials; squad target 17–18; the monthly review as a job | The stored bid outcomes and league snapshots for the first ones |
+| 🔨 | Next hands-off steps (rivals' squads with clause, cost and lock are now kept daily in `league_snapshots.squads`): trend-aware selling and declining refused offers; bid premium from the daily rise; buy on events; break and season-phase dials; squad target 17–18; the monthly review as a job | The stored bid outcomes and league snapshots for the first ones |
+| ⏳ | Round ledger backfill for J8 (4906): run `scripts/projections/backfill_league.py` again once its postponed game (5202) is played, then `coverage.py` | 10 Dec 2026 · [projection-ledger.md § What each round holds](docs/technical/backend/projection-ledger.md#what-each-round-holds) |
 | ⏳ | Should the starts penalty be the draft's default? | Next pre-season, with both fifteens side by side · `--starts-penalty` exists and is off; on the Aspas case it drops him from 1st to 3rd (143 → 75) |
 
 ## my_photos
@@ -43,9 +44,9 @@ Next session starts here; the story-specific detail is in the local plan (`.clau
 
 | | What is missing | Waiting on |
 |---|---|---|
-| 👤 | **Marble shuts down**: generate every settled chapter-3 room with Marble before the API stops, then test Echo-2 (free) and Atlas (draft) on room 207 and adapt the generator to the best | **Credits until 08/12, API off 08/01/2027** · you and the author: which chapter-3 scenes are settled, and whether Historias will ever be commercial (Echo-2 free vs Pro) · [parked-work](docs/technical/parked-work.md#marble-shuts-down) |
-| ⏳ | Chapter 3 into the reader: art, scenes, SCARE among its valid codes, the condition/inventory setup | The author finishing it in `Capitulo 3/fuente/` on his `master` |
-| 👤 | **The 3D reader is the game, not yet deployed**: `npm run deploy` switches the one URL (saves carry over); once the live site is verified, delete the preview Worker `interactive-fiction-draft3d` in Cloudflare and its entry in `scripts/web_console_sweep.py` | Your word · [change](openspec/changes/interactive-fiction-3d-reader/proposal.md) |
-| 🚧 | Phones held upright: the game is landscape-only, with a screen asking to turn | A portrait layout, if readers ask |
-| 🚧 | Android app: wrap the site as a Trusted Web Activity (Bubblewrap; Google Play account US$25 once, content rating for horror/violence) — reuses the web as is | The 3D reader deployed to the main URL (row above) |
-| 🚧 | A custom domain and a save export code | Before the Android app or any promotion: saves live in the browser per origin, so a new URL loses them |
+| 👤 | **Chapter 3's rooms**: the author approves the ten empty rooms painted from his canon (main door, consulting room, hall, Marta's corridor, fence), then each is grown with our generator (`tools/worlds/own/room.py`) | The author · [#873](https://github.com/jorgelillo7/lillorepo/pull/873), pictures in the Drive worlds folder, `chapter3-art/` |
+| 👤 | **Our room generator**: the verdict on room 207 on a phone, published as `?rooms=preview` | You and the author · [what it showed](packages/interactive_fiction/tools/worlds/own/README.md#what-room-207-showed) |
+| ⏳ | Chapter 3 into the reader: his passages, its scenes, SCARE among its valid codes, his `game.json` and `series.json` (example PR AlbertoMercado/project-silent-hill#12) | The author finishing it on `capitulo-3` and warning us before he merges |
+| 🚧 | A library page listing every series (today the root opens the first one; a second series is reachable only by its link) | A second series · the "Historias" mark on the cover is where its door goes |
+| 🚧 | Phones held upright: the game is landscape-only; the title screen shows upright, and past it a screen asks to turn (and mentions the rotation lock) | A portrait layout, if readers ask |
+| 🚧 | A custom domain and a save export code, then the Android app (a Trusted Web Activity of the site; Google Play US$25 once, content rating for horror) | Your decision: the domain costs money, and saves live per origin, so it comes before any promotion |

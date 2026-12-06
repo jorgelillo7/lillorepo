@@ -8,6 +8,7 @@ grading/backfill script both need, one document per round.
 from typing import Optional
 
 from core.sdk import firestore as fs
+from packages.biwenger_tools.api.logic.projection_ledger import SCHEMA_VERSION
 
 COLLECTION = "proyecciones"
 
@@ -33,23 +34,34 @@ def read(season: str, round_id: int) -> Optional[dict]:
     return fs.get_document(COLLECTION, doc_id(season, round_id))
 
 
+_ID_KEYED = ("player_points", "player_minutes")
+
+
 def _for_firestore(actual: dict) -> dict:
-    """`player_points` keyed by string, because Firestore refuses anything
-    else for a map key. Callers work in Biwenger ids, which are integers, so
-    the conversion lives here rather than in each of them — the backfill died
-    on exactly this, three modules away from where it could be fixed once."""
-    points = (actual or {}).get("player_points")
-    if not isinstance(points, dict):
-        return actual
-    return {**actual, "player_points": {str(k): v for k, v in points.items()}}
+    """`player_points` and `player_minutes` keyed by string, because Firestore
+    refuses anything else for a map key. Callers work in Biwenger ids, which
+    are integers, so the conversion lives here rather than in each of them —
+    the backfill died on exactly this, three modules away from where it could
+    be fixed once."""
+    return _rekey(actual, str)
 
 
 def _from_firestore(actual: dict) -> dict:
     """The inverse, so a reader never has to know it was ever a string."""
-    points = (actual or {}).get("player_points")
-    if not isinstance(points, dict):
+    return _rekey(actual, int)
+
+
+def _rekey(actual: dict, key) -> dict:
+    if not isinstance(actual, dict):
         return actual
-    return {**actual, "player_points": {int(k): v for k, v in points.items()}}
+    return {
+        **actual,
+        **{
+            field: {key(k): v for k, v in actual[field].items()}
+            for field in _ID_KEYED
+            if isinstance(actual.get(field), dict)
+        },
+    }
 
 
 def write_actual(season: str, round_id: int, actual: dict) -> None:
@@ -79,6 +91,38 @@ def write_league_lineups(season: str, round_id: int, lineups: list[dict]) -> Non
     )
 
 
+def write_league_points(season: str, round_id: int, points: list[dict]) -> None:
+    """Set `actual.league_points` on a round that already holds its outcome,
+    leaving the rest of `actual` and of the document alone."""
+    fs.set_document(
+        COLLECTION,
+        doc_id(season, round_id),
+        {"actual": {"league_points": points}},
+        merge=["actual.league_points"],
+    )
+
+
+def write_refused_since(season: str, round_id: int, at: str) -> None:
+    """Mark when a round was first refused for missing reports; its week of
+    retries counts from here."""
+    fs.set_document(
+        COLLECTION,
+        doc_id(season, round_id),
+        {"refused_since": at},
+        merge=["refused_since"],
+    )
+
+
+def write_schema_version(season: str, round_id: int) -> None:
+    """Stamp a round written before the schema was named with its version."""
+    fs.set_document(
+        COLLECTION,
+        doc_id(season, round_id),
+        {"schema_version": SCHEMA_VERSION},
+        merge=["schema_version"],
+    )
+
+
 def write_backfill(
     season: str, round_id: int, round_name: str | None, captured_at: str, actual: dict
 ) -> None:
@@ -94,6 +138,7 @@ def write_backfill(
             "round_name": round_name,
             "captured_at": captured_at,
             "has_projection": False,
+            "schema_version": SCHEMA_VERSION,
             "actual": _for_firestore(actual),
         },
     )

@@ -12,6 +12,7 @@ from core.constants import MADRID_TZ
 from core.utils import get_logger
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import (
+    daily_record,
     league_compare,
     projection_ledger,
     projection_ledger_store,
@@ -112,6 +113,10 @@ def capture(ctx) -> dict:
             rows,
             now,
         )
+        for player in snapshot.get("players") or []:
+            catalogue = (ctx.biwenger_players or {}).get(player.get("bw_id")) or {}
+            if catalogue.get("slug"):
+                player["slug"] = catalogue["slug"]
         # Every squad's projected eleven, from the same morning as ours. It is
         # the extra, not the record: a failed read leaves our projection whole.
         try:
@@ -119,10 +124,25 @@ def capture(ctx) -> dict:
             snapshot["league_projection"] = {
                 name: entry["eleven"] for name, entry in league.items()
             }
+            managers = {
+                name: entry["manager_id"]
+                for name, entry in league.items()
+                if entry.get("manager_id") is not None
+            }
+            if managers:
+                snapshot["league_managers"] = managers
         except Exception:
             logger.exception(
                 "League projection not captured; ours is stored without it."
             )
+        # The squads that read fetched, clauses included, kept for the day: a
+        # rival's squad on a past day cannot be read afterwards.
+        try:
+            squads = projection_ledger.league_squads(league_compare.cached_squads())
+            if squads:
+                daily_record.write_squads(now.date(), squads)
+        except Exception:
+            logger.exception("League squads not stored; the projection goes on.")
         # Every player Jornada Perfecta projects, so whether a fixture moves its
         # number can be measured on the whole competition, not on our squad.
         try:
@@ -135,12 +155,14 @@ def capture(ctx) -> dict:
         # Each team's win and clean-sheet chances for the round, so a captain
         # or a defender chosen on them can be graded once rounds accumulate.
         try:
-            number = (round_name or "").rsplit(" ", 1)[-1]
-            snapshot["team_outlook"] = [
+            matchday = round_fixtures.number(round_name)
+            outlook = [
                 row
                 for row in oraculo.fetch_team_outlook()
-                if number.isdigit() and row.get("matchday") == int(number)
+                if matchday is not None and row.get("matchday") == matchday
             ]
+            if outlook:
+                snapshot["team_outlook"] = outlook
         except Exception:
             logger.exception("Team outlook not captured; ours is stored without it.")
         # Oráculo's points as its page and its API give them, which disagree.
@@ -196,11 +218,18 @@ _PLAYER_READ_DELAY = 1.0
 
 
 def _outcome_for(
-    ctx, round_id: int, squad_ids=(), matchday=None, season: str | None = None
+    ctx,
+    round_id: int,
+    squad_ids=(),
+    matchday=None,
+    season: str | None = None,
+    slugs: dict | None = None,
 ) -> tuple[dict | None, list]:
     """One finished round's real points — for the eleven fielded and for
     every other player in `squad_ids`, so the record shows what the bench
-    scored too — or `None` if a fielded player's reports are missing.
+    scored too — or `None` if a fielded player's reports are missing. A
+    player gone from the catalogue is read by his slug from the capture
+    (`slugs`).
 
     An absent report scores zero through `personalizado`, which is the same
     number as a dreadful afternoon — so a partial read would be stored as a
@@ -217,15 +246,17 @@ def _outcome_for(
     if applied is None:
         return None, []
 
-    points, counted = {}, {}
+    points, counted, minutes = {}, {}, {}
     for bw_id in sorted(set(applied["player_ids"]) | set(squad_ids)):
         player = (ctx.biwenger_players or {}).get(bw_id) or {}
-        slug = player.get("slug")
+        slug = player.get("slug") or (slugs or {}).get(bw_id)
         if not slug:
             continue
         detail = ctx.biwenger.get_player_reports(slug)
         matches = reports_for_rounds(detail.get("reports") or [], matchday)
-        points[bw_id] = personalizado(matches, detail.get("position"))["points"]
+        scored = personalizado(matches, detail.get("position"))
+        points[bw_id] = scored["points"]
+        minutes[bw_id] = scored.get("minutes")
         counted[bw_id] = len(matches)
         time.sleep(_PLAYER_READ_DELAY)
 
@@ -234,8 +265,10 @@ def _outcome_for(
         return None, missing
     return {
         "fetched_at": datetime.now(MADRID_TZ).isoformat(),
+        "matchday": list(matchday),
         "applied": applied,
         "player_points": points,
+        "player_minutes": minutes,
         "league_points": projection_ledger.extract_league_points(round_league),
         "applied_total": projection_ledger.xi_real_points(
             applied["player_ids"], applied["captain_id"], points
@@ -284,20 +317,48 @@ def collect(ctx) -> dict:
         matchday = projection_ledger.matchday_ids(round_id, season_rounds)
         covering = projection_ledger.covering_round(round_id, matchday, documents)
         if covering is not None:
+            holder = next(d for d in documents if d.get("round_id") == covering)
+            reread = projection_ledger.holder_misses(holder, round_id)
+            if reread:
+                players = holder.get("players") or []
+                outcome, _ = _outcome_for(
+                    ctx,
+                    covering,
+                    [p["bw_id"] for p in players],
+                    matchday=matchday,
+                    season=season,
+                    slugs={p["bw_id"]: p["slug"] for p in players if p.get("slug")},
+                )
+                if outcome is None:
+                    return {"skipped": "incomplete", "round_id": covering}
+                projection_ledger_store.write_actual(season, covering, outcome)
             projection_ledger_store.write_actual(
                 season,
                 round_id,
                 projection_ledger.covered_outcome(covering, datetime.now(MADRID_TZ)),
             )
-            return {"covered": round_id, "by": covering}
+            return {
+                "covered": round_id,
+                "by": covering,
+                **({"reread": True} if reread else {}),
+            }
 
         squad_ids = [p["bw_id"] for p in snapshot.get("players") or []]
+        slugs = {
+            p["bw_id"]: p["slug"]
+            for p in snapshot.get("players") or []
+            if p.get("slug")
+        }
         outcome, missing = _outcome_for(
-            ctx, round_id, squad_ids, matchday=matchday, season=season
+            ctx, round_id, squad_ids, matchday=matchday, season=season, slugs=slugs
         )
         if outcome is None:
             now = datetime.now(MADRID_TZ)
-            if missing and projection_ledger.refusal_is_final(snapshot, now):
+            if missing and not snapshot.get("refused_since"):
+                projection_ledger_store.write_refused_since(
+                    season, round_id, now.isoformat()
+                )
+            elif missing and projection_ledger.refusal_is_final(snapshot, now):
                 projection_ledger_store.write_actual(
                     season, round_id, projection_ledger.refused_outcome(missing, now)
                 )

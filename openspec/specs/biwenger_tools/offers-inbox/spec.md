@@ -305,6 +305,31 @@ only an id to quote.
   `test_extract_webhook_callback_carries_the_tapped_message_text`,
   `test_extract_webhook_callback_defaults_the_text_when_absent`
 
+### Requirement: Every received offer is kept, with what became of it
+
+Biwenger withdraws a market offer after two days and a manager's after seven,
+so the inbox SHALL write each scored offer to `received_offers/{offer_id}`
+every time it is read: the player, the amount, who offered (`offerer_id`,
+`None` for the public market), the player's value, what he cost and when, his
+SF, whether he starts and what the eleven loses, the deadline, and our
+recommendation. A decision that Biwenger settled as asked SHALL add
+`decision`, `decided_by` (`owner` for a tap, `auto` for `OFFERS_AUTO_ACCEPT`)
+and `decided_at`. Each write carries `expires_at`, 400 days on. A failed write
+SHALL never stop the inbox or the decision.
+
+#### Scenario: an offer and its fate
+- **WHEN** the inbox is read **THEN** each offer is stored with who made it
+  and our verdict
+- **WHEN** the owner's tap settles **THEN** the decision is added without
+  erasing the offer; an auto-accept is recorded as `auto`
+- **WHEN** Firestore refuses **THEN** nothing raises
+- *Verifies:* `test_each_offer_is_kept_with_who_made_it_and_our_verdict`,
+  `test_the_decision_is_added_without_erasing_the_offer`,
+  `test_a_failing_write_never_raises`,
+  `test_a_malformed_inbox_entry_does_not_cost_the_others`,
+  `test_the_inbox_and_a_settled_decision_are_logged`,
+  `test_an_auto_accepted_offer_is_logged_with_who_decided`
+
 ### Requirement: Inbox delivery
 
 `run_offers_inbox` SHALL send one Telegram message per offer (with decide
@@ -328,20 +353,3 @@ message of their own and no "descartadas" summary. An invalid decision SHALL rai
   `test_run_offer_decision_invalid_raises`,
   `test_run_offer_decision_stays_quiet_when_biwenger_agrees`
 
-### Requirement: An offer shows the club's next five games, and nothing more
-
-Each offer message SHALL carry a `Calendario (5)` line — the same average and
-band as the market column (`team-analysis` spec) — or `Calendario: sin datos`
-when the rounds could not be read. The calendar is read once per inbox.
-
-It is text only: the ACEPTAR / DUDOSO / RECHAZAR verdict SHALL NOT read it. A
-hard run ahead is a reason the owner may weigh when selling; turning it into a
-rule would need a weight nobody has measured.
-
-#### Scenario: the line, the gap, one read
-- **WHEN** the calendar is read **THEN** each offer names its club's run
-- **WHEN** it is not **THEN** the line reads `Calendario: sin datos`
-- **WHEN** the inbox holds several offers **THEN** the rounds are read once
-- *Verifies:* `test_the_offer_message_carries_the_calendar_without_changing_the_verdict`,
-  `test_the_offer_message_says_when_the_calendar_is_missing`,
-  `test_the_inbox_reads_the_calendar_once_for_every_offer`

@@ -82,6 +82,16 @@ fetched first, and with one series the built page preloads it. A picture the
 build did not encode is shown as it is. The author's files are never
 rewritten: the encodings exist only in the build's output.
 
+The encoded files are written beside the copies in the build, never in the
+series folder: that folder is the author's repository, and a file left in it
+stops a deploy, which wants his clone clean. A folder or file the series
+reaches through a link SHALL therefore be copied as what it points at.
+
+#### Scenario: a series folder reached through a link
+- **WHEN** a series' media folder, or something in it, is a link
+- **THEN** the build holds copies, the encoded pictures are written beside them, and the folder linked to keeps only its own files
+- *Verifies:* `images.test.ts: media reached through a link is copied as files, so the encoded pictures land in the build and the source keeps only its own`
+
 #### Scenario: Encoding at build
 - **WHEN** a series is built
 - **THEN** each JPEG and PNG has AVIF and WebP files at each width, smaller than the original, and a second build lists the same files

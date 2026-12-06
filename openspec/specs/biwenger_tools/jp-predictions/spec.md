@@ -48,7 +48,7 @@ one well-known type to catch.
 
 ### Requirement: Re-fetch only when JP has refreshed
 
-A cold call SHALL fetch the whole list (`limit=600`). A warm call SHALL first
+A cold call SHALL fetch the whole list, page by page. A warm call SHALL first
 send a `limit=5` probe and return the cached list when the highest
 `updated_at` in the probe sample matches the cached fingerprint. It SHALL
 re-fetch when the fingerprint moves. Players in the sample with no
@@ -60,6 +60,21 @@ player carries its own timestamp. The maximum across a sample is a stable
 fingerprint of the snapshot. Reading a single player was not: its position in
 `priceIncrement DESC` shifts between requests. The probe costs about 200 ms,
 while a full fetch costs seconds.
+
+JP answers at most 100 players a request, whatever `limit` asks for (since
+December 2026; before, one `limit=600` read held the league). The full fetch
+SHALL read pages of 100 from `offset` 0 until a page comes back short, keep each
+player once, and log an error when the league comes back under 300 players: a
+player missing from the list reads as "no projection" everywhere, and the
+morning lineup fielded nine of a squad's sixteen as zeros before the paging
+was noticed.
+
+#### Scenario: every page is read
+- **WHEN** JP caps each answer at 100 **THEN** the fetch reads offsets 0, 100,
+  200… and returns all 552 players, each once
+- **WHEN** a page comes back short **THEN** no further page is read
+- *Verifies:* `test_fetch_all_players_walks_every_page_of_a_capped_answer`,
+  `test_fetch_all_players_stops_at_the_first_short_page`
 
 #### Scenario: cold fetch, warm hit, refresh, gap in sample
 - **WHEN** the cache is cold **THEN** one full request is sent, carrying the
@@ -77,7 +92,7 @@ while a full fetch costs seconds.
 
 #### Scenario: a failed probe never serves the cache
 - **WHEN** the probe fails with a warm cache **THEN** the full list is fetched
-  again (`600`, `5`, `600`)
+  again (`100`, `5`, `100`)
 - **WHEN** the cached list has no timestamps and the probe fails **THEN** two
   absent fingerprints are not a match, and the full list is fetched
 - *Verifies:* `test_a_failed_probe_with_a_warm_cache_falls_through_to_a_full_fetch`,

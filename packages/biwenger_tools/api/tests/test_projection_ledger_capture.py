@@ -58,6 +58,25 @@ def test_a_finished_round_scores_the_whole_squad_not_only_the_eleven():
     ]
 
 
+def test_the_outcome_keeps_each_players_minutes():
+    """A bench player's zero says nothing without his minutes: did not play,
+    or played and scored nothing."""
+    ctx = _ctx({1: 5, 2: 0})
+    minutes = {5: 90, 0: 0}
+    with (
+        patch.object(cap, "reports_for_rounds", lambda reports, ids: reports),
+        patch.object(
+            cap,
+            "personalizado",
+            lambda m, pos: {"points": m[0]["pts"], "minutes": minutes[m[0]["pts"]]},
+        ),
+        patch.object(cap.time, "sleep", lambda s: None),
+    ):
+        outcome, _ = cap._outcome_for(ctx, 4910, squad_ids=[1, 2])
+
+    assert outcome["player_minutes"] == {1: 90, 2: 0}
+
+
 def _capture_ctx():
     ctx = MagicMock()
     ctx.biwenger.get_round.return_value = {"id": 4910}
@@ -101,11 +120,33 @@ def test_the_snapshot_carries_every_squads_projected_eleven():
     projection from the same morning as ours."""
 
     def league(ctx):
-        return {"Me": {"eleven": 5088}, "Rival": {"eleven": 4700}}
+        return {
+            "Me": {"eleven": 5088, "manager_id": 7},
+            "Rival": {"eleven": 4700, "manager_id": 8},
+        }
 
     result, written = _capture(_capture_ctx(), league)
     assert result["written"] is True
     assert written[0]["league_projection"] == {"Me": 5088, "Rival": 4700}
+    assert written[0]["league_managers"] == {"Me": 7, "Rival": 8}
+
+
+def test_every_squad_read_for_the_projection_is_kept_for_the_day():
+    """The capture already reads every squad with its clauses; keeping them
+    costs no request, and a rival's squad on a past day cannot be read later."""
+    squads = {"Rival": {"manager_id": 8, "rows": [{"bw_id": 1, "clause_value": 5}]}}
+    stored = []
+    with (
+        patch.object(cap.league_compare, "cached_squads", lambda: squads),
+        patch.object(
+            cap.daily_record,
+            "write_squads",
+            lambda today, kept: stored.append((today, kept)),
+        ),
+    ):
+        _capture(_capture_ctx(), lambda ctx: {"Rival": {"eleven": 1, "manager_id": 8}})
+    ((_, kept),) = stored
+    assert kept["8"][0]["bw_id"] == 1 and kept["8"][0]["clause"] == 5
 
 
 def test_a_failed_league_read_still_writes_our_own_projection():
@@ -165,6 +206,20 @@ def test_the_snapshot_carries_each_teams_outlook_for_its_round():
     _, written = _capture(ctx, lambda ctx: {}, outlook=lambda: rows)
 
     assert written[0]["team_outlook"] == [rows[0], rows[2]]
+
+
+def test_a_postponed_round_keeps_its_matchday_s_outlook_and_none_is_left_out():
+    """ "Jornada 8 (aplazada)" is matchday 8; a round with no outlook rows has
+    the key left out, so the coverage does not read it as captured."""
+    ctx = _capture_ctx()
+    ctx.biwenger.get_round.return_value = {"id": 4910, "name": "Jornada 8 (aplazada)"}
+    rows = [_outlook(8), _outlook(9)]
+
+    _, written = _capture(ctx, lambda ctx: {}, outlook=lambda: rows)
+    assert written[0]["team_outlook"] == [rows[0]]
+
+    _, written = _capture(ctx, lambda ctx: {}, outlook=lambda: [_outlook(9)])
+    assert "team_outlook" not in written[0]
 
 
 def test_a_failed_outlook_read_still_writes_our_own_projection():
@@ -281,8 +336,14 @@ def _collect(document, outcome, missing):
         "season": {"rounds": [{"id": 5176, "status": "finished"}]}
     }
     written = []
+    started = []
     with (
         patch.object(cap.projection_ledger_store, "list_all", lambda: [document]),
+        patch.object(
+            cap.projection_ledger_store,
+            "write_refused_since",
+            lambda season, rid, at: started.append((rid, at)),
+        ),
         patch.object(
             cap, "_outcome_for", lambda ctx, rid, ids, **k: (outcome, missing)
         ),
@@ -293,13 +354,19 @@ def _collect(document, outcome, missing):
         ),
     ):
         result = cap.collect(ctx)
+    _collect.started = started
     return result, written
 
 
 def test_a_round_refused_for_a_week_is_marked_and_never_read_again():
     """The refusal is right — no report must not become a zero — but retried
     forever it spends the player budget every morning for nothing."""
-    document = {"round_id": 5176, "season": "26-27", "captured_at": "2026-10-21T09:00"}
+    document = {
+        "round_id": 5176,
+        "season": "26-27",
+        "captured_at": "2026-10-21T09:00",
+        "refused_since": "2026-10-25T09:00",
+    }
     result, written = _collect(document, None, [2600, 947])
 
     assert result["refused"] == 5176
@@ -310,11 +377,79 @@ def test_a_round_refused_for_a_week_is_marked_and_never_read_again():
 
 
 def test_a_fresh_refusal_writes_nothing_and_is_retried_tomorrow():
-    document = {"round_id": 5176, "season": "26-27", "captured_at": "2099-01-01T09:00"}
+    document = {
+        "round_id": 5176,
+        "season": "26-27",
+        "captured_at": "2026-10-21T09:00",
+        "refused_since": "2099-01-01T09:00",
+    }
     result, written = _collect(document, None, [947])
 
     assert result == {"skipped": "incomplete", "round_id": 5176}
     assert written == []
+    assert _collect.started == []
+
+
+def test_the_first_refusal_starts_the_week_however_old_the_capture():
+    """J8 was captured in October and its last game is on 10 December: one
+    report a day late must not refuse the matchday for good."""
+    document = {"round_id": 5176, "season": "26-27", "captured_at": "2026-10-21T09:00"}
+    result, written = _collect(document, None, [947])
+
+    assert result == {"skipped": "incomplete", "round_id": 5176}
+    assert written == []
+    assert [rid for rid, _ in _collect.started] == [5176]
+
+
+def test_a_player_gone_from_the_catalogue_is_read_by_the_slug_stored_at_capture():
+    """A fielded player sold abroad leaves the catalogue before his round is
+    collected; without his slug the whole round would be refused."""
+    ctx = _ctx({})
+    ctx.biwenger_players = {}
+    ctx.biwenger.get_player_reports.side_effect = lambda slug: {
+        "position": 2,
+        "reports": [
+            {
+                "match": {"round": {"id": 5125}},
+                "rawStats": {"minutesPlayed": 90, "score2": 4},
+            }
+        ],
+    }
+    with patch.object(cap.time, "sleep", lambda s: None):
+        outcome, missing = cap._outcome_for(
+            ctx, 5125, [], matchday=[5125], slugs={1: "gone-abroad"}
+        )
+
+    assert missing == []
+    ctx.biwenger.get_player_reports.assert_called_once_with("gone-abroad")
+
+
+def test_the_capture_keeps_each_player_s_biwenger_slug():
+    ctx = _capture_ctx()
+    ctx.biwenger_players = {7: {"slug": "seven"}}
+
+    def rows(*a, **k):
+        return [{"bw_id": 7}]
+
+    with patch.object(
+        cap.projection_ledger,
+        "build_snapshot",
+        lambda rid, name, season, rows, now: {"players": [{"bw_id": 7}]},
+    ):
+        written = []
+        with (
+            patch.object(cap.oraculo, "fetch_team_outlook", lambda: []),
+            patch.object(cap.oraculo, "fetch_picks", lambda: {}),
+            patch.object(cap, "_oraculo_scales", lambda: {}),
+            patch.object(cap, "_league_oraculo", lambda players: {}),
+            patch.object(cap.projection_ledger, "target_round", lambda d, n: 4910),
+            patch.object(cap, "build_squad_rows", rows),
+            patch.object(cap.projection_ledger_store, "write", written.append),
+            patch.object(cap.projection_ledger_store, "read", lambda s, r: None),
+            patch.object(cap.league_compare, "collect_cached", lambda ctx: {}),
+        ):
+            cap.capture(ctx)
+    assert written[0]["players"] == [{"bw_id": 7, "slug": "seven"}]
 
 
 def test_a_player_whose_game_was_postponed_is_scored_from_the_sibling_round():
@@ -378,6 +513,51 @@ def test_a_sibling_of_a_collected_matchday_is_covered_without_a_read():
     assert written[0][0] == 5176
     assert written[0][1]["covered_by"] == 5125
     assert "player_points" not in written[0][1]
+
+
+def test_a_holder_read_before_its_matchday_grew_is_read_again_over_all_of_it():
+    """J1 and J6 gained an "(aplazada)" id after their main id was collected;
+    covered blindly, the holder kept a total that lacked the replayed game."""
+    rounds = [
+        {"id": 4899, "name": "Jornada 1", "status": "finished"},
+        {"id": 5001, "name": "Jornada 1 (aplazada)", "status": "finished"},
+    ]
+    docs = [
+        {
+            "round_id": 4899,
+            "season": "26-27",
+            "players": [{"bw_id": 3, "slug": "three"}],
+            "actual": {"applied_total": 38, "matchday": [4899]},
+        },
+        {"round_id": 5001, "season": "26-27", "captured_at": "2026-10-21T09:00"},
+    ]
+    result, written, outcome_calls = _collect_matchday(docs, rounds)
+
+    assert result == {"covered": 5001, "by": 4899, "reread": True}
+    ((args, kwargs),) = outcome_calls
+    assert args[1] == 4899
+    assert kwargs["matchday"] == [4899, 5001]
+    assert [rid for rid, _ in written] == [4899, 5001]
+    assert written[1][1]["covered_by"] == 4899
+
+
+def test_a_holder_that_read_the_whole_matchday_covers_without_a_read():
+    rounds = [
+        {"id": 4899, "name": "Jornada 1", "status": "finished"},
+        {"id": 5001, "name": "Jornada 1 (aplazada)", "status": "finished"},
+    ]
+    docs = [
+        {
+            "round_id": 4899,
+            "season": "26-27",
+            "actual": {"applied_total": 49, "matchday": [4899, 5001]},
+        },
+        {"round_id": 5001, "season": "26-27"},
+    ]
+    result, written, outcome_calls = _collect_matchday(docs, rounds)
+
+    assert result == {"covered": 5001, "by": 4899}
+    assert outcome_calls == []
 
 
 def test_a_matchday_with_a_game_still_to_play_is_not_collected():

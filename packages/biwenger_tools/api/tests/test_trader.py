@@ -959,6 +959,37 @@ def test_absence_days_reads_jornada_perfectas_return_estimates():
     assert absence_days({"status": "sanctioned"}, NOV_9) is None
 
 
+def test_absence_days_reads_a_stale_estimate_across_the_new_year_as_back():
+    jan_3 = _dt(2027, 1, 3, 7, 15, tzinfo=MADRID_TZ).timestamp()
+    dec_5 = _dt(2026, 12, 5, 7, 15, tzinfo=MADRID_TZ).timestamp()
+    stale = {"status": "doubt", "estimatedReturn": "Finales de diciembre"}
+    assert absence_days(stale, jan_3) == 0
+    assert (
+        absence_days(
+            {"status": "injured", "estimatedReturn": "Finales de noviembre"}, jan_3
+        )
+        == 0
+    )
+    assert (
+        absence_days(
+            {"status": "injured", "estimatedReturn": "Mediados de octubre"}, dec_5
+        )
+        == 0
+    )
+    assert (
+        absence_days(
+            {"status": "injured", "estimatedReturn": "Mediados de febrero"}, jan_3
+        )
+        == 43
+    )
+    assert (
+        absence_days(
+            {"status": "injured", "estimatedReturn": "Mediados de junio"}, dec_5
+        )
+        == 192
+    )
+
+
 def test_a_long_absence_is_sold_off_the_bench():
     """9/11: Lemar, a fibre tear, "Finales de noviembre" — two rounds without
     points while his price keeps falling. The hold is for a match or two."""
@@ -1174,3 +1205,12 @@ def test_at_the_squad_floor_the_spare_keeper_waits_for_a_signing():
     )
     assert result.sells == []
     assert (2, "plantilla mínima") in {(r["bw_id"], why) for r, why in result.held}
+
+
+def test_the_star_line_is_the_price_of_the_fortieth_most_expensive_player():
+    """A fixed 6.4 M, taken on 9/11, would be wrong by next season."""
+    from packages.biwenger_tools.api.logic.trader import star_price
+
+    prices = {pid: pid * 100_000 for pid in range(1, 61)}
+    assert star_price(prices, 40) == 21 * 100_000
+    assert star_price({1: 5}, 40) is None

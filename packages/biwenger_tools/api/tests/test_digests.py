@@ -162,6 +162,16 @@ def _digest_env(
     # The trading step writes Firestore; tests that need it re-patch it.
     stack.enter_context(patch(_patches("trader_run.run"), return_value={}))
     stack.enter_context(patch(_patches("daily_record.run"), return_value={}))
+    # Firestore is each store's own test's subject; unpatched, a store builds a
+    # real client that waits out the metadata server's timeout.
+    stack.enter_context(patch(_patches("digest_runs.claim"), return_value=True))
+    stack.enter_context(patch(_patches("digest_runs.finish")))
+    ledger = (
+        "packages.biwenger_tools.api.logic.projection_ledger_capture"
+        ".projection_ledger_store"
+    )
+    stack.enter_context(patch(f"{ledger}.read", return_value=None))
+    stack.enter_context(patch(f"{ledger}.list_all", return_value=[]))
 
     mock_cfg.USER_SQUAD_URL = "x/{manager_id}"
     mock_cfg.MARKET_URL = "x"
@@ -631,10 +641,12 @@ def test_collecting_never_costs_the_lineup():
     assert "error" in cap.collect(ctx)
 
 
-# --- the market section carries the fixture column --------------------------
+# --- the images carry no calendar column ---------------------------------------
 
 
-def test_the_digest_market_and_squad_both_carry_the_fixture_column():
+def test_the_digest_market_and_squad_carry_no_calendar_column():
+    """Biwenger stopped publishing fixture difficulty: the column is gone
+    rather than an empty "Calendario" on every row."""
     stack, _, _, _ = _digest_env()
     try:
         from packages.biwenger_tools.api.logic import digests
@@ -642,16 +654,13 @@ def test_the_digest_market_and_squad_both_carry_the_fixture_column():
         mock_image = stack.enter_context(
             patch(_patches("build_table_image"), return_value=b"")
         )
-        stack.enter_context(
-            patch(_patches("actions.read_fixture_runs"), return_value=None)
-        )
         digests.run_daily()
     finally:
         stack.close()
 
     by_title = {c.args[1]: c.kwargs for c in mock_image.call_args_list}
-    assert by_title["Mercado"].get("extra_cols") == ["Calendario (sin datos)"]
-    assert by_title["Mi equipo"].get("extra_cols") == ["Calendario (sin datos)"]
+    assert not by_title["Mercado"].get("extra_cols")
+    assert not by_title["Mi equipo"].get("extra_cols")
 
 
 # --- the trading step ----------------------------------------------------------
@@ -673,6 +682,23 @@ def test_the_trader_plans_on_the_rows_and_rounds_the_digest_already_read():
     assert squad_rows == [] and market_rows == []
     assert rounds == [{"id": 1, "season": {"rounds": []}}]
     assert result["trader"] == {"mode": "dry_run"}
+
+
+def test_without_the_squad_the_day_s_prices_are_still_stored():
+    """The prices come from the catalogue, not the squad: a failed squad read
+    must not leave a hole in the history the streaks are read from."""
+    from packages.biwenger_tools.api.logic import digests
+
+    ctx = MagicMock()
+    with (
+        patch(_patches("trader_run.run")) as run,
+        patch(_patches("trader_run.store_prices")) as store,
+    ):
+        result = digests._safe_run_trader(ctx, {"squad": None}, [], "t", "c")
+
+    run.assert_not_called()
+    store.assert_called_once_with(ctx, [])
+    assert result == {"skipped": "squad rows unavailable"}
 
 
 def test_a_failing_trader_never_costs_the_digest():

@@ -656,7 +656,19 @@ and opens the PR; the manual pieces are here.
 4. **Local `.env` files** — update `TEMPORADA_ACTUAL` in `web/.env` and
    `scraper_job/.env`.
 
-5. **PR → green checks → merge** — CI redeploys the web and the scraper job.
+5. **Stop the money switches until the draft closes.** The squad the draft
+   resets must not keep bidding, selling and accepting offers through the
+   summer. They are repository variables, read at every api deploy:
+   ```bash
+   gh variable set TRADER_MODE --body off
+   gh variable set AUTO_BID_PAUSED_UNTIL --body <the day after the draft closes>
+   gh variable set OFFERS_AUTO_ACCEPT --body dry_run
+   gh variable set TRADER_KEEPER_SALE --body dry_run
+   ```
+   Then redeploy the api (Actions → Deploy with only `deploy_api`). Step 7 of
+   the draft switches them back.
+
+6. **PR → green checks → merge** — CI redeploys the web and the scraper job.
    The api is not redeployed by this PR (its paths-filter matches none of the
    files above): run Actions → Deploy with only `deploy_api`, or the
    `gcloud run services update biwenger-api` line below.
@@ -842,6 +854,12 @@ restores them on another machine.
 Turn `DRAFT_APPLY_TO_BIWENGER` back off (step 3, both commands with `false`),
 so next year's rehearsal cannot move a real player.
 
+Switch the money back on: the rollover stopped it (Season rollover, step 5).
+`gh variable delete TRADER_MODE` (back to `live`) and
+`gh variable delete AUTO_BID_PAUSED_UNTIL`; `OFFERS_AUTO_ACCEPT` and
+`TRADER_KEEPER_SALE` go back to whatever they were before the summer. Then
+redeploy the api (Actions → Deploy with only `deploy_api`).
+
 Sell the reserve keeper: the plan buys him at the floor only to complete the
 squad, and with two keepers both can be claused all season.
 
@@ -894,6 +912,32 @@ Scripts that read Jornada Perfecta or Oráculo (`league_compare.py`,
   eleven by season points per game, its weakest line, starters' clause over
   value and how many rivals could pay it, and the best unowned players. Same
   squad reads as the ranking; rival cash comes from the board archive.
+- **`schedule_bid.py`** and **`snipe_bid.py`** — a bid placed in an auction's
+  last minutes, so the app's bid count does not tell rivals to raise theirs
+  (amounts are secret either way; a late bid loses a tie). Schedule it with
+  the Mac's own `python3`:
+  `python3 packages/biwenger_tools/scripts/schedule_bid.py --player <id> --amount <eur> --at "YYYY-MM-DD HH:MM" --apply`.
+  It writes a launchd job (`com.lillorepo.bid.<id>`) that runs `snipe_bid.py`
+  from `venv-scripts/` (built from the lock if missing) and keeps the Mac awake
+  until five minutes after; the lid must stay open. The result goes to your own
+  Telegram chat and `~/Library/Logs/bid-<id>.log`. `--cancel --player <id>`
+  removes it. Free-agent auctions close at 07:00, before the morning digest.
+  Once the app already shows several bids on the player, a late bid hides
+  nothing and still loses a tie: bid at once instead, with
+  `snipe_bid.py --player <id> --amount <eur> --apply` (dry run without
+  `--apply`). Either way it refuses an amount over the puja máxima (our own
+  waiting bid on him counts back in), warns when winning would leave the cash
+  negative, and logs the bid to `auto_bid_log` as `source="manual"`.
+- **`projections/coverage.py`** — read-only, one season (`--season`, current by
+  default, `all` for every one): one row per stored ledger round,
+  one column per part (projection, league extras, outcome, every manager's
+  points and lineups), each captured, not captured, pending, covered or refused.
+- **`projections/backfill_league.py`** — fill `league_lineups` and
+  `actual.league_points` for rounds collected before the ledger stored them,
+  from one `get_round_league` read per round, a second apart. The dry run saves
+  every payload under `.cache/league_rounds/`; `--apply` writes from those files
+  only, by field path, never replaces stored points, and stamps
+  `schema_version` on every document.
 - **`projections/oraculo_backtest.py`** — grade JP, Oráculo and the blend
   against real SofaScore points. Capped at 50 Biwenger requests by default;
   see the docstring and the grading note above.

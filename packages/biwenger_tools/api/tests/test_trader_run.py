@@ -12,15 +12,22 @@ class _Store:
     def __init__(self, history):
         self.history = history
         self.written = []
+        self.stored_today = False
 
     def write(self, day, prices, squad=None):
         self.written.append((day.isoformat(), prices))
 
-    def recent(self, days):
+    def recent(self, days, until=None):
         return self.history[-days:]
+
+    def prices_on(self, day):
+        return {7: 1} if self.stored_today else None
 
     def recent_squads(self, days):
         return []
+
+    def extend_expiry(self):
+        return 0
 
 
 def _ctx(cash=5_000_000, pending=(), inbox=()):
@@ -283,3 +290,18 @@ def test_a_failed_log_write_never_costs_the_bid(monkeypatch):
     result, _ = _live(monkeypatch, ctx, keep_log=True)
     assert 50 in result["bid"]
     assert ctx.biwenger.place_market_bid.call_count == 1
+
+
+def test_without_the_squad_a_day_already_stored_is_left_as_it_is(monkeypatch):
+    """A retry whose squad read fails must not wipe the squad an earlier run
+    stored that day: the no-rebuy guard reads it."""
+    store = _Store([])
+    monkeypatch.setattr(trader_run, "price_history_store", store)
+
+    store.stored_today = True
+    trader_run.store_prices(_ctx(), [], now=_NOW)
+    assert store.written == []
+
+    store.stored_today = False
+    trader_run.store_prices(_ctx(), [], now=_NOW)
+    assert [day for day, _ in store.written] == ["2026-10-12"]

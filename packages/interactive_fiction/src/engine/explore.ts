@@ -1,7 +1,7 @@
 /** Plays every path through a chapter and reports what a reader can and cannot reach. */
 
 import type { Carry } from "../contract.ts";
-import { Runtime, type Action, type Vars } from "./runtime.ts";
+import { Runtime, destinationOf, type Action, type GameOverRule, type Rendered, type Vars } from "./runtime.ts";
 import type { Story } from "./source.ts";
 import { toText } from "./values.ts";
 
@@ -14,6 +14,8 @@ export interface ExploreOptions {
   endVar?: string;
   /** Stop after this many distinct (passage, state) pairs. */
   maxStates?: number;
+  /** The series' Game Over rule, followed as the reader follows it. */
+  gameOver?: GameOverRule;
   /** Called with every distinct (passage, state) pair, before it is rendered. */
   onVisit?: (passage: string, vars: Vars) => void;
 }
@@ -57,7 +59,7 @@ function inputCombos(names: string[], inputs: Record<string, string[]>): Vars[] 
 }
 
 export function explore(story: Story, options: ExploreOptions = {}): ExploreReport {
-  const rt = new Runtime(story);
+  const rt = new Runtime(story, { gameOver: options.gameOver });
   const displayed = new Set<string>();
   rt.onDisplay = (name) => displayed.add(name);
   const maxStates = options.maxStates ?? 200_000;
@@ -84,10 +86,11 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
   };
 
   // Follow one action from a rendered page; a `(link:)` that reveals more links recurses.
-  const follow = (vars: Vars, action: Action, path: string[]) => {
+  const follow = (page: Pick<Rendered, "diverted">, vars: Vars, action: Action, path: string[]) => {
     const here = [...path, action.label];
-    if (action.kind === "link") {
-      enqueue(action.target, vars, here);
+    const to = destinationOf(page, action);
+    if (to !== undefined || action.kind === "link") {
+      enqueue(to!, vars, here);
       return;
     }
     const out = rt.reveal(vars, action);
@@ -104,7 +107,7 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
       // Replay the reveal on a fresh copy so siblings do not share mutations.
       const branch = clone(vars);
       const again = rt.reveal(branch, action);
-      follow(branch, again.actions[i], here);
+      follow(again.diverted ? again : page, branch, again.actions[i], here);
     }
   };
 
@@ -138,7 +141,7 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
           const page = rt.visit(branch, passage);
           Object.assign(branch, preset);
           const typed = Object.values(preset).map((v) => `«${toText(v)}»`);
-          follow(branch, page.actions[i], [...path, ...typed]);
+          follow(page, branch, page.actions[i], [...path, ...typed]);
         }
       }
     } catch (e) {
@@ -198,8 +201,8 @@ export function shipProblems(report: ExploreReport, shared: ReadonlySet<string> 
 }
 
 /** The previous chapter's end codes this chapter treats like a wrong one: an accepted code lets the reader reach more. */
-export function rejectedCodes(story: Story, carry: Carry, previous: string[]): string[] {
-  const reach = (code: string) => explore(story, { endVar: carry.from, inputs: { [carry.to]: [code] } }).reached.length;
+export function rejectedCodes(story: Story, carry: Carry, previous: string[], gameOver?: GameOverRule): string[] {
+  const reach = (code: string) => explore(story, { endVar: carry.from, inputs: { [carry.to]: [code] }, gameOver }).reached.length;
   const wrong = reach(WRONG_CODE);
   return previous.filter((code) => reach(code) <= wrong);
 }
@@ -210,18 +213,19 @@ export const WRONG_CODE = "NO-ES-UN-CODIGO";
 /**
  * Explore a series' chapters in order. A chapter that asks for the previous
  * one's end code is tried with every code that chapter can produce, plus a
- * wrong one.
+ * wrong one. `gameOver` is the series' rule, if it has one.
  */
 export function exploreSeries(
   stories: Story[],
   carry: Carry | undefined,
   onVisit?: (chapter: number, passage: string, vars: Vars) => void,
+  gameOver?: GameOverRule,
 ): ExploreReport[] {
   const reports: ExploreReport[] = [];
   let previous: string[] = [];
   for (const [i, story] of stories.entries()) {
     const inputs = carry && previous.length ? { [carry.to]: [...previous, WRONG_CODE] } : {};
-    const report = explore(story, { endVar: carry?.from, inputs, onVisit: onVisit && ((p, v) => onVisit(i, p, v)) });
+    const report = explore(story, { endVar: carry?.from, inputs, gameOver, onVisit: onVisit && ((p, v) => onVisit(i, p, v)) });
     reports.push(report);
     previous = Object.keys(report.endCodes);
   }

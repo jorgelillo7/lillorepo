@@ -10,7 +10,7 @@
  * A best score near 0.8 or above means the world grew from the picture's own
  * viewpoint; well below (0.3) means it did not, and the hotspots have to be
  * placed by hand (see the scene-3d skill). `--around` writes
- * worlds/<scene>-around.png from the camera in worlds.json: look there for
+ * `pictures/<scene>-around.png` in the worlds folder from the camera in worlds.json: look there for
  * anything the world invented that the story does not have.
  */
 
@@ -19,6 +19,7 @@ import { basename, dirname, join } from "node:path";
 import { createServer } from "vite";
 import { sleep, withChrome } from "../../scripts/chrome.ts";
 import { art, artFile, readWorlds } from "./art.ts";
+import { picturesFolder } from "./kept.ts";
 
 const PORT = 5310;
 const CDP_PORT = 9451;
@@ -27,6 +28,8 @@ const sceneId = process.argv[2];
 const cameraArg = process.argv.includes("--camera") ? process.argv[process.argv.indexOf("--camera") + 1] : "0,0,0";
 const world = readWorlds()[sceneId];
 if (!world) throw new Error(`No "${sceneId}" in web/3d/worlds.json: generate it and add it first.`);
+if (!world.splats) throw new Error(`"${sceneId}" is not a splat world: a room built by tools/worlds/own needs no fit.`);
+const splats = world.splats;
 
 const web = realpathSync(join(here, "../../stories/samantha"));
 const scene = ["01-scenes.json", "02-scenes.json"].map((f) => join(web, f)).filter(existsSync)
@@ -39,14 +42,14 @@ await server.listen();
 try {
   await withChrome(CDP_PORT, async (c) => {
     await c.send("Page.enable");
-    const q = new URLSearchParams({ splats: "@fs" + artFile(world.splats), picture: "@fs" + picture, crop: world.crop.join(",") });
+    const q = new URLSearchParams({ splats: "@fs" + artFile(splats), picture: "@fs" + picture, crop: world.crop.join(",") });
     await c.send("Page.navigate", { url: `http://localhost:${PORT}/fit.html?${q}` });
     for (let i = 0; i < 240 && !(await c.ev("window.ready === true")); i++) await sleep(250);
     if (c.errors.length) throw new Error(c.errors.join("\n"));
     const [x, y, z] = (world.camera ? world.camera.join(",") : cameraArg).split(",").map(Number);
     if (process.argv.includes("--around")) {
       const url = await c.ev<string>(`around(${world.fovY ?? 46}, ${world.pitch ?? 0}, ${x}, ${y}, ${z})`);
-      const out = join(here, "worlds", `${sceneId}-around.png`);
+      const out = join(picturesFolder(), `${sceneId}-around.png`);
       writeFileSync(out, Buffer.from(url.split(",")[1], "base64"));
       console.log(`✓ ${out}`);
       return;

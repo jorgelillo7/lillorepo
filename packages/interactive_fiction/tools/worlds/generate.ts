@@ -1,5 +1,6 @@
 /**
- * Generate a World Labs world from one scene image and download it into worlds/.
+ * Generate a World Labs world from one scene image and download it into the
+ * worlds folder (IF_WORLDS_DIR), under `marble-worlds/<scene>/`.
  *
  *   node generate.ts <scene-id> [--full] [--prompt "…"] [--trim X,Y] [--image path]
  *                    [--views 90:right.jpg,180:back.jpg,270:left.jpg] [--dry-run]
@@ -7,7 +8,8 @@
  * The image is the scene's original in the series' art-originals/, with its
  * dark frame trimmed by the same number of pixels on every edge (a framed
  * picture comes back as a painting hung in an invented room). Needs
- * WORLDLABS_API_KEY; prints the cost before spending. `--trim X,Y` sets the
+ * WORLDLABS_API_KEY; prints the cost before spending, and appends what World
+ * Labs charged to the cost ledger (`scripts/ledger.ts`). `--trim X,Y` sets the
  * pixels trimmed from each side and from top and bottom, for a picture whose
  * frame is not the usual one (letterbox bands, say). `--image` builds the world
  * from another picture of the room than the scene's own (one from view.ts).
@@ -18,16 +20,15 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
+import { appendRows, chapterOf, ledgerPath, readPrices, worldLabsPrice, worldLabsRow } from "../../scripts/ledger.ts";
+import { marbleFolder, picturesFolder } from "./kept.ts";
 
 const API = "https://api.worldlabs.ai/marble/v1";
 const CROP = 0.035;
-const CREDITS_PER_USD = 1250;
-const PANO_FROM_IMAGE = 80;
-const MODELS = { draft: { id: "marble-1.0-draft", credits: 150 }, full: { id: "marble-1.1", credits: 1500 } };
-const PANO_FROM_VIEWS = 100;
+const MODELS = { draft: "marble-1.0-draft", full: "marble-1.1" };
 
 const here = dirname(new URL(import.meta.url).pathname);
 const args = process.argv.slice(2);
@@ -41,19 +42,25 @@ const sceneFiles = ["01-scenes.json", "02-scenes.json"].map((f) => join(web, f))
 const scene = sceneFiles.map((f) => JSON.parse(readFileSync(f, "utf8")).scenes[sceneId]).find(Boolean);
 if (!scene) throw new Error(`No scene "${sceneId}" in ${sceneFiles.join(", ")}.`);
 const original = join(web, "art-originals", basename(scene.image));
-const source = option("--image") ?? (existsSync(original) ? original : join(web, scene.image));
+/** A picture named on the command line: as given when it is there, else the one of that name view.ts kept. */
+const named = (path: string) => (isAbsolute(path) || existsSync(path) ? path : join(picturesFolder(), basename(path)));
+const image = option("--image");
+const source = image ? named(image) : existsSync(original) ? original : join(web, scene.image);
 
 const model = flag("--full") ? MODELS.full : MODELS.draft;
+const prices = readPrices();
+const price = worldLabsPrice(prices, model);
 const views = (option("--views") ?? "").split(",").filter(Boolean).map((v) => {
   const [azimuth, path] = v.split(":");
-  return { azimuth: Number(azimuth), path: join(here, path) };
+  return { azimuth: Number(azimuth), path: named(path) };
 });
-const credits = model.credits + (views.length ? PANO_FROM_VIEWS : PANO_FROM_IMAGE);
-console.log(`${sceneId}: ${source}${views.map((v) => ` + ${v.azimuth}°`).join("")} → ${model.id}, ${credits} credits ≈ $${(credits / CREDITS_PER_USD).toFixed(2)}`);
+const credits = price.credits.world + (views.length ? price.credits.panoramaFromViews : price.credits.panoramaFromImage);
+console.log(`${sceneId}: ${source}${views.map((v) => ` + ${v.azimuth}°`).join("")} → ${model}, ${credits} credits ≈ $${(credits / price.creditsPerUsd).toFixed(2)}`);
 if (flag("--dry-run")) process.exit(0);
 
 const key = process.env.WORLDLABS_API_KEY;
 if (!key) throw new Error("Set WORLDLABS_API_KEY.");
+const ledger = ledgerPath();
 
 // The scene's `aspect` is a ratio; the crop needs the picture's real pixels.
 const size = (path: string) => {
@@ -82,7 +89,7 @@ const op = await call("/worlds:generate", {
   method: "POST",
   body: JSON.stringify({
     display_name: `lillorepo-if ${sceneId}`,
-    model: model.id,
+    model,
     world_prompt: views.length
       ? {
           type: "multi-image",
@@ -107,8 +114,16 @@ while (!done.done) {
 }
 const world = done.response;
 console.log(`✓ world ${world.world_id} (${done.cost?.total_credits} credits) ${world.world_marble_url}`);
+const charged = worldLabsRow(
+  prices,
+  model,
+  { story: "samantha", chapter: chapterOf(web, sceneId), scene: sceneId, tool: "generate.ts" },
+  { credits: done.cost?.total_credits ?? credits, pictures: 1 + views.length, operationId: op.operation_id ?? null },
+);
+// An operation that reports no cost is logged at the list price, as an estimate.
+appendRows([done.cost?.total_credits === undefined ? { ...charged, basis: "estimated", note: "No cost in the operation: the list price." } : charged], ledger);
 
-mkdirSync(join(here, "worlds"), { recursive: true });
+const kept = marbleFolder(sceneId);
 const assets = world.assets;
 for (const [file, url] of [
   [`${sceneId}-full.spz`, assets.splats.spz_urls.full_res],
@@ -118,8 +133,8 @@ for (const [file, url] of [
 ] as const) {
   if (!url) continue;
   const bytes = Buffer.from(await (await fetch(url)).arrayBuffer());
-  writeFileSync(join(here, "worlds", file), bytes);
-  console.log(`  worlds/${file} ${(bytes.length / 2 ** 20).toFixed(1)} MiB`);
+  writeFileSync(join(kept, file), bytes);
+  console.log(`  ${join(kept, file)} ${(bytes.length / 2 ** 20).toFixed(1)} MiB`);
 }
 const crop = [mx / w, my / h].map((f) => Number(f.toFixed(5)));
 console.log(`Add "${sceneId}" to the author's web/3d/worlds.json (world ${world.world_id}, crop ${JSON.stringify(crop)}); fit fovY and pitch against the image.`);

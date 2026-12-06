@@ -7,20 +7,20 @@
  */
 
 import "./styles/game.css";
-import { chapterFile, LIBRARY_FILE, worldsFile, type BakedRoom, type ChapterData, type SeriesEntry, type Served } from "../contract.ts";
-import { conditionFor, documentFor, inventoryOf, isSting, type Ambience, type ConditionState } from "../engine/game.ts";
-import { Runtime, type Action, type Vars } from "../engine/runtime.ts";
+import { chapterFile, LIBRARY_FILE, PREVIEW_ROOMS, worldsFile, type BakedRoom, type ChapterData, type SeriesEntry, type Served } from "../contract.ts";
+import { conditionOf, documentFor, inventoryOf, isSting, titleLook, type Ambience, type ConditionState } from "../engine/game.ts";
+import { Runtime, destinationOf, type Action, type Vars } from "../engine/runtime.ts";
 import { hotspotsFor, type Scene, type SceneFile, type ShownHotspot } from "../engine/scenes.ts";
 import { applyVolume, door, heartbeat, setAmbience, step, sting, unlock } from "./audio.ts";
 import { legibleColours } from "./contrast.ts";
-import { announce, armed, arriveAt, fetchJson, reducedMotion, setStoryCss, shortTitle, showStatus } from "./dom.ts";
+import { announce, armed, arriveAt, fetchJson, reducedMotion, setStoryCss, shortTitle, showStatus, titleLength } from "./dom.ts";
 import { openStatus, statusButton } from "./hud.ts";
 import { segment } from "./pacing.ts";
 import { chapterLabel, chapterName, make, openAchievements, openChapters, openCredits, openPath, openSettings, openSheet } from "./panels.ts";
 import { picture, upgradeImages } from "./picture.ts";
 import { advance, finish, freshStart, isStale, outcomeOf, undo, withCarriedCode, withNewVariables, type Outcome, type Progress } from "./progression.ts";
 import type { LoadedRoom, Placed, Room3d } from "./room3d.ts";
-import { isSlow, roomsToKeep, routeOf, showingFor, stageHotspots, type Connection, type Showing } from "./rooms.ts";
+import { isSlow, roomFile, roomsToKeep, routeOf, showingFor, stageHotspots, type Connection, type Showing } from "./rooms.ts";
 import { clear, lastPlayed, load, loadCodes, loadFound, recordFound, store, storeCode, storeLastPlayed } from "./save.ts";
 import { applySettings, settings, updateSettings } from "./settings.ts";
 
@@ -57,7 +57,7 @@ const chapters = new Map<string, Promise<Chapter>>();
 function loadChapter(id: string): Promise<Chapter> {
   let p = chapters.get(id);
   if (!p) {
-    p = fetchJson<ChapterData>(`stories/${chapterFile(series.id, id)}`).then((data) => ({ id, data, rt: new Runtime(data), scenes: data.scenes ?? { scenes: {}, passages: {} } }));
+    p = fetchJson<ChapterData>(`stories/${chapterFile(series.id, id)}`).then((data) => ({ id, data, rt: new Runtime(data, { gameOver: series.game.gameOver }), scenes: data.scenes ?? { scenes: {}, passages: {} } }));
     p.catch(() => chapters.delete(id));
     chapters.set(id, p);
   }
@@ -80,7 +80,7 @@ function hasWebgl2(): boolean {
 
 const NO_ROOM: BakedRoom = { anchors: {}, figures: [] };
 const effectsOn = () => settings().effects && !reducedMotion();
-/** The splat file whose download the title's line and the fade's line show, if any. */
+/** The room file whose download the title's line and the fade's line show, if any. */
 let awaited: string | null = null;
 const progress3d = new Map<string, number | null>();
 const loadingLine = $<HTMLElement>("title-loading");
@@ -150,7 +150,7 @@ async function loadRoom(c: Chapter, id: string): Promise<LoadedRoom | null> {
   return r.load(key, served.worlds[id], c.scenes.scenes[id], served.rooms[key] ?? NO_ROOM);
 }
 
-/** When each splat file's download last moved. */
+/** When each room file's download last moved. */
 const moved = new Map<string, number>();
 /** A download that has not moved for this long has failed, whatever the renderer says. */
 const STALL_MS = 25000;
@@ -186,7 +186,7 @@ async function keepAround(c: Chapter, sceneId: string | undefined, page: Action[
   if (!near.size && !room3d) return;
   const r = await renderer();
   if (!r) return;
-  r.keepOnly(new Set([...near].map((s) => served.worlds[s].splats)));
+  r.keepOnly(new Set([...near].map((s) => roomFile(served.worlds[s]))));
   for (const s of near) {
     if (session?.chapter !== c) return;
     await loadRoom(c, s).catch(() => undefined);
@@ -216,6 +216,8 @@ interface Session {
   vars: Vars;
   /** Every action on screen, including those revealed by a (link:). */
   actions: Action[];
+  /** The Game Over passage, while the series' rule sends every click on this passage there. */
+  diverted?: string;
 }
 let session: Session | null = null;
 let room: string | undefined;
@@ -335,7 +337,7 @@ async function setScene(c: Chapter, id: string | undefined, actions: Action[]): 
   let showing = showingFor(scene && { world: !!world }, device);
   let placed: LoadedRoom | null = null;
   if (showing === "room") {
-    placed = await waitingOn(world!.splats, loadRoom(c, id!)).catch(() => null);
+    placed = await waitingOn(roomFile(world!), loadRoom(c, id!)).catch(() => null);
     if (!placed) {
       await fallBack("No se ha podido cargar la sala en 3D: la historia sigue con imágenes. Recarga la página para volver a intentarlo.", false);
       showing = "picture";
@@ -473,8 +475,7 @@ function previousCode(c: Chapter): string | undefined {
 const HEART_BPM: Record<ConditionState["level"], number | null> = { fine: null, caution: null, danger: 84, critical: 112 };
 
 function condition(s: Session): ConditionState | undefined {
-  const cfg = series.game.condition;
-  return cfg ? conditionFor(series.game, s.vars[cfg.variable]) : undefined;
+  return conditionOf(series.game, s.vars);
 }
 
 /** The corner's buttons as the passage on screen leaves them, and the heartbeat of its condition. */
@@ -511,6 +512,7 @@ async function show(arrived: boolean): Promise<void> {
     return;
   }
   s.actions = [...page.actions];
+  s.diverted = page.diverted;
   const outcome = outcomeOf(page, s.vars, series.carry);
   s.progress = { ...finish(s.progress, outcome), story: s.chapter.data.version };
   if (outcome.ended && s.progress.code) storeCode(series.id, s.chapter.id, s.progress.code);
@@ -534,7 +536,8 @@ async function show(arrived: boolean): Promise<void> {
     if (isSting(series.game, s.chapter.id, page.passage)) sting();
     else if (room === before) step();
   }
-  void keepAround(s.chapter, sceneId, page.actions);
+  // Under the Game Over rule the room one choice away is that passage's.
+  void keepAround(s.chapter, sceneId, page.diverted ? [{ kind: "link", label: "", target: page.diverted }] : page.actions);
 }
 
 /** The passage on screen again, as it is: after a setting changed, or the visit fell back to pictures. */
@@ -555,8 +558,9 @@ function act(i: number): void {
   if (!s || !a) return;
   prompt.hidden = true;
   inspected = null;
-  if (a.kind === "link") {
-    navigate(a.target, a.label);
+  const to = destinationOf(s, a);
+  if (to !== undefined || a.kind === "link") {
+    navigate(to!, a.label);
     return;
   }
   let r;
@@ -571,11 +575,13 @@ function act(i: number): void {
     return;
   }
   // A story that restarts itself goes back to the chapter's start, its save cleared.
-  if ((r as { restart?: boolean }).restart) {
+  if (r.restart) {
     clear(series.id, s.chapter.id);
     void begin(s.chapter.id);
     return;
   }
+  // A hook that left the number below the threshold diverts the page's next click, wherever it is.
+  if (r.diverted) s.diverted = r.diverted;
   // The revealed hook's actions join the page's, renumbered after them.
   const offset = s.actions.length;
   s.actions.push(...r.actions);
@@ -763,12 +769,21 @@ function hideTitle(): void {
   title.inert = true;
 }
 
+/** A series whose title keeps its picture shows it again over whatever room the reader came from. */
+function holdCover(): void {
+  const image = series.game.title?.image;
+  if (titleLook(series.game).backdrop !== "picture" || !image) return;
+  spots.replaceChildren();
+  showPicture(image);
+}
+
 function showTitle(): void {
   session = null;
   heartbeat(null);
   setAmbience(series.game.audio?.default ?? "silence");
   subs.hidden = prompt.hidden = reopen.hidden = hint.hidden = bar.hidden = true;
   void started().then((r) => r?.inspect(null));
+  holdCover();
   title.inert = false;
   title.classList.remove("gone");
   document.title = series.title;
@@ -884,22 +899,33 @@ async function boot(): Promise<void> {
   const to = routeOf(location.hash, library);
   if (!to) {
     $("title-name").textContent = "No hay historias publicadas.";
+    $("title-name").dataset.length = "long";
     return;
   }
   series = to.series;
-  served = await fetchJson<Served>(`stories/${worldsFile(series.id)}`).catch(() => ({ worlds: {}, rooms: {} }));
+  // `?rooms=preview` shows the rooms a build was given to try, where it has any; otherwise the series' own.
+  const own = (): Promise<Served> => fetchJson<Served>(`stories/${worldsFile(series.id)}`).catch(() => ({ worlds: {}, rooms: {} }));
+  const preview = new URLSearchParams(location.search).get("rooms") === PREVIEW_ROOMS;
+  served = preview ? await fetchJson<Served>(`stories/${worldsFile(series.id, PREVIEW_ROOMS)}`).catch(own) : await own();
   const slow = isSlow((navigator as Navigator & { connection?: Connection }).connection);
   if (slow && device.webgl2 && Object.values(served.worlds).some((w) => w.light)) notice("Conexión lenta o ahorro de datos: las salas se muestran en calidad ligera.");
   document.title = series.title;
   $("title-name").textContent = series.title;
+  $("title-name").dataset.length = titleLength(series.title);
+  $("title-tagline").textContent = series.game.title?.tagline ?? "";
   $("title-warning").textContent = series.game.title?.warning ?? "";
+  // The series dresses its title, and its colour the whole game.
+  const look = titleLook(series.game);
+  document.documentElement.style.setProperty("--accent", look.accent);
+  title.dataset.side = look.side;
+  title.dataset.backdrop = look.backdrop;
   // The author under the title, as a book's cover has it; the rest of the credits are one tap away.
   const author = series.credits[0];
   $("title-byline").textContent = author ? `Una historia de ${author.name}` : "";
   // The tip is for iPhone and iPad only, and only until the game is opened from the home screen.
   const apple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const standalone = (navigator as Navigator & { standalone?: boolean }).standalone || matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches;
-  $("title-tip").hidden = !apple || !!standalone || !series.app;
+  $("title-tip").hidden = !apple || !!standalone;
   buildMenu();
   // The cover: the series' title picture, until the first room has loaded behind it.
   if (series.game.title?.image) showPicture(series.game.title.image);
@@ -911,10 +937,10 @@ async function boot(): Promise<void> {
   const first = series.chapters[0] && (await loadChapter(series.chapters[0].id).catch(() => null));
   const firstScene = first?.scenes.passages[first.data.start];
   if (first && firstScene && showingFor({ world: !!served.worlds[firstScene] }, device) === "room") {
-    const loaded = await waitingOn(served.worlds[firstScene].splats, loadRoom(first, firstScene)).catch(() => null);
+    const loaded = await waitingOn(roomFile(served.worlds[firstScene]), loadRoom(first, firstScene)).catch(() => null);
     if (loaded && !session) {
       await (await renderer())?.place(loaded);
-      if (!session) showAs("room");
+      if (!session && look.backdrop === "room") showAs("room");
     }
   }
 }

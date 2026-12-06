@@ -966,8 +966,11 @@ paths:
       tags: [competition]
       summary: One specific LaLiga round.
       description: |
-        Pending games carry Biwenger's own **fixture difficulty** per side,
-        for rounds weeks ahead, not only the next one:
+        Pending games no longer carry Biwenger's **fixture difficulty**: on
+        2026-12-04 no side of any open round had `difficulty`, on either host
+        and with `score`/`fields` parameters, and `competitions/la-liga/data`
+        `teams[].nextGames` carries only the date and the sides. It used to
+        look like this, for rounds weeks ahead:
 
         ```json
         "home": {"id": 65, "name": "Málaga",

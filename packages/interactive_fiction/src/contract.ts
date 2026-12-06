@@ -51,8 +51,6 @@ export interface SeriesEntry {
   game: GameConfig;
   /** Every published JPEG and PNG of the series, by the path passages and scenes name it with; absent from a library built before pictures were encoded. */
   images?: Record<string, ImageSet>;
-  /** The home-screen icon and the manifest that opens the game full screen; absent for a series without an icon. */
-  app?: { touchIcon: string; manifest: string };
   chapters: ChapterSummary[];
 }
 
@@ -67,10 +65,15 @@ export type ChapterData = Story & {
 /** A hotspot's place in the room, or a corner of a cut-out: metres in the world's axes as the page draws them. */
 export type Point = [x: number, y: number, z: number];
 
-/** A world as the page receives it: the camera that reproduces the picture, and the splats under their hashed name. */
+/**
+ * A world as the page receives it: the camera that reproduces the picture, and the room's file
+ * under its hashed name — Gaussian splats, or a textured mesh.
+ */
 export interface ServedWorld {
-  splats: string;
-  /** The same room with about a fifth of the splats, shown first; absent when the series has no light file for it. */
+  splats?: string;
+  /** A binary glTF with one unlit textured mesh, as `tools/worlds/own` writes it; a world has this or `splats`. */
+  mesh?: string;
+  /** The same room in a lighter file of the same kind, shown first; absent when the series has none for it. */
   light?: string;
   crop: [number, number];
   fovY: number;
@@ -96,9 +99,15 @@ export interface Served {
 
 export const LIBRARY_FILE = "library.json";
 
-/** `<series>/worlds.json`: written for every series, empty for one without worlds. */
-export function worldsFile(series: string): string {
-  return `${series}/worlds.json`;
+/** The value of `?rooms=` that shows a build's preview rooms, when it was built with any. */
+export const PREVIEW_ROOMS = "preview";
+
+/**
+ * `<series>/worlds.json`: written for every series, empty for one without worlds. With `variant`,
+ * `<series>/worlds.<variant>.json`: the same series with other rooms to try.
+ */
+export function worldsFile(series: string, variant?: string): string {
+  return variant ? `${series}/worlds.${variant}.json` : `${series}/worlds.json`;
 }
 
 export function chapterFile(series: string, chapter: string): string {

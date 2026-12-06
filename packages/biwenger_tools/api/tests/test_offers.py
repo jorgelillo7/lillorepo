@@ -4,8 +4,18 @@
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from packages.biwenger_tools.api.logic import auto_bid as ab
 from packages.biwenger_tools.api.logic import offers
+
+
+@pytest.fixture(autouse=True)
+def _no_offer_log(monkeypatch):
+    """The log writes to Firestore; these tests are about the inbox."""
+    logged = MagicMock()
+    monkeypatch.setattr(offers, "offers_log", logged)
+    return logged
 
 
 def _p(target):
@@ -815,44 +825,6 @@ def test_an_actionable_offer_still_arrives_with_its_buttons():
     assert len(with_buttons) == 1
 
 
-# --- the club's next five games, as a line of text --------------------------
-
-
-def test_the_offer_message_carries_the_calendar_without_changing_the_verdict():
-    s = {**_scored("Camello", offers.REC_DOUBTFUL), "fixture": "difícil 59"}
-    text = offers._format_offer_message(s)
-    assert "Calendario (5): difícil 59" in text
-    assert "DUDOSO" in text
-
-
-def test_the_offer_message_says_when_the_calendar_is_missing():
-    s = {**_scored("Camello", offers.REC_DOUBTFUL), "fixture": None}
-    assert "Calendario: sin datos" in offers._format_offer_message(s)
-
-
-def test_the_inbox_reads_the_calendar_once_for_every_offer():
-    inbox = [{"id": 1}, {"id": 2}]
-    scored = [
-        {"offer_id": 1, "recommendation": offers.REC_ACCEPT, "team_id": 7},
-        {"offer_id": 2, "recommendation": offers.REC_ACCEPT, "team_id": 8},
-    ]
-    ctx = _ctx_with_offers(inbox)
-    seen = []
-    with (
-        patch(_p("require_telegram"), return_value=("tok", "chat")),
-        patch(_p("send_telegram_message")),
-        patch(_p("_starter_ids"), return_value=set()),
-        patch(_p("_score_offer"), side_effect=scored),
-        patch(_p("read_fixture_runs"), return_value={7: [30], 8: [80]}) as mock_read,
-        patch(
-            _p("_format_offer_message"), side_effect=lambda s: seen.append(s["fixture"])
-        ),
-    ):
-        offers.run_offers_inbox(ctx)
-    mock_read.assert_called_once()
-    assert seen == ["fácil 30", "difícil 80"]
-
-
 # --- one squad: the trader's sells and the minimum squad ---------------------
 
 
@@ -1089,7 +1061,6 @@ def _inbox_run(mode, auto_accept=True, decide=None):
         patch(_p("send_telegram_message")) as mock_send,
         patch(_p("_starter_ids"), return_value=set()),
         patch(_p("build_squad_rows"), return_value=_team()),
-        patch(_p("read_fixture_runs"), return_value=None),
         patch(_p("_score_offer"), side_effect=[_offer_for(40)]),
         patch(
             _p("_format_offer_message"),
@@ -1107,6 +1078,13 @@ def test_auto_accept_live_accepts_once_and_says_so_without_buttons():
     assert "aceptada" in call.kwargs["text"].lower()
     assert call.kwargs.get("reply_markup") is None
     assert result["auto_accepted"] == [40]
+
+
+def test_an_auto_accepted_offer_is_logged_with_who_decided(_no_offer_log):
+    _inbox_run("live")
+    _no_offer_log.record.assert_called_once()
+    ((args, _),) = _no_offer_log.record_decision.call_args_list
+    assert args[:3] == (40, offers.DECISION_ACCEPT, "auto")
 
 
 def test_auto_accept_dry_run_says_what_it_would_do_and_keeps_the_buttons():
@@ -1157,3 +1135,16 @@ def test_selling_the_only_captain_costs_the_eleven_his_armband():
     base = lineup.xi_snapshot(team)
     impact = offers._xi_impact(team, 40, base)
     assert impact["xi_loss"] > 0
+
+
+def test_the_inbox_and_a_settled_decision_are_logged(_no_offer_log):
+    offers.offers_log.record.assert_not_called()
+    with (
+        patch(_p("require_telegram"), return_value=("t", "c")),
+        patch(_p("build_biwenger_session")) as session,
+        patch(_p("send_telegram_message")),
+    ):
+        session.return_value.decide_offer.return_value = {"status": "processed"}
+        offers.run_offer_decision(11, offers.DECISION_ACCEPT)
+    ((args, _),) = _no_offer_log.record_decision.call_args_list
+    assert args[:3] == (11, offers.DECISION_ACCEPT, "owner")

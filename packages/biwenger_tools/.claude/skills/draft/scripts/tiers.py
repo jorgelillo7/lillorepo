@@ -119,9 +119,9 @@ def render_tiers(tiers, shown):
         lines.append(f"## {arch.POS[line]}\n")
         lines.append(
             "| Nivel | Jugador | Equipo | Precio | Pts/jor | Valor | Tit | Fuente "
-            "| Cal. 3 | Subida | © |"
+            "| Subida | © |"
         )
-        lines.append("|:-:|---|---|--:|--:|--:|:-:|:-:|:-:|--:|:-:|")
+        lines.append("|:-:|---|---|--:|--:|--:|:-:|:-:|--:|:-:|")
         for label, group in zip(TIER_LABELS, groups[:shown]):
             for r in group:
                 rate = arch.start_rate(r)
@@ -130,7 +130,7 @@ def render_tiers(tiers, shown):
                     f"| {label} | {r['name']} | {r['team']} | {_m(r['price'])} "
                     f"| {r['per_round']} | {pick_value(r):.1f} "
                     f"| {'—' if rate is None else f'{rate:.0%}'} "
-                    f"| {arch.source_cell(r)} | {r.get('fixtures') or '—'} "
+                    f"| {arch.source_cell(r)} "
                     f"| {'—' if rise is None else f'{rise:+.0%}'} "
                     f"| {'©' if arch.tier(r) == 'durable' else ''} |"
                 )

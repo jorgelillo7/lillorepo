@@ -31,7 +31,12 @@ logger = get_logger(__name__)
 _HISTORY_DAYS = max(config.TRADER_BUY_AFTER_RISES, config.TRADER_SELL_AFTER_FALLS) + 1
 
 
-def _rules() -> trader.Rules:
+def _rules(players: dict | None = None) -> trader.Rules:
+    """The trader's rules; the star line from today's catalogue when it is
+    read, else the configured fallback."""
+    star = trader.star_price(
+        price_history.prices_of(players or {}), config.TRADER_STAR_RANK
+    )
     return trader.Rules(
         sell_after_falls=config.TRADER_SELL_AFTER_FALLS,
         buy_after_rises=config.TRADER_BUY_AFTER_RISES,
@@ -43,11 +48,30 @@ def _rules() -> trader.Rules:
         hold_days=config.TRADER_HOLD_DAYS,
         clause_lock_days=config.CLAUSE_LOCK_DAYS,
         absence_rounds=config.TRADER_ABSENCE_ROUNDS,
-        star_price=config.TRADER_STAR_PRICE,
+        star_price=star or config.TRADER_STAR_PRICE,
         keep_line_reserves=True,
         max_per_club=config.MAX_PLAYERS_PER_CLUB,
         sell_spare_keeper=config.TRADER_KEEPER_SALE == "live",
     )
+
+
+def store_prices(ctx, squad_rows: list[dict], now: float | None = None) -> None:
+    """Store today's catalogue prices and the squad's ids, and keep the
+    history's retention current. Without the squad (`squad_rows` empty) a day
+    already stored is left alone, so its squad is never wiped."""
+    now = time.time() if now is None else now
+    today = datetime.fromtimestamp(now, MADRID_TZ).date()
+    if not squad_rows and price_history_store.prices_on(today) is not None:
+        return
+    price_history_store.write(
+        today,
+        price_history.prices_of(ctx.biwenger_players),
+        {r["bw_id"] for r in squad_rows},
+    )
+    try:
+        price_history_store.extend_expiry()
+    except Exception:
+        logger.exception("Price history expiry not extended.")
 
 
 def run(
@@ -63,15 +87,8 @@ def run(
     """Store today's prices; unless `TRADER_MODE` is `off`, plan the day's
     trades and send the plan to Telegram. Returns a summary for the logs."""
     now = time.time() if now is None else now
-    today = datetime.fromtimestamp(now, MADRID_TZ).date()
+    store_prices(ctx, squad_rows, now)
     squad_ids = {r["bw_id"] for r in squad_rows}
-    price_history_store.write(
-        today, price_history.prices_of(ctx.biwenger_players), squad_ids
-    )
-    try:
-        price_history_store.extend_expiry()
-    except Exception:
-        logger.exception("Price history expiry not extended.")
 
     mode = config.TRADER_MODE
     if mode == "off":
@@ -110,7 +127,7 @@ def run(
             cash=cash,
             round_eve=eve,
             negative_limit=config.TRADER_NEGATIVE_LIMIT,
-            rules=_rules(),
+            rules=_rules(ctx.biwenger_players),
             committed=committed,
             already_bid=already_bid,
             now=now,
@@ -180,7 +197,7 @@ def _act(
     kickoffs=(),
 ) -> trader.Plan:
     """Sell, list, then bid with what was received. Returns what happened."""
-    rules = _rules()
+    rules = _rules(ctx.biwenger_players)
     biwenger = ctx.biwenger
     planned, held, _, advised = trader.plan_sells(
         squad_rows, history, rules, now, kickoffs

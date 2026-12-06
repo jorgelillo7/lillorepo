@@ -223,11 +223,14 @@ def test_extra_columns_widen_the_canvas_instead_of_squeezing_the_others():
         io.BytesIO(build_table_image(rows, "T", extra_cols=["Clausulable", "Cláusula"]))
     )
 
-    plain_per_col = plain.width / 8  # the base column count
-    clause_per_col = clause.width / 10
-    # The extra columns are wider than the base average, so per-column space
-    # must not fall — before this it dropped by a third.
-    assert clause_per_col >= plain_per_col
+    from packages.biwenger_tools.api.logic import image_formatter as imf
+
+    # The base columns keep their absolute width: the canvas grows by what
+    # the two extras weigh. Before this it barely grew, and the base columns
+    # lost a third of their width.
+    base = sum(w for _, w in imf._BASE_COLUMNS)
+    extra = imf._extra_width("Clausulable") + imf._extra_width("Cláusula")
+    assert clause.width >= plain.width * (base + extra) / base * 0.97
 
 
 def test_the_render_is_dense_enough_to_zoom_into():
@@ -654,7 +657,12 @@ def test_a_table_can_hide_a_base_column():
     """`/top` drops `Juega`; the status marker still flags who is out."""
     rows = [{"name": "Isco", "price": 1, "custom_prediction": 500, "M": "Fabio"}]
     with patch("matplotlib.axes.Axes.table") as table:
-        table.return_value.__getitem__.return_value.get_text.return_value = MagicMock()
+        cell = table.return_value.__getitem__.return_value
+        cell.get_text.return_value = MagicMock()
+        # The group header's band is laid at the cell's place.
+        cell.get_x.return_value = cell.get_y.return_value = 0.0
+        cell.get_height.return_value = 0.1
+        table.return_value.get_zorder.return_value = 10
         build_table_image(rows, "Top", group_by="M", hide_cols=("Juega",))
     headers = table.call_args.kwargs["colLabels"]
     assert "Juega" not in headers and "Jugador" in headers
@@ -683,3 +691,183 @@ def test_a_row_the_caller_marks_is_drawn_dim():
     opened = cells[(2, name_col)].get_text.return_value.set_color.call_args.args[0]
     assert locked == _DIM_INK
     assert opened != _DIM_INK
+
+
+def test_a_rival_squad_keeps_its_type_size_and_every_cell_fits():
+    """One long Oráculo cell used to shrink a rival's whole squad to 3.5 pt,
+    because matplotlib fits the type to the widest text. The type stays at
+    its set size and the columns are wide enough for what they hold."""
+    import matplotlib.table as mtable
+
+    from packages.biwenger_tools.api.logic import image_formatter
+
+    drawn: list[tuple[float, list]] = []
+    original_draw = mtable.Table.draw
+
+    def measuring_draw(self, renderer):
+        original_draw(self, renderer)
+        drawn.append(_measure(self, renderer))
+
+    def row(name, oraculo=None):
+        return {
+            "name": name,
+            "position_id": 3,
+            # The widest Pos a player can carry: three positions.
+            "alt_positions": [2, 4],
+            "price": 24_700_000,
+            "Clausulable": "No (6d)",
+            "Cláusula": "54.1M",
+            "oraculo": oraculo,
+        }
+
+    rows = [row("Raphinha", "14.0 ★★★ gol·asis·del·cap")]
+    rows += [row(f"Jugador {i}") for i in range(12)]
+    with (
+        patch.object(mtable.Table, "draw", measuring_draw),
+        patch.object(
+            image_formatter, "_oraculo_cell", lambda r: r.get("oraculo") or "—"
+        ),
+    ):
+        build_table_image(
+            rows,
+            "Unión deportiva la paja en el ojo",
+            extra_cols=["Clausulable", "Cláusula"],
+        )
+
+    smallest, spilled = drawn[-1]
+    assert smallest >= 8.5
+    assert spilled == []
+
+
+def _measure(table, renderer) -> tuple[float, list]:
+    """The smallest type in a drawn table, and every visible cell whose text
+    runs past either side of its cell or is taller than its row. A group
+    label is drawn unclipped on purpose, across its row."""
+    spilled = []
+    for (i, j), cell in table._cells.items():
+        if not cell.get_visible():
+            continue
+        text, box = cell.get_text(), cell.get_window_extent(renderer)
+        extent = text.get_window_extent(renderer)
+        sideways = extent.x0 < box.x0 or extent.x1 > box.x1
+        if (sideways and text.get_clip_on()) or extent.height > box.height:
+            spilled.append((i, j, text.get_text()))
+    return min(c.get_fontsize() for c in table._cells.values()), spilled
+
+
+def _drawn_tables(render) -> list[tuple[float, list]]:
+    import matplotlib.table as mtable
+
+    drawn: list[tuple[float, list]] = []
+    original_draw = mtable.Table.draw
+
+    def measuring_draw(self, renderer):
+        original_draw(self, renderer)
+        drawn.append(_measure(self, renderer))
+
+    with patch.object(mtable.Table, "draw", measuring_draw):
+        render()
+    return drawn
+
+
+def test_top_s_seven_blocks_of_five_keep_their_rows_apart():
+    """`/top` stacks every manager's five best: 42 rows. The canvas grows with
+    them instead of letting the lines run into each other, and a long
+    manager's name runs across its header row."""
+    from packages.biwenger_tools.api.logic import top_players
+
+    blocks = [
+        (
+            name,
+            [
+                {"name": f"Jugador {k}", "position_id": 3, "price": 9_000_000}
+                for k in range(5)
+            ],
+        )
+        for name in ["Unión deportiva la paja en el ojo"] + [f"M{i}" for i in range(6)]
+    ]
+    drawn = _drawn_tables(
+        lambda: build_table_image(
+            top_players.rows_for_image(blocks, {}),
+            "Top 5 por mánager",
+            extra_cols=top_players.EXTRA_COLS,
+            keep_order=True,
+            group_by=top_players.GROUP_KEY,
+            hide_cols=top_players.HIDDEN_COLS,
+        )
+    )
+    smallest, spilled = drawn[-1]
+    assert smallest >= 8.5
+    assert spilled == []
+
+
+def test_the_cash_tables_keep_their_type_size_and_every_cell_fits():
+    rows = [
+        {
+            "name": "Unión deportiva la paja en el ojo",
+            "cash": -31_173_127,
+            "in_clauses": 36_955_591,
+            "max_bid": 57_755_627,
+            "is_me": True,
+        }
+    ]
+    exposure = [
+        {
+            "name": "Aubameyang",
+            "projection": 1243,
+            "value": 12_290_000,
+            "clause": 18_492_187,
+            "by_cash": 4,
+            "by_max_bid": 2,
+            "locked_until": None,
+        }
+    ]
+    drawn = _drawn_tables(
+        lambda: build_cash_image(rows, "Saldos", ["Una nota."], exposure=exposure)
+    )
+    for smallest, spilled in drawn:
+        assert smallest >= 9
+        assert spilled == []
+
+
+def _deuteranopia_lab(hex_colour: str) -> tuple[float, float, float]:
+    """CIELAB of a colour as a deuteranope sees it (Machado et al., full severity)."""
+    import math
+
+    def linear(c: int) -> float:
+        c /= 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    rgb = [linear(int(hex_colour[i : i + 2], 16)) for i in (1, 3, 5)]
+    m = [
+        [0.367322, 0.860646, -0.227968],
+        [0.280085, 0.672501, 0.047413],
+        [-0.011820, 0.042940, 0.968881],
+    ]
+    r, g, b = (
+        max(0.0, min(1.0, sum(m[i][j] * rgb[j] for j in range(3)))) for i in range(3)
+    )
+    x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505
+    y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089
+
+    def f(t: float) -> float:
+        return (
+            math.copysign(abs(t) ** (1 / 3), t)
+            if t > 0.008856
+            else 7.787 * t + 16 / 116
+        )
+
+    return 116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))
+
+
+def test_the_projection_ramp_stays_apart_from_red_for_a_deuteranope():
+    """Green bands sat 12 apart from "does not play" red under deuteranopia;
+    the ramp is chosen so every step stays far from it."""
+    import math
+
+    from packages.biwenger_tools.api.logic import image_formatter as imf
+
+    red = _deuteranopia_lab(imf._CRITICAL)
+    for band in ("low", "mid", "high"):
+        assert math.dist(_deuteranopia_lab(imf._BAND_FG[band]), red) >= 40, band

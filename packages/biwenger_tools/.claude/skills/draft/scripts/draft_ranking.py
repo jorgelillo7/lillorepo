@@ -3,8 +3,8 @@
 Reads the Biwenger "primera-division" export (frozen prices for the chosen day)
 and re-ranks every player by the projection auto-bid and the trader use — JP
 SofaScore blended with Oráculo, JP alone when Oráculo cannot be read — adding
-availability, JP's projected-eleven flag, the next three fixtures and a
-value-per-million column, and flagging players with no JP data.
+availability, JP's projected-eleven flag and a value-per-million column, and
+flagging players with no JP data.
 
 Prices are frozen (the CSV); JP scores are fetched live via
 `packages.biwenger_tools.sdk.jp.fetch_all_players` — which self-invalidates on JP's own
@@ -25,12 +25,11 @@ import csv
 import os
 import statistics
 import sys
-import time
 from collections import Counter
 
 import requests
 
-from packages.biwenger_tools.api.logic import fixture_run, orchestration
+from packages.biwenger_tools.api.logic import orchestration
 from packages.biwenger_tools.api.logic import rows as rows_mod
 from packages.biwenger_tools.api.logic.player_matching import (
     build_jp_index,
@@ -41,7 +40,6 @@ from packages.biwenger_tools.api.player_formatting import (
     availability,
     shown_score,
 )
-from packages.biwenger_tools.sdk.biwenger import ROUND_URL
 from packages.biwenger_tools.sdk.jp import fetch_all_players, get_predict_rate
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -84,8 +82,6 @@ COMPETITION_URL = "https://cf.biwenger.com/api/v2/competitions/la-liga/data?lang
 # Without a browser User-Agent the endpoint answers JSONP, not JSON.
 _HEADERS = {"User-Agent": "Mozilla/5.0"}
 _LINE = {1: "PT", 2: "DF", 3: "MC", 4: "DL"}
-# Three games: what a fresh squad faces before the first market window.
-FIXTURES_AHEAD = 3
 
 
 def fetch_competition() -> dict:
@@ -101,28 +97,6 @@ def _lines(player: dict) -> str:
     lines = [_LINE.get(player.get("position"))]
     lines += [_LINE.get(alt) for alt in (player.get("altPositions") or [])]
     return "/".join(line for line in lines if line)
-
-
-def fetch_upcoming(now: float) -> dict | None:
-    """`{team_id: [difficulty, …]}` for the games ahead, from the public round
-    pages, or None when the calendar cannot be read. Display only."""
-    try:
-        current = _get_round(None)
-        rounds = [current]
-        for round_id in fixture_run.rounds_to_read(current)[: FIXTURES_AHEAD + 2]:
-            if round_id != current.get("id"):
-                rounds.append(_get_round(round_id))
-        return fixture_run.upcoming_by_team(rounds, now)
-    except Exception as exc:
-        print(f"Calendar unreadable, fixtures column left empty: {exc}")
-        return None
-
-
-def _get_round(round_id):
-    url = ROUND_URL if round_id is None else f"{ROUND_URL}/{int(round_id)}"
-    response = requests.get(url, headers=_HEADERS, timeout=30)
-    response.raise_for_status()
-    return response.json().get("data") or {}
 
 
 def read_rises(days: int) -> dict:
@@ -184,13 +158,12 @@ def rank(
     *,
     competition: dict | None = None,
     oraculo: tuple = (None, None),
-    upcoming: dict | None = None,
     rises: dict | None = None,
 ) -> list[dict]:
     """Each market row with what production reads about him: JP SofaScore,
     the JP + Oráculo blend (`projection`, the same `shown_score` auto-bid and
     the trader rank by), whether he can be fielded, whether JP leaves him out
-    of its eleven, and his next three fixtures. Ranked by projection;
+    of its eleven. Ranked by projection;
     unmatched players (no JP data) last, flagged."""
     jp_index = build_jp_index(jp_players)
     by_name = {
@@ -215,11 +188,6 @@ def rank(
         projection = shown_score(b) if jp else None
         price_m = row["price"] / 1_000_000 if row["price"] else None
         bw = by_name.get(normalize_name(row["name"])) or {}
-        ratings = (
-            fixture_run.next_ratings(upcoming, b.get("team_id"), FIXTURES_AHEAD)
-            if upcoming is not None
-            else []
-        )
         out.append(
             {
                 **row,
@@ -231,7 +199,6 @@ def rank(
                 "availability": availability(jp),
                 "uncalled": ((jp or {}).get("nextMatch") or {}).get("playerInLineup")
                 is False,
-                "fixtures": fixture_run.label(ratings) if upcoming is not None else "",
                 "rise": (rises or {}).get(b.get("bw_id")),
                 "value_per_m": round(projection / price_m, 1)
                 if (projection and price_m)
@@ -291,7 +258,6 @@ def write_csv(rows: list[dict], path: str) -> None:
         "oraculo",
         "availability",
         "uncalled",
-        "fixtures",
         "rise",
         "value_per_m",
         "no_jp_data",
@@ -318,11 +284,6 @@ def main() -> int:
         type=int,
         default=7,
         help="days of price_snapshots for the rise column (0 = skip)",
-    )
-    ap.add_argument(
-        "--no-fixtures",
-        action="store_true",
-        help="skip the calendar (a few public round reads)",
     )
     args = ap.parse_args()
 
@@ -359,7 +320,6 @@ def main() -> int:
             "⚠️  Oráculo unreadable: projection = JP alone. Production blends "
             "the two, so this ranking is not the number the season will read."
         )
-    upcoming = None if args.no_fixtures else fetch_upcoming(time.time())
     rises = read_rises(args.momentum_days) if args.momentum_days else {}
     rows = rank(
         args.csv,
@@ -367,7 +327,6 @@ def main() -> int:
         score_type,
         competition=competition,
         oraculo=oraculo,
-        upcoming=upcoming,
         rises=rises,
     )
     write_csv(rows, destination)

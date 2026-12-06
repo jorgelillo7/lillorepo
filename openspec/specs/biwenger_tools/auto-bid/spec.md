@@ -135,7 +135,12 @@ cash it bids with: `bonusPoint` (75 k) times the points of the manager in the
 mirror position — the last is paid the winner's points
 (`league_cash.round_prize`, to the euro on round 11). A tie counts the lower
 mirror and bonuses on top are left out, so it never overstates. Any read
-failing adds nothing. The summary names the prize.
+failing adds nothing. The summary names the prize. The round counts as paid
+when the board carries the payout under any id of its matchday (a split
+matchday is paid once, and may be stamped with its other id). Once the round's last game
+kicked off more than 36 h ago nothing is added either: the board read is one
+page, and in a break the payout scrolls off it while the round is still the
+current one, which would count the prize twice.
 
 The prize lands hours after the last match, before tomorrow's 07:00 settles a
 bid placed now, and a negative balance only matters at a round's first
@@ -148,7 +153,11 @@ kick-off. On 9/11 Aubameyang was skipped at 9.6 M with 4.25 M free and
 - **WHEN** the board has paid it, or a game is still to play **THEN** nothing
   is added
 - **WHEN** two managers tie **THEN** the lower mirror's points count
+- **WHEN** the last game kicked off more than 36 h ago **THEN** nothing is
+  added, whatever the board shows
 - *Verifies:* `test_a_closed_round_not_yet_paid_counts_its_prize_as_cash`,
+  `test_a_round_that_ended_days_ago_adds_nothing_whatever_the_board_shows`,
+  `test_a_split_matchday_paid_under_its_other_id_adds_nothing`,
   `test_a_paid_round_or_one_still_playing_adds_nothing`,
   `test_the_round_prize_is_the_mirror_positions_points`,
   `test_a_tie_takes_the_lower_of_the_mirror_points`,
@@ -473,20 +482,61 @@ trade and became a squad decision.
 ### Requirement: Idempotent retries
 
 Cloud Scheduler retries 5xx responses. The system SHALL log each placed bid to
-`auto_bid_log/{YYYY-MM-DD}/bids` (one doc per player id, with an `expires_at`
-TTL of 90 days) and SHALL skip any player already in today's log before
-bidding, so a retried half-run does not double-bid.
+`auto_bid_log/{YYYY-MM-DD}/bids` (one doc per player id, with the tier that
+priced it, `tier_label`, and an `expires_at` TTL of 400 days, so a whole
+season's bids can be reviewed) and SHALL skip any player already in today's
+log before bidding, so a retried half-run does not double-bid.
 
 #### Scenario: retry does not re-bid
 - **WHEN** a player is already in today's log and still matches a tier
 - **THEN** no bid is placed for them
-- *Verifies:* `test_run_auto_bid_skips_already_bid_today`, `test_log_bid_writes_expected_document`
+- *Verifies:* `test_run_auto_bid_skips_already_bid_today`, `test_log_bid_writes_expected_document`,
+  `test_the_bid_log_keeps_the_tier_and_lasts_a_season`
 
 #### Scenario: Firestore outage degrades safely
 - **WHEN** the dedup log read raises
 - **THEN** the system proceeds with an empty dedup set (worst case: a rare
   double-bid on retry) rather than skipping every candidate
 - *Verifies:* `test_already_bid_ids_returns_empty_set_on_firestore_error`
+
+### Requirement: The day's market is kept with what was done with each listing
+
+Every run SHALL write `market_snapshots/{day}`: each listing (player, price,
+when listed, seller, `None` for the computer's, our SF, and the rivals who
+could want him, `contenders`) and, per
+candidate, what was done: `bid` with its amount and tier, or the skip's kind
+with its tier and amount where it has them. A skip reason otherwise lives only
+in that morning's Telegram message, and no bidding rule can be checked against
+the players it let go. Both are keyed by player id, and a pass SHALL write only
+the players it saw, each entry whole: a later pass with nothing new, or a
+smaller market, never wipes what an earlier pass recorded, and a retry's
+`already_bid` SHALL NOT overwrite the pass that bid. The write carries `expires_at`, 400 days on, and SHALL never stop the
+bids.
+
+A rival is a contender for a listing (`rival_contenders`) when the newest
+balance in `league_snapshots` covers the price and his squad from the
+morning's capture holds fewer players in that line than 1-4-4-2 needs
+(`LINE_NEED`). It is recorded only: no bid reads it until the monthly review
+shows auctions are won by contenders (`measurements.md`). An unreadable
+snapshot leaves the contenders empty and never delays a bid.
+
+#### Scenario: the market and its outcomes
+- **WHEN** a run ends **THEN** every listing and every candidate's outcome is
+  stored for the day
+- **WHEN** a second pass sees a player already bid **THEN** the first pass's
+  bid stays
+- **WHEN** Firestore refuses **THEN** nothing raises
+- *Verifies:* `test_the_day_s_market_is_kept_with_what_was_done_with_each_listing`,
+  `test_a_second_pass_does_not_overwrite_the_first_pass_s_bid`,
+  `test_a_later_pass_adds_to_the_day_and_replaces_only_its_own_players`,
+  `test_a_failed_market_snapshot_never_stops_the_bids`,
+  `test_each_listing_carries_the_rivals_who_could_want_him`,
+  `test_unreadable_snapshots_leave_the_contenders_empty_and_the_bids_alone`,
+  `test_a_rival_with_the_cash_and_a_short_line_is_a_contender`,
+  `test_a_rival_whose_balance_is_unknown_is_left_out`,
+  `test_the_newest_snapshot_with_each_part_is_read`,
+  `test_a_player_with_no_known_position_has_no_contenders`,
+  `test_a_manager_key_that_is_not_an_id_is_skipped_not_fatal`
 
 ### Requirement: Every bid's outcome is written back
 
@@ -600,3 +650,34 @@ maths, so a boundary never moves on float rounding.
   `test_share_to_win_finds_the_smallest_share_reaching_the_target`,
   `test_left_on_the_table_is_what_we_paid_over_the_next_best`,
   `test_overbid_by_winner_takes_the_median_per_manager`
+
+### Requirement: A bid placed by hand meets the same limits and lands in the same log
+
+`scripts/snipe_bid.py` places one bid by hand. Before bidding it SHALL refuse
+an amount under the player's price or over the puja máxima, counting our own
+waiting bid on that player back into the limit (Biwenger takes it off
+`maximumBid`, and raising it frees it again); an unread `maximumBid` refuses.
+A bid that, won, would leave the balance negative SHALL say so in its report.
+A placed bid SHALL be logged to `auto_bid_log/{day}/bids` with
+`source="manual"`, so the digest settles its outcome and auto-bid leaves the
+player alone that day; a failed log write is reported, never hidden.
+
+#### Scenario: limit, shortfall, log
+- **WHEN** the amount passes `maximumBid` plus our own waiting bid on him
+  **THEN** nothing is bid and the report says the limit
+- **WHEN** a won bid would leave the balance at −18.3 M **THEN** the report
+  carries that figure
+- **WHEN** the bid is placed **THEN** it is logged under the player's id with
+  `source="manual"`, and a second bid on him the same day rewrites that doc
+- *Verifies:* `test_above_the_maximum_bid_is_refused`,
+  `test_raising_our_own_bid_counts_what_it_already_holds`,
+  `test_an_unread_maximum_bid_refuses`,
+  `test_a_bid_past_the_cash_warns_with_the_shortfall`,
+  `test_logs_to_the_days_bids_as_manual`,
+  `test_a_second_call_overwrites_the_same_document`,
+  `test_a_second_bid_the_same_day_replaces_the_log_doc_whole`,
+  `test_a_dry_run_bids_and_writes_nothing`,
+  `test_a_refusal_comes_before_any_bid`,
+  `test_our_waiting_bid_is_raised_within_the_limit_it_frees`,
+  `test_a_bid_that_does_not_read_back_is_retried_and_never_placed_twice`,
+  `test_a_failed_log_write_is_reported_not_raised`

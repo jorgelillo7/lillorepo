@@ -222,7 +222,12 @@ unreachable is the wrong trade.
   nothing raises
 - **WHEN** the freeze has already passed **THEN** the line reads "congeladas
   desde", without the "hasta entonces"
+- **WHEN** some of the round's unplayed games come after the next round has
+  started **THEN** they count as postponed: the line reads "N aplazados al
+  dd/mm" with the earliest of them, and the round is not "en juego" when every
+  unplayed game is postponed
 - *Verifies:* `test_an_open_round_is_read_from_its_games_not_assumed`,
+  `test_a_split_round_says_how_many_games_wait_and_until_when`,
   `test_a_finished_round_is_not_open`,
   `test_the_next_round_is_not_the_next_number`,
   `test_the_clause_deadline_is_a_day_before_the_first_kickoff`,

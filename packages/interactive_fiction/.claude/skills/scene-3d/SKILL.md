@@ -1,6 +1,6 @@
 ---
 name: scene-3d
-description: Give a chapter's scenes their 3D rooms — a World Labs world per room grown from its picture, the camera fitted so the scene file's hotspots land on their objects, a new picture painted when the scene's own is wrong for 3D, the chapter played through by exploring, and the world handed to the author. Use when a chapter (or a room) needs its world, or a 3D room looks wrong.
+description: Give a chapter's scenes their 3D rooms — a World Labs world per room grown from its picture (or a mesh room built by our own generator), the camera fitted so the scene file's hotspots land on their objects, a new picture painted when the scene's own is wrong for 3D, the chapter played through by exploring, and the world handed to the author. Use when a chapter (or a room) needs its world, or a 3D room looks wrong.
 ---
 
 # Goal
@@ -27,13 +27,26 @@ author's text  →  picture (Gemini, scene-art)  →  world (World Labs)  →  f
 
 | Step | Tool (in `tools/worlds/`) | Cost |
 |---|---|---|
-| A room's picture | `npm run art` in the package (`scene-art`) | ≈ US$0.12 |
-| Another view of a room, when its picture is wrong for 3D | `node view.ts <name> <prompt-file> <references…>` | ≈ US$0.12 |
+| A room's picture | `npm run art` in the package (`scene-art`) | ≈ US$0.10 |
+| Another view of a room, when its picture is wrong for 3D | `node view.ts <name> <prompt-file> <references…> --chapter NN [--scene ID]` | ≈ US$0.10 |
 | A world | `node generate.ts <scene> [--image …] [--trim X,Y] [--full]` | ≈ US$0.18 draft · ≈ US$1.26 full |
 | The camera | `npm run fit -- <scene>` (in the package) | free |
 | Play it through | `npm run play` (in the package) | free |
 
 Every paid call needs the owner's OK first; `--dry-run` prints the cost.
+Each one is logged in the cost ledger under its chapter and scene, which is
+why `view.ts` asks for `--chapter`; `npm run costs` (the package's
+`OPERATIONS.md`, "Costs") says what a chapter has cost so far.
+
+**Without World Labs.** Its API stops on 8 January 2027. `tools/worlds/own/`
+builds a room from the same picture with Gemini and a depth model run on this
+Mac — `python3 room.py <scene> --things "…"`, about US$0.50 and five minutes —
+as a textured mesh the reader plays like a splat world: no step 2, and no fit
+when the scene's camera is known. Read its `README.md` for what it does well
+(looking around) and less well (thin things on the move towards a hotspot),
+look at every view it paints before accepting it, and try the room with
+`IF_WORLDS_PREVIEW=own` (`OPERATIONS.md`, "Trying a room before it replaces
+one") before its entry goes into `worlds.json`.
 
 **Spend pictures to save worlds.** Gemini has far more budget than World Labs
 (it draws on the Google Cloud account's credits; World Labs is a small
@@ -41,8 +54,8 @@ prepaid balance), and a world is ten times a picture. So be generous and
 purist with pictures — several takes, the strictest check of each against
 the text, the frame, red, alignment — and only send World Labs a picture
 that is right, so each world lands at the first try.
-Keys: `WORLDLABS_API_KEY` (in `~/.zprofile`) and `GEMINI_API_KEY` (command in
-`OPERATIONS.md` § "Art for point-and-click").
+Keys: `WORLDLABS_API_KEY` (in `~/.zprofile`); the Gemini key is read from
+the macOS Keychain by the tools (`OPERATIONS.md` § "Art for the scenes").
 
 # Step 1 — Look at the picture before paying for a world
 
@@ -105,14 +118,16 @@ them up close. For a scene with a character (the Cheshire room):
 
 ```bash
 node generate.ts <scene> --dry-run
-node generate.ts <scene> [--trim X,Y] [--image worlds/<view>.jpg] --prompt "Interior of …"
+node generate.ts <scene> [--trim X,Y] [--image <view>.jpg] --prompt "Interior of …"
 ```
 
 It downloads the full, 500k and 100k splats and the collider into
-`tools/worlds/worlds/`, a gitignored scratch folder, and prints the `crop` to
-record. They are kept in the owner's Google Drive, one folder per scene
-(`IF_WORLDS_DIR`; `OPERATIONS.md` § "Where the worlds are kept"): once the
-world is right, move its files there and delete the scratch copy. A full-model world's full resolution is ~27 MiB, over Cloudflare's
+`marble-worlds/<scene>/` in the worlds folder — the owner's Google Drive
+(`IF_WORLDS_DIR`; `OPERATIONS.md` § "Where the worlds are kept"), where the
+build finds them — and prints the `crop` to record. A picture `view.ts`
+painted is in that folder's `pictures/`, and `--image` finds it there by its
+name. Then pin the world — `npm run worlds:lock`, and commit
+`worlds.lock.json` — or the stories build stops on a world nobody pinned. A full-model world's full resolution is ~27 MiB, over Cloudflare's
 25 MiB per file: the page shows the 500k (~7 MiB, already sharp at full
 quality), after the 100k when that file sits beside it.
 `node fetch.ts <scene> <operation-or-world-id>` downloads a world started some
@@ -179,9 +194,10 @@ another name (`OPERATIONS.md` § "Deploying"), never to the public Worker.
 Open it on a phone in landscape too — headless Chrome does not apply Safari's
 text inflation or its bars. Added to the home screen it opens full screen,
 without Safari's bars: that is the way to play it on an iPhone, and the title
-screen says so. The icon is `web/3d/worlds/icon-1024.png` (Cheshire's keychain,
-painted with `view.ts … --aspect 1:1`, its frame trimmed: the phone rounds the
-corners); the stories build makes every size and the manifest from it. Then
+screen says so. On the home screen it is the site, "Historias", under the
+site's own icon and manifest (`public/`), whatever series it holds; a series'
+own picture (`web/3d/worlds/icon-1024.png`, Cheshire's keychain) is not read
+by the build. Then
 the author: what changed, the link, and what is still a draft.
 
 # What went wrong once, and why the rule exists

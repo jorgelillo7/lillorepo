@@ -32,7 +32,6 @@ from packages.biwenger_tools.api.logic import (
     auto_bid,
     daily_record,
     digest_runs,
-    fixture_run,
     offers,
     output_check,
     provider_watch,
@@ -226,8 +225,13 @@ def _safe_run_offers_inbox(ctx, trader_sells: set) -> dict:
 def _safe_run_trader(ctx, rows: dict, rounds, token: str, chat_id: str) -> dict:
     """Plan the day's trades on the rows the digest already built. Never
     raises; without the squad's rows there is no eleven to protect, so the
-    step stands down rather than plan blind."""
+    step stands down rather than plan blind — but still stores the day's
+    prices, which come from the catalogue."""
     if rows.get("squad") is None:
+        try:
+            trader_run.store_prices(ctx, [])
+        except Exception:
+            logger.exception("Price snapshot not stored.")
         return {"skipped": "squad rows unavailable"}
     try:
         return trader_run.run(
@@ -329,10 +333,6 @@ def _run_daily_inner() -> dict:
     token, chat_id = telegram
 
     rounds = actions.read_open_rounds(ctx.biwenger)
-    upcoming = (
-        None if rounds is None else fixture_run.upcoming_by_team(rounds, time.time())
-    )
-    fixture_column = fixture_run.column_for(upcoming)
     # What each section built, so the trader plans on the same rows.
     built: dict = {}
 
@@ -347,7 +347,6 @@ def _run_daily_inner() -> dict:
             ctx.oraculo_index,
             oraculo_scale=ctx.oraculo_scale,
         )
-        fixture_run.annotate(rows, upcoming)
         built["squad"] = rows
         return rows
 
@@ -361,7 +360,6 @@ def _run_daily_inner() -> dict:
             ctx.oraculo_index,
             oraculo_scale=ctx.oraculo_scale,
         )
-        fixture_run.annotate(rows, upcoming)
         built["market"] = rows
         return rows
 
@@ -371,10 +369,9 @@ def _run_daily_inner() -> dict:
         _team_rows,
         "Mi equipo",
         show_total_value=True,
-        extra_cols=[fixture_column],
     )
     market_sent, market_count = _safe_send_section(
-        token, chat_id, _market_rows, "Mercado", extra_cols=[fixture_column]
+        token, chat_id, _market_rows, "Mercado"
     )
 
     check_result = _safe_output_check(token, chat_id, built)

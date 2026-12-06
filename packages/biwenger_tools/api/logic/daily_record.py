@@ -34,7 +34,7 @@ BOARD_PAGE = 50
 # apart, a busy week fits in four.
 MAX_PAGES = 5
 SNAPSHOTS = "league_snapshots"
-SNAPSHOT_TTL_DAYS = 60
+SNAPSHOT_TTL_DAYS = 400
 # Bids from this many days back are settled, so a missed morning catches up.
 SETTLE_DAYS = 3
 
@@ -98,8 +98,8 @@ def settle_bids(entries: list[dict], my_id: int, today: date, *, fs=firestore) -
 
 def snapshot_cash(entries: list[dict], today: date, *, fs=firestore) -> dict:
     """`league_snapshots/{day}`: every manager's cash rebuilt from the board,
-    kept `SNAPSHOT_TTL_DAYS`. Squads with their clauses would need one read
-    per manager and are not taken here."""
+    kept `SNAPSHOT_TTL_DAYS`. Only its own fields are written: the squads the
+    projection capture stored that morning (`write_squads`) stay."""
     book = league_cash.rebuild(entries, draft.DEFAULT_BUDGET)
     doc = {
         "date": today.isoformat(),
@@ -108,8 +108,37 @@ def snapshot_cash(entries: list[dict], today: date, *, fs=firestore) -> dict:
         "expires_at": datetime(today.year, today.month, today.day, tzinfo=timezone.utc)
         + timedelta(days=SNAPSHOT_TTL_DAYS),
     }
-    fs.set_document(SNAPSHOTS, today.isoformat(), doc)
+    fs.set_document(SNAPSHOTS, today.isoformat(), doc, merge=list(doc))
     return doc
+
+
+def write_squads(today: date, squads: dict, *, fs=firestore) -> None:
+    """Every manager's squad with clauses into `league_snapshots/{day}`, beside
+    the cash and without touching it."""
+    fs.set_document(SNAPSHOTS, today.isoformat(), {"squads": squads}, merge=["squads"])
+
+
+def write_jp_status(
+    biwenger_players: dict, jp_index: dict, today: date, *, fs=firestore
+) -> int:
+    """Jornada Perfecta's word on every player it knows, into
+    `league_snapshots/{day}.jp` keyed by Biwenger id: `status`, `return` (its
+    estimated return) and `in_lineup` (in its projected eleven). JP overwrites
+    these daily, so without this no rule built on them can be checked. Returns
+    how many were kept."""
+    by_id = jp_index.get("by_id") or {}
+    jp = {}
+    for bw_id in biwenger_players:
+        player = by_id.get(bw_id)
+        if player is None:
+            continue
+        jp[str(bw_id)] = {
+            "status": player.get("status"),
+            "return": player.get("estimatedReturn"),
+            "in_lineup": (player.get("nextMatch") or {}).get("playerInLineup"),
+        }
+    fs.set_document(SNAPSHOTS, today.isoformat(), {"jp": jp}, merge=["jp"])
+    return len(jp)
 
 
 def storable(value: Any) -> Any:
@@ -118,10 +147,17 @@ def storable(value: Any) -> Any:
 
 
 def run(ctx, now: float | None = None) -> dict:
-    """Archive, settle and snapshot, each guarded. Returns what each did."""
+    """Keep JP's status, archive, settle and snapshot, each guarded. Returns
+    what each did."""
     now = time.time() if now is None else now
     today = datetime.fromtimestamp(now, MADRID_TZ).date()
     result: dict = {}
+    try:
+        kept = write_jp_status(ctx.biwenger_players or {}, ctx.jp_index or {}, today)
+        result["jp"] = {"players": kept}
+    except Exception as exc:
+        logger.exception("JP status snapshot failed.")
+        result["jp"] = {"error": str(exc)}
     entries: list[dict] | None = None
     try:
         added, entries = archive_board(ctx.biwenger, config.CURRENT_SEASON, now)

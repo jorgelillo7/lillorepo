@@ -24,7 +24,6 @@ from packages.biwenger_tools.api.logic import (
     board_archive_store,
     clause_summary,
     draft,
-    fixture_run,
     kickoff_lineup,
     league_cash,
     league_compare,
@@ -146,7 +145,6 @@ def run_teams(manager_id: int | None = None) -> dict:
     managers = biwenger.get_league_users(
         config.LEAGUE_DATA_URL, config.NON_PLAYING_MEMBER_IDS
     )
-    upcoming = read_fixture_runs(biwenger)
 
     if manager_id is not None:
         # Single-manager mode: one image, no market.
@@ -171,9 +169,7 @@ def run_teams(manager_id: int | None = None) -> dict:
             oraculo_scale=oraculo_scale,
         )
         title = "🛡️ Mi equipo" if is_me else f"👤 {manager_name}"
-        _send_image(
-            token, chat_id, _squad_image(rows, title, upcoming, not is_me), title
-        )
+        _send_image(token, chat_id, _squad_image(rows, title, not is_me), title)
         logger.info(
             "Single-manager analysis sent.",
             extra={"manager": manager_name, "size": len(rows)},
@@ -217,12 +213,12 @@ def run_teams(manager_id: int | None = None) -> dict:
     if send_image_or_text_fallback(
         token,
         chat_id,
-        _squad_image(my_team, "🛡️ Mi equipo", upcoming, clauses=False),
+        _squad_image(my_team, "🛡️ Mi equipo", clauses=False),
         "🛡️ Mi equipo",
     ):
         sent_count += 1
     for manager_name, rows in rivals.items():
-        img = _squad_image(rows, f"👤 {manager_name}", upcoming, clauses=True)
+        img = _squad_image(rows, f"👤 {manager_name}", clauses=True)
         if send_image_or_text_fallback(token, chat_id, img, f"👤 {manager_name}"):
             sent_count += 1
 
@@ -241,7 +237,7 @@ def run_teams(manager_id: int | None = None) -> dict:
             oraculo_index,
             oraculo_scale=oraculo_scale,
         )
-        image = _market_image(market_rows, "🛒 Mercado", upcoming)
+        image = _market_image(market_rows, "🛒 Mercado")
         if send_image_or_text_fallback(token, chat_id, image, "🛒 Mercado"):
             sent_count += 1
     except Exception:
@@ -333,7 +329,7 @@ def run_market() -> dict:
         oraculo_index,
         oraculo_scale=oraculo_scale,
     )
-    image = _market_image(market_rows, "Mercado", read_fixture_runs(biwenger))
+    image = _market_image(market_rows, "Mercado")
     _send_image(token, chat_id, image, "Mercado")
     logger.info("Market analysis sent.", extra={"size": len(market_rows)})
     return {"sent": 1, "size": len(market_rows)}
@@ -617,7 +613,6 @@ def _read_public_team(manager_id: int) -> dict:
     managers = biwenger.get_league_users(
         config.LEAGUE_DATA_URL, config.NON_PLAYING_MEMBER_IDS
     )
-    upcoming = read_fixture_runs(biwenger)
     squad = biwenger.get_manager_squad(config.USER_SQUAD_URL, manager_id)
     rows = build_squad_rows(
         squad,
@@ -628,7 +623,7 @@ def _read_public_team(manager_id: int) -> dict:
         oraculo_scale=ctx.oraculo_scale,
     )
     title = f"👤 {managers.get(manager_id, manager_id)}"
-    return {"png": _squad_image(rows, title, upcoming, True), "title": title}
+    return {"png": _squad_image(rows, title, True), "title": title}
 
 
 def run_public_team(chat_id: str, manager_id: int) -> dict:
@@ -811,24 +806,32 @@ def run_clause_summary(ctx, now: float | None = None) -> dict:
     return {"payable": len(soon), "sent": int(bool(text))}
 
 
-# Enough open rounds to give every team its next `GAMES_AHEAD` games: a
-# postponed round holds a single fixture, so one round is not one game each.
-_FIXTURE_ROUNDS_MAX = fixture_run.GAMES_AHEAD + 2
+# Open rounds read after the current one. The trader's round-eve check needs
+# the next kick-off, and a postponed round holding one fixture can sit first.
+_OPEN_ROUNDS_MAX = 7
+_OPEN_STATUSES = ("active", "pending")
+
+
+def _open_round_ids(current: dict) -> list[int]:
+    """Ids of the season's open rounds, in the order Biwenger lists them —
+    not chronological: a postponed round sits among later ones."""
+    rounds = ((current or {}).get("season") or {}).get("rounds") or []
+    return [r["id"] for r in rounds if r.get("status") in _OPEN_STATUSES]
 
 
 def read_open_rounds(biwenger) -> list[dict] | None:
     """The current round plus the season's open ones, or `None` when the
     calendar could not be read. Sequential public reads on the cf host.
 
-    Never raises: what it feeds — a market image's fixture column, the
-    trader's round-eve check — must degrade to "calendar unknown", not fail.
+    Never raises: what it feeds — the trader's round-eve check — must degrade
+    to "calendar unknown", not fail.
     """
     try:
         current = biwenger.get_round()
         if not current:
             return None
         rounds = [current]
-        for round_id in fixture_run.rounds_to_read(current)[:_FIXTURE_ROUNDS_MAX]:
+        for round_id in _open_round_ids(current)[:_OPEN_ROUNDS_MAX]:
             if round_id != current.get("id"):
                 rounds.append(biwenger.get_round(round_id))
         return rounds
@@ -837,25 +840,13 @@ def read_open_rounds(biwenger) -> list[dict] | None:
         return None
 
 
-def read_fixture_runs(biwenger) -> dict | None:
-    """`{team_id: [difficulty, …]}` for the games ahead, or `None` when the
-    calendar could not be read."""
-    rounds = read_open_rounds(biwenger)
-    return None if rounds is None else fixture_run.upcoming_by_team(rounds, time.time())
+def _market_image(rows: list[dict], title: str) -> bytes:
+    return build_table_image(rows, title)
 
 
-def _market_image(rows: list[dict], title: str, upcoming: dict | None) -> bytes:
-    column = fixture_run.annotate(rows, upcoming)
-    return build_table_image(rows, title, extra_cols=[column])
-
-
-def _squad_image(
-    rows: list[dict], title: str, upcoming: dict | None, clauses: bool
-) -> bytes:
-    """A squad table with its total value, the fixture column, and — for a
-    rival — the clause columns before it."""
-    column = fixture_run.annotate(rows, upcoming)
-    extra = (["Clausulable", "Cláusula"] if clauses else []) + [column]
+def _squad_image(rows: list[dict], title: str, clauses: bool) -> bytes:
+    """A squad table with its total value and, for a rival, the clause columns."""
+    extra = ["Clausulable", "Cláusula"] if clauses else []
     return build_table_image(rows, title, extra_cols=extra, show_total_value=True)
 
 
@@ -924,7 +915,9 @@ def run_auto_pick_lineup(
 
     Used by POST /lineups/auto-pick (was /alinear). With `dry_run=True`
     skips the Biwenger PUT and sends the would-be lineup to Telegram as
-    a preview — useful before a high-stakes matchday.
+    a preview — useful before a high-stakes matchday. A preview still
+    captures the round's projection, as the real pick does, but collects no
+    finished round: that read spends the rate-limited player route.
 
     `ctx` lets the daily digest hand over the context it already built, so
     chaining this step costs no extra JP + Biwenger round-trip.
@@ -932,10 +925,9 @@ def run_auto_pick_lineup(
     ctx = ctx or build_context()
     # Before anything reaches Biwenger: a failure applying the lineup must not
     # cost the record of what was projected.
-    ledger = {
-        "capture": projection_ledger_capture.capture(ctx),
-        "collect": projection_ledger_capture.collect(ctx),
-    }
+    ledger = {"capture": projection_ledger_capture.capture(ctx)}
+    if not dry_run:
+        ledger["collect"] = projection_ledger_capture.collect(ctx)
     logger.info("Projection ledger ran.", extra=ledger)
     biwenger, biwenger_players, jp_index, oraculo_index, oraculo_scale = (
         ctx.biwenger,

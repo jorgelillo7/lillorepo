@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { joinSources, sourceDirOf, validateCredits } from "../scripts/series.ts";
+import { joinSources, settingsFor, sourceDirOf, validateCredits } from "../scripts/series.ts";
 import { parseTwee } from "../src/engine/source.ts";
 
 describe("where a series reads its chapters", () => {
@@ -47,7 +47,23 @@ describe("chapters written as Tweego sources", () => {
     expect(story.passages.map((p) => p.name)).toEqual(["A", "B"]);
   });
 
-  test("a script among the sources is refused, as story JavaScript always is", () => {
-    expect(() => parseTwee(joinSources([{ path: "shared/logic/x.js", text: "alert(1)" }]))).toThrow(/JavaScript is not supported/);
+  test("a script file among the sources is refused: only a script passage is left out", () => {
+    expect(() => joinSources([{ path: "shared/logic/x.js", text: "alert(1)" }])).toThrow(/JavaScript is not supported \(file "shared\/logic\/x.js"\)/);
+    expect(joinSources([{ path: "shared/logic/empty.js", text: "\n" }])).toBe("");
+  });
+});
+
+describe("a chapter's settings", () => {
+  const ours = { tale: { "01": { start: "First", skip: ["Notice"] } } };
+
+  test("the package's own settings decide, whatever the series folder's file says for the chapter", () => {
+    expect(settingsFor("tale", { id: "01", source: "a.twee" }, ours)).toEqual({ start: "First", skip: ["Notice"] });
+    expect(settingsFor("tale", { id: "01", source: "a.twee", start: "Notice", skip: [] }, ours)).toEqual({ start: "First", skip: ["Notice"] });
+  });
+
+  test("a chapter the package sets nothing for keeps the settings of its series file, or none", () => {
+    expect(settingsFor("tale", { id: "02", source: "b.twee", skip: ["Other"] }, ours)).toEqual({ skip: ["Other"] });
+    expect(settingsFor("tale", { id: "02", source: "b.twee" }, ours)).toEqual({});
+    expect(settingsFor("another", { id: "01", source: "a.twee" }, ours)).toEqual({});
   });
 });

@@ -15,6 +15,11 @@ that have gone wrong doing this by hand.
 This skill does **not** decide whether to merge. It refuses to merge until the
 checks are green on the exact commit that is on GitHub.
 
+`scripts/merge_and_watch.sh <PR>` runs steps 1 to 7 in one go once the owner
+has said yes to that PR: it waits for the checks, refuses a head GitHub did not
+check, merges, watches the deploy and lists both projects' services. The steps
+below are what it does and why.
+
 # Step 1 — The head you are merging is the head that was checked
 
 ```bash
@@ -55,6 +60,15 @@ fired — re-push or use `gh workflow run`.
 landed since this one was pushed, the merge is refused: `gh pr update-branch
 <pr>`, pull it locally, and go back to Step 1 — the checks must be green again
 on the new head.
+
+When a merge is approved on a review (a `qa` or `reviewer` verdict, or the
+owner's look), the approval is for the commit that was reviewed. Updating the
+branch, or pushing a fix the review asked for, makes a new head: get the
+verdict again on it before Step 4. Bring the branch up to date with a merge
+commit, not a rebase and force-push: the reviewed commits stay in the history
+and the new review only has to read what came in from `master`.
+`scripts/merge_and_watch.sh` does the update itself when the PR is behind,
+then stops with exit 2 and the new head, so the review comes before the merge.
 
 # Step 4 — Merge
 

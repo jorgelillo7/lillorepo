@@ -128,3 +128,15 @@ describe("the sheets and controls around the story", () => {
     expect(region.textContent).toContain("No se ha podido copiar");
   });
 });
+
+describe("the status button", () => {
+  test("a value with no state of its own, such as the 0 of a Game Over, draws no heartbeat", async () => {
+    const { statusButton } = await import("../src/app/hud.ts");
+    const items = statusButton(undefined, ["Linterna"]);
+
+    expect(items?.html).not.toContain("ecg");
+    expect(items?.name).toBe("Estado: Objetos");
+    expect(statusButton({ value: 1, label: "Pánico", level: "critical" }, undefined)?.html).toContain("ecg-critical");
+    expect(statusButton(undefined, undefined)).toBeNull();
+  });
+});
