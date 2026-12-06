@@ -674,4 +674,10 @@ player alone that day; a failed log write is reported, never hidden.
   `test_an_unread_maximum_bid_refuses`,
   `test_a_bid_past_the_cash_warns_with_the_shortfall`,
   `test_logs_to_the_days_bids_as_manual`,
-  `test_a_second_call_overwrites_the_same_document`
+  `test_a_second_call_overwrites_the_same_document`,
+  `test_a_second_bid_the_same_day_replaces_the_log_doc_whole`,
+  `test_a_dry_run_bids_and_writes_nothing`,
+  `test_a_refusal_comes_before_any_bid`,
+  `test_our_waiting_bid_is_raised_within_the_limit_it_frees`,
+  `test_a_bid_that_does_not_read_back_is_retried_and_never_placed_twice`,
+  `test_a_failed_log_write_is_reported_not_raised`
