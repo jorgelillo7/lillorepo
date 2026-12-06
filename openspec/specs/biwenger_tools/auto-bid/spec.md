@@ -650,3 +650,28 @@ maths, so a boundary never moves on float rounding.
   `test_share_to_win_finds_the_smallest_share_reaching_the_target`,
   `test_left_on_the_table_is_what_we_paid_over_the_next_best`,
   `test_overbid_by_winner_takes_the_median_per_manager`
+
+### Requirement: A bid placed by hand meets the same limits and lands in the same log
+
+`scripts/snipe_bid.py` places one bid by hand. Before bidding it SHALL refuse
+an amount under the player's price or over the puja máxima, counting our own
+waiting bid on that player back into the limit (Biwenger takes it off
+`maximumBid`, and raising it frees it again); an unread `maximumBid` refuses.
+A bid that, won, would leave the balance negative SHALL say so in its report.
+A placed bid SHALL be logged to `auto_bid_log/{day}/bids` with
+`source="manual"`, so the digest settles its outcome and auto-bid leaves the
+player alone that day; a failed log write is reported, never hidden.
+
+#### Scenario: limit, shortfall, log
+- **WHEN** the amount passes `maximumBid` plus our own waiting bid on him
+  **THEN** nothing is bid and the report says the limit
+- **WHEN** a won bid would leave the balance at −18.3 M **THEN** the report
+  carries that figure
+- **WHEN** the bid is placed **THEN** it is logged under the player's id with
+  `source="manual"`, and a second bid on him the same day rewrites that doc
+- *Verifies:* `test_above_the_maximum_bid_is_refused`,
+  `test_raising_our_own_bid_counts_what_it_already_holds`,
+  `test_an_unread_maximum_bid_refuses`,
+  `test_a_bid_past_the_cash_warns_with_the_shortfall`,
+  `test_logs_to_the_days_bids_as_manual`,
+  `test_a_second_call_overwrites_the_same_document`

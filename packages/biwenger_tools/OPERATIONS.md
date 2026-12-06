@@ -922,6 +922,12 @@ Scripts that read Jornada Perfecta or Oráculo (`league_compare.py`,
   until five minutes after; the lid must stay open. The result goes to your own
   Telegram chat and `~/Library/Logs/bid-<id>.log`. `--cancel --player <id>`
   removes it. Free-agent auctions close at 07:00, before the morning digest.
+  Once the app already shows several bids on the player, a late bid hides
+  nothing and still loses a tie: bid at once instead, with
+  `snipe_bid.py --player <id> --amount <eur> --apply` (dry run without
+  `--apply`). Either way it refuses an amount over the puja máxima (our own
+  waiting bid on him counts back in), warns when winning would leave the cash
+  negative, and logs the bid to `auto_bid_log` as `source="manual"`.
 - **`projections/coverage.py`** — read-only, one season (`--season`, current by
   default, `all` for every one): one row per stored ledger round,
   one column per part (projection, league extras, outcome, every manager's
