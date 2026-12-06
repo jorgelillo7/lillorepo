@@ -22,6 +22,13 @@ Mac, as a textured mesh. The reader plays either, chosen per scene in
 | `cutout.py` | Cuts a character out of a picture, for a sharp figure laid into the room |
 | [`own/room.py <scene>`](own/README.md) | The room built without World Labs: a mesh in the worlds folder, `own-worlds/<scene>/` |
 
+`chapter3/` holds what chapter 3's empty rooms were painted from, ahead of
+the author's approval: `prompts/` (the text sent with `view.ts`, room
+descriptions only), `manifest.json` (each room's canon ids, its file in the
+Drive folder `chapter3-art/` and that file's sha256) and `contact_sheet.py`,
+which lays every room of the manifest on one PNG. The pictures and the
+ledger of calls are in Drive, not here.
+
 ## The flow
 
 1. **Text** — the author's repository (`Capitulo N/fuente/`).
