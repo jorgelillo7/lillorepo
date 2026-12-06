@@ -24,7 +24,7 @@ in `STATUS.md` — neither belongs here.
 
 | | What is missing | Waiting on |
 |---|---|---|
-| ⏳ | Monthly review of the open measurements (squad floor, absence sales, captain upgrade, Oráculo blend, squad composition, captain by win chance, defenders against Barcelona or Madrid) — **next: late December** | The questions, their data so far and how to read each: [measurements.md § Monthly review](docs/technical/backend/measurements.md#monthly-review) |
+| ⏳ | Monthly review of the open measurements (squad floor, absence sales, captain upgrade, Oráculo blend, squad composition, captain by win chance, defenders against Barcelona or Madrid, rival-aware bid sizing) — **next: late December** | The questions, their data so far and how to read each: [measurements.md § Monthly review](docs/technical/backend/measurements.md#monthly-review) |
 | 👤 | Hands-off switches start in `dry_run` (`TRADER_KEEPER_SALE`, `OFFERS_AUTO_ACCEPT`): watch two rounds of reports, then set each repository variable to `live` | You · [OPERATIONS § Hands-off switches](packages/biwenger_tools/OPERATIONS.md) |
 | ⏳ | Split rounds: grade the stand-in weight (`LINEUP_STAND_IN_WEIGHT` 0.85, set by hand) once Jornada 23 pays, and re-check the Oráculo blend (30 %, LaLiga Fantasy route) with about eight rounds of `league_jp`, around Jornada 21 | February 2027 · [README § How a player is valued](packages/biwenger_tools/README.md) |
 | 👤 | Clause raise and lower are not in the SDK: one browser capture with DevTools before a narrow clause defence can be built | You · the request shape, then `packages/biwenger_tools/sdk/biwenger.py` and the API spec |
@@ -44,7 +44,7 @@ Next session starts here; the story-specific detail is in the local plan (`.clau
 
 | | What is missing | Waiting on |
 |---|---|---|
-| 👤 | **Chapter 3's rooms**: the author approves the ten empty rooms painted from his canon (main door, consulting room, hall, Marta's corridor, fence), then each is grown with our generator (`tools/worlds/own/room.py`) | The author · [#873](https://github.com/jorgelillo7/lillorepo/pull/873), pictures in the Drive worlds folder, `chapter3-art/` |
+| 👤 | **Chapter 3's rooms**: the author approves the ten empty rooms painted from his canon (main door, consulting room, hall, Marta's corridor, fence), then each is grown with our generator (`tools/worlds/own/room.py`). His first review (5 Dec) found them fine and two inconsistent; reception and courtyard were painted again on 6 Dec | The author · [#873](https://github.com/jorgelillo7/lillorepo/pull/873), pictures in the Drive worlds folder, `chapter3-art/` |
 | 👤 | **Our room generator**: the verdict on room 207 on a phone, published as `?rooms=preview` | You and the author · [what it showed](packages/interactive_fiction/tools/worlds/own/README.md#what-room-207-showed) |
 | ⏳ | Chapter 3 into the reader: his passages, its scenes, SCARE among its valid codes, his `game.json` and `series.json` (example PR AlbertoMercado/project-silent-hill#12) | The author finishing it on `capitulo-3` and warning us before he merges |
 | 🚧 | A library page listing every series (today the root opens the first one; a second series is reachable only by its link) | A second series · the "Historias" mark on the cover is where its door goes |
