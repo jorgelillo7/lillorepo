@@ -2,6 +2,11 @@
 
 The incredible, and sometimes chaotic, evolution of our little big project.
 
+### **v13.5 - Covered Before Kick-off (December 2026)**
+
+* **🧯 The red-balance warning brings its own fix**: two days, one day and three hours before a round starts, if the waiting bids would leave the cash negative, the warning lists the fewest offers already in the inbox that cover the gap, never from the saved eleven, never a keeper, never below the minimum squad, each as a card you accept with one tap. It only proposes: selling stays your tap.
+* **🎯 A bid placed by hand keeps to the same limits**: `snipe_bid.py` refuses an amount over the puja máxima (your own waiting bid on the player counts back in), says when winning would leave you in the red, and lands in the same bid log as auto-bid's, so the morning settles it. It can bid at once, too, when the app already shows several bids and a late one would only lose the tie.
+
 ### **v13.4 - Every Player Counted (December 2026)**
 
 * **🧮 JP read whole**: it now answers 100 players a request, and the morning read only the first page, so on 4 December nine of the eleven went out at zero. Every page is read now.
