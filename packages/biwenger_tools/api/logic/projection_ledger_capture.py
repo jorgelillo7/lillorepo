@@ -32,13 +32,6 @@ from packages.biwenger_tools.sdk import oraculo
 logger = get_logger(__name__)
 
 
-def _round_name_for(round_data: dict, round_id: int) -> str | None:
-    """The round's own `name`, whichever of (current, `next`) matched."""
-    if round_data.get("id") == round_id:
-        return round_data.get("name")
-    return (round_data.get("next") or {}).get("name")
-
-
 def _oraculo_scales() -> dict:
     """Both Oráculo scales for this matchday, from the hour's cached reads."""
     picks = oraculo.fetch_picks()
@@ -69,7 +62,7 @@ def _league_oraculo(biwenger_players: dict) -> dict:
 def capture(ctx) -> dict:
     """Snapshot the blend against Jornada Perfecta alone for the round the
     lineup pick actually lands on. Never raises, and never writes once that
-    round may already have kicked off — see `projection_ledger.target_round`.
+    round may already have kicked off — see `projection_ledger.lineup_round`.
 
     Hangs off the lineup pick rather than off the digest, so that **forcing**
     one captures too: `/alinear` is the button pressed to refine before a
@@ -82,11 +75,11 @@ def capture(ctx) -> dict:
     from reaching the other.
     """
     try:
-        round_data = ctx.biwenger.get_round()
         now = datetime.now(MADRID_TZ)
-        round_id = projection_ledger.target_round(round_data, now)
-        if round_id is None:
+        target = projection_ledger.lineup_round(ctx.biwenger.get_round, now)
+        if target is None or target.get("id") is None:
             return {"skipped": "kicked_off_or_unknown"}
+        round_id = target["id"]
 
         my_squad = ctx.biwenger.get_manager_squad(
             config.USER_SQUAD_URL, ctx.biwenger.user_id
@@ -105,7 +98,7 @@ def capture(ctx) -> dict:
             getattr(ctx, "oraculo_target_index", None),
             ctx.oraculo_scale,
         )
-        round_name = _round_name_for(round_data, round_id)
+        round_name = target.get("name")
         snapshot = projection_ledger.build_snapshot(
             round_id,
             round_name,
@@ -196,7 +189,7 @@ def capture(ctx) -> dict:
                 projection_ledger.oraculo_read(
                     snapshot.get("league_oraculo"),
                     now,
-                    projection_ledger.hours_to_kickoff(round_data, round_id, now),
+                    projection_ledger.hours_to_kickoff(target, round_id, now),
                 ),
             )
         except Exception:
