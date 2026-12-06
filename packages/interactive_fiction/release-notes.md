@@ -2,6 +2,12 @@
 
 What changed in the reader, newest first. The stories have their own history, in their author's repository. 📖
 
+### **Upright, and Game Over on Time (5 December 2026)**
+
+* **📱 A link opens on the cover**: opened from a chat with the phone upright, the title screen shows whole; the request to turn the phone comes once the game starts, and says that a phone which will not turn has its rotation lock on.
+* **💀 Game Over on the next click**: when a choice drops sanity below the line and the page stays, the text is still read, and the next click of any kind leads to the Game Over, as the author decided.
+* **🫀 No heartbeat at zero**: the status button draws nothing when sanity has no state of its own, instead of the calm one.
+
 ### **A Cover for Every Series (3 December 2026)**
 
 * **🎬 A new title screen**: the series' name at poster size, the way in as one plate, and the rest of the menu in a row along the bottom, where a phone held sideways has the room.
