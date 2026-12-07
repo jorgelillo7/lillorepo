@@ -49,8 +49,9 @@ def test_a_rival_who_never_bids_never_beats_us():
 
 def test_the_chance_rises_with_the_share():
     model = wc.fit([_sale({RAYO: PRICE + i * 20_000}) for i in range(10)], {RAYO})
-    low, high = wc.p_win(model, 0.01, [RAYO]), wc.p_win(model, 0.30, [RAYO])
-    assert low < high == 1.0
+    chances = [wc.p_win(model, i / 100, [RAYO]) for i in range(0, 31)]
+    assert chances == sorted(chances)
+    assert chances[0] < chances[-1] == 1.0
 
 
 def test_a_tie_with_his_usual_bid_is_not_a_win():
@@ -59,11 +60,36 @@ def test_a_tie_with_his_usual_bid_is_not_a_win():
 
 
 def test_few_bids_of_his_own_lean_on_the_league():
-    # Kairat bid once at +2 %; the league usually bids +30 %.
+    # Kairat bid once at +2 %; the league's other nine bids are +30 %.
     history = [_sale({RAYO: 1_300_000})] * 9 + [_sale({KAIRAT: 1_020_000})]
     model = wc.fit(history, {RAYO, KAIRAT})
-    own_only = 1.0  # his single bid is below +10 %
-    assert wc.p_win(model, 0.10, [KAIRAT]) < own_only
+    # His one bid counts 1/(1+5); the league, 1 of 10 bids under +10 %.
+    beats_him = 1 / 6 * 1.0 + 5 / 6 * 0.1
+    expected = 1 - 0.1 + 0.1 * beats_him
+    assert abs(wc.p_win(model, 0.10, [KAIRAT]) - expected) < 1e-9
+
+
+def test_an_exact_round_share_ties_on_any_price():
+    model = wc.fit(
+        [(wc.Sale(player_id=9, closed=0, bids={RAYO: 575_000}), 500_000)] * 20,
+        {RAYO},
+    )
+    assert wc.p_win(model, 0.15, [RAYO]) == 0.0
+    assert wc.p_win(model, 0.155, [RAYO]) == 1.0
+
+
+def test_a_rival_missing_from_the_model_is_no_threat():
+    model = wc.fit([_sale({RAYO: 1_100_000})] * 4, {RAYO})
+    assert wc.p_win(model, 0.0, [99]) == 1.0
+
+
+def test_caps_without_a_price_are_refused():
+    model = wc.fit([_sale({RAYO: 1_500_000})] * 4, {RAYO})
+    try:
+        wc.p_win(model, 0.1, [RAYO], caps={RAYO: 1})
+    except ValueError:
+        return
+    raise AssertionError("caps without a price were accepted")
 
 
 def test_a_rival_without_the_cash_cannot_top_the_bid():

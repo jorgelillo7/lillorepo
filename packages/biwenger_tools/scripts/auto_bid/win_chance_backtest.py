@@ -4,12 +4,13 @@
 
 Read-only: the league board (one paged read), Firestore's daily prices,
 nothing written. Walks the season's settled market auctions in order. For each
-one, it fits `win_chance` on the auctions closed before it, and asks which
+one, it fits `win_chance` on the auctions closed strictly before it, and asks which
 share over the price would have won with 25 %, 50 % and 75 % chance against
 the six rivals. Then it checks that share against the best rival bid the
 board shows. A sound model wins about as often as it said. As a baseline,
 it also gives the flat share that won the same fraction of the earlier
-auctions, which is what the tier shares are.
+auctions: a quantile with no per-rival structure, not the tiers' fixed
+shares.
 
 Only auctions with a stored price count: `price_snapshots` starts on 26/10.
 The rivals' cash is not rebuilt here, so no cap applies; the rates are
@@ -45,12 +46,17 @@ def _price_day_before(prices: dict[str, dict], sale: wc.Sale) -> int | None:
     return int(value) if value else None
 
 
+def _beats(price: int, share: float, best: int) -> bool:
+    """Integer maths, so an exact tie is never a win by float rounding."""
+    return price * (10_000 + round(share * 10_000)) > best * 10_000
+
+
 def _flat_share(history: list[tuple[wc.Sale, int, int]], target: float) -> float:
     """The smallest share that topped the best rival bid in `target` of the
     earlier auctions."""
     needed = sorted(best / price - 1 for _, price, best in history)
     index = min(len(needed) - 1, max(0, round(target * len(needed)) - 1))
-    return needed[index] + 0.0001
+    return max(0.0, needed[index] + 0.0001)
 
 
 def main() -> None:
@@ -81,15 +87,17 @@ def main() -> None:
     flat_shares = {t: [] for t in TARGETS}
     for i in range(WARM_UP, len(priced)):
         sale, price, best = priced[i]
-        earlier = priced[:i]
+        earlier = [row for row in priced[:i] if row[0].closed < sale.closed]
+        if not earlier:
+            continue
         model = wc.fit([(s, p) for s, p, _ in earlier], managers)
         for target in TARGETS:
             share = wc.share_for(model, target, rivals)
             if share is not None:
-                hits[target].append(price * (1 + share) > best)
+                hits[target].append(_beats(price, share, best))
                 shares[target].append(share)
             flat = _flat_share(earlier, target)
-            flat_hits[target].append(price * (1 + flat) > best)
+            flat_hits[target].append(_beats(price, flat, best))
             flat_shares[target].append(flat)
 
     judged = len(priced) - WARM_UP

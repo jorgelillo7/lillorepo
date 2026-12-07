@@ -677,10 +677,11 @@ maths, so a boundary never moves on float rounding.
 the share of past settled auctions the rival bid in, and Fᵢ(s) the share of
 his past overbids strictly below s, shrunk toward the league's overbids with
 `SHRINK_K` = 5 auctions. A rival whose known cap is below the bid never beats
-it. `scripts/auto_bid/win_chance_backtest.py` SHALL fit the model on the
-auctions closed before each one, and report how often the shares for a
-25 / 50 / 75 % chance beat the best rival bid, beside the flat share that won
-as often before. It is read-only.
+it; caps without the listing's price are refused. Shares are compared at six
+decimals, so an exact round overbid ties. `scripts/auto_bid/win_chance_backtest.py`
+SHALL fit the model on the auctions closed strictly before each one, and report how often the shares for a
+25 / 50 / 75 % chance beat the best rival bid, beside a flat share fitted as a
+quantile of the earlier auctions. It is read-only.
 
 The backtest measures and does not decide: auto-bid's shares stay the tier
 shares until a reading shows the model wins as often as it says while paying
@@ -695,7 +696,11 @@ less. The reading and its verdict are in
   with a rival's usual one is not a win
 - **WHEN** a rival has few bids of his own **THEN** the league's habit
   weighs on his
-- **WHEN** a rival's cap is under the bid **THEN** he cannot top it
+- **WHEN** a rival's cap is under the bid **THEN** he cannot top it, and
+  caps without a price are refused
+- **WHEN** a rival bid exactly +15 % on a 500 k price **THEN** a +15 % bid
+  ties and loses
+- **WHEN** a rival is not in the model **THEN** he is no threat
 - **WHEN** a target chance is asked **THEN** the smallest share in 0.5 %
   steps reaching it is returned, or none past +100 %
 - *Verifies:* `test_sales_keep_every_bidder_and_the_winner_oldest_first`,
@@ -704,6 +709,9 @@ less. The reading and its verdict are in
   `test_a_tie_with_his_usual_bid_is_not_a_win`,
   `test_few_bids_of_his_own_lean_on_the_league`,
   `test_a_rival_without_the_cash_cannot_top_the_bid`,
+  `test_caps_without_a_price_are_refused`,
+  `test_an_exact_round_share_ties_on_any_price`,
+  `test_a_rival_missing_from_the_model_is_no_threat`,
   `test_share_for_finds_the_smallest_share_that_reaches_the_target`,
   `test_share_for_gives_up_past_double_the_price`
 

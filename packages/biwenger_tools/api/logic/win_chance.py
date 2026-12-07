@@ -26,6 +26,9 @@ SHRINK_K = 5
 # The finest step a searched share moves by.
 _STEP = 0.005
 _MAX_SHARE = 1.0
+# Shares are compared at this many decimals, so an exact +15 % bid on any price
+# ties a +15 % share instead of falling just under it in float maths.
+_DECIMALS = 6
 
 
 @dataclass(frozen=True)
@@ -78,7 +81,7 @@ def fit(priced: list[tuple[Sale, int]], managers: set[int]) -> Model:
         if price <= 0:
             continue
         for user, amount in sale.bids.items():
-            share = amount / price - 1
+            share = round(amount / price - 1, _DECIMALS)
             league.append(share)
             per.setdefault(user, []).append(share)
     total = max(len(priced), 1)
@@ -95,7 +98,7 @@ def _below(samples: tuple[float, ...], share: float) -> float:
     """Share of `samples` strictly under `share`: a tie is not a win."""
     if not samples:
         return 0.0
-    return bisect_left(samples, share) / len(samples)
+    return bisect_left(samples, round(share, _DECIMALS)) / len(samples)
 
 
 def _beats_him_not(model: Model, rival: Rival, share: float) -> float:
@@ -115,12 +118,15 @@ def p_win(
     caps: dict[int, int] | None = None,
 ) -> float:
     """Chance a bid of price × (1 + `share`) beats every one of `rivals`.
-    A rival whose cap (`caps`, in euros) is under the bid cannot top it."""
+    A rival whose cap (`caps`, in euros) is under the bid cannot top it;
+    caps need the `price` to turn the share into euros."""
+    if caps and price <= 0:
+        raise ValueError("caps need the listing's price")
     chance = 1.0
     for user in rivals:
         rival = model.rivals.get(user) or Rival(0.0, ())
         cap = (caps or {}).get(user)
-        if cap is not None and price and cap < price * (1 + share):
+        if cap is not None and cap < price * (1 + share):
             continue
         chance *= 1 - rival.rate + rival.rate * _beats_him_not(model, rival, share)
     return chance
