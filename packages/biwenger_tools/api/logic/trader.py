@@ -48,6 +48,11 @@ class Rules:
     # Sell the keeper the eleven leaves out, once the starting keeper's clause
     # lock has ended. Off, every keeper sale is only advised.
     sell_spare_keeper: bool = False
+    # A player scoring this many points a game over at least `keep_min_games`
+    # is not sold for a falling price or a low projection: a slump passes and
+    # his price comes back. 0 protects nobody.
+    keep_ppg: float = 0.0
+    keep_min_games: int = 0
 
 
 @dataclass(frozen=True)
@@ -226,6 +231,17 @@ def _deadwood(row: dict, rules: Rules, now: float = 0.0, kickoffs=()) -> bool:
     return lineup.projected_sf(row) < rules.dead_sf
 
 
+def _good_season(row: dict, rules: Rules) -> bool:
+    """Whether his season output says a slump is only a slump."""
+    per_game = row.get("points_per_game")
+    return bool(
+        rules.keep_ppg
+        and per_game is not None
+        and per_game >= rules.keep_ppg
+        and (row.get("games") or 0) >= rules.keep_min_games
+    )
+
+
 def bench_lines(rows: list[dict]) -> set:
     """The outfield lines the squad has a reserve for: a player outside the
     best eleven whom the projection expects to play, in any line he can play.
@@ -255,7 +271,8 @@ def plan_sells(
     fallers, and the bench projected below `dead_sf` whatever his price —
     weakest projection first, and why the others stay. Never a starter of the
     best eleven, never below `min_squad` — an eleven and a bench — never one
-    whose sale leaves no eleven that plays, and never anyone signed less than
+    whose sale leaves no eleven that plays, never one with a good season
+    (`keep_ppg`) for a slump, and never anyone signed less than
     `hold_days` ago — auto-bid signs at the same floor `dead_sf` reads, so a
     few points of projection noise must not undo a signing days later. A
     keeper left out of the eleven goes too, whatever his price: a manager's
@@ -325,6 +342,11 @@ def plan_sells(
         ):
             # One injury in his line and the eleven would play a man short.
             held.append((row, "único suplente de su línea"))
+            continue
+        if not spare and not long_absence and _good_season(row, rules):
+            held.append(
+                (row, f"buena temporada ({row['points_per_game']:.1f} pts/partido)")
+            )
             continue
         falling = s <= -rules.sell_after_falls
         if spare:
