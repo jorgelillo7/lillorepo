@@ -308,8 +308,14 @@ are not going to play — one it leaves out of its projected eleven, and one who
 injured. Read alone, that number sent the top tier after both. Before the
 ladder sees a candidate:
 
-- **WHEN** he cannot be fielded at all (injured, suspended, no fixture)
-  **THEN** he SHALL be skipped, and reported as skipped for that reason.
+- **WHEN** he cannot be fielded at all (injured, banned for anything but a
+  card, no fixture) **THEN** he SHALL be skipped, and reported as skipped for
+  that reason.
+- **WHEN** he is banned for a card (Biwenger's reason names a red or yellow
+  card) and has played at least `MIN_GAMES` (5) games **THEN** he SHALL stay a candidate, valued at his
+  points per game in JP's hundredths times `SANCTION_RETURN_WEIGHT` (0.75, for
+  the game he misses), seen as fit by the bench check, and the summary SHALL
+  say he is back from a ban.
 - **WHEN** JP leaves him out of its projected eleven, **or** the squad already
   owns better cover at every position he plays (`SQUAD_DEPTH_SLOTS`)
   **THEN** his SF SHALL be clamped to `BENCH_PRICED_SF` so he cannot reach the
@@ -335,6 +341,16 @@ SF JP actually gave him.
   `test_would_be_bench_is_false_when_the_position_is_thin`,
   `test_would_be_bench_is_false_without_a_position`,
   `test_run_auto_bid_skips_the_injured_and_does_not_all_in_the_benched`
+
+#### Scenario: a player out for a card is bought for his return
+- **WHEN** the market lists a defender out for a straight red, with 84 points
+  in 14 games, and Jornada Perfecta projects him 0
+- **THEN** he is a candidate valued at 450 (6.0 × 100 × 0.75), not skipped
+  as unavailable; a ban Biwenger does not explain still skips him
+- *Verifies:* `test_a_player_out_for_a_card_is_valued_for_his_return`,
+  `test_a_returning_player_without_season_output_stays_unavailable`,
+  `test_a_returning_player_with_few_games_stays_unavailable`,
+  `test_the_lineup_search_fields_a_returning_player`
 
 ### Requirement: The market and the squad are measured with one ruler
 

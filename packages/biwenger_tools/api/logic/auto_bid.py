@@ -41,6 +41,7 @@ not double-bid the players that already went through.
 import html
 import os
 import random
+import re
 import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -64,6 +65,7 @@ from packages.biwenger_tools.api.logic import (
 )
 from packages.biwenger_tools.api.logic.lineup import GK
 from packages.biwenger_tools.api.logic.orchestration import build_context
+from packages.biwenger_tools.api.logic.output_check import MIN_GAMES
 from packages.biwenger_tools.api.logic.rows import build_squad_rows
 from packages.biwenger_tools.api.logic.trader import best_eleven_ids
 from packages.biwenger_tools.api.player_formatting import availability, shown_score
@@ -132,6 +134,35 @@ CHOLLO_MAX_BIDS = int(os.getenv("CHOLLO_MAX_BIDS", "3"))
 # value is the one every rival places, and ties go to whoever bid first.
 FALLING_DAYS = 2
 FALLING_OVERBID = 0.01
+
+# A player out for a card misses a game or two, not the weeks after it: Jornada
+# Perfecta zeroes his projection, so he is valued from his season points per
+# game instead, times this weight for the game he misses. A ban for anything
+# else (or one Biwenger does not explain) still reads as unavailable.
+SHORT_SANCTION = re.compile(r"amarilla|roja", re.IGNORECASE)
+SANCTION_RETURN_WEIGHT = float(os.getenv("SANCTION_RETURN_WEIGHT", "0.75"))
+_POINTS_TO_SF = 100
+
+
+def back_from_sanction(row: dict) -> dict | None:
+    """The row as he will be after a short ban, or None when he is not out
+    for a card or has no season output to value him by.
+
+    Valued at his points per game (in Jornada Perfecta's hundredths) times
+    `SANCTION_RETURN_WEIGHT`, and marked fit so the lineup search can say
+    whether he would start once he is back. Fewer than `MIN_GAMES` games are
+    too few to value him by."""
+    jp = row.get("jp_player") or {}
+    if jp.get("status") != "sanctioned":
+        return None
+    if not SHORT_SANCTION.search(jp.get("statusInfo") or ""):
+        return None
+    per_game = row.get("points_per_game")
+    if not per_game or per_game <= 0 or (row.get("games") or 0) < MIN_GAMES:
+        return None
+    value = round(per_game * _POINTS_TO_SF * SANCTION_RETURN_WEIGHT)
+    return {**row, "jp_player": {**jp, "status": "ok"}, "custom_prediction": value}
+
 
 # Per-bid anti-pattern jitter. A bot that always bids in round euros
 # (10.000.000, 10.500.000, …) is a tell — humans dragging the slider
@@ -357,8 +388,10 @@ def _build_candidates(
     we cannot price (no Biwenger lookup) or cannot score (no JP match)
     is dropped here so the tier loop only sees actionable rows.
 
-    Each candidate also carries `unavailable` (injured, suspended, no
-    fixture) and `uncalled` (JP leaves him out of its projected eleven).
+    A player out for a card is valued as he will be on his return
+    (`back_from_sanction`). Each candidate also carries `unavailable`
+    (injured, any other ban, no fixture) and `uncalled` (JP leaves him out
+    of its projected eleven).
     The tier ladder reads a single SF number, and JP hands a high one to
     players in both states — so without these two flags the top tiers
     would pay their premium on a player who is not going to be on the pitch.
@@ -376,6 +409,9 @@ def _build_candidates(
 
     candidates: list[dict] = []
     for row in market_rows:
+        returning = back_from_sanction(row)
+        if returning is not None:
+            row = returning
         jp_player = row.get("jp_player")
         candidates.append(
             {
@@ -383,6 +419,7 @@ def _build_candidates(
                 "name": row.get("name") or "?",
                 "price": int(row.get("price") or 0),
                 "sf": shown_score(row) or 0,
+                "back_from_sanction": returning is not None,
                 "position_id": row.get("position_id"),
                 "team_id": row.get("team_id"),
                 "alt_positions": row.get("alt_positions") or [],
@@ -965,6 +1002,8 @@ def run_auto_bid(ctx=None, *, quiet_if_idle: bool = False, brief: bool = False) 
         )
         if cap_reason:
             label = f"{label} · rebajado: {cap_reason}"
+        if candidate.get("back_from_sanction"):
+            label = f"{label} · vuelve de sanción"
         if keeper_verdict == "replace":
             label = f"{label} · sustituye a {keeper_name}, que se vende"
         if (
