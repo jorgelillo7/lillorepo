@@ -427,6 +427,15 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
     beside the flat shares. The last reading is in
     `docs/technical/backend/measurements.md`.
 
+    What a price streak says about the price a week or a month later (risers
+    by band, two-day fallers by points a game):
+
+    ```bash
+    PYTHONPATH=. python3 packages/biwenger_tools/scripts/auto_bid/price_streaks.py
+    ```
+
+    Read-only: Firestore's daily prices and the public catalogue.
+
     The digest-chained auto-bid honours `AUTO_BID_PAUSED_UNTIL` (ISO date,
     default in `api/config.py`) — pause semantics are specified in
     [`daily-digest`](../../openspec/specs/biwenger_tools/daily-digest/spec.md)
