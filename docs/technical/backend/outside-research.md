@@ -84,11 +84,11 @@ None has a season-long evaluation. [MisterGuru](https://github.com/orte/MisterGu
 
 ## What was taken up
 
-The open measurements this led to, and their status, are rows of
-[measurements.md](measurements.md):
+Each was measured on this league's own data; the numbers are in
+[measurements.md](measurements.md).
 
-- the win-probability bid, in dry run;
-- fallers split by role;
-- the selection effect, tested by projected against real league rank;
-- price momentum on our own prices;
-- `team_outlook` against closing odds.
+- **The win-probability bid**: backtested, and not better than the flat shares yet.
+- **Fallers split by role**: points a game separates the fallers that hold their price, so the 5.5 line stands.
+- **The selection effect**: auto-bid's signings scored as projected, so no shrinkage.
+- **Price momentum on our own prices**: it holds, as strongly as in LaLiga Fantasy.
+- **`team_outlook` against closing odds**: as good as the bookmakers.
