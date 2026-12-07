@@ -2,6 +2,12 @@
 
 The incredible, and sometimes chaotic, evolution of our little big project.
 
+### **v13.6 - Kept Through a Slump (December 2026)**
+
+* **🟥 A card ban is not a write-off**: auto-bid values a player out for a yellow or a red card by his season's points per game, and can buy him for his return instead of skipping him.
+* **📉 A good season outlasts a bad week**: the trader no longer sells a falling player who averages 5.5 points a game over at least five games.
+* **🗓️ The eleven is valued for the round it scores**: in a matchday split by postponed games, the lineup is no longer valued by the part already frozen.
+
 ### **v13.5 - Covered Before Kick-off (December 2026)**
 
 * **🧯 The red-balance warning brings its own fix**: two days, one day and three hours before a round starts, if the waiting bids would leave the cash negative, the warning lists the fewest offers already in the inbox that cover the gap, never from the saved eleven, never a keeper, never below the minimum squad, each as a card you accept with one tap. It only proposes: selling stays your tap.

@@ -446,6 +446,19 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
     Read-only: one paged board read, Firestore's daily prices and Biwenger's
     public round data.
 
+    The day's market as auto-bid saw it (every listing, its contenders and
+    what was done with it), and the two projection checks behind the
+    measurements' selection-effect and odds rows:
+
+    ```bash
+    PYTHONPATH=. python3 packages/biwenger_tools/scripts/auto_bid/market_today.py [YYYY-MM-DD]
+    PYTHONPATH=. python3 packages/biwenger_tools/scripts/projections/selection_effect.py
+    PYTHONPATH=. python3 packages/biwenger_tools/scripts/projections/outlook_vs_odds.py SP1.csv
+    ```
+
+    All read-only. The odds file is football-data.co.uk's season CSV,
+    downloaded by hand.
+
     The digest-chained auto-bid honours `AUTO_BID_PAUSED_UNTIL` (ISO date,
     default in `api/config.py`) — pause semantics are specified in
     [`daily-digest`](../../openspec/specs/biwenger_tools/daily-digest/spec.md)
