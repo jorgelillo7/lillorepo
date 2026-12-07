@@ -312,7 +312,7 @@ ladder sees a candidate:
   card, no fixture) **THEN** he SHALL be skipped, and reported as skipped for
   that reason.
 - **WHEN** he is banned for a card (Biwenger's reason names a red or yellow
-  card) and has season points **THEN** he SHALL stay a candidate, valued at his
+  card) and has played at least `MIN_GAMES` (5) games **THEN** he SHALL stay a candidate, valued at his
   points per game in JP's hundredths times `SANCTION_RETURN_WEIGHT` (0.75, for
   the game he misses), seen as fit by the bench check, and the summary SHALL
   say he is back from a ban.
@@ -349,6 +349,7 @@ SF JP actually gave him.
   as unavailable; a ban Biwenger does not explain still skips him
 - *Verifies:* `test_a_player_out_for_a_card_is_valued_for_his_return`,
   `test_a_returning_player_without_season_output_stays_unavailable`,
+  `test_a_returning_player_with_few_games_stays_unavailable`,
   `test_the_lineup_search_fields_a_returning_player`
 
 ### Requirement: The market and the squad are measured with one ruler

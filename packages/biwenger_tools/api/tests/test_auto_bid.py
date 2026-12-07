@@ -1047,6 +1047,16 @@ def test_a_returning_player_without_season_output_stays_unavailable():
     assert auto_bid.back_from_sanction(row) is None
 
 
+def test_a_returning_player_with_few_games_stays_unavailable():
+    """One good game is not a points-per-game to pay a premium on."""
+    market = [_sale(1)]
+    biwenger_players = {1: _bw_with_output(1, "Debut", 3_000_000, 8, 1)}
+    jp = {"by_name": {"debut": _jp_sanctioned("Debut", "Roja directa")}, "by_slug": {}}
+    candidate = auto_bid._build_candidates(market, biwenger_players, jp)[0]
+    assert candidate["unavailable"] is True
+    assert candidate["back_from_sanction"] is False
+
+
 def test_the_lineup_search_fields_a_returning_player():
     """The bench-depth check asks the lineup search; it must see him fit."""
     from packages.biwenger_tools.api.logic import lineup
@@ -1054,6 +1064,7 @@ def test_the_lineup_search_fields_a_returning_player():
     row = {
         "jp_player": _jp_sanctioned("Roja", "Roja directa"),
         "points_per_game": 6.0,
+        "games": 14,
         "custom_prediction": 0,
     }
     assert lineup.projected_sf(row) == 0

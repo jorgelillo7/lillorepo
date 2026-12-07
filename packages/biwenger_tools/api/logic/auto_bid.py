@@ -65,6 +65,7 @@ from packages.biwenger_tools.api.logic import (
 )
 from packages.biwenger_tools.api.logic.lineup import GK
 from packages.biwenger_tools.api.logic.orchestration import build_context
+from packages.biwenger_tools.api.logic.output_check import MIN_GAMES
 from packages.biwenger_tools.api.logic.rows import build_squad_rows
 from packages.biwenger_tools.api.logic.trader import best_eleven_ids
 from packages.biwenger_tools.api.player_formatting import availability, shown_score
@@ -149,14 +150,15 @@ def back_from_sanction(row: dict) -> dict | None:
 
     Valued at his points per game (in Jornada Perfecta's hundredths) times
     `SANCTION_RETURN_WEIGHT`, and marked fit so the lineup search can say
-    whether he would start once he is back."""
+    whether he would start once he is back. Fewer than `MIN_GAMES` games are
+    too few to value him by."""
     jp = row.get("jp_player") or {}
     if jp.get("status") != "sanctioned":
         return None
     if not SHORT_SANCTION.search(jp.get("statusInfo") or ""):
         return None
     per_game = row.get("points_per_game")
-    if not per_game or per_game <= 0:
+    if not per_game or per_game <= 0 or (row.get("games") or 0) < MIN_GAMES:
         return None
     value = round(per_game * _POINTS_TO_SF * SANCTION_RETURN_WEIGHT)
     return {**row, "jp_player": {**jp, "status": "ok"}, "custom_prediction": value}
