@@ -9,9 +9,12 @@ until cash runs out, then reports the run to Telegram.
 - **Source:** `packages/biwenger_tools/api/logic/auto_bid.py`,
   `lineup.py` (`captain_eligible`),
   `packages/biwenger_tools/api/logic/auction_calibration.py`,
-  `packages/biwenger_tools/scripts/auto_bid/calibrate.py`
+  `packages/biwenger_tools/scripts/auto_bid/calibrate.py`,
+  `packages/biwenger_tools/api/logic/win_chance.py`,
+  `packages/biwenger_tools/scripts/auto_bid/win_chance_backtest.py`
 - **Verified by:** `packages/biwenger_tools/api/tests/test_auto_bid.py`,
-  `packages/biwenger_tools/api/tests/test_auction_calibration.py`
+  `packages/biwenger_tools/api/tests/test_auction_calibration.py`,
+  `packages/biwenger_tools/api/tests/test_win_chance.py`
 
 ---
 
@@ -666,6 +669,43 @@ maths, so a boundary never moves on float rounding.
   `test_share_to_win_finds_the_smallest_share_reaching_the_target`,
   `test_left_on_the_table_is_what_we_paid_over_the_next_best`,
   `test_overbid_by_winner_takes_the_median_per_manager`
+
+### Requirement: The chance a bid wins can be backtested against the board
+
+`api/logic/win_chance.py` SHALL estimate the chance that a bid of price ×
+(1 + s) beats every rival, as Π over rivals (1 − pᵢ + pᵢ · Fᵢ(s)). Here pᵢ is
+the share of past settled auctions the rival bid in, and Fᵢ(s) the share of
+his past overbids strictly below s, shrunk toward the league's overbids with
+`SHRINK_K` = 5 auctions. A rival whose known cap is below the bid never beats
+it. `scripts/auto_bid/win_chance_backtest.py` SHALL fit the model on the
+auctions closed before each one, and report how often the shares for a
+25 / 50 / 75 % chance beat the best rival bid, beside the flat share that won
+as often before. It is read-only.
+
+The backtest measures and does not decide: auto-bid's shares stay the tier
+shares until a reading shows the model wins as often as it says while paying
+less. The reading and its verdict are in
+`docs/technical/backend/measurements.md`.
+
+#### Scenario: who bid, how often, by how much
+- **WHEN** the board holds a settled auction **THEN** every bidder shown, the
+  winner included, is kept by id, oldest auction first
+- **WHEN** a rival never bid **THEN** he never beats us
+- **WHEN** the share rises **THEN** the chance does not fall, and a bid tied
+  with a rival's usual one is not a win
+- **WHEN** a rival has few bids of his own **THEN** the league's habit
+  weighs on his
+- **WHEN** a rival's cap is under the bid **THEN** he cannot top it
+- **WHEN** a target chance is asked **THEN** the smallest share in 0.5 %
+  steps reaching it is returned, or none past +100 %
+- *Verifies:* `test_sales_keep_every_bidder_and_the_winner_oldest_first`,
+  `test_a_rival_who_never_bids_never_beats_us`,
+  `test_the_chance_rises_with_the_share`,
+  `test_a_tie_with_his_usual_bid_is_not_a_win`,
+  `test_few_bids_of_his_own_lean_on_the_league`,
+  `test_a_rival_without_the_cash_cannot_top_the_bid`,
+  `test_share_for_finds_the_smallest_share_that_reaches_the_target`,
+  `test_share_for_gives_up_past_double_the_price`
 
 ### Requirement: A bid placed by hand meets the same limits and lands in the same log
 

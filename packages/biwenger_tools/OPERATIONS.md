@@ -416,6 +416,17 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
     under `scripts/auto_bid/.cache/`. Choosing new shares is a judgement: the
     market is split by price, the tiers by projection (see the auto-bid spec).
 
+    Whether a bid sized on the chance to win would beat those shares:
+
+    ```bash
+    PYTHONPATH=. python3 packages/biwenger_tools/scripts/auto_bid/win_chance_backtest.py
+    ```
+
+    Read-only, one paged board read and Firestore's daily prices. It prints how
+    often the shares the model gives for a 25/50/75 % chance actually won,
+    beside the flat shares. The last reading is in
+    `docs/technical/backend/measurements.md`.
+
     The digest-chained auto-bid honours `AUTO_BID_PAUSED_UNTIL` (ISO date,
     default in `api/config.py`) — pause semantics are specified in
     [`daily-digest`](../../openspec/specs/biwenger_tools/daily-digest/spec.md)
