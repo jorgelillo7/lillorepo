@@ -33,6 +33,7 @@ One entry per document. Runbooks first, then setup, then deep dives.
 | [`technical/backend/container-strategy.md`](technical/backend/container-strategy.md) | How service images are built, the two dependency universes, and why not distroless |
 | [`technical/reverse-engineering/frida-android-intercept.md`](technical/reverse-engineering/frida-android-intercept.md) | How the JP token was captured (Frida + Android JS bundle); scripts alongside |
 | [`technical/backend/measurements.md`](technical/backend/measurements.md) | The open questions `biwenger_tools` answers with data: what each asks and what has been learnt |
+| [`technical/backend/outside-research.md`](technical/backend/outside-research.md) | What outside fantasy tools, papers and sites offer `biwenger_tools`, and what was taken up |
 | [`technical/backend/projection-ledger.md`](technical/backend/projection-ledger.md) | How to read the projection ledger that compares the Oráculo blend with Jornada Perfecta alone |
 | [`technical/backend/biwenger-official-rules.md`](technical/backend/biwenger-official-rules.md) | Biwenger's rules as the app's own `REGLAS` screen states them |
 | [`technical/backend/captures/README.md`](technical/backend/captures/README.md) | Raw API-discovery exports kept beside the investigation that produced them |
