@@ -87,8 +87,8 @@ None has a season-long evaluation. [MisterGuru](https://github.com/orte/MisterGu
 Each was measured on this league's own data; the numbers are in
 [measurements.md](measurements.md).
 
-- **The win-probability bid**: backtested, and not better than the flat shares yet.
-- **Fallers split by role**: points a game separates the fallers that hold their price, so the 5.5 line stands.
+- **The win-probability bid**: backtested on 68 auctions, and not shown better than a flat share yet.
+- **Fallers split by role**: on a first reading, with lookahead in points a game, fallers with 5.5+ a game held their price far better. The 5.5 line stays until the as-of reading.
 - **The selection effect**: auto-bid's signings scored as projected, so no shrinkage.
 - **Price momentum on our own prices**: it holds, as strongly as in LaLiga Fantasy.
-- **`team_outlook` against closing odds**: as good as the bookmakers.
+- **`team_outlook` against closing odds**: as good as the bookmakers on 22 games.
