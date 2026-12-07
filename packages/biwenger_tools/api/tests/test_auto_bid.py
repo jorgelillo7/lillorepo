@@ -996,6 +996,70 @@ def test_build_candidates_flags_bench_and_unavailable_players():
     assert by_id[3]["unavailable"] is True
 
 
+def _jp_sanctioned(name, info):
+    jp = _jp_with_sf(name, 0)
+    jp["status"] = "sanctioned"
+    jp["statusInfo"] = info
+    jp["nextMatch"] = {"status": "finished", "playerInLineup": True}
+    return jp
+
+
+def _bw_with_output(player_id, name, price, points, games):
+    return {**_bw(player_id, name, price), "points": points, "playedHome": games}
+
+
+def test_a_player_out_for_a_card_is_valued_for_his_return():
+    """Jornada Perfecta zeroes a player banned for a card; he misses one game,
+    so he is valued at his points per game, weighted, and stays a candidate."""
+    market = [_sale(1), _sale(2), _sale(3)]
+    biwenger_players = {
+        1: _bw_with_output(1, "Roja", 4_000_000, 84, 14),
+        2: _bw_with_output(2, "Amarillas", 2_000_000, 40, 10),
+        3: _bw_with_output(3, "Sancion", 2_000_000, 60, 10),
+    }
+    jp = {
+        "by_name": {
+            "roja": _jp_sanctioned("Roja", "Roja directa"),
+            "amarillas": _jp_sanctioned("Amarillas", "Acumulación de amarillas"),
+            "sancion": _jp_sanctioned("Sancion", ""),
+        },
+        "by_slug": {},
+    }
+    by_id = {
+        c["player_id"]: c
+        for c in auto_bid._build_candidates(market, biwenger_players, jp)
+    }
+    weight = auto_bid.SANCTION_RETURN_WEIGHT
+    assert by_id[1]["unavailable"] is False
+    assert by_id[1]["back_from_sanction"] is True
+    assert by_id[1]["sf"] == round(6.0 * 100 * weight)
+    assert by_id[2]["sf"] == round(4.0 * 100 * weight)
+    # A ban Biwenger does not explain may be long: still unavailable.
+    assert by_id[3]["unavailable"] is True
+    assert by_id[3]["back_from_sanction"] is False
+
+
+def test_a_returning_player_without_season_output_stays_unavailable():
+    row = {
+        "jp_player": _jp_sanctioned("Nuevo", "Roja directa"),
+        "points_per_game": None,
+    }
+    assert auto_bid.back_from_sanction(row) is None
+
+
+def test_the_lineup_search_fields_a_returning_player():
+    """The bench-depth check asks the lineup search; it must see him fit."""
+    from packages.biwenger_tools.api.logic import lineup
+
+    row = {
+        "jp_player": _jp_sanctioned("Roja", "Roja directa"),
+        "points_per_game": 6.0,
+        "custom_prediction": 0,
+    }
+    assert lineup.projected_sf(row) == 0
+    assert lineup.projected_sf(auto_bid.back_from_sanction(row)) > 0
+
+
 def test_bid_sf_caps_a_benched_star_out_of_the_all_in_tier():
     """The expensive half of the bug: `tier_bid` reads one number, and JP
     gives a benched star a T1 number, and T1 pays the highest share."""
