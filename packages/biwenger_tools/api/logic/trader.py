@@ -518,8 +518,8 @@ def _eur(amount: int) -> str:
     return f"{amount / 1e6:.2f} M".replace(".", ",")
 
 
-def report(result: Plan, live: bool, keeper_dry_run: bool = False) -> str:
-    """The Telegram summary, in Spanish, HTML-escaped: one line when nothing
+def report(result: Plan, live: bool, keeper_dry_run: bool = False) -> str | None:
+    """The Telegram summary, in Spanish, HTML-escaped, or `None` when nothing
     moves. `keeper_dry_run` says the advised spare keeper would be sold once
     keeper sales go live."""
     title = "🤖 <b>Mercado automático</b>" + (
@@ -527,9 +527,7 @@ def report(result: Plan, live: bool, keeper_dry_run: bool = False) -> str:
     )
     verb_sell, verb_buy = ("Vendo", "Pujo") if live else ("Vendería", "Pujaría")
     if not (result.sells or result.waiting or result.advised or result.buys):
-        # Nothing moves: one line, not the list of who stays and why.
-        idle = "hoy ni vendo ni pujo" if live else "hoy no vendería ni pujaría"
-        return f"{title}: {idle} · saldo {_eur(result.cash)}"
+        return None
     lines = [title, ""]
     if result.round_eve:
         lines.append(

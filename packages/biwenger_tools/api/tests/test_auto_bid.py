@@ -248,6 +248,20 @@ def test_a_digest_run_that_bids_nothing_is_one_line():
     )
 
 
+def test_a_digest_run_that_bids_nothing_and_misses_no_one_for_cash_is_silent():
+    skipped = [{"name": "Loureiro", "kind": "tier_low", "reason": "SF 276 < 300"}]
+    for left_out in (skipped, []):
+        text = auto_bid._format_telegram_text(
+            day="2026-12-03",
+            placed=[],
+            skipped=left_out,
+            total_bid=0,
+            remaining_cash=243_355,
+            brief=True,
+        )
+        assert text is None
+
+
 def test_a_digest_run_that_bids_keeps_the_full_summary():
     placed = [{"name": "Copete", "bid": 1_000_000, "tier_label": "T3"}]
     text = auto_bid._format_telegram_text(

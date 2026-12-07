@@ -164,24 +164,27 @@ manager for a number that barely moves from one day to the next.
   `test_run_daily_chains_offers_inbox_after_auto_bid`
 
 Each message SHALL lead with its conclusion, and a step with nothing to do
-SHALL say so in one line rather than list why. The lineup message leaves the
-clause freeze to the "Cláusulas" message (`league-cash`), which carries it.
-An auto-bid run that bids nothing is one line: who did not fit in the cash,
-from what bid, and how many more were left out. A trading plan that moves
-nothing is one line with the cash; one that sells, buys, waits or advises the
-keeper sale keeps its full report, since those are the reports watched before
-a switch goes `live`. The on-demand commands keep their full detail.
+SHALL send nothing, or one line when that line carries news. The lineup
+message leaves the clause freeze to the "Cláusulas" message (`league-cash`),
+which carries it. An auto-bid run that bids nothing sends one line only when
+cash left a player out: who did not fit, from what bid, and how many more were
+left out; otherwise nothing. A trading plan that moves nothing sends nothing;
+one that sells, buys, waits or advises the keeper sale keeps its full report,
+since those are the reports watched before a switch goes `live`. The
+on-demand commands keep their full detail.
 
-#### Scenario: a morning with nothing to do reads in four short messages
+#### Scenario: a morning with nothing to do is short
 - **WHEN** the digest sets the lineup **THEN** its header names the round and
   the next one, without the clause freeze
-- **WHEN** auto-bid bids nothing in the digest **THEN** it sends one line;
-  when it bids, the full summary
-- **WHEN** the trading plan moves nothing **THEN** it sends one line with the cash
+- **WHEN** auto-bid bids nothing in the digest **THEN** it sends one line if
+  cash left a player out, and nothing otherwise; when it bids, the full summary
+- **WHEN** the trading plan moves nothing **THEN** it sends nothing
 - *Verifies:* `test_the_digest_s_line_leaves_the_freeze_to_the_clauses_message`,
   `test_a_digest_run_that_bids_nothing_is_one_line`,
+  `test_a_digest_run_that_bids_nothing_and_misses_no_one_for_cash_is_silent`,
   `test_a_digest_run_that_bids_keeps_the_full_summary`,
-  `test_a_morning_with_no_move_is_one_line`
+  `test_a_morning_with_no_move_says_nothing`,
+  `test_a_plan_that_moves_nothing_sends_nothing`
 
 ### Requirement: A squad image carries what the squad is worth
 

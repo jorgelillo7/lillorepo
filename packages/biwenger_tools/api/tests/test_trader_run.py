@@ -58,7 +58,7 @@ def test_a_dry_run_stores_the_day_plans_and_reports_without_touching_biwenger(
     result, store, sent, ctx = _run(monkeypatch, "dry_run", [{}] * 4)
     assert store.written == [("2026-10-12", {7: 2_000_000})]
     assert result["mode"] == "dry_run"
-    assert len(sent) == 1 and "simulación" in sent[0]
+    assert sent == []  # nothing to sell or buy: nothing to say
     ctx.biwenger.place_market_bid.assert_not_called()
     ctx.biwenger.decide_offer.assert_not_called()
     ctx.biwenger.list_squad_for_sale.assert_not_called()
@@ -206,6 +206,13 @@ def test_the_summary_names_everyone_the_trader_is_selling(monkeypatch):
     ctx = _ctx(cash=5_000_000)
     result, _ = _live(monkeypatch, ctx)
     assert result["selling"] == [40]
+
+
+def test_a_plan_that_moves_nothing_sends_nothing(monkeypatch):
+    ctx = _ctx(cash=5_000_000)
+    monkeypatch.setattr(trader_run.trader, "report", lambda *a, **kw: None)
+    _, sent = _live(monkeypatch, ctx)
+    assert sent == []
 
 
 def test_recently_owned_is_who_left_the_squad_in_the_window():

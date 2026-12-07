@@ -347,6 +347,11 @@ his value. A morning with no such starter, nothing to lower and no freeze in
 the next two days SHALL send nothing and cost one squad read; the board and the rival squads are read only
 when a rival's reach matters. A failure SHALL NOT stop the digest.
 
+A summary word for word the same as the last one sent SHALL NOT be sent
+again: it came every morning while a clause stayed payable. The last text is
+kept in `notices/clause_summary` and cleared on a morning with nothing to
+say, so the same summary coming back later is sent.
+
 #### Scenario: who can pay, what to raise, when to lower
 - **WHEN** a clause is open or its lock ends within a day **THEN** it counts as
   payable soon; a lock ending next week or no clause does not
@@ -367,6 +372,9 @@ when a rival's reach matters. A failure SHALL NOT stop the digest.
 - **WHEN** clauses are frozen and nothing was raised **THEN** nothing is sent
 - **WHEN** the summary raises an error **THEN** the digest records it and runs
   the offers step anyway
+- **WHEN** the summary is the same as the last one sent **THEN** nothing is
+  sent; **WHEN** any line changed **THEN** it is sent; **WHEN** a morning has
+  nothing to say **THEN** the last text is forgotten
 - *Verifies:* `test_a_clause_can_be_paid_soon_when_it_is_open_or_its_lock_ends_within_a_day`,
   `test_the_summary_is_the_conclusion_not_a_block_per_starter`,
   `test_a_star_a_rival_reaches_from_cash_is_raised_past_the_richest_outside_the_pact`,
@@ -379,7 +387,10 @@ when a rival's reach matters. A failure SHALL NOT stop the digest.
   `test_the_clause_summary_says_what_to_raise`,
   `test_frozen_with_nothing_raised_says_nothing`,
   `test_run_daily_runs_the_clause_summary_and_survives_its_failure`,
-  `test_a_squad_row_carries_the_raw_clause_lock`
+  `test_a_squad_row_carries_the_raw_clause_lock`,
+  `test_the_same_clause_summary_is_not_sent_twice`,
+  `test_a_changed_clause_summary_is_sent_again`,
+  `test_a_quiet_morning_forgets_the_last_summary`
 
 ---
 

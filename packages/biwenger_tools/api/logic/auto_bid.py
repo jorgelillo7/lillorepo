@@ -745,27 +745,25 @@ def _format_skip_line(entry: dict, esc) -> str:
     return f"⏭️ Saltado <b>{name}</b> ({reason})"
 
 
-def _format_brief(skipped: list[dict]) -> str:
-    """The digest's line for a morning with no bid: who did not fit in the
-    cash, and how many more were left out."""
-    esc = lambda s: html.escape(str(s), quote=False)  # noqa: E731
+def _format_brief(skipped: list[dict]) -> str | None:
+    """The digest's line for a morning with no bid, or `None` when nobody was
+    left out for want of cash: who did not fit, and how many more were left out."""
     no_cash = [e for e in skipped if e.get("kind") == "no_cash"]
+    if not no_cash:
+        return None
+    esc = lambda s: html.escape(str(s), quote=False)  # noqa: E731
     others = len(skipped) - len(no_cash)
-    line = "💸 <b>Pujas</b>: ninguna."
-    if no_cash:
-        names = [f"<b>{esc(e['name'])}</b>" for e in no_cash]
-        who = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} y {names[-1]}"
-        verb = "no cabe" if len(names) == 1 else "no caben"
-        cheapest = min(e["bid"] for e in no_cash)
-        line += (
-            f" {who} {verb} en el saldo: puja desde {esc(format_euros(cheapest))}, "
-            f"tienes {esc(format_euros(no_cash[0]['cash']))}."
-        )
+    names = [f"<b>{esc(e['name'])}</b>" for e in no_cash]
+    who = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} y {names[-1]}"
+    verb = "no cabe" if len(names) == 1 else "no caben"
+    cheapest = esc(format_euros(min(e["bid"] for e in no_cash)))
+    cash = esc(format_euros(no_cash[0]["cash"]))
+    line = (
+        f"💸 <b>Pujas</b>: ninguna. {who} {verb} en el saldo: puja desde "
+        f"{cheapest}, tienes {cash}."
+    )
     if others:
-        more = "más " if no_cash else ""
-        line += f" {others} {more}descartado{'s' if others > 1 else ''}."
-    if not skipped:
-        line += " Nada en el mercado encaja."
+        line += f" {others} más descartado{'s' if others > 1 else ''}."
     return line
 
 
@@ -777,9 +775,10 @@ def _format_telegram_text(
     remaining_cash: int,
     prize: int = 0,
     brief: bool = False,
-) -> str:
+) -> str | None:
     """Render the per-run summary message the Telegram chat receives.
-    `brief` turns a run that bid nothing into one line, for the digest.
+    `brief` turns a run that bid nothing into one line, for the digest, or
+    into nothing when no one was left out for want of cash.
 
     Every dynamic value flowing in (player names, tier labels, skip
     reasons) is HTML-escaped because Telegram's HTML parser is strict:
@@ -849,7 +848,8 @@ def run_auto_bid(ctx=None, *, quiet_if_idle: bool = False, brief: bool = False) 
     handler. Side effects: N `POST /api/v2/offers`, Firestore writes per
     successful bid, one Telegram message — none with `quiet_if_idle` when
     nothing was bid, as on the digest's second pass, whose skips would only
-    repeat the first summary, and one line with `brief` when nothing was bid.
+    repeat the first summary; with `brief` and nothing bid, one line when cash
+    left a player out and none otherwise.
     """
     ctx = ctx or build_context()
     biwenger = ctx.biwenger
@@ -1110,7 +1110,7 @@ def run_auto_bid(ctx=None, *, quiet_if_idle: bool = False, brief: bool = False) 
     text = _format_telegram_text(
         day, placed, skipped, total_bid, remaining_cash, prize, brief=brief
     )
-    sent = 0 if quiet_if_idle and not placed else _maybe_notify(text)
+    sent = 0 if not text or (quiet_if_idle and not placed) else _maybe_notify(text)
 
     logger.info(
         "Auto-bid run finished.",

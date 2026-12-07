@@ -346,14 +346,21 @@ def _clauses_ctx(my_lock, clause=9_000_000, invested=0):
     )
 
 
-def _clauses(ctx):
+def _clauses(ctx, store=None):
+    """Run the summary; `store` stands in for the last text sent, and holds
+    what is left there afterwards."""
     from packages.biwenger_tools.api.logic import actions
 
+    store = {} if store is None else store
+    fake = MagicMock()
+    fake.get_document.side_effect = lambda *_: dict(store) if store else None
+    fake.set_document.side_effect = lambda _c, _d, data: store.update(data)
     with (
         patch(_patches("require_telegram"), return_value=("tok", "chat")),
         patch(_patches("send_telegram_message_or_raise")) as mock_send,
         patch(_patches("pact_store.load"), return_value=set()),
         patch(_patches("board_archive_store.load"), return_value=[]),
+        patch(_patches("firestore"), fake),
     ):
         result = actions.run_clause_summary(ctx)
     return result, mock_send
@@ -382,6 +389,37 @@ def test_the_clause_summary_says_what_to_raise():
     assert "⬆️ Sube <b>Estrella</b> +41.010.000 €" in text
     assert result == {"payable": 1, "sent": 1}
     ctx.biwenger.raise_clause.assert_not_called()
+
+
+def test_the_same_clause_summary_is_not_sent_twice():
+    import time
+
+    store: dict = {}
+    ctx = _clauses_ctx(my_lock=int(time.time()) + 3_600)
+    first, _ = _clauses(ctx, store)
+    second, mock_send = _clauses(ctx, store)
+    assert first["sent"] == 1 and second["sent"] == 0
+    mock_send.assert_not_called()
+
+
+def test_a_changed_clause_summary_is_sent_again():
+    import time
+
+    store = {"text": "🛡️ <b>Cláusulas</b> — una versión anterior"}
+    ctx = _clauses_ctx(my_lock=int(time.time()) + 3_600)
+    result, mock_send = _clauses(ctx, store)
+    assert result["sent"] == 1
+    assert store["text"] == mock_send.call_args.kwargs["text"]
+
+
+def test_a_quiet_morning_forgets_the_last_summary():
+    """Once there is nothing to say, the same summary coming back is news."""
+    import time
+
+    store = {"text": "🛡️ <b>Cláusulas</b> — abiertas"}
+    ctx = _clauses_ctx(my_lock=int(time.time()) + 7 * 86_400)
+    _clauses(ctx, store)
+    assert store["text"] is None
 
 
 # --- /saldos reads the board archive too -----------------------------------

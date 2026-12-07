@@ -13,6 +13,7 @@ from datetime import datetime
 import requests
 
 from core.constants import MADRID_TZ
+from core.sdk import firestore
 from core.sdk.telegram import (
     send_telegram_message,
     send_telegram_message_or_raise,
@@ -781,6 +782,7 @@ def run_clause_summary(ctx, now: float | None = None) -> dict:
         deadline is not None and 0 < deadline.timestamp() - now <= clause_summary.EVE_S
     )
     if not soon and not eve and not (is_frozen and clause_summary.raised(mine)):
+        _remember_clause_summary(None)
         return {"payable": 0, "sent": 0}
 
     rivals, my_cash = [], None
@@ -797,13 +799,34 @@ def run_clause_summary(ctx, now: float | None = None) -> dict:
         freeze_at=context.clause_deadline,
         kickoff=context.next_kickoff,
     )
-    if text:
+    fresh = text is not None and text != _last_clause_summary()
+    if text is not None and fresh:
         send_telegram_message_or_raise(bot_token=token, chat_id=chat_id, text=text)
+    _remember_clause_summary(text)
     logger.info(
         "Clause summary ran.",
-        extra={"payable": len(soon), "frozen": is_frozen, "sent": bool(text)},
+        extra={"payable": len(soon), "frozen": is_frozen, "sent": fresh},
     )
-    return {"payable": len(soon), "sent": int(bool(text))}
+    return {"payable": len(soon), "sent": int(fresh)}
+
+
+# The last "Cláusulas" text sent: a morning that would repeat it word for word
+# stays quiet, so the message comes back only when something in it changed.
+_NOTICES = "notices"
+_CLAUSE_SUMMARY_DOC = "clause_summary"
+
+
+def _last_clause_summary() -> str | None:
+    doc = firestore.get_document(_NOTICES, _CLAUSE_SUMMARY_DOC) or {}
+    return doc.get("text")
+
+
+def _remember_clause_summary(text: str | None) -> None:
+    """Store the text just sent, or clear it when there is nothing to say,
+    so the same summary is sent again once it comes back."""
+    if text is None and _last_clause_summary() is None:
+        return
+    firestore.set_document(_NOTICES, _CLAUSE_SUMMARY_DOC, {"text": text})
 
 
 # Open rounds read after the current one. The trader's round-eve check needs
