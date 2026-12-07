@@ -95,6 +95,11 @@ TRADER_DEAD_SF = 300
 # and selling him on the first dip buys high and sells low. A week: across the
 # league's flips, the ones sold within seven days were up most often.
 TRADER_HOLD_DAYS = 7
+# A player scoring this many points a game, over at least five games, is not
+# sold for a falling price or a low projection: a slump passes and his price
+# comes back.
+TRADER_KEEP_PPG = float(os.getenv("TRADER_KEEP_PPG", "5.5"))
+TRADER_KEEP_MIN_GAMES = 5
 # Biwenger locks a signing's clause for two weeks.
 CLAUSE_LOCK_DAYS = 14
 # An injured or doubtful bench player is sold once his expected return misses

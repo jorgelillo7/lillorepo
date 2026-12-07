@@ -113,6 +113,21 @@ field the eleven a man short. A reserve who cannot play covers nothing, so a
 long absence still sells. The keeper's line is left out: a second keeper is
 advised on its own (below). On in production (`Rules.keep_line_reserves`).
 
+Nor SHALL a player with a good season be sold for a slump: one scoring
+`TRADER_KEEP_PPG` (5.5) points a game or more over at least
+`TRADER_KEEP_MIN_GAMES` (5) games is held ("buena temporada (X pts/partido)"),
+whether he is falling or projected under the floor. A three-game slump drags
+both his price and his projection down, and both come back with him; selling
+then locks the loss in. A long absence and a spare keeper still go.
+
+#### Scenario: a good season outlasts a slump
+- **WHEN** a bench player scoring 6.2 a game over 14 games falls two days, or
+  projects under the floor **THEN** he is held
+- **WHEN** he scores 3.0 a game, or has played only 2 games **THEN** he is sold
+- *Verifies:* `test_a_falling_player_with_a_good_season_is_kept`,
+  `test_a_good_season_also_outweighs_a_low_projection`,
+  `test_a_weak_season_or_too_few_games_is_still_sold`
+
 #### Scenario: the line's last reserve
 - **WHEN** a falling reserve is the only cover for his line **THEN** he is held
 - **WHEN** the line has another reserve **THEN** he can be sold

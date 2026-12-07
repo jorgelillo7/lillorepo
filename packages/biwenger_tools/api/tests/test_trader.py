@@ -1214,3 +1214,56 @@ def test_the_star_line_is_the_price_of_the_fortieth_most_expensive_player():
     prices = {pid: pid * 100_000 for pid in range(1, 61)}
     assert star_price(prices, 40) == 21 * 100_000
     assert star_price({1: 5}, 40) is None
+
+
+# --- a good season is not sold for a slump ------------------------------------
+
+SEASON = Rules(**{**DEADWOOD.__dict__, "keep_ppg": 5.5, "keep_min_games": 5})
+
+
+def _with_season(player, points_per_game, games):
+    return {**player, "points_per_game": points_per_game, "games": games}
+
+
+def test_a_falling_player_with_a_good_season_is_kept():
+    """Price falls with a slump; a player scoring 6 a game recovers, and
+    selling him at the bottom locks the loss in."""
+    squad = _eleven() + [_with_season(_player(40, 350, MID), 6.2, 14)]
+    result = plan(
+        squad,
+        [],
+        _history(p40=-50_000),
+        cash=0,
+        round_eve=False,
+        negative_limit=0,
+        rules=SEASON,
+    )
+    assert result.sells == []
+    held = {r["bw_id"]: why for r, why in result.held}
+    assert held[40].startswith("buena temporada")
+
+
+def test_a_good_season_also_outweighs_a_low_projection():
+    squad = _eleven() + [_with_season(_player(40, 120, MID), 6.2, 14)]
+    result = plan(
+        squad, [], _flat(), cash=0, round_eve=False, negative_limit=0, rules=SEASON
+    )
+    assert result.sells == []
+
+
+def test_a_weak_season_or_too_few_games_is_still_sold():
+    squad = _eleven() + [
+        _with_season(_player(40, 350, MID), 3.0, 14),
+        _with_season(_player(41, 350, DEF), 8.0, 2),
+    ]
+    rules = Rules(**{**SEASON.__dict__, "min_squad": 11})
+    result = plan(
+        squad,
+        [],
+        _history(p40=-50_000, p41=-50_000),
+        cash=0,
+        round_eve=False,
+        negative_limit=0,
+        rules=rules,
+    )
+    assert sorted(m.row["bw_id"] for m in result.sells) == [40, 41]

@@ -52,6 +52,8 @@ def _rules(players: dict | None = None) -> trader.Rules:
         keep_line_reserves=True,
         max_per_club=config.MAX_PLAYERS_PER_CLUB,
         sell_spare_keeper=config.TRADER_KEEPER_SALE == "live",
+        keep_ppg=config.TRADER_KEEP_PPG,
+        keep_min_games=config.TRADER_KEEP_MIN_GAMES,
     )
 
 
