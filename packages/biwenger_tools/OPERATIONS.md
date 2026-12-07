@@ -436,6 +436,16 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
 
     Read-only: Firestore's daily prices and the public catalogue.
 
+    Whether Analítica Fantasy's "puja ideal" rule, rebuilt from our prices,
+    would have won the season's auctions and resold at a profit:
+
+    ```bash
+    PYTHONPATH=. python3 packages/biwenger_tools/scripts/auto_bid/ideal_bid_backtest.py
+    ```
+
+    Read-only: one paged board read, Firestore's daily prices and Biwenger's
+    public round data.
+
     The digest-chained auto-bid honours `AUTO_BID_PAUSED_UNTIL` (ISO date,
     default in `api/config.py`) — pause semantics are specified in
     [`daily-digest`](../../openspec/specs/biwenger_tools/daily-digest/spec.md)
