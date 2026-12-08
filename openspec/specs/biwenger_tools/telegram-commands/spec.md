@@ -196,7 +196,7 @@ them.
 
 A chat on the public allowlist SHALL be routed to a public handler that
 answers `/saldos`, `/movimientos`, `/analizar`, `/top`, `/mercado`,
-`/teclado` and `/ayuda`. Any
+`/menu` and `/ayuda`. Any
 other command
 gets the short help; text that is not a command gets nothing and costs no api
 call, so chatter in a group the owner opened is never answered. An allowlisted chat is either a mate's private chat (his
@@ -207,17 +207,22 @@ router, every admin callback prefix and the photo path SHALL be unreachable
 from those chats, as they are from the draft group, and that includes the
 owner's own messages inside such a group.
 
-Where the bot is a group admin, and so reads plain text, `/teclado` SHALL pin
-the same four actions as a reply keyboard. A tap arrives as its exact label,
+Where the bot is a group admin, and so reads plain text, `/menu` — the same
+name as in the owner's chat, with `/teclado` kept as an alias — SHALL pin the
+same four actions as a reply keyboard, and in a group SHALL re-register the
+group's own `/` list, which is set once when the group is added and would
+otherwise lag behind the public set. A tap arrives as its exact label,
 which runs that command after the same allowlist gate; any other text still
 gets nothing and costs no api call.
 
 #### Scenario: the pinned public keyboard
-- **WHEN** an allowlisted chat sends `/teclado` **THEN** the keyboard is pinned
+- **WHEN** an allowlisted chat sends `/menu` (or `/teclado`) **THEN** the keyboard
+  is pinned, and in a group its `/` list is registered again
 - **WHEN** a label is tapped **THEN** that command's public api call is made
 - **WHEN** group chatter arrives **THEN** no api call is made
 - **WHEN** a chat off the allowlist sends a label **THEN** nothing is answered
-- *Verifies:* `test_teclado_pins_the_public_keyboard`,
+- *Verifies:* `test_menu_pins_the_public_keyboard_and_refreshes_the_group_list`,
+  `test_menu_in_a_private_chat_sets_no_chat_scoped_list`,
   `test_a_public_keyboard_label_runs_its_command`,
   `test_group_chatter_still_costs_no_api_call`,
   `test_a_label_from_an_unlisted_chat_is_ignored`

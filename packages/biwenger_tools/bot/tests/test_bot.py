@@ -2199,6 +2199,13 @@ def test_a_draft_keyboard_label_runs_its_command(client):
     assert call.call_args.args[0] == "/draft/state"
 
 
+def test_menu_pins_the_draft_keyboard(client):
+    with patch("packages.biwenger_tools.bot.app.send_telegram_message") as send:
+        _post(client, _update(_VALID_DRAFT_CHAT, "/menu"))
+    keyboard = send.call_args.kwargs["reply_markup"]["keyboard"]
+    assert [b["text"] for b in keyboard[0]] == ["📊 Estado", "📤 Exportar", "🙋 Soy"]
+
+
 def test_chatter_that_contains_a_label_runs_nothing(client):
     with patch(_STATE_API) as call:
         _post(client, _update(_VALID_DRAFT_CHAT, "mirad el 📊 Estado de esto"))
@@ -2215,16 +2222,31 @@ def test_the_draft_keyboard_offers_estado_exportar_and_soy():
 # --- the public reply keyboard, for allowlisted chats ---
 
 
-def test_teclado_pins_the_public_keyboard(client):
+@pytest.mark.parametrize("command", ["/menu", "/teclado"])
+def test_menu_pins_the_public_keyboard_and_refreshes_the_group_list(client, command):
     fake, _ = _public_api(members=(-100123,))
     with (
         patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
         patch(f"{_APP}.send_telegram_message") as send,
+        patch(f"{_APP}.register_bot_commands") as register,
     ):
-        _post(client, _group_update("-100123", "/teclado", _MEMBER))
+        _post(client, _group_update("-100123", command, _MEMBER))
     keyboard = send.call_args.kwargs["reply_markup"]["keyboard"]
     assert [b["text"] for b in keyboard[0]] == ["💰 Saldos", "📋 Movimientos"]
     assert all(b["style"] == "primary" for row in keyboard for b in row)
+    assert register.call_args.kwargs["scope"] == {"type": "chat", "chat_id": -100123}
+
+
+def test_menu_in_a_private_chat_sets_no_chat_scoped_list(client):
+    fake, _ = _public_api()
+    with (
+        patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
+        patch(f"{_APP}.send_telegram_message") as send,
+        patch(f"{_APP}.register_bot_commands") as register,
+    ):
+        _post(client, _private_update(_MEMBER, "/menu"))
+    assert "keyboard" in send.call_args.kwargs["reply_markup"]
+    register.assert_not_called()
 
 
 def test_a_public_keyboard_label_runs_its_command(client):

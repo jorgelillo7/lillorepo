@@ -79,6 +79,7 @@ DRAFT_COMMANDS = [
     {"command": "soy", "description": "Vincula tu cuenta de Telegram con tu equipo"},
     {"command": "deshacer", "description": "Revierte el último fichaje (admin)"},
     {"command": "exportar", "description": "Exporta todos los fichajes del draft"},
+    {"command": "menu", "description": "Deja los botones fijos"},
     {"command": "liberar", "description": "Desvincula a un manager mal cogido (admin)"},
 ]
 
@@ -94,7 +95,7 @@ PUBLIC_COMMANDS = [
     {"command": "analizar", "description": "Plantilla de un rival (te pregunta cuál)"},
     {"command": "top", "description": "Los 5 mejores de cada manager"},
     {"command": "mercado", "description": "Clausulazos en la web"},
-    {"command": "teclado", "description": "Deja los botones fijos"},
+    {"command": "menu", "description": "Deja los botones fijos"},
     {"command": "ayuda", "description": "Qué puedo consultar"},
 ]
 

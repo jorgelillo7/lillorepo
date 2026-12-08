@@ -90,7 +90,8 @@ _DRAFT_HELP_TEXT = (
     "🙋 /soy &lt;nombre&gt; — vincula tu Telegram con tu equipo\n"
     "⚽ /pick &lt;jugador&gt; — ficha a un jugador en tu turno\n"
     "📊 /estado — turno, presupuestos y plantillas\n"
-    "📤 /exportar — todos los fichajes del draft\n\n"
+    "📤 /exportar — todos los fichajes del draft\n"
+    "⌨️ /menu — botones fijos bajo el campo de texto\n\n"
     "🔒 <b>Admin</b>\n"
     "↩️ /deshacer — revierte el último fichaje, con confirmación\n"
     "🔓 /liberar &lt;nombre&gt; — desvincula a un manager mal cogido"
@@ -104,7 +105,7 @@ _PUBLIC_HELP_TEXT = (
     "🏆 <b>Top 5</b> — los cinco mejores de cada manager\n"
     "🔗 <b>Mercado</b> — clausulazos y tabla de justicia en la web\n\n"
     "<i>Toca un botón, o escribe /saldos, /movimientos, /analizar, /top "
-    "o /mercado. /teclado deja los botones fijos bajo el campo de texto.</i>"
+    "o /mercado. /menu deja los botones fijos bajo el campo de texto.</i>"
 )
 _PUBLIC_UNAVAILABLE = "⚠️ No disponible ahora. Prueba en unos minutos."
 
@@ -1307,6 +1308,13 @@ def _handle_draft_message(text: str, user_id: str) -> None:
                 chat_id=chat_id,
                 text="✍️ Dime a quién fichas: <code>/pick Mbappé</code>",
             )
+    elif cmd == "/menu":
+        send_telegram_message(
+            bot_token=config.TELEGRAM_BOT_TOKEN,
+            chat_id=chat_id,
+            text="⌨️ Botones del draft activados debajo del campo de texto.",
+            reply_markup=menu.draft_reply_keyboard(),
+        )
     elif cmd == "/estado":
         _run_draft_estado(chat_id)
     elif cmd == "/deshacer":
@@ -1714,12 +1722,20 @@ def _handle_public_message(chat_id: str, text: str, title: str = "") -> None:
         )
         return
     cmd = menu.PUBLIC_LABEL_TO_COMMAND.get(text.strip()) or parse_command(text)
-    if cmd == "/teclado":
+    if cmd in ("/menu", "/teclado"):
         _send_public(
             chat_id,
             "⌨️ Botones activados debajo del campo de texto.",
             reply_markup=menu.public_reply_keyboard(),
         )
+        if chat_id.startswith("-"):
+            # A group's `/` list is its own scope, set when it was added:
+            # refreshed here so it follows the public set as it changes.
+            register_bot_commands(
+                config.TELEGRAM_BOT_TOKEN,
+                PUBLIC_COMMANDS,
+                scope={"type": "chat", "chat_id": int(chat_id)},
+            )
         return
     _run_public_command(chat_id, cmd)
 
