@@ -32,15 +32,15 @@ secret never leaves the bot deaf.
 - *Verifies:* `test_setup_registers_the_webhook_for_messages_only`,
   `test_setup_fails_the_deploy_when_telegram_refuses_the_webhook`
 
-### Requirement: Help/start show the persistent keyboard
+### Requirement: Help, start and menu show the persistent keyboard
 
-`/help` and `/start` SHALL send the welcome text plus a persistent reply
+`/help`, `/start` and `/menu` SHALL send the welcome text plus a persistent reply
 keyboard exposing the fact categories (🎲 Random, 💻 Dev, …): 🎲 Random alone
 on the first row in blue (`style: primary`), the four categories two per row
 under it, and a placeholder in the input field.
 
 #### Scenario: keyboard attached
-- **WHEN** `/help` or `/start` is received
+- **WHEN** `/help`, `/start` or `/menu` is received
 - **THEN** the reply carries `is_persistent: true` and the category buttons,
   Random first and highlighted, with a placeholder
 - *Verifies:* `test_help_attaches_persistent_reply_keyboard`,

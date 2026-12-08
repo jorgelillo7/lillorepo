@@ -55,7 +55,8 @@ _HELP_TEXT = (
     "🍔 /food — food\n"
     "🐕 /animal — animals\n"
     "💻 /dev — developers\n\n"
-    "<i>/version shows the deployed version · /help this message</i>"
+    "<i>/menu brings the buttons back · /version the deployed version · "
+    "/help this message</i>"
 )
 
 
@@ -169,7 +170,7 @@ def webhook():
 
     cmd = parse_command(text)
 
-    if cmd in ("/start", "/help"):
+    if cmd in ("/start", "/help", "/menu"):
         _send_welcome_with_keyboard(chat_id)
     elif cmd == "/version":
         send_telegram_message(
