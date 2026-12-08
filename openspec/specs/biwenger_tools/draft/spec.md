@@ -666,14 +666,17 @@ Opening the draft SHALL pin a reply keyboard in the group: 📊 Estado,
 📤 Exportar and 🙋 Soy. A tap arrives as plain text, which the bot reads
 because it is an admin there; an exact label runs its command, and any other
 text — including chatter that merely contains a label — runs nothing. The
-last pick, and `close.py`, SHALL take the keyboard away.
+last pick, and `close.py`, SHALL take the keyboard away. `/menu` in the group
+SHALL pin it again at any time, as it does in the owner's chat.
 
 #### Scenario: the keyboard's lifecycle
 - **WHEN** the draft opens **THEN** the keyboard is sent after the greeting
+- **WHEN** `/menu` is sent in the group **THEN** the keyboard is pinned
 - **WHEN** a label is tapped **THEN** its command runs
 - **WHEN** a message only contains a label **THEN** nothing runs
 - **WHEN** the final pick lands **THEN** its message removes the keyboard
 - *Verifies:* `test_the_draft_keyboard_offers_estado_exportar_and_soy`,
+  `test_menu_pins_the_draft_keyboard`,
   `test_a_draft_keyboard_label_runs_its_command`,
   `test_chatter_that_contains_a_label_runs_nothing`,
   `test_the_final_pick_closes_the_draft`; `open.py` and `close.py` are

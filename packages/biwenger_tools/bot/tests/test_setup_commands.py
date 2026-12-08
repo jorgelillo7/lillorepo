@@ -48,5 +48,6 @@ def test_setup_refuses_to_publish_without_the_owner_chat(monkeypatch):
 def test_the_owner_block_holds_no_draft_command():
     owner = {c["command"] for c in setup_commands.COMMANDS}
     draft = {c["command"] for c in setup_commands.DRAFT_COMMANDS}
-    assert owner.isdisjoint(draft)
+    # `/menu` is in both on purpose: each chat pins its own keyboard.
+    assert owner & draft == {"menu"}
     assert "publico" in owner
