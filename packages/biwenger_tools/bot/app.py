@@ -103,7 +103,7 @@ _PUBLIC_HELP_TEXT = (
     "🏆 <b>Top 5</b> — los cinco mejores de cada manager\n"
     "🔗 <b>Mercado</b> — clausulazos y tabla de justicia en la web\n\n"
     "<i>Toca un botón, o escribe /saldos, /movimientos, /analizar, /top "
-    "o /mercado.</i>"
+    "o /mercado. /teclado deja los botones fijos bajo el campo de texto.</i>"
 )
 _PUBLIC_UNAVAILABLE = "⚠️ No disponible ahora. Prueba en unos minutos."
 
@@ -1590,7 +1590,15 @@ def _handle_public_message(chat_id: str, text: str, title: str = "") -> None:
             "Webhook: ignoring message from unknown chat", extra={"chat_id": chat_id}
         )
         return
-    _run_public_command(chat_id, parse_command(text))
+    cmd = menu.PUBLIC_LABEL_TO_COMMAND.get(text.strip()) or parse_command(text)
+    if cmd == "/teclado":
+        _send_public(
+            chat_id,
+            "⌨️ Botones activados debajo del campo de texto.",
+            reply_markup=menu.public_reply_keyboard(),
+        )
+        return
+    _run_public_command(chat_id, cmd)
 
 
 def _run_public_command(chat_id: str, cmd: str | None) -> None:
@@ -1698,10 +1706,11 @@ def _webhook():
             logger.warning("Webhook: owner-chat message from another user")
     elif config.TELEGRAM_DRAFT_CHAT_ID and chat_id == config.TELEGRAM_DRAFT_CHAT_ID:
         _handle_draft_message(text, user_id)
-    elif text.startswith("/"):
+    elif text.startswith("/") or text.strip() in menu.PUBLIC_LABEL_TO_COMMAND:
         # Maybe an allowlisted chat: a mate's private chat or a group the
         # owner opened with him. The api decides; strangers get no reply.
-        # Commands only: chatter in a group costs no api call and no reply.
+        # Commands and exact keyboard labels only: chatter in a group, which
+        # the bot reads where it is an admin, costs no api call and no reply.
         _run_in_background(_handle_public_message, chat_id, text, _chat_title())
     else:
         logger.info(

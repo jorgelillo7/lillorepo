@@ -94,6 +94,7 @@ PUBLIC_COMMANDS = [
     {"command": "analizar", "description": "Plantilla de un rival (te pregunta cuál)"},
     {"command": "top", "description": "Los 5 mejores de cada manager"},
     {"command": "mercado", "description": "Clausulazos en la web"},
+    {"command": "teclado", "description": "Deja los botones fijos"},
     {"command": "ayuda", "description": "Qué puedo consultar"},
 ]
 

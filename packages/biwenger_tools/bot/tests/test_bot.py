@@ -2210,3 +2210,50 @@ def test_the_draft_keyboard_offers_estado_exportar_and_soy():
 
     labels = [b["text"] for b in menu.draft_reply_keyboard()["keyboard"][0]]
     assert labels == ["📊 Estado", "📤 Exportar", "🙋 Soy"]
+
+
+# --- the public reply keyboard, for allowlisted chats ---
+
+
+def test_teclado_pins_the_public_keyboard(client):
+    fake, _ = _public_api(members=(-100123,))
+    with (
+        patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
+        patch(f"{_APP}.send_telegram_message") as send,
+    ):
+        _post(client, _group_update("-100123", "/teclado", _MEMBER))
+    keyboard = send.call_args.kwargs["reply_markup"]["keyboard"]
+    assert [b["text"] for b in keyboard[0]] == ["💰 Saldos", "📋 Movimientos"]
+    assert all(b["style"] == "primary" for row in keyboard for b in row)
+
+
+def test_a_public_keyboard_label_runs_its_command(client):
+    fake, calls = _public_api(members=(-100123,))
+    with (
+        patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
+        patch(f"{_APP}.send_telegram_message"),
+    ):
+        _post(client, _group_update("-100123", "💰 Saldos", _MEMBER))
+    assert _posts(calls) == [("/public/league/cash", {"chat_id": "-100123"})]
+
+
+def test_group_chatter_still_costs_no_api_call(client):
+    fake, calls = _public_api(members=(-100123,))
+    with (
+        patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
+        patch(f"{_APP}.send_telegram_message") as send,
+    ):
+        _post(client, _group_update("-100123", "qué saldos más tristes", _MEMBER))
+    assert calls == []
+    send.assert_not_called()
+
+
+def test_a_label_from_an_unlisted_chat_is_ignored(client):
+    fake, calls = _public_api(members=())
+    with (
+        patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
+        patch(f"{_APP}.send_telegram_message") as send,
+    ):
+        _post(client, _group_update("-100999", "💰 Saldos", _MEMBER))
+    assert _posts(calls) == []
+    send.assert_not_called()

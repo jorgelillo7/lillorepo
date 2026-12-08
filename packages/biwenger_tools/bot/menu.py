@@ -206,3 +206,20 @@ def draft_estado_keyboard() -> dict:
             ]
         ]
     }
+
+
+# The same actions as a reply keyboard, for an allowlisted group where the bot
+# is an admin and so reads a tapped label. Taps elsewhere arrive unread.
+PUBLIC_LABEL_TO_COMMAND = {
+    label: f"/{key}" for row in PUBLIC_ACTIONS for key, label in row
+}
+
+
+def public_reply_keyboard() -> dict:
+    """The public actions under the input field, blue like the inline ones."""
+    labels = [[label for _, label in row] for row in PUBLIC_ACTIONS]
+    return build_reply_keyboard(
+        labels,
+        styles={label: "primary" for row in labels for label in row},
+        placeholder="¿Qué miramos?",
+    )
