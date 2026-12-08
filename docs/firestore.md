@@ -53,6 +53,7 @@ league_snapshots/{YYYY-MM-DD}
 clause_proposals/{season}-{round_id}
 kickoff_cash/{round_id}-{hours}h
 notices/clause_summary
+clausulazo_claims/{player}-{owner}-{amount}
 ```
 
 There is an intermediate "season" document (`comunicados/{season}`,
@@ -253,6 +254,7 @@ not here.
 | `league_snapshots/{YYYY-MM-DD}` | Madrid day | `api/logic/daily_record.py` · spec `daily-digest` | Jornada Perfecta's word on every player it knows (`jp`, keyed by Biwenger id: `status`, `return`, `in_lineup`), every manager's cash rebuilt from the board and its archive (`cash`, keyed by manager id), with no extra Biwenger read, and every manager's squad from the morning's projection capture (`squads`, keyed by manager id: each player's id, price, clause, invested, `clause_locked_until`, `acq_price`, `acq_date`; written by `daily_record.write_squads`, no extra read either); TTL 400 days |
 | `clause_proposals/{season}-{round_id}` | season + round | `api/logic/clause_offence.py` · spec `clausulazo-recommendations` | One per round: the lock that lets only one tick send the pre-freeze clause proposal, and what it proposed |
 | `kickoff_cash/{round_id}-{hours}h` | round + lead (48, 24 or 3 h) | `api/logic/kickoff_cash.py` · spec `league-cash` | The lock that lets only one tick check the balance at that lead before a round's first kick-off (`claimed_at`); a few documents a round |
+| `clausulazo_claims/{player}-{owner}-{amount}` | the three numbers paid | `api/logic/emergency.py` · spec `clausulazo-emergency` | `claimed_at`: taken in a transaction before a confirmed clausulazo reaches Biwenger, so a second tap pays nothing; released on a refusal, spent after two hours |
 | `notices/clause_summary` | fixed | `api/logic/actions.py` · spec `league-cash` | The last "Cláusulas" text sent (`text`), so the same summary is not sent two mornings running; `null` after a morning with nothing to say |
 
 ---
