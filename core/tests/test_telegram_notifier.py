@@ -6,6 +6,7 @@ import requests_mock
 
 from core.sdk.telegram import (
     TELEGRAM_DELETE_COMMANDS_URL,
+    TELEGRAM_EDIT_MESSAGE_URL,
     TELEGRAM_FILE_DOWNLOAD_URL,
     TELEGRAM_GET_FILE_URL,
     TELEGRAM_MAX_RICH_LENGTH,
@@ -13,10 +14,9 @@ from core.sdk.telegram import (
     TELEGRAM_SEND_RICH_URL,
     TELEGRAM_SET_COMMANDS_URL,
     TELEGRAM_SET_MENU_BUTTON_URL,
-    TELEGRAM_EDIT_MESSAGE_URL,
     configure_bot_commands,
-    edit_rich_message,
     download_telegram_file,
+    edit_rich_message,
     extract_webhook_callback,
     extract_webhook_media,
     extract_webhook_update,
