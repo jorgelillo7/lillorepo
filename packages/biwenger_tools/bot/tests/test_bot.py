@@ -1965,6 +1965,9 @@ def test_the_public_help_carries_the_menu_buttons(client):
     rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
     data = [b.get("callback_data") for row in rows for b in row]
     assert {"pm:saldos", "pm:movimientos", "pm:analizar", "pm:top"} <= set(data)
+    assert all(
+        b["style"] == "primary" for row in rows for b in row if "callback_data" in b
+    )
 
 
 def test_a_public_menu_tap_runs_that_command(client):
