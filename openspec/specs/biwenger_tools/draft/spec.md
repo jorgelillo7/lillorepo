@@ -201,7 +201,9 @@ inline buttons, and confirming one SHALL be possible only for the user who ran
 After each pick, the manager whose turn it now is SHALL get their situation,
 shown only to them in the group: money left, squad size, the lines still owed,
 and the most this pick may cost (`max_spend`: their money less the rest of the
-fifteen at the cheapest free price, the same bound `validate_pick` enforces).
+fifteen at the second-cheapest free price, so it never promises more than
+`validate_pick`'s budget rule accepts, whoever is picked; composition can
+still refuse a pick under it).
 It SHALL name no player and carry no pick button: the bot helps with the sums,
 and the choice of player stays with each manager. The turn message SHALL carry
 a 💡 button that shows the same situation to whoever is on turn, because a
@@ -238,6 +240,7 @@ more players able to play that line that every legal fifteen needs.
 - **WHEN** the situation is shown **THEN** it names no player and has no pick button,
   and its ceiling is the one `validate_pick` enforces
 - *Verifies:* `test_max_spend_keeps_back_the_cheapest_rest_of_the_squad`,
+  `test_max_spend_holds_when_the_pick_is_the_one_cheapest_player`,
   `test_max_spend_on_the_last_pick_is_all_the_money`,
   `test_max_spend_never_goes_below_zero`,
   `test_lines_still_needed_counts_the_bench_too`,

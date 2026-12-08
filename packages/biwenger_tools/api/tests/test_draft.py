@@ -692,11 +692,32 @@ def test_max_spend_keeps_back_the_cheapest_rest_of_the_squad():
     players = _market()
     money = state.budgets[1]
     ceiling = max_spend(state, 1, players)
+    # Every line has a 1M player, so the second-cheapest free price is 1M too.
     assert ceiling == money - (SQUAD_SIZE - 1) * 1_000_000
     players[998] = {"price": ceiling, "position": MID}
     assert validate_pick(state, 1, 998, players).ok
     players[999] = {"price": ceiling + 1, "position": MID}
     assert validate_pick(state, 1, 999, players).error is DraftError.BUDGET_INFEASIBLE
+
+
+def test_max_spend_holds_when_the_pick_is_the_one_cheapest_player():
+    """`validate_pick` reserves at the cheapest *other* price, so a unique
+    cheapest player raises the reserve; nothing priced within the ceiling
+    may then be refused for budget."""
+    from packages.biwenger_tools.api.logic.draft import DraftError, max_spend
+
+    state = new_draft_state(order=ORDER)
+    players = {
+        pid: {**row, "price": row["price"] + 1_000_000}
+        for pid, row in _market().items()
+    }
+    players[500] = {"price": 100_000, "position": MID}
+    state.spent[1] = state.budgets[1] - 20_000_000
+    ceiling = max_spend(state, 1, players)
+    within = [pid for pid, p in players.items() if p["price"] <= ceiling]
+    for pid in within:
+        error = validate_pick(state, 1, pid, players).error
+        assert error is not DraftError.BUDGET_INFEASIBLE, pid
 
 
 def test_max_spend_on_the_last_pick_is_all_the_money():

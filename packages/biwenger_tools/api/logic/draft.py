@@ -525,9 +525,12 @@ def after_pick(
 def max_spend(
     state: DraftState, manager_id: int, players: Mapping[int, Mapping]
 ) -> int:
-    """The most `manager_id` can pay for this pick and still afford the rest
-    of the fifteen at the cheapest free price — the bound `validate_pick`
-    enforces. Their whole money on the last pick; never below zero."""
+    """The most `manager_id` can pay for this pick that `validate_pick`'s
+    budget rule accepts whoever is picked. That rule reserves the rest of
+    the fifteen at the cheapest *other* free price, which is never above the
+    second-cheapest free price, so that is what is reserved here. Their
+    whole money on the last pick; never below zero. Composition can still
+    refuse a pick under it."""
     money = state.budgets.get(manager_id, 0) - state.spent.get(manager_id, 0)
     slots_after = SQUAD_SIZE - len(state.squads.get(manager_id, [])) - 1
     if slots_after <= 0:
@@ -536,9 +539,9 @@ def max_spend(
     prices = sorted(
         int(p.get("price") or 0) for pid, p in players.items() if pid not in taken
     )
-    if len(prices) <= slots_after:
+    if len(prices) <= slots_after or len(prices) < 2:
         return 0
-    return max(money - slots_after * prices[0], 0)
+    return max(money - slots_after * prices[1], 0)
 
 
 # ---------------------------------------------------------------------------

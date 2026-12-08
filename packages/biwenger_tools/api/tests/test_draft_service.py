@@ -1234,7 +1234,7 @@ def test_an_undone_pick_is_marked_reverted_with_the_state(fake_fs, biwenger):
 
 
 def test_a_confirm_from_an_earlier_turn_buys_nothing(fake_fs, biwenger, monkeypatch):
-    """LP-22: a candidate or suggestion button tapped after the turn moved."""
+    """LP-22: a candidate button tapped after the turn moved."""
     monkeypatch.setattr(config, "DRAFT_APPLY_TO_BIWENGER", True)
     draft_service.register_manager(TG_RUBEN, "Ruben")
     result = draft_service.confirm_pick(TG_RUBEN, MESSI_ID, expected_pick=5)
