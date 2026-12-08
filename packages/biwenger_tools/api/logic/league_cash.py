@@ -66,31 +66,43 @@ def season_entries(entries: list[dict]) -> list[dict]:
     )
 
 
-def _folded_away(entry: dict, others: list[dict]) -> bool:
-    """Whether a later entry of `others` is `entry` with more moves folded in."""
-    return any(other is not entry and superseded_by(entry, other) for other in others)
+def _moves(entry: dict) -> int:
+    content = entry.get("content")
+    return len(content) if isinstance(content, list) else 0
 
 
 def with_archive(live: list[dict], archived: list[dict]) -> tuple[list[dict], int]:
     """The live read plus the archived entries it no longer returns, and how many
     of those the rebuild uses (dated at or after the union's season start).
 
-    The union is deduped by `board_entry_key` (a paged live read can repeat
-    an entry across a page boundary), and any entry Biwenger later folded into
-    another entry of the union (`superseded_by`) is dropped, so a mid-burst
-    copy is never booked next to its folded copy. Any order, since
-    `season_entries` sorts.
+    The live read is deduped by `board_entry_key` (offset paging can repeat an
+    entry across a page boundary) and otherwise kept whole: two identical
+    moves minutes apart are real money twice. An archived entry is dropped
+    when the live read holds it, when Biwenger later folded it into a live
+    entry (`superseded_by`), or when another archived entry is that fold, with
+    strictly more moves. Any order, since `season_entries` sorts.
     """
-    unique: dict[str, dict] = {}
-    for entry in live + archived:
-        unique.setdefault(board_entry_key(entry), entry)
-    union = list(unique.values())
-    by_type: dict[Any, list[dict]] = {}
-    for entry in union:
-        by_type.setdefault(entry.get("type"), []).append(entry)
-    entries = [e for e in union if not _folded_away(e, by_type[e.get("type")])]
-    live_keys = {board_entry_key(e) for e in live}
-    lost = [e for e in entries if board_entry_key(e) not in live_keys]
+    live_unique: dict[str, dict] = {}
+    for entry in live:
+        live_unique.setdefault(board_entry_key(entry), entry)
+    archived_unique: dict[str, dict] = {}
+    for entry in archived:
+        key = board_entry_key(entry)
+        if key not in live_unique:
+            archived_unique.setdefault(key, entry)
+    live_entries = list(live_unique.values())
+    candidates = list(archived_unique.values())
+
+    def folded(entry: dict) -> bool:
+        return any(superseded_by(entry, newer) for newer in live_entries) or any(
+            other is not entry
+            and _moves(other) > _moves(entry)
+            and superseded_by(entry, other)
+            for other in candidates
+        )
+
+    lost = [e for e in candidates if not folded(e)]
+    entries = live_entries + lost
     starts = [e["date"] for e in entries if e.get("type") == SEASON_START_TYPE]
     since = max(starts, default=0)
     return entries, sum(1 for e in lost if e.get("date", 0) >= since)

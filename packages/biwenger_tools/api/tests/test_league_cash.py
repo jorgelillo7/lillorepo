@@ -598,3 +598,13 @@ def test_public_notes_never_address_the_owner_or_show_his_balance():
     assert "Tu saldo" not in text and "tus cláusulas" not in text
     assert "12.000.000" not in text and "10.000.000" not in text
     assert lines[0].startswith("⚠️")
+
+
+def test_two_identical_live_moves_minutes_apart_are_both_booked():
+    """Player sold back and forth for the same amount: the live board is the
+    truth and both entries are money, not a fold."""
+    first = _sale(100, SEASON_START + 1_000)
+    second = _sale(100, SEASON_START + 1_300)
+    entries, lost = league_cash.with_archive([first, second, _season_started()], [])
+    assert lost == 0
+    assert league_cash.rebuild(entries, START).cash_of(ME) == START + 200

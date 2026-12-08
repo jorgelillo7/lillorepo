@@ -136,10 +136,12 @@ without an archive, and it does not pretend to be protected.
   into **THEN** its money counts once and it is not reported as lost
 - **WHEN** the live read repeats an entry across a page boundary, or the
   archive alone holds both a mid-burst copy and its folded copy **THEN** the
-  money counts once: the union is deduped and any entry folded into another
-  entry of the union is dropped
+  money counts once: live entries are deduped by key, and an archived entry
+  folded into a live one, or into an archived one with more moves, is dropped
+- **WHEN** two identical live moves land minutes apart **THEN** both count
 - *Verifies:* `test_a_live_entry_repeated_across_pages_is_booked_once`,
-  `test_two_archived_copies_of_a_folded_entry_count_once`, `test_entries_before_the_season_start_are_ignored`,
+  `test_two_archived_copies_of_a_folded_entry_count_once`,
+  `test_two_identical_live_moves_minutes_apart_are_both_booked`, `test_entries_before_the_season_start_are_ignored`,
   `test_a_read_that_never_reaches_the_season_start_raises`,
   `test_get_all_board_messages_stops_at_the_page_holding_until_type`
   (`packages/biwenger_tools/sdk/tests/test_biwenger_client.py`),
