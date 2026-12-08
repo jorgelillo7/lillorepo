@@ -17,7 +17,8 @@ transfer in Biwenger.
 
 ### Requirement: The draft group is isolated from the admin surface
 
-The bot SHALL route by chat id. The owner's private chat keeps the full admin
+The bot SHALL route by chat id. The owner chat (a group of the owner and the
+bot, obeyed only for the owner's user id) keeps the full admin
 command set; the draft supergroup SHALL expose only the draft commands. No
 admin command or admin callback prefix may be invoked from the group, and the
 reply-keyboard label router SHALL NOT be consulted for group messages — plain
@@ -47,6 +48,25 @@ The group contains both managers and spectators. `/soy <nombre>` SHALL resolve
 a free-text name to a league manager and record the mapping; the registration
 map is the whitelist. A name that is not part of the draft order SHALL be
 rejected, and an unregistered Telegram user SHALL NOT be able to pick.
+
+A manager another account already holds SHALL NOT be claimed: a spectator who
+types `/soy Javi` could otherwise pick on Javi's turn with real money. Only the
+admin frees it, with `/liberar <nombre>`, which unbinds every account from it;
+then its owner claims it. A user may still move his own binding to a free
+manager by typing `/soy`. The typed name SHALL be HTML-escaped in any reply.
+
+#### Scenario: a held manager
+- **WHEN** another account claims a held manager **THEN** it is refused and
+  pointed at `/liberar`
+- **WHEN** the admin frees it **THEN** its owner can claim it, and the old
+  binding is gone; a non-admin cannot free it
+- **WHEN** someone re-taps his own name on the picker **THEN** nothing is posted
+- **WHEN** the name carries HTML **THEN** it is escaped
+- *Verifies:* `test_a_manager_another_account_holds_cannot_be_taken`,
+  `test_the_admin_releases_a_manager_and_its_owner_claims_it`,
+  `test_only_the_admin_releases_a_manager`,
+  `test_a_repeated_picker_tap_on_your_own_name_says_nothing`,
+  `test_an_unknown_soy_name_is_escaped`, `test_liberar_is_routed_with_the_caller`
 
 #### Scenario: registration and rejection
 - **WHEN** a known manager name is given (exact or unambiguous prefix) **THEN** it registers
@@ -146,16 +166,26 @@ the 26-27 draft.
 
 ### Requirement: Free-text player names resolve, or ask
 
-Managers type shorthand. A query SHALL resolve to a single player when
-unambiguous, and otherwise return ranked candidates which the bot renders as
-inline buttons. Confirming a candidate SHALL be possible only for the user who
-ran `/pick`.
+Managers type shorthand, matched against the **free** players only, so a
+late `/pick garcia` is never crowded out by Garcías already taken. A query
+SHALL pick at once only when it matches one player on the whole name or a whole
+word of it ("Mbappé"); a prefix, a fragment or a team hint SHALL come back as a
+candidate to confirm, even when it is the only one, because a pick moves real
+money. Several matches return ranked candidates. The bot renders candidates as
+inline buttons, and confirming one SHALL be possible only for the user who ran
+`/pick`. A name that matches only a taken player SHALL be answered as taken.
 
 #### Scenario: resolution and disambiguation
 - **WHEN** the query matches exactly one player **THEN** it resolves
 - **WHEN** several players match **THEN** ranked candidates are returned and rendered as buttons
 - **WHEN** a different user taps the confirm button **THEN** it is refused
-- *Verifies:* `test_resolve_player_name_prefix_shorthand_resolves_uniquely`,
+- **WHEN** the only match is a prefix **THEN** it is offered to confirm, not picked
+- **WHEN** a whole surname matches **THEN** it is picked
+- **WHEN** the name matches only a taken player **THEN** it is answered as taken
+- *Verifies:* `test_a_partial_name_asks_before_picking`,
+  `test_a_whole_surname_picks_at_once`,
+  `test_a_taken_player_is_never_offered_and_is_named_as_taken`,
+  `test_resolve_player_name_prefix_shorthand_resolves_uniquely`,
   `test_resolve_player_name_ambiguous_team_hint_returns_ranked_candidates`,
   `test_submit_pick_ambiguous_query_returns_candidates`,
   `test_pick_ambiguous_renders_candidate_keyboard`,
@@ -223,7 +253,8 @@ draft group itself, including a failure, and mark the response `sent`; the bot
 SHALL relay only a body not marked `sent`. Cloud Run may throttle the bot once
 it has answered Telegram, and a pick that landed in Biwenger with no word in
 the group, or no ping for the next manager, stalls the draft. An ambiguous pick
-is the exception: the bot draws its candidate buttons. A send that fails
+and an undo awaiting its confirmation are the exceptions: the bot draws their
+buttons. A send that fails
 leaves the body unmarked, so the bot relays it. A failure SHALL be told in a
 fixed Spanish line, never with the exception, and a bot that times out waiting
 for a pick SHALL say it is still running.
@@ -231,12 +262,13 @@ for a pick SHALL say it is still running.
 #### Scenario: one sender per outcome
 - **WHEN** a pick is applied **THEN** the api posts its message and any
   follow-ups to the group and the bot posts nothing
-- **WHEN** the pick is ambiguous **THEN** the api posts nothing
+- **WHEN** the pick is ambiguous, or an undo awaits its confirmation **THEN** the api posts nothing
 - **WHEN** the api's send fails **THEN** the body is not marked and the bot relays it
 - **WHEN** a confirmation raises **THEN** the group gets the fixed line, not the exception
 - **WHEN** the bot times out on a pick **THEN** it says the pick is still running
 - *Verifies:* `test_an_applied_pick_is_posted_to_the_group_by_the_api`,
   `test_an_ambiguous_pick_is_left_to_the_bot`,
+  `test_an_undo_awaiting_confirmation_is_left_to_the_bot`,
   `test_an_undelivered_outcome_is_left_for_the_bot_to_relay`,
   `test_a_failed_confirm_tells_the_group_without_the_exception`,
   `test_a_pick_the_api_already_posted_is_not_posted_again`,
@@ -409,6 +441,9 @@ so nothing else will produce it.
   anyway, because that path produces no files
 - **WHEN** it runs with picks still pending **THEN** it refuses unless `--force` is
   passed with a reason
+- **WHEN** `reset.py` wipes a season **THEN** the lifecycle record is kept unless
+  `--reopen`, so a closed draft stays closed; **WHEN** `open.py` meets a closed
+  draft **THEN** it refuses unless `--reopen-closed`
 - *Verifies:* operational script, exercised by its own dry run
 
 ---
@@ -429,6 +464,17 @@ board, whereas a refund without a release would silently pay twice.
 
 Undo SHALL rewind the turn to the manager whose pick was removed, restore the
 budget, and be chainable: repeating it walks back one pick at a time.
+
+`/deshacer` alone SHALL change nothing: it answers with the last pick's number
+and a button carrying it, and only that button undoes, and only while that
+pick is still the last. A repeated tap or a redelivered update therefore can
+never undo the pick before. Each Biwenger step is recorded on the pick
+(`released`, `refunded`) as it lands, so a retry after a half-failed undo
+finishes the refund without releasing twice. The undo is claimed in a
+transaction before any Biwenger call, and the reservation of a new pick checks
+that claim while an undo refuses while the next pick is in flight, so two taps
+never both release and refund, and an undo never races a transfer. The state
+is rewound, and the pick marked reverted, in one transaction.
 
 #### Scenario: undo permissions
 - **WHEN** a non-admin calls undo **THEN** it is refused
@@ -452,6 +498,22 @@ budget, and be chainable: repeating it walks back one pick at a time.
 - *Verifies:* `test_chained_undos_rewind_the_turn_one_pick_at_a_time`,
   `test_undo_then_repick_reuses_the_same_slot`
 
+#### Scenario: undo is confirmed and applied once
+- **WHEN** `/deshacer` is sent **THEN** nothing moves and a button names the pick
+- **WHEN** the same confirmation arrives twice **THEN** one pick is undone
+- **WHEN** the refund fails after the release **THEN** the next try refunds
+  without releasing again
+- *Verifies:* `test_undo_without_a_pick_number_only_asks`,
+  `test_a_repeated_undo_tap_undoes_one_pick_only`,
+  `test_a_half_failed_undo_finishes_without_releasing_twice`,
+  `test_deshacer_offers_a_button_naming_the_pick`,
+  `test_the_undo_button_sends_the_pick_it_names`,
+  `test_an_undo_already_under_way_refuses_a_second_without_touching_biwenger`,
+  `test_a_stale_undo_claim_does_not_block_a_new_undo`,
+  `test_undo_waits_while_the_next_pick_is_in_flight`,
+  `test_a_pick_waits_while_the_last_one_is_being_undone`,
+  `test_an_undone_pick_is_marked_reverted_with_the_state`
+
 ---
 
 ### Requirement: Registration is offered as a picker
@@ -459,8 +521,8 @@ budget, and be chainable: repeating it walks back one pick at a time.
 `/soy` with no name SHALL answer with one button per draft manager rather than
 an error: Telegram sends a bare command when it is tapped from the `/` menu, so
 the argument-less form is the common path, not the exceptional one. Managers
-already claimed SHALL be marked but stay selectable, so a mis-tap is fixable
-without an admin. `/pick` with no player SHALL likewise explain itself.
+already claimed SHALL be marked. The picker SHALL stay up after a tap, since
+the whole league registers from it. `/pick` with no player SHALL likewise explain itself.
 
 #### Scenario: the picker
 - **WHEN** `/soy` arrives with no argument **THEN** the manager buttons are posted
@@ -469,6 +531,7 @@ without an admin. `/pick` with no player SHALL likewise explain itself.
   and calls no endpoint
 - *Verifies:* `test_bare_soy_posts_the_manager_picker_instead_of_failing`,
   `test_soy_picker_tap_registers_that_manager`,
+  `test_soy_picker_stays_up_for_the_rest_of_the_league`,
   `test_bare_pick_asks_for_a_player_without_calling_the_api`
 
 ---
@@ -484,5 +547,6 @@ wants whole. The api decides where the seams go; the bot only relays them.
 - **WHEN** picks exist **THEN** one block per manager with picks is returned
 - **WHEN** none exist **THEN** no blocks are sent
 - *Verifies:* `test_export_picks_renders_one_message_per_manager`,
+  `test_the_export_shows_each_manager_s_median_wait`,
   `test_export_picks_with_nothing_yet_sends_no_blocks`,
   `test_exportar_sends_one_message_per_manager_block`

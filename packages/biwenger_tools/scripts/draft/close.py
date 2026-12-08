@@ -24,6 +24,7 @@ import sys
 from core.sdk.telegram import send_telegram_message
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import draft, draft_service
+from packages.biwenger_tools.constants import LEAGUE_MEMBERS
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -55,7 +56,7 @@ def _table(state) -> str:
     """Per-manager spend, in draft order."""
     rows = []
     for manager_id in state.order:
-        name = draft_service.LEAGUE_MEMBERS.get(manager_id, str(manager_id))
+        name = LEAGUE_MEMBERS.get(manager_id, str(manager_id))
         spent = state.spent.get(manager_id, 0)
         budget = state.budgets.get(manager_id, 0)
         squad = len(state.squads.get(manager_id, ()))

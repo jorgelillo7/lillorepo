@@ -77,9 +77,11 @@ def _transfer_landed(manager_id: int, player_id: int) -> Optional[bool]:
 def _fetch_market_rows() -> list:
     """Frozen CSV rows: an explicit local path wins, otherwise the bucket.
 
-    Production sets no path and reads the bucket copy, so re-uploading a
-    corrected export takes effect without a redeploy. Tests and laptop runs
-    point at a file, which also keeps the suite off the network.
+    Production sets no path and reads the bucket copy, so a corrected export
+    needs no new image. A warm instance keeps the copy it already loaded
+    (`_MARKET_CACHE`) until it is replaced: after a re-upload, deploy a new
+    revision before the next pick. Tests and laptop runs point at a file,
+    which also keeps the suite off the network.
     """
     if config.DRAFT_MARKET_CSV_PATH:
         return draft.load_market_csv(config.DRAFT_MARKET_CSV_PATH)
