@@ -84,9 +84,9 @@ group, to one user:
 - `receiver_user_id` works only where the bot is an **admin**;
   `callback_query_id` works for any bot, within **15 s** of the tap.
 - Delivery is **not guaranteed** and the result's `message_id` is 0: never
-  rely on it alone. The draft pairs each private message with a public
-  fallback (the 💡 button asks again; ambiguous-pick candidates go public if
-  the private send fails).
+  rely on it alone. In the draft, ambiguous-pick candidates go public if the
+  private send fails; the turn's "Tu situación" has no public copy, and the
+  💡 button on the turn message asks for it again.
 - Not verified live: editing an ephemeral message, and an ephemeral reply via
   `callback_query_id` after the callback was already answered. The code
   falls back safely in both cases.
