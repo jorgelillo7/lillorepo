@@ -90,6 +90,7 @@ def test_start_attaches_persistent_reply_keyboard(client):
         ("🎲 Random", None),  # random → no category arg to _fetch_joke
         ("🧪 Science", "science"),
         ("🍔 Food", "food"),
+        ("🐶 Animal", "animal"),
         ("🐾 Animal", "animal"),
         ("💻 Dev", "dev"),
     ],
