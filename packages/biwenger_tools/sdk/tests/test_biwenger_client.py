@@ -888,31 +888,29 @@ def test_place_market_bid_retries_a_transient_failure(biwenger_client_authentica
     assert m.call_count == 2
 
 
-def test_place_clausulazo_retries_a_transient_failure(biwenger_client_authenticated):
-    """Same stance as the market bid: the clause window is short, and a 5xx
-    inside it is a lost buyout rather than a refused one."""
+def test_place_clausulazo_is_sent_once_even_on_a_transient_failure(
+    biwenger_client_authenticated,
+):
+    """Unlike the market bid, a clausulazo is never retried: a 503 or a
+    timeout may have paid, and a second POST could pay twice."""
     client = biwenger_client_authenticated
     with requests_mock.Mocker() as m, _no_backoff():
         m.post(
             TEST_OFFERS_URL,
             [
                 {"status_code": 503},
-                {
-                    "json": {"data": {"id": 2, "status": "processed"}},
-                    "status_code": 200,
-                },
+                {"json": {"data": {"id": 2}}, "status_code": 200},
             ],
         )
+        with pytest.raises(requests.HTTPError):
+            client.place_clausulazo(
+                player_id=10,
+                amount=9_000_000,
+                seller_user_id=5,
+                offers_url=TEST_OFFERS_URL,
+            )
 
-        data = client.place_clausulazo(
-            player_id=10,
-            amount=9_000_000,
-            seller_user_id=5,
-            offers_url=TEST_OFFERS_URL,
-        )
-
-    assert data == {"id": 2, "status": "processed"}
-    assert m.call_count == 2
+    assert m.call_count == 1
 
 
 def test_release_player_moves_no_money(biwenger_client_authenticated):

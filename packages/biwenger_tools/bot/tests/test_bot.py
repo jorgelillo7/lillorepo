@@ -447,6 +447,42 @@ def test_emergencia_confirm_callback_calls_execute_with_query_params(client):
         patch("packages.biwenger_tools.bot.app.send_telegram_message") as mock_send,
         patch("packages.biwenger_tools.bot.app.api_client.call_api") as mock_call,
     ):
+        resp = _post(
+            client, _callback_update(_VALID_CHAT, "e:c:42:7:5000000:1800000000")
+        )
+    assert resp.status_code == 200
+    # Preview keyboard removed (no text edit so the preview stays readable).
+    mock_strip.assert_called_once()
+    assert mock_strip.call_args.kwargs["reply_markup"] == {"inline_keyboard": []}
+    # New "ejecutando…" message goes as a fresh send.
+    mock_send.assert_called_once()
+    assert "ejecutando" in mock_send.call_args.kwargs["text"].lower()
+    mock_call.assert_called_once_with(
+        _API_URL,
+        "/emergency/clausulazo/execute",
+        method="POST",
+        params={
+            "player_id": "42",
+            "owner_id": "7",
+            "amount": "5000000",
+            "issued": "1800000000",
+        },
+    )
+
+
+def test_an_emergencia_button_without_issue_time_is_passed_on_for_the_api_to_refuse(
+    client,
+):
+    """A button pinned before `issued` existed still reaches the api, which
+    answers it as stale instead of the tap dying silently."""
+    with (
+        patch("packages.biwenger_tools.bot.app.answer_callback_query"),
+        patch(
+            "packages.biwenger_tools.bot.app.edit_message_reply_markup"
+        ) as mock_strip,
+        patch("packages.biwenger_tools.bot.app.send_telegram_message") as mock_send,
+        patch("packages.biwenger_tools.bot.app.api_client.call_api") as mock_call,
+    ):
         resp = _post(client, _callback_update(_VALID_CHAT, "e:c:42:7:5000000"))
     assert resp.status_code == 200
     # Preview keyboard removed (no text edit so the preview stays readable).

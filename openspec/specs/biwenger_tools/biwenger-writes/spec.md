@@ -193,8 +193,13 @@ carries the human message:
 - **WHEN** Biwenger answers 5xx and then succeeds
 - **THEN** the bid is placed and the caller sees the accepted offer — the
   wrapper is pinned at the call site, not merely in the helper
-- *Verifies:* `test_place_market_bid_retries_a_transient_failure`,
-  `test_place_clausulazo_retries_a_transient_failure`
+- *Verifies:* `test_place_market_bid_retries_a_transient_failure`
+
+#### Scenario: a clausulazo is posted once
+- **WHEN** Biwenger answers 5xx or the call times out on a clausulazo
+- **THEN** it is not posted again: it may have paid, and a second POST could
+  pay twice; the error reaches the caller, which keeps its claim
+- *Verifies:* `test_place_clausulazo_is_sent_once_even_on_a_transient_failure`
 
 > **GAP — partially verified.** The clausulazo's own 4xx path is still
 > uncovered — the refusals carrying the table above (`Invalid amount`,
