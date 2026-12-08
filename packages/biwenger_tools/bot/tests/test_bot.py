@@ -1952,6 +1952,57 @@ def test_a_superscript_is_not_a_chat_id():
     assert _chat_number("-100123") == -100123
 
 
+# --- the public chats' buttons under the help ---
+
+
+def test_the_public_help_carries_the_menu_buttons(client):
+    fake, _ = _public_api()
+    with (
+        patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
+        patch(f"{_APP}.send_telegram_message") as send,
+    ):
+        _post(client, _private_update(_MEMBER, "/ayuda"))
+    rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+    data = [b.get("callback_data") for row in rows for b in row]
+    assert {"pm:saldos", "pm:movimientos", "pm:analizar", "pm:top"} <= set(data)
+
+
+def test_a_public_menu_tap_runs_that_command(client):
+    fake, calls = _public_api(members=(-100123,))
+    with (
+        patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
+        patch(f"{_APP}.answer_callback_query"),
+        patch(f"{_APP}.send_telegram_message"),
+    ):
+        _post(client, _callback_update("-100123", "pm:saldos", from_user_id=_MEMBER))
+    assert _posts(calls) == [("/public/league/cash", {"chat_id": "-100123"})]
+
+
+def test_a_public_menu_tap_from_an_unlisted_chat_is_ignored(client):
+    fake, calls = _public_api(members=())
+    with (
+        patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
+        patch(f"{_APP}.answer_callback_query") as ack,
+        patch(f"{_APP}.send_telegram_message") as send,
+    ):
+        _post(client, _callback_update("-100123", "pm:saldos", from_user_id=_MEMBER))
+    assert _posts(calls) == []
+    send.assert_not_called()
+    ack.assert_not_called()
+
+
+def test_an_unknown_public_menu_key_does_nothing(client):
+    fake, calls = _public_api(members=(-100123,))
+    with (
+        patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
+        patch(f"{_APP}.answer_callback_query"),
+        patch(f"{_APP}.send_telegram_message") as send,
+    ):
+        _post(client, _callback_update("-100123", "pm:alinear", from_user_id=_MEMBER))
+    assert _posts(calls) == []
+    send.assert_not_called()
+
+
 # --- /deshacer asks first; /liberar is routed ---
 
 

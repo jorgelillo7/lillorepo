@@ -207,6 +207,23 @@ router, every admin callback prefix and the photo path SHALL be unreachable
 from those chats, as they are from the draft group, and that includes the
 owner's own messages inside such a group.
 
+The short help SHALL carry inline buttons for the public set (💰 Saldos,
+📋 Movimientos, 👤 Analizar, 🏆 Top 5, and a link to the web's market page),
+each tap running the same command as typing it. They are inline, not a reply
+keyboard: a reply-keyboard tap arrives as plain text, which the bot does not
+see in a group where it is not an admin. A tap SHALL pass the same allowlist
+gate as a typed command, and a key outside the public set SHALL do nothing.
+
+#### Scenario: the buttons under the help
+- **WHEN** an allowlisted chat gets the help **THEN** the public buttons come with it
+- **WHEN** a button is tapped **THEN** that command's public api call is made
+- **WHEN** a chat off the allowlist taps one **THEN** nothing is answered
+- **WHEN** the tap carries a key outside the public set **THEN** nothing happens
+- *Verifies:* `test_the_public_help_carries_the_menu_buttons`,
+  `test_a_public_menu_tap_runs_that_command`,
+  `test_a_public_menu_tap_from_an_unlisted_chat_is_ignored`,
+  `test_an_unknown_public_menu_key_does_nothing`
+
 A chat that is neither the owner's, the draft group's nor on the allowlist
 SHALL still get no reply. Answering strangers, even to say access is closed,
 makes the bot something anyone can probe. It SHALL, though, be remembered,

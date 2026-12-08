@@ -91,13 +91,14 @@ _DRAFT_HELP_TEXT = (
 )
 
 _PUBLIC_HELP_TEXT = (
-    "<b>Lloros League · info</b>\n\n"
-    "/saldos — Saldo, dinero en cláusulas y puja máxima de cada manager\n"
-    "/movimientos — Fichajes, clausulazos y blindajes de las últimas 24 h\n"
-    "/analizar — Plantilla de un rival, con proyección y cláusula\n"
-    "/top — Los 5 mejores de cada manager, con su cláusula\n"
-    "/mercado — Clausulazos y tabla de justicia en la web\n"
-    "/ayuda — Este mensaje"
+    "⚽ <b>Lloros League</b> · ¿qué miramos?\n\n"
+    "💰 <b>Saldos</b> — saldo, cláusulas y puja máxima de cada uno\n"
+    "📋 <b>Movimientos</b> — fichajes, clausulazos y blindajes de 24 h\n"
+    "👤 <b>Analizar</b> — la plantilla de un rival, con su cláusula\n"
+    "🏆 <b>Top 5</b> — los cinco mejores de cada manager\n"
+    "🔗 <b>Mercado</b> — clausulazos y tabla de justicia en la web\n\n"
+    "<i>Toca un botón, o escribe /saldos, /movimientos, /analizar, /top "
+    "o /mercado.</i>"
 )
 _PUBLIC_UNAVAILABLE = "⚠️ No disponible ahora. Prueba en unos minutos."
 
@@ -1427,9 +1428,12 @@ def _chat_title() -> str:
     return str(chat.get("title") or chat.get("first_name") or "")
 
 
-def _send_public(chat_id: str, text: str) -> None:
+def _send_public(chat_id: str, text: str, reply_markup: dict | None = None) -> None:
     send_telegram_message(
-        bot_token=config.TELEGRAM_BOT_TOKEN, chat_id=chat_id, text=text
+        bot_token=config.TELEGRAM_BOT_TOKEN,
+        chat_id=chat_id,
+        text=text,
+        reply_markup=reply_markup,
     )
 
 
@@ -1444,6 +1448,8 @@ _PUBLIC_ROUTES = {
     "/movimientos": ("/public/movements", "📋 Movimientos"),
     "/top": ("/public/top", "🏆 Top 5"),
 }
+
+_PUBLIC_MENU_KEYS = {key for row in menu.PUBLIC_ACTIONS for key, _ in row}
 
 
 def _send_public_rivals_picker(chat_id: str) -> None:
@@ -1473,13 +1479,21 @@ def _send_public_rivals_picker(chat_id: str) -> None:
 
 
 def _handle_public_callback(cb: dict, title: str) -> None:
-    """A `pa:<manager_id>` tap from a public chat: one rival's squad. Any
-    other callback from such a chat never gets here."""
+    """A `pa:<manager_id>` tap (one rival's squad) or a `pm:<key>` tap (a
+    button under the help) from a public chat. Any other callback from such a
+    chat never gets here."""
     chat_id = cb["chat_id"]
     if not _public_allowed(chat_id, title):
         logger.info("Webhook: ignoring callback from unknown chat")
         return
-    value = cb.get("data", "").split(":", 1)[1]
+    prefix, _, value = cb.get("data", "").partition(":")
+    if prefix == "pm":
+        answer_callback_query(config.TELEGRAM_BOT_TOKEN, cb["id"])
+        if value in _PUBLIC_MENU_KEYS:
+            _run_public_command(chat_id, f"/{value}")
+        else:
+            logger.info("Webhook: unknown public menu key", extra={"value": value})
+        return
     if not value.isdigit():
         logger.info("Webhook: malformed public analizar", extra={"value": value})
         return
@@ -1519,7 +1533,12 @@ def _handle_public_message(chat_id: str, text: str, title: str = "") -> None:
             "Webhook: ignoring message from unknown chat", extra={"chat_id": chat_id}
         )
         return
-    cmd = parse_command(text)
+    _run_public_command(chat_id, parse_command(text))
+
+
+def _run_public_command(chat_id: str, cmd: str | None) -> None:
+    """One public command, typed or tapped; anything else gets the help with
+    the buttons underneath."""
     if cmd in _PUBLIC_ROUTES:
         path, label = _PUBLIC_ROUTES[cmd]
         _send_public(chat_id, f"⏳ <b>{label}</b> — procesando…")
@@ -1532,7 +1551,11 @@ def _handle_public_message(chat_id: str, text: str, title: str = "") -> None:
             f"🔗 Clausulazos y tabla de justicia: {config.BIWENGER_WEB_URL}/mercado",
         )
     else:
-        _send_public(chat_id, _PUBLIC_HELP_TEXT)
+        _send_public(
+            chat_id,
+            _PUBLIC_HELP_TEXT,
+            reply_markup=menu.public_menu_keyboard(config.BIWENGER_WEB_URL),
+        )
 
 
 def _is_owner(user_id: str) -> bool:
@@ -1579,9 +1602,9 @@ def _webhook():
             and cb["chat_id"] == config.TELEGRAM_DRAFT_CHAT_ID
         ):
             _handle_draft_callback(cb)
-        elif (cb.get("data") or "").startswith("pa:"):
-            # Only the public analizar tap is ever looked at outside the
-            # owner's and the draft's chats; the gate decides inside.
+        elif (cb.get("data") or "").startswith(("pa:", "pm:")):
+            # Only the public analizar and menu taps are ever looked at
+            # outside the owner's and the draft's chats; the gate decides.
             _run_in_background(_handle_public_callback, cb, _callback_chat_title())
         else:
             logger.info(
