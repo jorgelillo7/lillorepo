@@ -34,6 +34,7 @@ import html
 import time
 from typing import Optional
 
+from core.sdk import firestore
 from core.sdk.telegram import send_telegram_message_or_raise
 from core.utils import format_euros, get_logger
 from packages.biwenger_tools.api import config
@@ -81,19 +82,31 @@ _POSITION_LABELS_ES = {1: "Portero", 2: "Defensa", 3: "Centrocampista", 4: "Dela
 # --- Keyboards -----------------------------------------------------------
 
 
-def _confirmation_keyboard(player_id: int, owner_id: int, amount: int) -> dict:
+# How long a "✅ Sí, clausular" button stays good: after it, the amount and the
+# pact it was built on are too old to spend on.
+CONFIRM_TTL_S = 2 * 3600
+
+# One document per (player, owner, amount) being paid: a second tap, a
+# redelivered callback or a retried request finds it and spends nothing.
+CLAIMS = "clausulazo_claims"
+
+
+def _confirmation_keyboard(
+    player_id: int, owner_id: int, amount: int, issued: int | None = None
+) -> dict:
     """Inline keyboard with Sí/No.
 
     `callback_data` is capped at 64 bytes by Telegram. The packed
-    `e:c:<player>:<owner>:<amount>` payload is ~30 chars on real
-    numbers (player/owner ids are 6 digits, amount up to 9 digits).
+    `e:c:<player>:<owner>:<amount>:<issued>` payload is ~42 chars on real
+    numbers; `issued` (Unix seconds) lets the execute refuse a stale button.
     """
+    issued = int(time.time()) if issued is None else int(issued)
     return {
         "inline_keyboard": [
             [
                 {
                     "text": "✅ Sí, clausular",
-                    "callback_data": f"e:c:{player_id}:{owner_id}:{amount}",
+                    "callback_data": f"e:c:{player_id}:{owner_id}:{amount}:{issued}",
                 },
                 {"text": "❌ No, cancelar", "callback_data": "e:n"},
             ]
@@ -705,14 +718,63 @@ def _resolve_intent(
     )
 
 
-def execute_clausulazo(player_id: int, owner_user_id: int, amount: int) -> dict:
+def _claim_clausulazo(key: str, now: float) -> bool:
+    """Take `key` once, in a transaction: False when it is already taken.
+    A claim older than CONFIRM_TTL_S is spent, since no button that old is
+    accepted, and the same three numbers may come back another week."""
+
+    def txn(transaction):
+        ref = firestore.get_client().collection(CLAIMS).document(key)
+        snap = ref.get(transaction=transaction)
+        held = (snap.to_dict() or {}).get("claimed_at", 0) if snap.exists else 0
+        if snap.exists and now - held <= CONFIRM_TTL_S:
+            return False
+        transaction.set(ref, {"claimed_at": now})
+        return True
+
+    return firestore.run_transaction(txn)
+
+
+def _release_clausulazo(key: str) -> None:
+    try:
+        firestore.delete_document(CLAIMS, key)
+    except Exception:
+        logger.exception("Clausulazo claim not released.", extra={"key": key})
+
+
+def execute_clausulazo(
+    player_id: int,
+    owner_user_id: int,
+    amount: int,
+    issued: int | None = None,
+    now: float | None = None,
+) -> dict:
     """Place the approved clausulazo and notify Telegram with the result.
 
     `player_id`/`owner_user_id`/`amount` are the values the user saw and
-    approved in the preview. We do NOT recompute candidates here; if
-    cash dropped between preview and confirm Biwenger rejects and we
-    surface the error.
+    approved; `issued` is when the button was built. Refused, with a message
+    and nothing spent: a button older than CONFIRM_TTL_S (or without
+    `issued`), an owner now under the pact, and a (player, owner, amount)
+    already claimed. A Biwenger refusal releases the claim, so a retry with
+    more cash can go through.
     """
+    now = time.time() if now is None else now
+    if issued is None or now - int(issued) > CONFIRM_TTL_S:
+        _send(
+            "⌛ <b>Clausulazo caducado</b> — el botón tiene más de "
+            f"{CONFIRM_TTL_S // 3600} horas. Pide /emergencia de nuevo."
+        )
+        return {"refused": "stale"}
+    if int(owner_user_id) in pact_store.load():
+        _send(
+            "🤝 <b>Clausulazo cancelado</b> — ese manager está ahora en el pacto. "
+            "Revísalo con /pacto."
+        )
+        return {"refused": "pact"}
+    key = f"{int(player_id)}-{int(owner_user_id)}-{int(amount)}"
+    if not _claim_clausulazo(key, now):
+        logger.info("Clausulazo already claimed.", extra={"key": key})
+        return {"refused": "duplicate"}
     biwenger = build_biwenger_session()
     try:
         offer = biwenger.place_clausulazo(
@@ -727,6 +789,7 @@ def execute_clausulazo(player_id: int, owner_user_id: int, amount: int) -> dict:
             extra={"player_id": player_id, "amount": amount, "error": str(exc)},
         )
         _send(f"❌ <b>Clausulazo rechazado</b> — <code>{_escape(str(exc))}</code>")
+        _release_clausulazo(key)
         raise
 
     # Resolve the player name for the success message — the callback

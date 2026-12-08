@@ -226,11 +226,14 @@ def emergency_clausulazo_execute():
       - `player_id` — Biwenger player id to clause.
       - `owner_id` — current owner's user id (becomes `to` in the POST).
       - `amount` — euros (must be ≥ clause_value or Biwenger 4xxes).
+      - `issued` — Unix seconds the button was built; absent on a button
+        older than the field, which the execute refuses as stale.
     """
     try:
         player_id = int(request.args["player_id"])
         owner_id = int(request.args["owner_id"])
         amount = int(request.args["amount"])
+        issued = int(request.args["issued"]) if "issued" in request.args else None
     except (KeyError, TypeError, ValueError):
         return (
             jsonify(
@@ -244,7 +247,7 @@ def emergency_clausulazo_execute():
     return _run_action(
         "emergency.execute",
         lambda: emergency.execute_clausulazo(
-            player_id=player_id, owner_user_id=owner_id, amount=amount
+            player_id=player_id, owner_user_id=owner_id, amount=amount, issued=issued
         ),
     )
 
