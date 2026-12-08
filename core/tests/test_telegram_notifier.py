@@ -563,3 +563,45 @@ def test_a_rich_table_aligns_numbers_right_and_spans_the_total_label():
         '<tr><td colspan="1"><b>T</b></td><td align="right"><b>1</b></td></tr>'
         "</table>"
     )
+
+
+def test_a_stray_lt_keeps_the_text_after_it_in_the_plain_resend():
+    refused = {
+        "status_code": 400,
+        "json": {"ok": False, "description": "Bad Request: can't parse entities"},
+    }
+    with requests_mock.Mocker() as m:
+        m.post(
+            TELEGRAM_SEND_MESSAGE_URL.format(token=TEST_BOT_TOKEN),
+            [refused, {"json": {"ok": True}}],
+        )
+        send_telegram_message(TEST_BOT_TOKEN, TEST_CHAT_ID, "<b>a</b> <3 b > c")
+        retry = m.request_history[-1].json()
+    assert retry["text"] == "a <3 b > c"
+
+
+def test_a_non_ascii_secret_header_is_refused_not_an_error():
+    request = MagicMock()
+    request.headers = {"X-Telegram-Bot-Api-Secret-Token": "sécret"}
+    assert validate_webhook_secret(request, "secret") is False
+
+
+def test_edit_and_answer_helpers_say_whether_telegram_took_them():
+    from core.sdk.telegram import (
+        TELEGRAM_ANSWER_CALLBACK_URL,
+        TELEGRAM_EDIT_MESSAGE_URL,
+        answer_callback_query,
+        edit_message_text,
+    )
+
+    with requests_mock.Mocker() as m:
+        m.post(
+            TELEGRAM_EDIT_MESSAGE_URL.format(token=TEST_BOT_TOKEN), json={"ok": True}
+        )
+        m.post(
+            TELEGRAM_ANSWER_CALLBACK_URL.format(token=TEST_BOT_TOKEN),
+            status_code=400,
+            json={"ok": False, "description": "query is too old"},
+        )
+        assert edit_message_text(TEST_BOT_TOKEN, TEST_CHAT_ID, 1, "x") is True
+        assert answer_callback_query(TEST_BOT_TOKEN, "q") is False

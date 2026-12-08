@@ -14,7 +14,7 @@ from html import escape
 
 from core.sdk import firestore
 from core.sdk.telegram import send_telegram_message_or_raise
-from core.utils import format_euros
+from core.utils import format_euros, get_logger
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import lineup
 from packages.biwenger_tools.api.logic.orchestration import (
@@ -24,14 +24,17 @@ from packages.biwenger_tools.api.logic.orchestration import (
 from packages.biwenger_tools.api.logic.rows import build_row
 from packages.biwenger_tools.api.player_formatting import availability
 
-# The last quarter hour the kick-off job ticks in.
-WINDOW = (dt_time(23, 30), dt_time(23, 45))
+logger = get_logger(__name__)
+
+# The evening's last two ticks (23:30 and 23:45): the claim makes it once, and
+# a 23:30 that failed is tried again at 23:45.
+WINDOW = (dt_time(23, 30), dt_time.max)
 
 
 def due(now: datetime) -> bool:
     """Whether this tick is the evening's last."""
     start, end = WINDOW
-    return start <= now.timetz().replace(tzinfo=None) < end
+    return start <= now.timetz().replace(tzinfo=None) <= end
 
 
 def hit_by_news(row: dict) -> str | None:
@@ -100,8 +103,25 @@ def run(round_data: dict, now: datetime) -> dict:
     tick; the free cash is only logged in the result. Never acts on Biwenger."""
     if config.BID_RECHECK == "off" or not due(now):
         return {}
-    if not _claim(now.date().isoformat()):
+    day = now.date().isoformat()
+    if not _claim(day):
         return {"already": True}
+    try:
+        return _review(now)
+    except Exception:
+        # A failed read or send must not spend the evening: the next tick retries.
+        _release(day)
+        raise
+
+
+def _release(day: str) -> None:
+    try:
+        firestore.set_document("digest_runs", day, {"bid_recheck": False}, merge=True)
+    except Exception:
+        logger.exception("Bid recheck claim not released.", extra={"day": day})
+
+
+def _review(now: datetime) -> dict:
     ctx = build_context()
     pending = ctx.biwenger.get_my_pending_bids(config.MARKET_URL)
     committed = sum(int(b.get("amount") or 0) for b in pending)

@@ -17,6 +17,7 @@ formats that as a `[multi: MED]` badge.
 """
 
 import time
+from html import escape
 from typing import Optional
 
 from core.sdk.telegram import send_telegram_message_or_raise
@@ -153,7 +154,7 @@ def _format_telegram_text(payload: dict) -> str:
             badge = f"  <i>[multi: {'/'.join(r['multi'])}]</i>" if r["multi"] else ""
             pact = f"{PACT_BADGE} " if r.get("pacted") else ""
             lines.append(
-                f"  · {pact}{r['name']} ({r['owner']}) — "
+                f"  · {pact}{escape(r['name'])} ({escape(r['owner'])}) — "
                 f"cláusula {format_euros(r['clause'])} · SF {r['sf']}"
                 + (f" · {r['ratio']:.2f}× valor" if r.get("ratio") else "")
                 + (f" · +{r['gain_per_m']:.0f} SF/M" if r.get("gain_per_m") else "")

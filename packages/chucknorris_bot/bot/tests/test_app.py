@@ -298,3 +298,37 @@ def test_the_landing_serves_its_own_fonts_and_loads_nothing_from_google(client):
     for face in ("bevan-latin.woff2", "archivo-latin.woff2"):
         assert f"fonts/{face}" in body
         assert client.get(f"/static/fonts/{face}").status_code == 200
+
+
+# --- Post-deploy setup ---
+
+
+def test_setup_registers_the_webhook_for_messages_only(monkeypatch):
+    """A rotated secret is picked up at the next deploy: the setup step
+    re-registers the webhook, `message` updates only."""
+    from packages.chucknorris_bot.bot import setup_commands
+
+    monkeypatch.setenv("CHUCKNORRIS_BOT_URL", "https://chuck.example/telegram/webhook")
+    with (
+        patch.object(setup_commands, "configure_bot_commands", return_value=True),
+        patch.object(setup_commands, "set_webhook", return_value=True) as hook,
+    ):
+        setup_commands.main()
+    hook.assert_called_once_with(
+        "test-token",
+        "https://chuck.example/telegram/webhook",
+        _VALID_SECRET,
+        allowed_updates=["message"],
+    )
+
+
+def test_setup_fails_the_deploy_when_telegram_refuses_the_webhook(monkeypatch):
+    from packages.chucknorris_bot.bot import setup_commands
+
+    monkeypatch.setenv("CHUCKNORRIS_BOT_URL", "https://chuck.example/telegram/webhook")
+    with (
+        patch.object(setup_commands, "configure_bot_commands", return_value=True),
+        patch.object(setup_commands, "set_webhook", return_value=False),
+        pytest.raises(SystemExit),
+    ):
+        setup_commands.main()

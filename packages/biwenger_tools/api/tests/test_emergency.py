@@ -1633,3 +1633,18 @@ def test_the_market_first_lists_affordable_free_agents_of_the_line():
     with patch(_patches("sf_of"), return_value=300):
         picked = emergency._market_first(ctx, 2, cash=5_000_000)
     assert [r["bw_id"] for r in picked] == [1]
+
+
+def test_the_confirmation_escapes_the_target_and_its_owner():
+    """Names come from Biwenger: a `<` or `&` in one cannot break the HTML."""
+    from packages.biwenger_tools.api.logic.emergency import _format_preview_text
+
+    target = {
+        "name": "A&B <3",
+        "owner": "<i>Jefe</i>",
+        "position_id": 2,
+        "clause_value": 1_000_000,
+    }
+    with patch("packages.biwenger_tools.api.logic.emergency.sf_of", return_value=1):
+        text = _format_preview_text(target, "motivo", "", 0)
+    assert "A&amp;B &lt;3" in text and "&lt;i&gt;Jefe&lt;/i&gt;" in text
