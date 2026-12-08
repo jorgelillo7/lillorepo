@@ -66,7 +66,9 @@ _HELP_TEXT = (
     "/top — los 5 mejores de cada manager, con su cláusula\n\n"
     "🚨 <b>Irreversible</b>\n"
     "/emergencia — clausulazo de emergencia, con confirmación\n\n"
-    "⚙️ <b>Ajustes</b>\n"
+    # Collapsed: what is set once and rarely read again, so the daily
+    # commands fit on one screen.
+    "<blockquote expandable>⚙️ <b>Ajustes</b>\n"
     "/pacto — a quién no clausular\n"
     "/publico [id] [nombre] — quién puede ver la info pública\n"
     "/scrapper — lanza el scraper (te avisa al acabar)\n"
@@ -77,7 +79,7 @@ _HELP_TEXT = (
     "<b>Prensa</b> en la web. Mándala <b>como archivo</b> para que no se "
     "recomprima.\n\n"
     "<i>En el ordenador, si no ves los botones, pulsa el icono de teclado "
-    "junto al campo de texto.</i>"
+    "junto al campo de texto.</i></blockquote>"
 )
 
 _DRAFT_HELP_TEXT = (
