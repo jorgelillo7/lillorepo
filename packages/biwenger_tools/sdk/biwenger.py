@@ -700,10 +700,11 @@ class BiwengerClient:
                 "seller_user_id": seller_user_id,
             },
         )
-        response = retry_http_request(
-            lambda: self.session.post(offers_url, json=payload, timeout=30),
-            label="clausulazo POST",
-        )
+        # One POST, never retried: a 5xx or a timeout may have paid, and a
+        # second one could pay again. `execute_clausulazo` keeps its claim on
+        # such an answer and tells the owner to check the app.
+        response = self.session.post(offers_url, json=payload, timeout=30)
+        response.raise_for_status()
         data = response.json().get("data", {}) or {}
         logger.info(
             "Clausulazo accepted.",

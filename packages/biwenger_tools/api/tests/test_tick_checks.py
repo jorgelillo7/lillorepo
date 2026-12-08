@@ -104,7 +104,7 @@ def test_the_due_tick_proposes_the_best_clause_with_the_confirm_button():
     (msg,) = sent
     assert "Objetivo" in msg["text"] and "1.10×" in msg["text"]
     buttons = msg["reply_markup"]["inline_keyboard"][0]
-    assert buttons[0]["callback_data"] == "e:c:77:5:4400000"
+    assert buttons[0]["callback_data"].startswith("e:c:77:5:4400000:")
 
 
 def test_nothing_worth_it_sends_nothing():

@@ -374,16 +374,19 @@ def _run_analizar(manager_value: str, edit_into: tuple[str, int] | None) -> None
 def _run_emergencia_confirm(payload: str, edit_into: tuple[str, int] | None) -> None:
     """Tap on the "✅ Sí, clausular" button — fire `/emergency/execute`.
 
-    `payload` is `c:<player_id>:<owner_id>:<amount>` (the `e:` prefix
-    was already stripped). Validates the three ids parse to ints before
-    calling the api so a malformed callback can't trigger a 400-loop.
+    `payload` is `c:<player_id>:<owner_id>:<amount>[:<issued>]` (the `e:`
+    prefix was already stripped). Validates the numbers parse to ints before
+    calling the api so a malformed callback can't trigger a 400-loop. A
+    button from before `issued` existed is passed on without it, and the api
+    refuses it as stale.
     """
     parts = payload.split(":")
-    if len(parts) != 4 or parts[0] != "c":
+    if len(parts) not in (4, 5) or parts[0] != "c":
         logger.info("Webhook: malformed emergencia payload", extra={"payload": payload})
         return
     try:
         player_id, owner_id, amount = int(parts[1]), int(parts[2]), int(parts[3])
+        issued = int(parts[4]) if len(parts) == 5 else None
     except ValueError:
         logger.info(
             "Webhook: non-int in emergencia payload", extra={"payload": payload}
@@ -418,6 +421,7 @@ def _run_emergencia_confirm(payload: str, edit_into: tuple[str, int] | None) -> 
                     "player_id": str(player_id),
                     "owner_id": str(owner_id),
                     "amount": str(amount),
+                    **({"issued": str(issued)} if issued is not None else {}),
                 },
             )
         except Exception as exc:
@@ -628,7 +632,7 @@ def _handle_callback(cb: dict) -> None:
 
     Inline-keyboard taps in scope:
     - `analizar:<id|all>` — manager picker for /analizar.
-    - `e:c:<player_id>:<owner_id>:<amount>` — confirm /emergencia.
+    - `e:c:<player_id>:<owner_id>:<amount>[:<issued>]` — confirm /emergencia.
     - `e:r:<plan_id>` — confirm a rebuild plan (composition-broken squad).
     - `e:p:<position_id>` — selector "reinforce this position".
     - `e:m` — selector "weakest line" fallback.

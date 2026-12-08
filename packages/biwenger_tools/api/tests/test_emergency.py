@@ -404,7 +404,7 @@ def test_preview_single_loss_targets_lost_line(preview_env):
     assert "AnaDef" in result["reason"]
     mock_send.assert_called_once()
     buttons = mock_send.call_args.kwargs["reply_markup"]["inline_keyboard"][0]
-    assert buttons[0]["callback_data"] == "e:c:50:7:5000000"
+    assert buttons[0]["callback_data"].startswith("e:c:50:7:5000000:")
     assert buttons[1]["callback_data"] == "e:n"
 
 
@@ -1419,6 +1419,118 @@ def test_a_cash_read_failure_in_the_final_check_does_not_crash_execution():
 
 # --- execute_clausulazo --------------------------------------------------
 
+_NOW = 1_800_000_000
+
+
+def _http_error(status):
+    import requests
+
+    response = MagicMock(status_code=status)
+    return requests.HTTPError(f"{status} Clause locked", response=response)
+
+
+def _execute(issued=_NOW, now=_NOW, pacted=(), claimed=True, fails=False):
+    """Run the execute with Biwenger, the pact and the claim mocked; returns
+    (result, biwenger, sent texts, release mock)."""
+    biwenger = MagicMock()
+    biwenger.place_clausulazo.return_value = {"id": 1, "status": "processed"}
+    if fails:
+        biwenger.place_clausulazo.side_effect = fails
+    biwenger.get_account_state.return_value = {"cash": 0}
+    biwenger.get_all_players_data_map.return_value = {}
+    with (
+        patch(_patches("build_biwenger_session"), return_value=biwenger),
+        patch(_patches("_send")) as mock_send,
+        patch(_patches("pact_store.load"), return_value=set(pacted)),
+        patch(_patches("_claim_clausulazo"), return_value=claimed),
+        patch(_patches("_release_clausulazo")) as release,
+    ):
+        try:
+            result = emergency.execute_clausulazo(
+                player_id=42, owner_user_id=7, amount=5_000_000, issued=issued, now=now
+            )
+        except Exception:
+            result = None
+    sent = [c.args[0] for c in mock_send.call_args_list]
+    return result, biwenger, sent, release
+
+
+def test_a_button_older_than_two_hours_spends_nothing():
+    result, biwenger, sent, _ = _execute(now=_NOW + emergency.CONFIRM_TTL_S + 1)
+    biwenger.place_clausulazo.assert_not_called()
+    assert result == {"refused": "stale"} and "caducado" in sent[0]
+
+
+def test_a_button_without_its_issue_time_is_stale():
+    result, biwenger, _, _ = _execute(issued=None)
+    biwenger.place_clausulazo.assert_not_called()
+    assert result == {"refused": "stale"}
+
+
+def test_an_owner_who_joined_the_pact_since_the_button_is_spared():
+    result, biwenger, sent, _ = _execute(pacted={7})
+    biwenger.place_clausulazo.assert_not_called()
+    assert result == {"refused": "pact"} and "pacto" in sent[0]
+
+
+def test_a_second_tap_on_the_same_clausulazo_spends_nothing():
+    """A double tap, a redelivered callback or a retried request: the claim
+    is already taken, so Biwenger is never called twice."""
+    result, biwenger, sent, _ = _execute(claimed=False)
+    biwenger.place_clausulazo.assert_not_called()
+    assert result == {"refused": "duplicate"} and sent == []
+
+
+def test_a_refused_clausulazo_releases_its_claim_for_a_retry():
+    _, _, sent, release = _execute(fails=_http_error(403))
+    release.assert_called_once_with("42-7-5000000")
+    assert "rechazado" in sent[0]
+
+
+def test_a_clausulazo_with_no_clear_answer_keeps_its_claim():
+    """A timeout or a 5xx may have paid: the claim stays, so a retry within
+    the button's two hours cannot pay twice."""
+    import requests
+
+    for exc in (requests.Timeout("read timed out"), _http_error(502)):
+        _, _, sent, release = _execute(fails=exc)
+        release.assert_not_called()
+        assert "sin respuesta clara" in sent[0]
+
+
+def test_the_claim_is_taken_once_and_expires_with_the_button():
+    """The transaction itself: a fresh claim blocks, an expired one does not."""
+    docs: dict = {}
+
+    class _Snap:
+        def __init__(self, data):
+            self.exists, self._data = data is not None, data
+
+        def to_dict(self):
+            return self._data
+
+    class _Ref:
+        def __init__(self, key):
+            self.key = key
+
+        def get(self, transaction=None):
+            return _Snap(docs.get(self.key))
+
+    class _Txn:
+        def set(self, ref, data):
+            docs[ref.key] = data
+
+    client = MagicMock()
+    client.collection.return_value.document.side_effect = _Ref
+    with (
+        patch(_patches("firestore.get_client"), return_value=client),
+        patch(_patches("firestore.run_transaction"), side_effect=lambda fn: fn(_Txn())),
+    ):
+        assert emergency._claim_clausulazo("k", _NOW) is True
+        assert emergency._claim_clausulazo("k", _NOW + 60) is False
+        later = _NOW + emergency.CONFIRM_TTL_S + 1
+        assert emergency._claim_clausulazo("k", later) is True
+
 
 def test_execute_clausulazo_calls_sdk_and_notifies():
     biwenger = MagicMock()
@@ -1430,9 +1542,12 @@ def test_execute_clausulazo_calls_sdk_and_notifies():
     with (
         patch(_patches("build_biwenger_session"), return_value=biwenger),
         patch(_patches("_send")) as mock_send,
+        patch(_patches("pact_store.load"), return_value=set()),
+        patch(_patches("_claim_clausulazo"), return_value=True),
+        patch(_patches("_release_clausulazo")),
     ):
         result = emergency.execute_clausulazo(
-            player_id=42, owner_user_id=7, amount=5_000_000
+            player_id=42, owner_user_id=7, amount=5_000_000, issued=_NOW, now=_NOW
         )
 
     biwenger.place_clausulazo.assert_called_once_with(
@@ -1458,20 +1573,30 @@ def test_execute_clausulazo_falls_back_to_id_when_player_missing_from_map():
     with (
         patch(_patches("build_biwenger_session"), return_value=biwenger),
         patch(_patches("_send")) as mock_send,
+        patch(_patches("pact_store.load"), return_value=set()),
+        patch(_patches("_claim_clausulazo"), return_value=True),
+        patch(_patches("_release_clausulazo")),
     ):
-        emergency.execute_clausulazo(player_id=42, owner_user_id=7, amount=5_000_000)
+        emergency.execute_clausulazo(
+            player_id=42, owner_user_id=7, amount=5_000_000, issued=_NOW, now=_NOW
+        )
     assert "jugador 42" in mock_send.call_args.args[0]
 
 
 def test_execute_clausulazo_notifies_and_raises_on_failure():
     biwenger = MagicMock()
-    biwenger.place_clausulazo.side_effect = RuntimeError("403 Clause locked")
+    biwenger.place_clausulazo.side_effect = _http_error(403)
     with (
         patch(_patches("build_biwenger_session"), return_value=biwenger),
         patch(_patches("_send")) as mock_send,
-        pytest.raises(RuntimeError),
+        patch(_patches("pact_store.load"), return_value=set()),
+        patch(_patches("_claim_clausulazo"), return_value=True),
+        patch(_patches("_release_clausulazo")),
+        pytest.raises(Exception),
     ):
-        emergency.execute_clausulazo(player_id=42, owner_user_id=7, amount=5_000_000)
+        emergency.execute_clausulazo(
+            player_id=42, owner_user_id=7, amount=5_000_000, issued=_NOW, now=_NOW
+        )
 
     mock_send.assert_called_once()
     assert "rechazado" in mock_send.call_args.args[0]
