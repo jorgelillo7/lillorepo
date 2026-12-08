@@ -4,6 +4,8 @@ freeze, the evening bid review, and how one failing spares the rest."""
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from core.constants import MADRID_TZ
 from packages.biwenger_tools.api.logic import (
     bid_recheck,
@@ -217,3 +219,28 @@ def test_one_failing_check_never_costs_the_others():
     assert "error" in out["digest_overdue"]
     assert out["clause_proposal"] == {"round_id": 1}
     assert "bid_recheck" not in out
+
+
+def test_a_failed_review_releases_the_evening_for_the_next_tick():
+    """23:30 fails on a read: the claim is let go, so 23:45 tries again."""
+    ctx = MagicMock()
+    ctx.biwenger.get_my_pending_bids.side_effect = RuntimeError("biwenger down")
+    with (
+        patch.object(bid_recheck, "_claim", return_value=True),
+        patch.object(bid_recheck, "build_context", return_value=ctx),
+        patch.object(bid_recheck.firestore, "set_document") as release,
+        pytest.raises(RuntimeError),
+    ):
+        bid_recheck.run({}, datetime(2026, 12, 2, 23, 30, tzinfo=MADRID_TZ))
+    release.assert_called_once_with(
+        "digest_runs", "2026-12-02", {"bid_recheck": False}, merge=True
+    )
+
+
+def test_the_review_runs_at_the_last_two_ticks_only():
+    at = lambda h, m: datetime(2026, 12, 2, h, m, tzinfo=MADRID_TZ)  # noqa: E731
+    assert [bid_recheck.due(at(*t)) for t in ((23, 15), (23, 30), (23, 45))] == [
+        False,
+        True,
+        True,
+    ]

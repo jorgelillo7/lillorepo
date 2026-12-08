@@ -128,6 +128,9 @@ TRADER_MIN_SALE_SHARE = 0.95
 # step off without a deploy; the manual `POST /lineups/auto-pick` (bot's
 # /alinear) is never affected, and stays the way to re-align closer to kickoff.
 DAILY_LINEUP_ENABLED = os.getenv("DAILY_LINEUP_ENABLED", "true").lower() != "false"
+# The same switch for the lineup the kick-off tick sets; the tick's other
+# checks keep running when it is off.
+KICKOFF_LINEUP_ENABLED = os.getenv("KICKOFF_LINEUP_ENABLED", "true").lower() != "false"
 
 
 # In a round split over months, a player whose game is played in another week

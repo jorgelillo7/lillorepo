@@ -117,6 +117,19 @@ def test_the_due_tick_sets_the_lineup():
     assert result == {"due": True, "round_id": 4911, "applied": True}
 
 
+def test_the_kickoff_lineup_can_be_switched_off_without_the_checks():
+    with (
+        patch.object(actions.config, "KICKOFF_LINEUP_ENABLED", False),
+        patch.object(actions, "fetch_round", return_value=_upcoming()),
+        patch.object(actions, "run_auto_pick_lineup") as pick,
+        patch.object(actions.tick_checks, "run", return_value={"x": 1}) as checks,
+    ):
+        result = actions.run_kickoff_lineup(now=KICKOFF - timedelta(minutes=30))
+    pick.assert_not_called()
+    checks.assert_called_once()
+    assert result["skipped"] == "disabled" and result["checks"] == {"x": 1}
+
+
 def test_the_tick_reports_its_other_checks_and_still_sets_the_lineup():
     with (
         patch.object(actions, "fetch_round", return_value=_upcoming()),
