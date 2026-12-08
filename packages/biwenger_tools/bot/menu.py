@@ -149,3 +149,23 @@ def public_managers_keyboard(managers: Iterable[dict]) -> dict:
             for m in managers
         ]
     }
+
+
+# The public chats' buttons, under the help: inline, because a reply-keyboard
+# tap arrives as plain text, which a bot that is not a group admin never sees.
+PUBLIC_ACTIONS = [
+    [("saldos", "💰 Saldos"), ("movimientos", "📋 Movimientos")],
+    [("analizar", "👤 Analizar"), ("top", "🏆 Top 5")],
+]
+
+
+def public_menu_keyboard(web_url: str = "") -> dict:
+    """Inline buttons for an allowlisted chat: `pm:<key>` per action, plus a
+    link to the web's market page when `web_url` is set."""
+    rows = [
+        [{"text": label, "callback_data": f"pm:{key}"} for key, label in row]
+        for row in PUBLIC_ACTIONS
+    ]
+    if web_url:
+        rows.append([{"text": "🔗 Mercado (web)", "url": f"{web_url}/mercado"}])
+    return {"inline_keyboard": rows}
