@@ -29,6 +29,7 @@ def patch_config():
     cfg.TELEGRAM_DRAFT_CHAT_ID = _VALID_DRAFT_CHAT
     cfg.TELEGRAM_BOT_TOKEN = "test-token"
     cfg.BIWENGER_API_URL = _API_URL
+    cfg.OWNER_TELEGRAM_ID = ""
     yield
 
 
@@ -1646,11 +1647,11 @@ def test_removing_a_group_clears_its_menu(client):
         patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
         patch(f"{_APP}.answer_callback_query"),
         patch(f"{_APP}.edit_message_text"),
-        patch(f"{_APP}.register_bot_commands") as register,
+        patch(f"{_APP}.delete_bot_commands") as delete,
     ):
         _post(client, _callback_update(_VALID_CHAT, "pub:rm:-100123"))
-    register.assert_called_once_with(
-        "test-token", [], scope={"type": "chat", "chat_id": -100123}
+    delete.assert_called_once_with(
+        "test-token", scope={"type": "chat", "chat_id": -100123}
     )
 
 
@@ -1833,3 +1834,63 @@ def test_owner_top_calls_the_league_top_route(client):
     ):
         _post(client, _update(_VALID_CHAT, "/top"))
     assert call.call_args.args[1] == "/league/top"
+
+
+# --- Who may act in the owner's chat ---------------------------------------
+
+
+def test_only_the_owner_is_obeyed_in_the_owner_chat(client):
+    """The owner's chat is a group: someone added to it is not the owner."""
+    cfg.OWNER_TELEGRAM_ID = "42"
+    with patch(f"{_APP}._handle_owner_message") as handle:
+        _post(client, _group_update(_VALID_CHAT, "/saldos", 99))
+        handle.assert_not_called()
+        _post(client, _group_update(_VALID_CHAT, "/saldos", 42))
+        handle.assert_called_once_with("/saldos")
+
+
+def test_only_the_owner_s_taps_are_obeyed_in_the_owner_chat(client):
+    cfg.OWNER_TELEGRAM_ID = "42"
+    with (
+        patch(f"{_APP}._handle_callback") as handle,
+        patch(f"{_APP}.answer_callback_query"),
+    ):
+        _post(client, _callback_update(_VALID_CHAT, "m:version", from_user_id=99))
+        handle.assert_not_called()
+        _post(client, _callback_update(_VALID_CHAT, "m:version", from_user_id=42))
+        handle.assert_called_once()
+
+
+# --- The webhook never asks Telegram to redeliver ----------------------------
+
+
+def test_a_handler_that_raises_still_answers_200(client):
+    with patch(f"{_APP}._handle_owner_message", side_effect=RuntimeError("x")):
+        resp = _post(client, _update(_VALID_CHAT, "/saldos"))
+    assert resp.status_code == 200
+
+
+def test_a_wrong_secret_is_still_a_401(client):
+    assert (
+        _post(client, _update(_VALID_CHAT, "/saldos"), secret="no").status_code == 401
+    )
+
+
+# --- Public chats --------------------------------------------------------------
+
+
+def test_chatter_in_a_public_group_costs_no_api_call_and_no_reply(client):
+    with (
+        patch(f"{_APP}.api_client.call_api_json") as api,
+        patch(f"{_APP}.send_telegram_message") as send,
+    ):
+        _post(client, _group_update("-100999", "jaja qué golazo", 5))
+    api.assert_not_called()
+    send.assert_not_called()
+
+
+def test_a_superscript_is_not_a_chat_id():
+    from packages.biwenger_tools.bot.app import _chat_number
+
+    assert _chat_number("²") is None
+    assert _chat_number("-100123") == -100123
