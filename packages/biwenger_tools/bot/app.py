@@ -87,13 +87,14 @@ _DRAFT_HELP_TEXT = (
 )
 
 _PUBLIC_HELP_TEXT = (
-    "<b>Lloros League · info</b>\n\n"
-    "/saldos — Saldo, dinero en cláusulas y puja máxima de cada manager\n"
-    "/movimientos — Fichajes, clausulazos y blindajes de las últimas 24 h\n"
-    "/analizar — Plantilla de un rival, con proyección y cláusula\n"
-    "/top — Los 5 mejores de cada manager, con su cláusula\n"
-    "/mercado — Clausulazos y tabla de justicia en la web\n"
-    "/ayuda — Este mensaje"
+    "⚽ <b>Lloros League</b> · ¿qué miramos?\n\n"
+    "💰 <b>Saldos</b> — saldo, cláusulas y puja máxima de cada uno\n"
+    "📋 <b>Movimientos</b> — fichajes, clausulazos y blindajes de 24 h\n"
+    "👤 <b>Analizar</b> — la plantilla de un rival, con su cláusula\n"
+    "🏆 <b>Top 5</b> — los cinco mejores de cada manager\n"
+    "🔗 <b>Mercado</b> — clausulazos y tabla de justicia en la web\n\n"
+    "<i>Toca un botón, o escribe /saldos, /movimientos, /analizar, /top "
+    "o /mercado.</i>"
 )
 _PUBLIC_UNAVAILABLE = "⚠️ No disponible ahora. Prueba en unos minutos."
 
