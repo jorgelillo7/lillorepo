@@ -2,6 +2,7 @@
 player in Biwenger, and the public entry points the bot calls."""
 
 import time
+from html import escape
 from typing import Optional
 
 from core.utils import get_logger
@@ -12,7 +13,7 @@ from packages.biwenger_tools.constants import LEAGUE_MEMBERS
 from . import store
 from .managers import _get_registered_manager
 from .market import _load_market, _transfer_landed, _with_session
-from .state import _reject_if_closed, _save_state, close_draft, load_state, mention
+from .state import _reject_if_closed, close_draft, load_state, mention
 from .store import (
     ERROR_BIWENGER_TRANSFER_FAILED,
     ERROR_NOT_REGISTERED,
@@ -325,6 +326,14 @@ def _apply_confirmed_pick(manager_id: int, player_id: int, players_by_id: dict) 
                 )
 
     new_state, waited = _finalize_pick(manager_id, player_id, players_by_id)
+    if player_id not in new_state.squads.get(manager_id, []):
+        # The state did not advance (an undo landed between the reservation
+        # and here): the slot stays reserved for the admin, never announced.
+        logger.error("Reserved pick could not be finalised.", extra={"pick": doc_id})
+        return _rejected(
+            ERROR_PICK_IN_PROGRESS,
+            "⚠️ El fichaje quedó reservado pero no se pudo cerrar. Avisa al admin.",
+        )
     store.fs.set_document(
         _picks_path(config.DRAFT_SEASON),
         doc_id,
@@ -353,8 +362,15 @@ def _apply_confirmed_pick(manager_id: int, player_id: int, players_by_id: dict) 
 # ---------------------------------------------------------------------------
 
 
+def _taken_player_ids() -> set[int]:
+    """Every player already in a drafted squad."""
+    return draft._drafted_player_ids(load_state())
+
+
 def submit_pick(telegram_user_id: str, query: str) -> dict:
-    """Resolve free-text `query` against the market and apply the pick."""
+    """Resolve free-text `query` against the free players and apply the pick
+    when the match is certain (`NameMatch.certain`); otherwise answer with
+    the candidates for the bot to offer as buttons, one when it is a guess."""
     closed = _reject_if_closed()
     if closed is not None:
         return closed
@@ -366,33 +382,45 @@ def submit_pick(telegram_user_id: str, query: str) -> dict:
         )
 
     players_by_id = _load_market()
-    rows = list(players_by_id.values())
+    taken = _taken_player_ids()
+    free = [row for row in players_by_id.values() if row["player_id"] not in taken]
 
-    match = draft.resolve_player_name(query, rows)
-    if not match.ok:
-        if not match.candidates:
+    match = draft.resolve_player_name(query, free)
+    if match.certain:
+        assert match.row is not None  # `certain` implies exactly one row
+        return _apply_confirmed_pick(
+            manager["manager_id"], match.row["player_id"], players_by_id
+        )
+    if not match.candidates:
+        taken_match = draft.resolve_player_name(
+            query, [players_by_id[p] for p in taken if p in players_by_id]
+        )
+        if taken_match.ok and taken_match.row is not None:
             return _rejected(
-                draft.DraftError.PLAYER_UNKNOWN.name,
-                "No encuentro a ese jugador en el mercado del draft.",
+                draft.DraftError.PLAYER_ALREADY_TAKEN.name,
+                f"⛔ {escape(taken_match.row['name'])} ya está fichado.",
             )
-        return {
-            "status": "ambiguous",
-            "candidates": [
-                {
-                    "player_id": row["player_id"],
-                    "name": row["name"],
-                    "team": row["team"],
-                    "price": row["price"],
-                }
-                for row in match.candidates
-            ],
-            "message": "Hay varios jugadores que encajan con eso, elige uno:",
-        }
-
-    assert match.row is not None  # `ok` means exactly one row matched
-    return _apply_confirmed_pick(
-        manager["manager_id"], match.row["player_id"], players_by_id
-    )
+        return _rejected(
+            draft.DraftError.PLAYER_UNKNOWN.name,
+            "No encuentro a ese jugador libre en el mercado del draft.",
+        )
+    return {
+        "status": "ambiguous",
+        "candidates": [
+            {
+                "player_id": row["player_id"],
+                "name": row["name"],
+                "team": row["team"],
+                "price": row["price"],
+            }
+            for row in match.candidates
+        ],
+        "message": (
+            "¿Es este? Pulsa para confirmar el fichaje:"
+            if match.ok
+            else "Hay varios jugadores libres que encajan con eso, elige uno:"
+        ),
+    }
 
 
 def confirm_pick(telegram_user_id: str, player_id: int) -> dict:
@@ -411,8 +439,52 @@ def confirm_pick(telegram_user_id: str, player_id: int) -> dict:
     return _apply_confirmed_pick(manager["manager_id"], player_id, players_by_id)
 
 
-def undo_last_pick(telegram_user_id: str) -> dict:
-    """Revert the most recent pick. Restricted to `config.DRAFT_ADMIN_TELEGRAM_ID`."""
+def _rewind_state(expected_count: int, player_id: int) -> bool:
+    """Drop the last pick from the state, inside a transaction, only if it is
+    still pick `expected_count` of `player_id`; False when the state moved."""
+
+    def txn(transaction):
+        client = store.fs.get_client()
+        ref = client.collection(_state_path(config.DRAFT_SEASON)).document(STATE_DOC_ID)
+        snapshot = ref.get(transaction=transaction)
+        stored = snapshot.to_dict() if snapshot.exists else None
+        state = draft.state_from_dict(stored) if stored else draft.new_draft_state()
+        if len(state.picks) != expected_count or (
+            state.picks and state.picks[-1].player_id != player_id
+        ):
+            return False
+        last = state.picks[-1]
+        squads = {m: list(v) for m, v in state.squads.items()}
+        squads[last.manager_id] = squads[last.manager_id][:-1]
+        spent = dict(state.spent)
+        spent[last.manager_id] = spent.get(last.manager_id, 0) - last.price
+        rewound = draft.DraftState(
+            order=list(state.order),
+            budgets=dict(state.budgets),
+            picks=list(state.picks[:-1]),
+            squads=squads,
+            spent=spent,
+        )
+        # The clock restarts: an undo is an admin action, and the manager
+        # should not be charged for however long it took someone to notice.
+        transaction.set(
+            ref, {**draft.state_to_dict(rewound), "turn_started_at": time.time()}
+        )
+        return True
+
+    return store.fs.run_transaction(txn)
+
+
+def undo_last_pick(telegram_user_id: str, expected_pick: Optional[int] = None) -> dict:
+    """Revert the most recent pick. Restricted to `config.DRAFT_ADMIN_TELEGRAM_ID`.
+
+    Without `expected_pick` nothing moves: the answer is a `confirm` naming
+    the last pick and its number, for the bot to offer as a button. With it,
+    only that pick is undone, so a repeated tap or a redelivered update can
+    never undo the one before. Each Biwenger step is recorded on the pick doc
+    (`released`, `refunded`) as it lands, so a retry after a half-failed undo
+    finishes it instead of releasing twice.
+    """
     closed = _reject_if_closed()
     if closed is not None:
         return closed
@@ -427,30 +499,56 @@ def undo_last_pick(telegram_user_id: str) -> dict:
     if not state.picks:
         return {"status": "rejected", "message": "No hay ningún fichaje que deshacer."}
 
+    count = len(state.picks)
     last_pick = state.picks[-1]
     doc_id = _pick_doc_id(last_pick.round, last_pick.position)
-    pick_doc = store.fs.get_document(_picks_path(config.DRAFT_SEASON), doc_id)
-    manager_name = LEAGUE_MEMBERS.get(last_pick.manager_id, str(last_pick.manager_id))
-    player_name = (pick_doc or {}).get("player_name") or last_pick.player_id
+    pick_doc = store.fs.get_document(_picks_path(config.DRAFT_SEASON), doc_id) or {}
+    manager_name = escape(
+        LEAGUE_MEMBERS.get(last_pick.manager_id, str(last_pick.manager_id))
+    )
+    player_name = escape(str(pick_doc.get("player_name") or last_pick.player_id))
 
-    if pick_doc is not None and pick_doc.get("applied_to_biwenger"):
+    if expected_pick is None:
+        return {
+            "status": "confirm",
+            "pick_number": count,
+            "message": (
+                f"↩️ ¿Deshacer el fichaje {count}: <b>{manager_name}</b> → "
+                f"{player_name} ({_eur(last_pick.price)})?"
+            ),
+        }
+    if int(expected_pick) != count:
+        return {
+            "status": "rejected",
+            "message": (
+                f"Ese botón era para el fichaje {expected_pick} y el último es el "
+                f"{count}. No deshago nada; pide <code>/deshacer</code> otra vez."
+            ),
+        }
+
+    if pick_doc.get("applied_to_biwenger"):
         # Two calls instead of `revertOffer`: Biwenger hands out no id for an
         # admin transfer, so the release and the refund are driven separately.
         # The release goes first — a player left unowned is obvious on the
         # board, whereas a refund without a release would silently pay twice.
+        path = _picks_path(config.DRAFT_SEASON)
         try:
-            _with_session(
-                lambda client: client.release_player(player_id=last_pick.player_id)
-            )
-            _with_session(
-                lambda client: client.apply_bonus(
-                    amounts={
-                        m: (last_pick.price if m == last_pick.manager_id else 0)
-                        for m in LEAGUE_MEMBERS
-                    },
-                    reason=f"Draft: deshecho el fichaje de {player_name}",
+            if not pick_doc.get("released"):
+                _with_session(
+                    lambda client: client.release_player(player_id=last_pick.player_id)
                 )
-            )
+                store.fs.set_document(path, doc_id, {"released": True}, merge=True)
+            if not pick_doc.get("refunded"):
+                _with_session(
+                    lambda client: client.apply_bonus(
+                        amounts={
+                            m: (last_pick.price if m == last_pick.manager_id else 0)
+                            for m in LEAGUE_MEMBERS
+                        },
+                        reason=f"Draft: deshecho el fichaje de {player_name}",
+                    )
+                )
+                store.fs.set_document(path, doc_id, {"refunded": True}, merge=True)
         except Exception:
             logger.exception(
                 "Failed to revert the Biwenger transfer for a draft undo.",
@@ -459,27 +557,17 @@ def undo_last_pick(telegram_user_id: str) -> dict:
             return {
                 "status": "rejected",
                 "message": (
-                    f"Biwenger rechazó deshacer el fichaje de {manager_name}. "
-                    "Deshazlo a mano en el panel de admin."
+                    f"Biwenger no terminó de deshacer el fichaje de {manager_name}. "
+                    "Pide <code>/deshacer</code> otra vez: sigue donde se quedó, "
+                    "sin repetir lo que ya entró."
                 ),
             }
 
-    new_squads = {m: list(v) for m, v in state.squads.items()}
-    new_squads[last_pick.manager_id] = new_squads[last_pick.manager_id][:-1]
-    new_spent = dict(state.spent)
-    new_spent[last_pick.manager_id] = (
-        new_spent.get(last_pick.manager_id, 0) - last_pick.price
-    )
-    new_state = draft.DraftState(
-        order=list(state.order),
-        budgets=dict(state.budgets),
-        picks=list(state.picks[:-1]),
-        squads=new_squads,
-        spent=new_spent,
-    )
-    # The clock restarts: an undo is an admin action, and the manager should
-    # not be charged for however long it took someone to notice.
-    _save_state(new_state, turn_started_at=time.time())
+    if not _rewind_state(count, last_pick.player_id):
+        return {
+            "status": "rejected",
+            "message": "El draft ha cambiado mientras tanto; no deshago nada.",
+        }
     store.fs.set_document(
         _picks_path(config.DRAFT_SEASON),
         doc_id,
@@ -511,6 +599,7 @@ def export_picks() -> dict:
             "player_team": d.get("player_team"),
             "price": d.get("price"),
             "status": d.get("status"),
+            "waited_seconds": d.get("waited_seconds"),
         }
         for d in docs
         if d.get("status") == PICK_STATUS_APPLIED

@@ -261,7 +261,9 @@ def render(summary, season, source):
     return messages
 
 
-def run(season="26-27", ranked="", gif=DEFAULT_GIF, write=False, echo=print):
+def run(
+    season=config.DRAFT_SEASON, ranked="", gif=DEFAULT_GIF, write=False, echo=print
+):
     """Build the report and, with `write`, post it. Returns a process exit code.
 
     Split from `main` so `close.py` can chain it: closing the draft and telling
@@ -320,7 +322,7 @@ def _league_chat() -> str:
 
 def main():
     ap = argparse.ArgumentParser(description="Post-draft report to the group")
-    ap.add_argument("--season", default="26-27")
+    ap.add_argument("--season", default=config.DRAFT_SEASON)
     ap.add_argument("--gif", default=DEFAULT_GIF, help="'' para no mandar ninguno")
     ap.add_argument(
         "--ranked",

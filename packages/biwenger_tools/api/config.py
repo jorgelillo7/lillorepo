@@ -276,8 +276,9 @@ DRAFT_SEASON = CURRENT_SEASON
 
 # Frozen closed-market CSV (see .claude/skills/draft). Read from a public
 # bucket object rather than bundled into the image: the `python_service` macro
-# only ships `templates/` and `static/`, and re-uploading a corrected export
-# must not require a redeploy the night before the draft.
+# only ships `templates/` and `static/`, and a corrected export must not need a
+# new image the night before the draft. Warm instances cache the old copy, so a
+# re-upload still needs a new revision (OPERATIONS.md) before the next pick.
 DRAFT_MARKET_CSV_URL = os.getenv(
     "DRAFT_MARKET_CSV_URL",
     f"https://storage.googleapis.com/biwenger/draft/{DRAFT_SEASON}/market.csv",

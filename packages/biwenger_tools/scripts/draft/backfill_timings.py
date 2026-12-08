@@ -114,6 +114,9 @@ def main() -> None:
     # Live tracking measures each wait against `turn_started_at` on the state
     # document. Without this the first pick after the backfill has nothing to
     # measure against and lands blank.
+    if not rows:
+        print("Ningún pick casa con los logs: nada que escribir.")
+        return
     fs.set_document(
         f"draft/{args.season}/state",
         "current",

@@ -683,8 +683,8 @@ def test_draft_undo_calls_service(client):
         "packages.biwenger_tools.api.app.draft_service.undo_last_pick",
         return_value=fake,
     ) as mock_run:
-        resp = client.post("/draft/undo", json={"telegram_user_id": "999"})
-    mock_run.assert_called_once_with("999")
+        resp = client.post("/draft/undo", json={"telegram_user_id": "999", "pick": 4})
+    mock_run.assert_called_once_with("999", 4)
     assert resp.status_code == 200
     assert resp.get_json()["status"] == "reverted"
 

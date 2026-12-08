@@ -374,6 +374,32 @@ def draft_register():
         )
 
 
+@app.route("/draft/release", methods=["POST"])
+def draft_release():
+    """Admin only: unbind every account from a draft manager."""
+    body = request.get_json(silent=True) or {}
+    telegram_user_id = str(body.get("telegram_user_id") or "").strip()
+    name = str(body.get("name") or "").strip()
+    if not telegram_user_id or not name:
+        return (
+            jsonify(
+                {
+                    "ok": False,
+                    "message": "Escribe a quién liberar: <code>/liberar Javi</code>.",
+                }
+            ),
+            400,
+        )
+    try:
+        return jsonify(draft_service.release_manager(telegram_user_id, name)), 200
+    except Exception:
+        logger.exception("draft.release failed.")
+        return (
+            jsonify({"ok": False, "message": "❌ No se pudo liberar al manager."}),
+            500,
+        )
+
+
 @app.route("/draft/state", methods=["GET"])
 def draft_state():
     """Whose turn it is, plus budgets/spend/squad size per manager."""
@@ -481,7 +507,8 @@ def draft_pick_confirm():
 
 @app.route("/draft/undo", methods=["POST"])
 def draft_undo():
-    """Revert the most recent pick — restricted to the draft admin."""
+    """Revert the most recent pick — restricted to the draft admin. Without
+    `pick` it only answers a `confirm` naming the pick to undo."""
     body = request.get_json(silent=True) or {}
     telegram_user_id = str(body.get("telegram_user_id") or "").strip()
     if not telegram_user_id:
@@ -489,8 +516,16 @@ def draft_undo():
             jsonify({"status": "rejected", "message": "Falta telegram_user_id."}),
             400,
         )
+    expected = body.get("pick")
     try:
-        return jsonify(draft_service.undo_last_pick(telegram_user_id)), 200
+        expected = int(expected) if expected is not None else None
+    except (TypeError, ValueError):
+        return (
+            jsonify({"status": "rejected", "message": "pick debe ser un entero."}),
+            400,
+        )
+    try:
+        return jsonify(draft_service.undo_last_pick(telegram_user_id, expected)), 200
     except Exception as exc:
         logger.exception("draft.undo failed.")
         return (
