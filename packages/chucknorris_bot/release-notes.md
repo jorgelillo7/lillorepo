@@ -2,6 +2,11 @@
 
 Chuck Norris doesn't need release notes. Release notes need Chuck Norris.
 
+### **v1.4 - Chuck Norris Doesn't Lose His Buttons (December 2026)**
+
+* **🐕 A dog for Animal**, since the paw prints vanished on a dark theme.
+* **⌨️ `/menu`** brings the keyboard back, as in the league bot.
+
 ### **v1.3 - The Boot Comes First (2 December 2026)**
 
 The bot didn't change. Its front door did.
