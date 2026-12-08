@@ -351,17 +351,41 @@ def send_telegram_photo_or_raise(
         raise TelegramDeliveryError("Telegram photo delivery failed")
 
 
-def build_persistent_reply_keyboard(labels: list[str], cols: int = 2) -> dict:
-    """`ReplyKeyboardMarkup` laid out in `cols` columns, pinned via
-    `is_persistent: true`. Tapping a button posts its label as plain
-    text — webhook callers route by exact match.
+# `KeyboardButton.style` / `InlineKeyboardButton.style` (Bot API 9.4).
+BUTTON_STYLES = ("primary", "success", "danger")
+
+
+def build_reply_keyboard(
+    rows: list[list[str]],
+    styles: Optional[dict[str, str]] = None,
+    placeholder: str = "",
+) -> dict:
+    """`ReplyKeyboardMarkup` with these rows of labels, pinned via
+    `is_persistent: true`. Tapping a button posts its label as plain text —
+    webhook callers route by exact match.
+
+    `styles` colours a label's button: `primary` (blue), `success` (green)
+    or `danger` (red); others keep the app's look. `placeholder` (1-64
+    characters) is shown in the empty input field.
     """
-    rows = [labels[i : i + cols] for i in range(0, len(labels), cols)]
-    return {
-        "keyboard": [[{"text": label} for label in row] for row in rows],
+    styles = styles or {}
+    for label, style in styles.items():
+        if style not in BUTTON_STYLES:
+            raise ValueError(f"unknown button style {style!r} for {label!r}")
+    markup: dict[str, Any] = {
+        "keyboard": [
+            [
+                {"text": label, **({"style": styles[label]} if label in styles else {})}
+                for label in row
+            ]
+            for row in rows
+        ],
         "is_persistent": True,
         "resize_keyboard": True,
     }
+    if placeholder:
+        markup["input_field_placeholder"] = placeholder[:64]
+    return markup
 
 
 def register_bot_commands(
@@ -440,7 +464,7 @@ def configure_bot_commands(
     up when the user types `/` (an empty list clears the scope), and
     resets the left "Menú" pill to the default — bots in this repo
     expose their main actions via a persistent reply keyboard
-    (`build_persistent_reply_keyboard`), so a redundant pill on the left
+    (`build_reply_keyboard`), so a redundant pill on the left
     adds clutter without adding value.
 
     A scoped call leaves the menu button alone: this helper resets only the

@@ -50,6 +50,7 @@ use_json_logging(app)
 _HELP_TEXT = (
     "<b>Biwenger Bot</b>\n\n"
     "/menu — Menú visual con botones (recomendado)\n"
+    "/mas — Las acciones de vez en cuando (comparar, pacto, scraper…)\n"
     "/analizar — Análisis (te pregunta a quién)\n"
     "/mercado — Solo el mercado\n"
     "/alinear — Aplica la mejor alineación posible\n"
@@ -301,14 +302,28 @@ def _call_api_and_report(
         _report_api_error(label, exc, log="Webhook: api call failed", action=action_key)
 
 
-def _dispatch_action(action_key: str, label: str) -> None:
-    """Send "procesando…" and fire the matching api endpoint in the background."""
+def _dispatch_action(
+    action_key: str, label: str, edit_into: tuple[str, int] | None = None
+) -> None:
+    """Say "procesando…" and fire the matching api endpoint in the background.
+
+    `edit_into` (`(chat_id, message_id)`) turns the menu that was tapped into
+    the status line instead of adding a message to the chat."""
     path, method, params = _ACTION_ROUTES[action_key]
-    send_telegram_message(
-        bot_token=config.TELEGRAM_BOT_TOKEN,
-        chat_id=config.TELEGRAM_CHAT_ID,
-        text=f"⏳ <b>{label}</b> — procesando…",
-    )
+    status = f"⏳ <b>{label}</b> — procesando…"
+    if edit_into is not None:
+        edit_message_text(
+            bot_token=config.TELEGRAM_BOT_TOKEN,
+            chat_id=edit_into[0],
+            message_id=edit_into[1],
+            text=status,
+        )
+    else:
+        send_telegram_message(
+            bot_token=config.TELEGRAM_BOT_TOKEN,
+            chat_id=config.TELEGRAM_CHAT_ID,
+            text=status,
+        )
     _run_in_background(_call_api_and_report, action_key, label, path, method, params)
 
 
@@ -621,6 +636,7 @@ def _handle_callback(cb: dict) -> None:
     - `pact:<manager_id>` — toggle a manager in the non-aggression pact.
     - `o:a:<offer_id>` / `o:r:<offer_id>` / `o:i:<offer_id>` — accept /
       reject / ignore a received offer (the inbox flow).
+    - `m:<key>` — an action from the "⚙️ Más" submenu.
     """
     data = cb.get("data", "")
     if ":" not in data:
@@ -648,6 +664,10 @@ def _handle_callback(cb: dict) -> None:
 
     if prefix == "analizar":
         _run_analizar(value, edit_into)
+        return
+
+    if prefix == "m":
+        _run_more_action(value, edit_into)
         return
 
     if prefix == "pact":
@@ -802,12 +822,53 @@ def _open_pact_picker() -> None:
     _run_in_background(_send_pact_picker)
 
 
-# Menu buttons that open a picker instead of calling an api route. Lambdas so
-# the picker is looked up when tapped, not bound at import.
+def _send_more_menu() -> None:
+    """Post the "⚙️ Más" submenu: the occasional actions as inline buttons."""
+    send_telegram_message(
+        bot_token=config.TELEGRAM_BOT_TOKEN,
+        chat_id=config.TELEGRAM_CHAT_ID,
+        text="⚙️ <b>Más</b>",
+        reply_markup=menu.more_keyboard(),
+    )
+
+
+def _send_version() -> None:
+    send_telegram_message(
+        bot_token=config.TELEGRAM_BOT_TOKEN,
+        chat_id=config.TELEGRAM_CHAT_ID,
+        text=_build_version_text(),
+    )
+
+
+# Menu buttons that open a picker or answer locally instead of calling an api
+# route. Lambdas so the target is looked up when tapped, not bound at import.
 _PICKER_ACTIONS = {
     "analizar": lambda: _send_manager_picker(),
     "pacto": lambda: _open_pact_picker(),
+    "mas": lambda: _send_more_menu(),
+    "publico": lambda: _run_in_background(_run_publico, ""),
+    "version": lambda: _send_version(),
 }
+
+
+def _run_more_action(key: str, edit_into: tuple[str, int] | None) -> None:
+    """A tap in the "Más" submenu: an api action turns the submenu into its
+    status line; a picker or local answer clears the submenu and opens."""
+    label = menu.MORE_LABELS.get(key)
+    if label is None:
+        logger.info("Webhook: unknown more-menu key", extra={"key": key})
+        return
+    if key in _ACTION_ROUTES:
+        _dispatch_action(key, label, edit_into)
+        return
+    if edit_into is not None:
+        edit_message_text(
+            bot_token=config.TELEGRAM_BOT_TOKEN,
+            chat_id=edit_into[0],
+            message_id=edit_into[1],
+            text=f"⚙️ <b>Más</b> → {label}",
+        )
+    _PICKER_ACTIONS[key]()
 
 
 def _try_dispatch_label(text: str) -> bool:
@@ -837,6 +898,8 @@ def _handle_owner_message(text: str) -> None:
     if cmd in ("/menu", "/start"):
         logger.info("Webhook: %s received", cmd)
         _send_menu()
+    elif cmd == "/mas":
+        _send_more_menu()
     elif cmd == "/analizar":
         logger.info("Webhook: /analizar received — sending picker")
         _send_manager_picker()
@@ -874,11 +937,7 @@ def _handle_owner_message(text: str) -> None:
             text=_HELP_TEXT,
         )
     elif cmd == "/version":
-        send_telegram_message(
-            bot_token=config.TELEGRAM_BOT_TOKEN,
-            chat_id=config.TELEGRAM_CHAT_ID,
-            text=_build_version_text(),
-        )
+        _send_version()
     else:
         logger.info("Webhook: unknown command, ignoring", extra={"text": text[:50]})
 

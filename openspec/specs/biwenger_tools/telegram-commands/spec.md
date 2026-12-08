@@ -45,7 +45,14 @@ SHALL send an error message with the exception HTML-escaped inside `<code>`.
 ### Requirement: Menu keyboard and analizar picker
 
 `/menu` (and `/start`) SHALL attach the persistent reply keyboard; its labels
-SHALL dispatch the same actions as the commands. `/analizar` (command or label)
+SHALL dispatch the same actions as the commands. The keyboard holds the daily
+actions in three rows, coloured by kind (`style`, Bot API 9.4: blue for the
+daily reads, green for the offers, red for the emergency), with a placeholder
+in the input field; "⚙️ Más" opens an inline submenu with the occasional ones
+(`m:<key>`). A submenu tap that calls the api turns the submenu into its
+"procesando…" line rather than adding a message; one that opens a picker
+clears it. A label moved into the submenu still works when typed, so a
+keyboard pinned before the move keeps working. `/analizar` (command or label)
 SHALL open a manager picker rather than calling `/teams` directly, and SHALL
 tell the user when the managers list is unreachable. The `🤝 Pacto` button
 SHALL open the same pact picker as `/pacto`. Every menu button SHALL resolve to
@@ -59,6 +66,11 @@ either an api route or a picker — a button with neither is dead on tap.
 - **WHEN** the managers fetch fails **THEN** the user is told
 - **WHEN** `🤝 Pacto` is tapped **THEN** the pact picker opens, no api action
 - **WHEN** the menu is built **THEN** no button lacks a destination
+- **WHEN** the keyboard is built **THEN** its rows and colours are the source's,
+  with a placeholder; **WHEN** "⚙️ Más" is tapped **THEN** the submenu opens
+- **WHEN** a submenu action is tapped **THEN** the submenu becomes its status;
+  a submenu picker clears it and opens
+- **WHEN** a label that moved to the submenu is typed **THEN** it still fires
 - *Verifies:* `test_menu_sends_persistent_reply_keyboard`, `test_start_aliases_menu`,
   `test_reply_keyboard_label_dispatches_action`,
   `test_reply_keyboard_analizar_label_opens_picker`,
@@ -67,7 +79,12 @@ either an api route or a picker — a button with neither is dead on tap.
   `test_analizar_id_callback_calls_teams_with_filter`,
   `test_analizar_all_callback_calls_teams_without_filter`,
   `test_reply_keyboard_pacto_label_opens_the_pact_picker`,
-  `test_every_menu_button_has_somewhere_to_go`
+  `test_every_menu_button_has_somewhere_to_go`,
+  `test_the_keyboard_colours_the_daily_reads_and_the_emergency`,
+  `test_the_mas_label_opens_the_submenu`,
+  `test_a_submenu_action_turns_the_submenu_into_its_status`,
+  `test_a_submenu_picker_clears_the_submenu_and_opens`,
+  `test_a_label_moved_into_the_submenu_still_works_when_typed`
 
 ### Requirement: Emergency callbacks
 
