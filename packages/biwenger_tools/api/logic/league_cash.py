@@ -66,22 +66,43 @@ def season_entries(entries: list[dict]) -> list[dict]:
     )
 
 
+def _moves(entry: dict) -> int:
+    content = entry.get("content")
+    return len(content) if isinstance(content, list) else 0
+
+
 def with_archive(live: list[dict], archived: list[dict]) -> tuple[list[dict], int]:
     """The live read plus the archived entries it no longer returns, and how many
     of those the rebuild uses (dated at or after the union's season start).
 
-    Deduped by `board_entry_key`, and an archived entry Biwenger later folded
-    into a live one (`superseded_by`) is that live entry, not a lost one. Any
-    order, since `season_entries` sorts.
+    The live read is deduped by `board_entry_key` (offset paging can repeat an
+    entry across a page boundary) and otherwise kept whole: two identical
+    moves minutes apart are real money twice. An archived entry is dropped
+    when the live read holds it, when Biwenger later folded it into a live
+    entry (`superseded_by`), or when another archived entry is that fold, with
+    strictly more moves. Any order, since `season_entries` sorts.
     """
-    live_keys = {board_entry_key(e) for e in live}
-    lost = [
-        e
-        for e in archived
-        if board_entry_key(e) not in live_keys
-        and not any(superseded_by(e, newer) for newer in live)
-    ]
-    entries = live + lost
+    live_unique: dict[str, dict] = {}
+    for entry in live:
+        live_unique.setdefault(board_entry_key(entry), entry)
+    archived_unique: dict[str, dict] = {}
+    for entry in archived:
+        key = board_entry_key(entry)
+        if key not in live_unique:
+            archived_unique.setdefault(key, entry)
+    live_entries = list(live_unique.values())
+    candidates = list(archived_unique.values())
+
+    def folded(entry: dict) -> bool:
+        return any(superseded_by(entry, newer) for newer in live_entries) or any(
+            other is not entry
+            and _moves(other) > _moves(entry)
+            and superseded_by(entry, other)
+            for other in candidates
+        )
+
+    lost = [e for e in candidates if not folded(e)]
+    entries = live_entries + lost
     starts = [e["date"] for e in entries if e.get("type") == SEASON_START_TYPE]
     since = max(starts, default=0)
     return entries, sum(1 for e in lost if e.get("date", 0) >= since)
@@ -116,7 +137,11 @@ def rebuild(entries: list[dict], starting_balance: int) -> CashBook:
                 add(move.get("user"), move.get("amount"))
         elif kind == "roundFinished":
             # A score correction republishes the whole round; the latest wins.
-            rounds[content["round"]["id"]] = content
+            round_id = ((content or {}).get("round") or {}).get("id")
+            if round_id is None:
+                unknown.add("roundFinished sin jornada")
+            else:
+                rounds[round_id] = content
         elif '"amount"' in json.dumps(content):
             # No other type has ever carried money; the first one that does
             # is named rather than guessed at.
@@ -164,15 +189,26 @@ def notes(
     rebuilt_mine: int,
     real_mine: int,
     lost: int | None = 0,
+    public: bool = False,
 ) -> list[str]:
     """The lines that say how far the figures can be trusted, in Spanish.
 
     `lost` is how many archived entries the live board no longer returns;
-    None when the archive could not be read.
+    None when the archive could not be read. `public` words them for a league
+    member: the self-check is on the owner's balance, which they never show.
     """
     lines = []
     if rebuilt_mine == real_mine:
-        lines.append("✅ Tu saldo reconstruido cuadra con Biwenger.")
+        lines.append(
+            "✅ El saldo reconstruido de control cuadra con Biwenger."
+            if public
+            else "✅ Tu saldo reconstruido cuadra con Biwenger."
+        )
+    elif public:
+        lines.append(
+            "⚠️ El saldo reconstruido de control no cuadra con Biwenger: "
+            "las cifras pueden ir desviadas."
+        )
     else:
         lines.append(
             f"⚠️ Tu saldo reconstruido ({_eur(rebuilt_mine)}) no cuadra "
@@ -196,7 +232,9 @@ def notes(
         )
     lines.append("Puja máx. = saldo + ¼ de la plantilla, sin restar pujas pendientes.")
     lines.append(
-        "En cláusulas = lo metido en subirlas; bajándolas recupera el 75 %, "
+        "En cláusulas = lo metido en subirlas; bajándolas se recupera el 75 %."
+        if public
+        else "En cláusulas = lo metido en subirlas; bajándolas recupera el 75 %, "
         "y eso ya cuenta para quién llega a tus cláusulas."
     )
     return lines

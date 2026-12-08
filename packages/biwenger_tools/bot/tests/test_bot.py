@@ -1101,9 +1101,9 @@ def test_draft_callback_from_unknown_chat_is_dropped(client):
     mock_call.assert_not_called()
 
 
-def test_soy_picker_tap_strips_the_keyboard(client):
-    """The api round-trip takes seconds; a picker that still looks tappable
-    gets tapped again, which is three registrations for one person."""
+def test_soy_picker_stays_up_for_the_rest_of_the_league(client):
+    """Seven people register from one picker: the first tap must not strip
+    it for the other six. A repeated tap is answered with nothing by the api."""
     with (
         patch(
             "packages.biwenger_tools.bot.app._call_draft_api",
@@ -1118,7 +1118,7 @@ def test_soy_picker_tap_strips_the_keyboard(client):
         )
     assert resp.status_code == 200
     assert mock_ack.call_args.kwargs.get("text"), "acknowledge with a visible toast"
-    assert mock_edit.call_args.kwargs["reply_markup"] is None
+    mock_edit.assert_not_called()
 
 
 def test_every_menu_action_has_a_slash_command(client):
@@ -2001,6 +2001,49 @@ def test_an_unknown_public_menu_key_does_nothing(client):
         _post(client, _callback_update("-100123", "pm:alinear", from_user_id=_MEMBER))
     assert _posts(calls) == []
     send.assert_not_called()
+
+
+# --- /deshacer asks first; /liberar is routed ---
+
+
+def test_deshacer_offers_a_button_naming_the_pick(client):
+    body = {"status": "confirm", "pick_number": 23, "message": "¿Deshacer?"}
+    with (
+        patch("packages.biwenger_tools.bot.app._call_draft_api", return_value=body),
+        patch("packages.biwenger_tools.bot.app.send_telegram_message") as mock_send,
+    ):
+        _post(client, _update(_VALID_DRAFT_CHAT, "/deshacer"))
+    markup = mock_send.call_args.kwargs["reply_markup"]
+    assert markup["inline_keyboard"][0][0]["callback_data"] == "u:23"
+
+
+def test_the_undo_button_sends_the_pick_it_names(client):
+    with (
+        patch("packages.biwenger_tools.bot.app.answer_callback_query"),
+        patch("packages.biwenger_tools.bot.app.edit_message_reply_markup"),
+        patch(
+            "packages.biwenger_tools.bot.app._call_draft_api",
+            return_value={"status": "reverted", "message": "ok"},
+        ) as mock_call,
+        patch("packages.biwenger_tools.bot.app.send_telegram_message"),
+    ):
+        _post(client, _callback_update(_VALID_DRAFT_CHAT, "u:23", from_user_id="999"))
+    mock_call.assert_called_once_with(
+        "/draft/undo", "POST", {"telegram_user_id": "999", "pick": "23"}
+    )
+
+
+def test_liberar_is_routed_with_the_caller(client):
+    with (
+        patch(
+            "packages.biwenger_tools.bot.app._call_draft_api",
+            return_value={"message": "ok"},
+        ) as mock_call,
+        patch("packages.biwenger_tools.bot.app.send_telegram_message"),
+    ):
+        _post(client, _update(_VALID_DRAFT_CHAT, "/liberar Javi"))
+    assert mock_call.call_args.args[0] == "/draft/release"
+    assert mock_call.call_args.args[2]["name"] == "Javi"
 
 
 # --- Draft outcomes the api already posted ---

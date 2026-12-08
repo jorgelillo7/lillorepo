@@ -553,6 +553,14 @@ class NameMatch:
     ok: bool
     row: Mapping | None = None
     candidates: list = field(default_factory=list)
+    score: int = 0
+
+    @property
+    def certain(self) -> bool:
+        """A unique match on the whole name or a whole word of it ("Mbappé"),
+        safe to apply without asking. A prefix, a fragment or a team hint is
+        a guess, and a pick moves real money."""
+        return self.ok and self.score >= _TOKEN_SCORE
 
 
 def resolve_player_name(query: str, rows: Sequence[Mapping]) -> NameMatch:
@@ -587,7 +595,7 @@ def resolve_player_name(query: str, rows: Sequence[Mapping]) -> NameMatch:
     top_score = scored[0][0]
     top_matches = [row for score, row in scored if score == top_score]
     if len(top_matches) == 1:
-        return NameMatch(True, top_matches[0], top_matches)
+        return NameMatch(True, top_matches[0], top_matches, top_score)
 
     return NameMatch(False, None, [row for _, row in scored[:_MAX_CANDIDATES]])
 
