@@ -68,6 +68,30 @@ refusal; an empty command list clears the scope with `deleteMyCommands`.
   `test_set_webhook_says_when_telegram_refuses`,
   `test_an_empty_command_list_clears_the_scope`
 
+### Requirement: Rich messages fall back to text
+
+`send_rich_message` SHALL send rich-message HTML with `sendRichMessage`
+through the same safe call, and when Telegram refuses it, or it is longer than
+32768 characters, SHALL send the caller's text instead as an ordinary HTML
+message, so a client or a tag the API does not take costs the format, never
+the message. `rich_table` builds a compact striped table whose numeric columns
+are right-aligned and whose total row spans every column but the last;
+`rich_paragraphs` turns message text into paragraphs, a blank line between
+two, a `<br>` for each line break. `NBSP` joins a value to its unit so a cell
+never breaks "4,08 M".
+
+#### Scenario: a rich message, or its text
+- **WHEN** Telegram accepts the rich message **THEN** no text is sent
+- **WHEN** Telegram refuses it **THEN** the fallback text is sent
+- **WHEN** it is over the limit **THEN** only the text is sent
+- **WHEN** text has a blank line and line breaks **THEN** it becomes two
+  paragraphs with `<br>`; a table's total spans all but the last column
+- *Verifies:* `test_a_rich_message_goes_out_as_html_content`,
+  `test_a_refused_rich_message_is_sent_as_its_text_fallback`,
+  `test_a_rich_message_over_the_limit_goes_straight_to_text`,
+  `test_rich_paragraphs_turn_blank_lines_into_paragraphs_and_breaks_into_br`,
+  `test_a_rich_table_aligns_numbers_right_and_spans_the_total_label`
+
 ### Requirement: Command parsing
 
 `parse_command` SHALL normalise a message into a bare command: strip the

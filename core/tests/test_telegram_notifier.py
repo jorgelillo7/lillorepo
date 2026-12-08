@@ -8,7 +8,9 @@ from core.sdk.telegram import (
     TELEGRAM_DELETE_COMMANDS_URL,
     TELEGRAM_FILE_DOWNLOAD_URL,
     TELEGRAM_GET_FILE_URL,
+    TELEGRAM_MAX_RICH_LENGTH,
     TELEGRAM_SEND_MESSAGE_URL,
+    TELEGRAM_SEND_RICH_URL,
     TELEGRAM_SET_COMMANDS_URL,
     TELEGRAM_SET_MENU_BUTTON_URL,
     configure_bot_commands,
@@ -18,6 +20,9 @@ from core.sdk.telegram import (
     extract_webhook_update,
     parse_command,
     register_bot_commands,
+    rich_paragraphs,
+    rich_table,
+    send_rich_message,
     send_telegram_message,
     send_telegram_photo,
     set_webhook,
@@ -500,3 +505,61 @@ def test_download_telegram_file_raises_when_getfile_refuses():
         with pytest.raises(requests.RequestException) as raised:
             download_telegram_file(TEST_BOT_TOKEN, "huge")
     assert TEST_BOT_TOKEN not in str(raised.value)
+
+
+def test_a_rich_message_goes_out_as_html_content():
+    with requests_mock.Mocker() as m:
+        rich = m.post(
+            TELEGRAM_SEND_RICH_URL.format(token=TEST_BOT_TOKEN), json={"ok": True}
+        )
+        text = m.post(
+            TELEGRAM_SEND_MESSAGE_URL.format(token=TEST_BOT_TOKEN), json={"ok": True}
+        )
+        assert send_rich_message(TEST_BOT_TOKEN, TEST_CHAT_ID, "<p>x</p>", "x") is True
+    assert rich.last_request.json() == {
+        "chat_id": TEST_CHAT_ID,
+        "rich_message": {"html": "<p>x</p>"},
+    }
+    assert not text.called
+
+
+def test_a_refused_rich_message_is_sent_as_its_text_fallback():
+    with requests_mock.Mocker() as m:
+        m.post(
+            TELEGRAM_SEND_RICH_URL.format(token=TEST_BOT_TOKEN),
+            status_code=400,
+            json={"ok": False, "description": "Bad Request: unsupported tag"},
+        )
+        text = m.post(
+            TELEGRAM_SEND_MESSAGE_URL.format(token=TEST_BOT_TOKEN), json={"ok": True}
+        )
+        assert send_rich_message(TEST_BOT_TOKEN, TEST_CHAT_ID, "<p>x</p>", "<b>x</b>")
+    assert text.last_request.json()["text"] == "<b>x</b>"
+
+
+def test_a_rich_message_over_the_limit_goes_straight_to_text():
+    with requests_mock.Mocker() as m:
+        rich = m.post(
+            TELEGRAM_SEND_RICH_URL.format(token=TEST_BOT_TOKEN), json={"ok": True}
+        )
+        m.post(
+            TELEGRAM_SEND_MESSAGE_URL.format(token=TEST_BOT_TOKEN), json={"ok": True}
+        )
+        too_long = "x" * (TELEGRAM_MAX_RICH_LENGTH + 1)
+        assert send_rich_message(TEST_BOT_TOKEN, TEST_CHAT_ID, too_long, "short")
+    assert not rich.called
+
+
+def test_rich_paragraphs_turn_blank_lines_into_paragraphs_and_breaks_into_br():
+    assert rich_paragraphs("<b>A</b>\n  b\n\nc") == "<p><b>A</b><br>b</p><p>c</p>"
+
+
+def test_a_rich_table_aligns_numbers_right_and_spans_the_total_label():
+    table = rich_table([["A", "1"]], header=["N", "V"], right=(1,), total=("T", "1"))
+    assert table == (
+        "<table striped compact>"
+        '<tr><th>N</th><th align="right">V</th></tr>'
+        '<tr><td>A</td><td align="right">1</td></tr>'
+        '<tr><td colspan="1"><b>T</b></td><td align="right"><b>1</b></td></tr>'
+        "</table>"
+    )

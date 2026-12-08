@@ -22,7 +22,12 @@ from html import escape
 from typing import Optional
 
 from core.constants import MADRID_TZ
-from core.sdk.telegram import send_telegram_message
+from core.sdk.telegram import (
+    NBSP,
+    rich_table,
+    send_rich_message,
+    send_telegram_message,
+)
 from core.utils import format_euros, get_logger
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import auto_bid as ab
@@ -264,10 +269,11 @@ def run_offers_inbox(
         sent += 1
 
     if parked:
-        send_telegram_message(
+        send_rich_message(
             bot_token=token,
             chat_id=chat_id,
-            text=_format_parked(parked, len(my_team)),
+            rich_html=_format_parked_rich(parked, len(my_team)),
+            fallback_text=_format_parked(parked, len(my_team)),
         )
         sent += 1
 
@@ -467,6 +473,27 @@ def _format_parked(parked: list[dict], squad_size: int) -> str:
         )
     lines.append("<i>Si fichas a alguien, /ofertas las muestra para aceptarlas.</i>")
     return "\n".join(lines)
+
+
+def _format_parked_rich(parked: list[dict], squad_size: int) -> str:
+    """`_format_parked` as rich-message HTML: the offers as a table of player
+    and amount, highest first."""
+    esc = lambda x: escape(str(x), quote=False)  # noqa: E731
+    n = len(parked)
+    rows = [
+        [
+            esc(s.get("name", "?")),
+            esc(format_euros(s.get("offer_amount") or 0)).replace(" ", NBSP),
+        ]
+        for s in sorted(parked, key=lambda m: -(m.get("offer_amount") or 0))
+    ]
+    return (
+        f"<p>📥 <b>{n} oferta{'s' if n > 1 else ''} aparcada{'s' if n > 1 else ''}"
+        f"</b> · tienes {squad_size} jugadores; "
+        "vender te deja sin suplentes de reserva</p>"
+        + rich_table(rows, header=["Jugador", "Oferta"], right=(1,))
+        + "<p><i>Si fichas a alguien, /ofertas las muestra para aceptarlas.</i></p>"
+    )
 
 
 def _format_muted_digest(muted: list[dict]) -> str:

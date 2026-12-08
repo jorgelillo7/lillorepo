@@ -498,10 +498,23 @@ in the message (`⭐ def·cap`), starter or substitute. Shown, not weighed: the 
 projection ledger, which now records the lists and the whole squad's points,
 says how much a star is worth.
 
+The applied lineup SHALL reach Telegram as a rich message
+(`format_lineup_rich`): the round header, then the eleven as a compact table of
+position, player and SF with the total under it, the bench as a second table,
+and the warnings as paragraphs. Three columns fit a phone's width; seven did
+not. `format_lineup_message` is its fallback when Telegram refuses the rich
+one, and the text of the preview.
+
 #### Scenario: no captain
 - **WHEN** captain is `None`
 - **THEN** the message omits © and shows the warning
-- *Verifies:* `test_format_lineup_message_renders_no_captain_warning`
+- *Verifies:* `test_format_lineup_message_renders_no_captain_warning`,
+  `test_the_rich_lineup_keeps_the_no_captain_warning`
+
+#### Scenario: the lineup as tables
+- **WHEN** a lineup is applied **THEN** the eleven and the bench are two
+  tables, the header and the notes paragraphs, names escaped
+- *Verifies:* `test_the_rich_lineup_is_a_table_of_the_eleven_and_one_of_the_bench`
 
 #### Scenario: a star is shown
 - **WHEN** a player in the message is on an Oráculo list **THEN** his line

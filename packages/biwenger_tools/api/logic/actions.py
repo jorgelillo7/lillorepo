@@ -15,6 +15,7 @@ import requests
 from core.constants import MADRID_TZ
 from core.sdk import firestore
 from core.sdk.telegram import (
+    send_rich_message_or_raise,
     send_telegram_message,
     send_telegram_message_or_raise,
     send_telegram_photo_or_raise,
@@ -48,6 +49,7 @@ from packages.biwenger_tools.api.logic.image_formatter import (
 )
 from packages.biwenger_tools.api.logic.lineup import (
     format_lineup_message,
+    format_lineup_rich,
     format_preview_message,
     pick_lineup,
 )
@@ -1068,7 +1070,12 @@ def run_auto_pick_lineup(
     header = _lineup_header(biwenger, result, ctx, clause_line)
     if header:
         applied = f"{header}\n\n{applied}"
-    send_telegram_message_or_raise(bot_token=token, chat_id=chat_id, text=applied)
+    send_rich_message_or_raise(
+        bot_token=token,
+        chat_id=chat_id,
+        rich_html=format_lineup_rich(result, header),
+        fallback_text=applied,
+    )
     logger.info(
         "Lineup applied.",
         extra={"formation": result["formation"], "total_sf": result["total_sf"]},
