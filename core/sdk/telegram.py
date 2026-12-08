@@ -711,6 +711,7 @@ def extract_webhook_callback(request: Any) -> Optional[dict]:
         "message_id": message.get("message_id"),
         "data": cq.get("data", ""),
         "text": message.get("text", ""),
+        "user_id": str((cq.get("from") or {}).get("id") or ""),
     }
 
 

@@ -27,6 +27,7 @@ from flask import Flask, request
 
 from core.sdk.telegram import (
     answer_callback_query,
+    delete_bot_commands,
     edit_message_reply_markup,
     edit_message_text,
     extract_webhook_callback,
@@ -782,11 +783,13 @@ def _edit_public_member(
     if user_id < 0:
         # A group has no `all_private_chats` menu to fall back on: give it the
         # public block on the way in, and take it away on the way out.
-        register_bot_commands(
-            config.TELEGRAM_BOT_TOKEN,
-            PUBLIC_COMMANDS if action == "add" else [],
-            scope={"type": "chat", "chat_id": user_id},
-        )
+        scope = {"type": "chat", "chat_id": user_id}
+        if action == "add":
+            register_bot_commands(
+                config.TELEGRAM_BOT_TOKEN, PUBLIC_COMMANDS, scope=scope
+            )
+        else:
+            delete_bot_commands(config.TELEGRAM_BOT_TOKEN, scope=scope)
     _send_public_members_list(edit_into, listing=result or {})
 
 
@@ -810,7 +813,8 @@ def _run_publico(arg: str) -> None:
 def _chat_number(raw: str) -> int | None:
     """A Telegram chat id: digits, with a leading minus for a group."""
     digits = raw[1:] if raw.startswith("-") else raw
-    return int(raw) if digits.isdigit() else None
+    # ASCII only: "²".isdigit() is True and int("²") raises.
+    return int(raw) if digits.isascii() and digits.isdigit() else None
 
 
 def _open_pact_picker() -> None:
@@ -1463,8 +1467,24 @@ def _handle_public_message(chat_id: str, text: str, title: str = "") -> None:
         _send_public(chat_id, _PUBLIC_HELP_TEXT)
 
 
+def _is_owner(user_id: str) -> bool:
+    """Whether a message or tap in the owner's chat comes from the owner: the
+    chat is a group, so anyone added to it would otherwise be the owner."""
+    return not config.OWNER_TELEGRAM_ID or user_id == config.OWNER_TELEGRAM_ID
+
+
 @app.route("/telegram/webhook", methods=["POST"])
 def webhook():
+    """Every update is answered 200 once the secret holds, even when handling
+    it raised: a 500 makes Telegram deliver the same update again and again."""
+    try:
+        return _webhook()
+    except Exception:
+        logger.exception("Webhook: handling the update failed.")
+        return "", 200
+
+
+def _webhook():
     if not validate_webhook_secret(request, config.TELEGRAM_WEBHOOK_SECRET):
         logger.warning(
             "Webhook: invalid secret token",
@@ -1482,7 +1502,10 @@ def webhook():
             # A tap on an inline-mode message carries no chat: never the owner's.
             logger.info("Webhook: ignoring callback with no chat")
         elif cb["chat_id"] == config.TELEGRAM_CHAT_ID:
-            _handle_callback(cb)
+            if _is_owner(cb.get("user_id", "")):
+                _handle_callback(cb)
+            else:
+                logger.warning("Webhook: owner-chat tap from another user")
         elif (
             config.TELEGRAM_DRAFT_CHAT_ID
             and cb["chat_id"] == config.TELEGRAM_DRAFT_CHAT_ID
@@ -1505,7 +1528,9 @@ def webhook():
     # member publish a front page.
     media = extract_webhook_media(request)
     if media is not None:
-        if media["chat_id"] == config.TELEGRAM_CHAT_ID:
+        if media["chat_id"] == config.TELEGRAM_CHAT_ID and _is_owner(
+            media.get("user_id", "")
+        ):
             _handle_portada(media)
         else:
             logger.info(
@@ -1519,12 +1544,16 @@ def webhook():
     if not chat_id:
         return "", 200
     if chat_id == config.TELEGRAM_CHAT_ID:
-        _handle_owner_message(text)
+        if _is_owner(user_id):
+            _handle_owner_message(text)
+        else:
+            logger.warning("Webhook: owner-chat message from another user")
     elif config.TELEGRAM_DRAFT_CHAT_ID and chat_id == config.TELEGRAM_DRAFT_CHAT_ID:
         _handle_draft_message(text, user_id)
-    elif text and chat_id:
+    elif text.startswith("/"):
         # Maybe an allowlisted chat: a mate's private chat or a group the
         # owner opened with him. The api decides; strangers get no reply.
+        # Commands only: chatter in a group costs no api call and no reply.
         _run_in_background(_handle_public_message, chat_id, text, _chat_title())
     else:
         logger.info(

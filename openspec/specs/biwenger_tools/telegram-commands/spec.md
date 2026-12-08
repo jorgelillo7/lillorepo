@@ -13,7 +13,12 @@ the emergency and offers flows.
 
 The webhook SHALL reject a wrong secret token (401) and silently ignore
 (200, no action) updates from an unauthorised chat id — for both messages and
-callback queries — so a leaked bot link cannot drive it.
+callback queries — so a leaked bot link cannot drive it. The owner's chat is a
+group of the owner and the bot, so in it a message, a tap or a photo SHALL also
+come from the owner's user id (`OWNER_TELEGRAM_ID`, the secret's
+`draft_admin_telegram_id`); anyone else added to it is ignored. Once the secret
+holds, every update SHALL be answered 200 even when handling it raised (the
+error is logged): a 500 makes Telegram deliver the same update again.
 
 #### Scenario: gates
 - **WHEN** the secret is wrong **THEN** 401
@@ -21,7 +26,11 @@ callback queries — so a leaked bot link cannot drive it.
 - **THEN** silently ignored
 - *Verifies:* `test_wrong_secret_returns_401`, `test_correct_secret_returns_200`,
   `test_wrong_chat_id_is_silently_ignored`,
-  `test_wrong_chat_callback_is_silently_ignored`
+  `test_wrong_chat_callback_is_silently_ignored`,
+  `test_only_the_owner_is_obeyed_in_the_owner_chat`,
+  `test_only_the_owner_s_taps_are_obeyed_in_the_owner_chat`,
+  `test_a_handler_that_raises_still_answers_200`,
+  `test_a_wrong_secret_is_still_a_401`
 
 ### Requirement: Commands route to the API
 
@@ -89,8 +98,8 @@ either an api route or a picker — a button with neither is dead on tap.
 ### Requirement: Emergency callbacks
 
 The `e:` inline callbacks SHALL drive the clausulazo flow: `e:c:<player>:<owner>:<amount>`
-executes, `e:p:<pos>` refines with `force_position`, `e:m` with `force_weakest`,
-`e:n` cancels (edits message, no API call). Malformed payloads SHALL be ignored
+executes, `e:r:<plan_id>` executes a stored rebuild plan, `e:p:<pos>` refines
+with `force_position`, `e:m` with `force_weakest`, `e:n` cancels (edits message, no API call). Malformed payloads SHALL be ignored
 without hitting the API.
 
 #### Scenario: confirm, refine, cancel, malformed
@@ -173,8 +182,9 @@ them.
 A chat on the public allowlist SHALL be routed to a public handler that
 answers `/saldos`, `/movimientos`, `/analizar`, `/top`, `/mercado` and
 `/ayuda`. Any
-other text
-gets the short help. An allowlisted chat is either a mate's private chat (his
+other command
+gets the short help; text that is not a command gets nothing and costs no api
+call, so chatter in a group the owner opened is never answered. An allowlisted chat is either a mate's private chat (his
 user id) or a group the owner opened with the bot and the mate, so he can
 follow what the mate asks. A group counts only once its own id is on the list,
 never because a member of it is. The admin commands, the reply-keyboard label
@@ -193,8 +203,10 @@ otherwise hard to find.
   **THEN** the matching public API call is made, answered to that chat
 - **WHEN** a group the owner added sends `/saldos@bot` **THEN** it is answered
   in that group
-- **WHEN** it sends an admin command (`/alinear`, `/ofertas`, `/analizar` …)
+- **WHEN** it sends an admin command (`/alinear`, `/ofertas` …)
   **THEN** the API is not called and the short help is sent
+- **WHEN** a member writes text that is not a command **THEN** nothing is sent
+  and no api call is made
 - **WHEN** it sends text matching a reply-keyboard label **THEN** the label
   router is not consulted
 - **WHEN** it sends a callback with an admin prefix **THEN** it is refused
@@ -205,7 +217,8 @@ otherwise hard to find.
   `test_admin_command_from_a_public_member_gets_the_help_not_the_api`,
   `test_public_member_message_does_not_consult_label_dispatch`,
   `test_admin_callback_from_a_public_member_is_refused`,
-  `test_photo_from_a_public_member_is_ignored`
+  `test_photo_from_a_public_member_is_ignored`,
+  `test_chatter_in_a_public_group_costs_no_api_call_and_no_reply`
 
 #### Scenario: who is not let in
 - **WHEN** a private chat not on the allowlist sends `/saldos` **THEN** it gets
@@ -290,7 +303,7 @@ draft registry that cannot be read SHALL cost only the names.
 - **WHEN** a chat wrote without access **THEN** the list offers it with an
   authorize button
 - **WHEN** he authorizes a group **THEN** it is added and its menu gets the
-  public block; removing a group clears its menu
+  public block; removing a group clears its menu (`deleteMyCommands`)
 - **WHEN** he taps remove **THEN** that id is removed and the list redrawn in
   place
 - **WHEN** the id is not numeric **THEN** it is refused, with no API call
@@ -308,6 +321,7 @@ draft registry that cannot be read SHALL cost only the names.
   `test_removing_a_group_clears_its_menu`,
   `test_publico_remove_tap_redraws_in_place`,
   `test_publico_rejects_a_non_numeric_id`,
+  `test_a_superscript_is_not_a_chat_id`,
   `test_publico_is_owner_only`,
   `test_public_members_edit_passes_an_optional_name`
 

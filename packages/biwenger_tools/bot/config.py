@@ -21,8 +21,15 @@ TELEGRAM_WEBHOOK_SECRET = (
     _TELEGRAM_CFG.get("webhook_secret") or os.getenv("TELEGRAM_WEBHOOK_SECRET") or ""
 ).strip()
 
+# The owner's Telegram user id. TELEGRAM_CHAT_ID is a group of the owner and
+# the bot, so the chat alone does not say who wrote: every admin message, tap
+# and photo there must also come from this user. Empty falls back to the chat.
+OWNER_TELEGRAM_ID = (
+    _TELEGRAM_CFG.get("draft_admin_telegram_id") or os.getenv("OWNER_TELEGRAM_ID") or ""
+).strip()
+
 # Supergroup where the annual draft runs. Distinct from TELEGRAM_CHAT_ID: that
-# one is the owner's private chat and reaches every admin command, while this
+# one is the owner's chat and reaches every admin command, while this
 # group only ever routes the draft commands. Empty disables the group entirely.
 TELEGRAM_DRAFT_CHAT_ID = (
     _TELEGRAM_CFG.get("draft_chat_id") or os.getenv("TELEGRAM_DRAFT_CHAT_ID") or ""
