@@ -172,3 +172,37 @@ def public_menu_keyboard(web_url: str = "") -> dict:
     if web_url:
         rows.append([{"text": "🔗 Mercado (web)", "url": f"{web_url}/mercado"}])
     return {"inline_keyboard": rows}
+
+
+# The draft group's reply keyboard: what anyone there taps between picks. It
+# works because the bot is an admin there and so reads the tapped label.
+DRAFT_KEYBOARD = [
+    [("/estado", "📊 Estado"), ("/exportar", "📤 Exportar"), ("/soy", "🙋 Soy")]
+]
+
+DRAFT_LABEL_TO_COMMAND = {label: cmd for row in DRAFT_KEYBOARD for cmd, label in row}
+
+
+def draft_reply_keyboard() -> dict:
+    """The draft group's persistent keyboard: estado, exportar, soy."""
+    return build_reply_keyboard(
+        [[label for _, label in row] for row in DRAFT_KEYBOARD],
+        styles={"📊 Estado": "primary"},
+        placeholder="/pick nombre",
+    )
+
+
+def draft_estado_keyboard() -> dict:
+    """Inline buttons under `/estado`: refresh it in place, or export."""
+    return {
+        "inline_keyboard": [
+            [
+                {
+                    "text": "📊 Actualizar",
+                    "callback_data": "r:estado",
+                    "style": "primary",
+                },
+                {"text": "📤 Exportar", "callback_data": "x:export"},
+            ]
+        ]
+    }

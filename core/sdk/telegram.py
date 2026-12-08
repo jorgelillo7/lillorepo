@@ -302,6 +302,27 @@ def edit_message_text(
     return ok
 
 
+def edit_rich_message(
+    bot_token: str,
+    chat_id: str,
+    message_id: int,
+    rich_html: str,
+    reply_markup: Optional[dict] = None,
+) -> bool:
+    """Replace a message's content with `rich_html` (editMessageText with
+    `rich_message`). An edit that changes nothing counts as done."""
+    url = TELEGRAM_EDIT_MESSAGE_URL.format(token=bot_token)
+    payload: dict[str, Any] = {
+        "chat_id": chat_id,
+        "message_id": message_id,
+        "rich_message": {"html": rich_html},
+    }
+    if reply_markup is not None:
+        payload["reply_markup"] = reply_markup
+    ok, description = _call("editMessageText", url, json=payload, timeout=10)
+    return ok or "message is not modified" in description.lower()
+
+
 def edit_message_reply_markup(
     bot_token: str,
     chat_id: str,
