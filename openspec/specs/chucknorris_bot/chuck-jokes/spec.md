@@ -19,6 +19,19 @@ The webhook SHALL reject requests without the correct
 - **WHEN** it is correct **THEN** 200
 - *Verifies:* `test_wrong_secret_returns_401`, `test_correct_secret_returns_200`
 
+### Requirement: Every deploy re-registers the webhook
+
+The deploy's post-deploy step (`setup_commands.py` with `CHUCKNORRIS_BOT_URL`)
+SHALL register the webhook with the current secret and `allowed_updates
+["message"]`, and fail the deploy when Telegram refuses it, so a rotated
+secret never leaves the bot deaf.
+
+#### Scenario: setup
+- **WHEN** the setup runs with a URL **THEN** the webhook is set for messages
+  only; **WHEN** Telegram refuses it **THEN** the step exits non-zero
+- *Verifies:* `test_setup_registers_the_webhook_for_messages_only`,
+  `test_setup_fails_the_deploy_when_telegram_refuses_the_webhook`
+
 ### Requirement: Help/start show the persistent keyboard
 
 `/help` and `/start` SHALL send the welcome text plus a persistent reply

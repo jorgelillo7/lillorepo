@@ -44,31 +44,11 @@ This file is the operational how-to.
     `deploy.sh` changes only the image and the version stamp; the secret mount,
     resources and env stay as CI left them.
 
-  * **🔗 Register the Telegram webhook (once, or after the URL changes):**
-
-    `setup_commands.py` only refreshes the commands, so the webhook is a manual
-    call. Read the token and secret from Secret Manager into a file — never
-    through a filtered shell, which truncates the value
-    ([`docs/operations.md`](../../docs/operations.md#one-secret-per-consumer)):
-
-    ```bash
-    gcloud secrets versions access latest --secret=chucknorris-secrets \
-      --project=biwenger-tools --out-file=/tmp/cn.json
-    URL=$(gcloud run services describe chucknorris-bot --region europe-southwest1 \
-      --project biwenger-tools --format='value(status.url)')
-    python3 - "$URL" <<'PY'
-    import json, sys, urllib.parse, urllib.request
-    cfg = json.load(open("/tmp/cn.json"))
-    data = urllib.parse.urlencode({
-        "url": sys.argv[1] + "/telegram/webhook",
-        "secret_token": cfg["webhook_secret"],
-        "allowed_updates": json.dumps(["message"]),
-    }).encode()
-    api = f"https://api.telegram.org/bot{cfg['bot_token']}/setWebhook"
-    print(urllib.request.urlopen(api, data).read().decode())
-    PY
-    rm /tmp/cn.json
-    ```
+  * **🔗 The Telegram webhook** is re-registered by the deploy's post-deploy
+    step (`setup_commands.py` with `CHUCKNORRIS_BOT_URL`), with
+    `allowed_updates ["message"]`; a refusal turns the deploy red. After
+    rotating `webhook_secret`, redeploy (`workflow_dispatch` with
+    `deploy_chucknorris_bot`) and the bot hears again.
 
 ## Configuration
 

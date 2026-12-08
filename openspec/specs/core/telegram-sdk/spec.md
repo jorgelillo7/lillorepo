@@ -50,7 +50,11 @@ retried, since the call may have gone through. A file download that fails
 raises an error without the URL. `set_webhook`, `register_bot_commands`,
 `delete_bot_commands` and `configure_bot_commands` SHALL return whether
 Telegram accepted the call, so the deploy's setup scripts exit non-zero on a
-refusal; an empty command list clears the scope with `deleteMyCommands`.
+refusal; an empty command list clears the scope with `deleteMyCommands`. The
+edit and callback-answer helpers SHALL return whether Telegram took the call.
+The plain-text resend drops only the tags Telegram's HTML knows, so a stray
+`<` in outside text keeps what follows it, and the webhook secret is compared
+as bytes, so a non-ASCII header is refused rather than raising.
 
 #### Scenario: no token in the logs, one resend on a 429
 - **WHEN** a call fails on the network or with a 4xx **THEN** the token appears
@@ -66,7 +70,10 @@ refusal; an empty command list clears the scope with `deleteMyCommands`.
   `test_a_429_waits_and_sends_once_more`, `test_a_timeout_is_not_sent_again`,
   `test_download_telegram_file_raises_when_getfile_refuses`,
   `test_set_webhook_says_when_telegram_refuses`,
-  `test_an_empty_command_list_clears_the_scope`
+  `test_an_empty_command_list_clears_the_scope`,
+  `test_a_stray_lt_keeps_the_text_after_it_in_the_plain_resend`,
+  `test_a_non_ascii_secret_header_is_refused_not_an_error`,
+  `test_edit_and_answer_helpers_say_whether_telegram_took_them`
 
 ### Requirement: Rich messages fall back to text
 
