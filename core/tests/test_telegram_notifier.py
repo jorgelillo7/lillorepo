@@ -6,6 +6,7 @@ import requests_mock
 
 from core.sdk.telegram import (
     TELEGRAM_DELETE_COMMANDS_URL,
+    TELEGRAM_EDIT_MESSAGE_URL,
     TELEGRAM_FILE_DOWNLOAD_URL,
     TELEGRAM_GET_FILE_URL,
     TELEGRAM_MAX_RICH_LENGTH,
@@ -15,6 +16,7 @@ from core.sdk.telegram import (
     TELEGRAM_SET_MENU_BUTTON_URL,
     configure_bot_commands,
     download_telegram_file,
+    edit_rich_message,
     extract_webhook_callback,
     extract_webhook_media,
     extract_webhook_update,
@@ -626,3 +628,26 @@ def test_edit_and_answer_helpers_say_whether_telegram_took_them():
         )
         assert edit_message_text(TEST_BOT_TOKEN, TEST_CHAT_ID, 1, "x") is True
         assert answer_callback_query(TEST_BOT_TOKEN, "q") is False
+
+
+def test_edit_rich_message_sends_the_rich_html():
+    with requests_mock.Mocker() as m:
+        m.post(
+            TELEGRAM_EDIT_MESSAGE_URL.format(token=TEST_BOT_TOKEN), json={"ok": True}
+        )
+        assert edit_rich_message(TEST_BOT_TOKEN, TEST_CHAT_ID, 5, "<p>x</p>")
+        body = m.last_request.json()
+    assert body["rich_message"] == {"html": "<p>x</p>"} and body["message_id"] == 5
+
+
+def test_an_edit_that_changes_nothing_counts_as_done():
+    with requests_mock.Mocker() as m:
+        m.post(
+            TELEGRAM_EDIT_MESSAGE_URL.format(token=TEST_BOT_TOKEN),
+            status_code=400,
+            json={
+                "ok": False,
+                "description": "Bad Request: message is not modified",
+            },
+        )
+        assert edit_rich_message(TEST_BOT_TOKEN, TEST_CHAT_ID, 5, "<p>x</p>")

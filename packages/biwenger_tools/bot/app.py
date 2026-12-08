@@ -34,11 +34,13 @@ from core.sdk.telegram import (
     delete_bot_commands,
     edit_message_reply_markup,
     edit_message_text,
+    edit_rich_message,
     extract_webhook_callback,
     extract_webhook_media,
     extract_webhook_update,
     parse_command,
     register_bot_commands,
+    send_rich_message,
     send_telegram_message,
     validate_webhook_secret,
 )
@@ -102,7 +104,7 @@ _PUBLIC_HELP_TEXT = (
     "🏆 <b>Top 5</b> — los cinco mejores de cada manager\n"
     "🔗 <b>Mercado</b> — clausulazos y tabla de justicia en la web\n\n"
     "<i>Toca un botón, o escribe /saldos, /movimientos, /analizar, /top "
-    "o /mercado.</i>"
+    "o /mercado. /teclado deja los botones fijos bajo el campo de texto.</i>"
 )
 _PUBLIC_UNAVAILABLE = "⚠️ No disponible ahora. Prueba en unos minutos."
 
@@ -1182,6 +1184,46 @@ def _run_draft_action(
     _run_in_background(_call)
 
 
+def _run_draft_estado(chat_id: str, edit_message_id: int | None = None) -> None:
+    """`/estado` as a rich table with Actualizar and Exportar under it; with
+    `edit_message_id`, the refresh redraws that message in place."""
+
+    def _call() -> None:
+        try:
+            data = _call_draft_api("/draft/state", "GET", None)
+        except Exception as exc:
+            _draft_failure("Estado", exc, chat_id, path="/draft/state")
+            return
+        markup = menu.draft_estado_keyboard()
+        rich = data.get("rich") or ""
+        if edit_message_id is not None and rich:
+            if edit_rich_message(
+                bot_token=config.TELEGRAM_BOT_TOKEN,
+                chat_id=chat_id,
+                message_id=edit_message_id,
+                rich_html=rich,
+                reply_markup=markup,
+            ):
+                return
+        if rich:
+            send_rich_message(
+                bot_token=config.TELEGRAM_BOT_TOKEN,
+                chat_id=chat_id,
+                rich_html=rich,
+                fallback_text=data.get("message", ""),
+                reply_markup=markup,
+            )
+        elif data.get("message"):
+            send_telegram_message(
+                bot_token=config.TELEGRAM_BOT_TOKEN,
+                chat_id=chat_id,
+                text=data["message"],
+                reply_markup=markup,
+            )
+
+    _run_in_background(_call)
+
+
 def _run_draft_pick(user_id: str, query: str, chat_id: str) -> None:
     """`/pick <jugador>` — resolve `query` against the draft pool.
 
@@ -1240,8 +1282,9 @@ def _handle_draft_message(text: str, user_id: str) -> None:
     collide with. Empty `text` (Telegram service messages, e.g. someone
     added to the group) falls through every branch below and is dropped.
     """
-    cmd = parse_command(text)
-    arg = _command_arg(text)
+    # Exact labels only: ordinary chatter must never trigger a command.
+    cmd = menu.DRAFT_LABEL_TO_COMMAND.get(text.strip()) or parse_command(text)
+    arg = _command_arg(text) if text.strip().startswith("/") else ""
     chat_id = config.TELEGRAM_DRAFT_CHAT_ID
 
     if cmd == "/soy":
@@ -1265,7 +1308,7 @@ def _handle_draft_message(text: str, user_id: str) -> None:
                 text="✍️ Dime a quién fichas: <code>/pick Mbappé</code>",
             )
     elif cmd == "/estado":
-        _run_draft_action("/draft/state", "GET", None, chat_id, "Estado")
+        _run_draft_estado(chat_id)
     elif cmd == "/deshacer":
         _run_draft_action(
             "/draft/undo", "POST", {"telegram_user_id": user_id}, chat_id, "Deshacer"
@@ -1372,6 +1415,16 @@ def _handle_draft_callback(cb: dict) -> None:
             cb["chat_id"],
             "Soy",
         )
+        return
+
+    if prefix == "r":
+        answer_callback_query(config.TELEGRAM_BOT_TOKEN, cb_id, text="📊 Actualizando…")
+        _run_draft_estado(cb["chat_id"], cb.get("message_id") or None)
+        return
+
+    if prefix == "x":
+        answer_callback_query(config.TELEGRAM_BOT_TOKEN, cb_id, text="📤 Exportando…")
+        _run_draft_action("/draft/export", "GET", None, cb["chat_id"], "Exportar")
         return
 
     if prefix == "u":
@@ -1660,7 +1713,15 @@ def _handle_public_message(chat_id: str, text: str, title: str = "") -> None:
             "Webhook: ignoring message from unknown chat", extra={"chat_id": chat_id}
         )
         return
-    _run_public_command(chat_id, parse_command(text))
+    cmd = menu.PUBLIC_LABEL_TO_COMMAND.get(text.strip()) or parse_command(text)
+    if cmd == "/teclado":
+        _send_public(
+            chat_id,
+            "⌨️ Botones activados debajo del campo de texto.",
+            reply_markup=menu.public_reply_keyboard(),
+        )
+        return
+    _run_public_command(chat_id, cmd)
 
 
 def _run_public_command(chat_id: str, cmd: str | None) -> None:
@@ -1773,10 +1834,11 @@ def _webhook():
             logger.warning("Webhook: owner-chat message from another user")
     elif config.TELEGRAM_DRAFT_CHAT_ID and chat_id == config.TELEGRAM_DRAFT_CHAT_ID:
         _handle_draft_message(text, user_id)
-    elif text.startswith("/"):
+    elif text.startswith("/") or text.strip() in menu.PUBLIC_LABEL_TO_COMMAND:
         # Maybe an allowlisted chat: a mate's private chat or a group the
         # owner opened with him. The api decides; strangers get no reply.
-        # Commands only: chatter in a group costs no api call and no reply.
+        # Commands and exact keyboard labels only: chatter in a group, which
+        # the bot reads where it is an admin, costs no api call and no reply.
         _run_in_background(_handle_public_message, chat_id, text, _chat_title())
     else:
         logger.info(
