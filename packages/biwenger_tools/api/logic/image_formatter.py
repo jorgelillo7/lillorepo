@@ -683,10 +683,11 @@ def _eur(amount: int) -> str:
 
 def _plain(text: str) -> str:
     """`_strip_emoji`, plus the pictographs inside the BMP (⭐, ✅, ⚠) that
-    DejaVu Sans draws as empty boxes — manager names carry them."""
-    return "".join(
-        c for c in _strip_emoji(text) if unicodedata.category(c) != "So"
-    ).strip()
+    DejaVu Sans draws as empty boxes — manager names carry them. `$` is
+    escaped: matplotlib reads `$...$` as mathtext, and a team named
+    `$$ x $$` would make the whole table raise."""
+    kept = "".join(c for c in _strip_emoji(text) if unicodedata.category(c) != "So")
+    return kept.strip().replace("$", r"\$")
 
 
 def _draw_cash_table(ax, headers, cells, widths, bottom, top, bold):

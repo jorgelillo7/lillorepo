@@ -466,3 +466,10 @@ def test_the_chat_reads_statuses_and_payers_in_spanish():
     assert league_compare._payers_text(0) == "nadie la paga"
     assert league_compare._payers_text(1) == "1 la paga"
     assert league_compare._payers_text(3) == "3 la pagan"
+
+
+def test_render_escapes_manager_names():
+    summary = {"<b>Lío & Co": {"value": 1, "projection": 2, "eleven": 3, "size": 1}}
+    text = league_compare.render(summary, "t")
+    assert "&lt;b&gt;Lío &amp; Co" in text
+    assert "<b><b>" not in text

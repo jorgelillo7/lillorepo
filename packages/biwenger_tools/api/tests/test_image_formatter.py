@@ -871,3 +871,24 @@ def test_the_projection_ramp_stays_apart_from_red_for_a_deuteranope():
     red = _deuteranopia_lab(imf._CRITICAL)
     for band in ("low", "mid", "high"):
         assert math.dist(_deuteranopia_lab(imf._BAND_FG[band]), red) >= 40, band
+
+
+def test_a_team_name_with_dollars_does_not_break_the_cash_image():
+    """matplotlib reads `$...$` as mathtext; an unescaped `$$ Team $$` raised."""
+    rows = [
+        {"name": "$$ Team $$", "cash": 1, "max_bid": 2, "in_clauses": 0},
+        {"name": "Ca$h FC", "cash": 3, "max_bid": 4, "in_clauses": 0},
+    ]
+    exposure = [
+        {
+            "name": "$x$",
+            "projection": 5,
+            "value": 1,
+            "clause": 2,
+            "by_cash": 0,
+            "by_max_bid": 0,
+            "locked_until": None,
+        }
+    ]
+    png = build_cash_image(rows, "Saldos", ["$$ nota $$"], exposure=exposure)
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"

@@ -32,6 +32,8 @@ Read these files to understand the current season and build the exact diffs need
 - `packages/biwenger_tools/scraper_job/config.py` — find `TEMPORADA_ACTUAL`
 - `packages/biwenger_tools/web/.env` — find `TEMPORADA_ACTUAL`
 - `packages/biwenger_tools/scraper_job/.env` — find `TEMPORADA_ACTUAL`
+- `packages/biwenger_tools/api/.env` — find `TEMPORADA_ACTUAL`
+- `packages/biwenger_tools/api/config.py` — the `TEMPORADA_ACTUAL` default
 - `packages/biwenger_tools/OPERATIONS.md` — find the manual `--update-env-vars TEMPORADA_ACTUAL=` reference (§ Season rollover)
 
 Note: the `api` service **does** consume `TEMPORADA_ACTUAL` — it backs
@@ -43,7 +45,11 @@ next scraper run fills it back to `seasonStarted`; nothing to seed by hand.
 Between the bump and Biwenger opening the season (July) the feeds still return
 last season; the scraper ignores anything before 1 July of the new season's
 first year, so that window writes nothing — if Biwenger ever opens a season
-before 1 July, `_season_floor` in `scraper_job/main.py` is what to move.
+before 1 July, `season_floor` in `packages/biwenger_tools/board_archive.py`
+is what to move. In that same window `/saldos` keeps rebuilding last season
+from the live board alone (the new archive is empty and nothing archives the
+old one any more); it is right again once Biwenger posts the new
+`seasonStarted`.
 It is passed in `deploy.yml`'s `deploy-api` step, so the single `env:` bump
 covers it; no separate edit is needed, but do not assume the api is
 season-agnostic. `bot` and `chucknorris_bot` still have no season-specific
@@ -391,3 +397,12 @@ Show the user:
       gs://biwenger/special-tournaments/castolo-cup/<ending_season>.jpg
   ```
   (Slugs live in `config.SPECIAL_TOURNAMENTS`; see `packages/biwenger_tools/OPERATIONS.md` §1.)
+
+# After Biwenger opens the season
+
+Once the new season's `seasonStarted` is on the board, run `/saldos` from the
+owner chat and read its first note. "✅ Tu saldo reconstruido cuadra" is the
+only proof that the starting balance is still the draft budget and that
+every new kind of entry (a cup bonus, say) is booked; a mismatch or an
+"unknown movements" note means `league_cash.rebuild` needs the new case
+before anyone trusts the figures.
