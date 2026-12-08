@@ -48,15 +48,14 @@ _CHUCK_API = "https://api.chucknorris.io/jokes/random"
 _CATEGORIES = {"science", "food", "animal", "dev"}
 
 _HELP_TEXT = (
-    "<b>Chuck Norris Bot</b> 🤜\n\n"
-    "Tap a button or send a command:\n\n"
-    "/random — random fact\n"
-    "/science — science fact\n"
-    "/food — food fact\n"
-    "/animal — animal fact\n"
-    "/dev — developer fact\n"
-    "/version — deployed bot version\n"
-    "/help — show this message"
+    "🤜 <b>Chuck Norris Bot</b>\n\n"
+    "Tap a button, or send:\n\n"
+    "🎲 /random — any fact\n"
+    "🔬 /science — science\n"
+    "🍔 /food — food\n"
+    "🐕 /animal — animals\n"
+    "💻 /dev — developers\n\n"
+    "<i>/version shows the deployed version · /help this message</i>"
 )
 
 

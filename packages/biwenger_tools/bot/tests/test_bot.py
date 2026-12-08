@@ -1965,6 +1965,9 @@ def test_the_public_help_carries_the_menu_buttons(client):
     rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
     data = [b.get("callback_data") for row in rows for b in row]
     assert {"pm:saldos", "pm:movimientos", "pm:analizar", "pm:top"} <= set(data)
+    assert all(
+        b["style"] == "primary" for row in rows for b in row if "callback_data" in b
+    )
 
 
 def test_a_public_menu_tap_runs_that_command(client):
@@ -2015,6 +2018,7 @@ def test_deshacer_offers_a_button_naming_the_pick(client):
         _post(client, _update(_VALID_DRAFT_CHAT, "/deshacer"))
     markup = mock_send.call_args.kwargs["reply_markup"]
     assert markup["inline_keyboard"][0][0]["callback_data"] == "u:23"
+    assert markup["inline_keyboard"][0][0]["style"] == "danger"
 
 
 def test_the_undo_button_sends_the_pick_it_names(client):
