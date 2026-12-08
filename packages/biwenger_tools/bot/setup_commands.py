@@ -79,6 +79,7 @@ DRAFT_COMMANDS = [
     {"command": "soy", "description": "Vincula tu cuenta de Telegram con tu equipo"},
     {"command": "deshacer", "description": "Revierte el último fichaje (admin)"},
     {"command": "exportar", "description": "Exporta todos los fichajes del draft"},
+    {"command": "liberar", "description": "Desvincula a un manager mal cogido (admin)"},
 ]
 
 

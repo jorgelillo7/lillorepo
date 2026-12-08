@@ -1113,3 +1113,81 @@ def test_the_export_shows_each_manager_s_median_wait(fake_fs, biwenger):
     fake_fs.set_document(path, doc_id, {"waited_seconds": 90}, merge=True)
     export = draft_service.export_picks()
     assert "de mediana" in " ".join(export["messages"])
+
+
+def _last_doc(fake_fs):
+    path = draft_service._picks_path("test-season")
+    state = draft_service.load_state()
+    last = state.picks[-1]
+    return path, draft_service._pick_doc_id(last.round, last.position)
+
+
+def test_an_undo_already_under_way_refuses_a_second_without_touching_biwenger(
+    fake_fs, biwenger, monkeypatch
+):
+    """LP-22: two overlapping taps must not both release and refund."""
+    import time
+
+    monkeypatch.setattr(config, "DRAFT_APPLY_TO_BIWENGER", True)
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    path, doc_id = _last_doc(fake_fs)
+    fake_fs.set_document(path, doc_id, {"undoing_at": time.time()}, merge=True)
+
+    result = draft_service.undo_last_pick(TG_ADMIN, 1)
+    assert result["status"] == "rejected"
+    biwenger.release_player.assert_not_called()
+    biwenger.apply_bonus.assert_not_called()
+
+
+def test_a_stale_undo_claim_does_not_block_a_new_undo(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    path, doc_id = _last_doc(fake_fs)
+    fake_fs.set_document(path, doc_id, {"undoing_at": 1.0}, merge=True)
+    assert draft_service.undo_last_pick(TG_ADMIN, 1)["status"] == "reverted"
+
+
+def test_undo_waits_while_the_next_pick_is_in_flight(fake_fs, biwenger):
+    import time
+
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    path = draft_service._picks_path("test-season")
+    state = draft_service.load_state()
+    rnd, pos, _ = draft.pick_number_to_slot(2, state.order)
+    fake_fs.set_document(
+        path,
+        draft_service._pick_doc_id(rnd, pos),
+        {"status": "reserved", "reserved_at": time.time()},
+    )
+    result = draft_service.undo_last_pick(TG_ADMIN, 1)
+    assert result["status"] == "rejected"
+    assert len(draft_service.load_state().picks) == 1
+
+
+def test_a_pick_waits_while_the_last_one_is_being_undone(
+    fake_fs, biwenger, monkeypatch
+):
+    import time
+
+    monkeypatch.setattr(config, "DRAFT_APPLY_TO_BIWENGER", True)
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.register_manager(TG_JAVI, "Javi")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    path, doc_id = _last_doc(fake_fs)
+    fake_fs.set_document(path, doc_id, {"undoing_at": time.time()}, merge=True)
+    biwenger.transfer_player.reset_mock()
+
+    result = draft_service.submit_pick(TG_JAVI, "ronaldo")
+    assert result["status"] == "rejected"
+    biwenger.transfer_player.assert_not_called()
+
+
+def test_an_undone_pick_is_marked_reverted_with_the_state(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    path, doc_id = _last_doc(fake_fs)
+    draft_service.undo_last_pick(TG_ADMIN, 1)
+    doc = fake_fs.get_document(path, doc_id)
+    assert doc["status"] == "reverted" and doc["undoing_at"] is None

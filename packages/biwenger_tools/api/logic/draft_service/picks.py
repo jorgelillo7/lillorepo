@@ -32,6 +32,15 @@ from .store import (
 
 logger = get_logger(__name__)
 
+# How long a pick in flight, or an undo in flight, holds off the other. A
+# Biwenger transfer or a release plus refund takes seconds; past this a
+# claim is a crash's leftover, not work under way.
+IN_FLIGHT_S = 300
+
+
+def _recent(stamp, now: float) -> bool:
+    return bool(stamp) and now - float(stamp) < IN_FLIGHT_S
+
 
 def _reserve_pick(manager_id: int, player_id: int, players_by_id: dict) -> dict:
     """Validate the pick and, if legal, atomically reserve its slot.
@@ -58,6 +67,22 @@ def _reserve_pick(manager_id: int, player_id: int, players_by_id: dict) -> dict:
             if state_snapshot.exists
             else draft.new_draft_state()
         )
+
+        if state.picks:
+            last = state.picks[-1]
+            last_ref = client.collection(_picks_path(season)).document(
+                _pick_doc_id(last.round, last.position)
+            )
+            last_doc = last_ref.get(transaction=transaction).to_dict() or {}
+            if _recent(last_doc.get("undoing_at"), time.time()):
+                return {
+                    "outcome": "invalid",
+                    "error": ERROR_PICK_IN_PROGRESS,
+                    "message": (
+                        "⏳ El admin está deshaciendo el último fichaje. "
+                        "Espera a que termine y repite el /pick."
+                    ),
+                }
 
         result = draft.validate_pick(state, manager_id, player_id, players_by_id)
         if not result.ok:
@@ -94,6 +119,7 @@ def _reserve_pick(manager_id: int, player_id: int, players_by_id: dict) -> dict:
             "price": int(row.get("price") or 0),
             "status": PICK_STATUS_RESERVED,
             "applied_to_biwenger": False,
+            "reserved_at": time.time(),
         }
         transaction.set(pick_ref, pick_doc)
         return {"outcome": "reserved", "pick": pick_doc}
@@ -439,9 +465,56 @@ def confirm_pick(telegram_user_id: str, player_id: int) -> dict:
     return _apply_confirmed_pick(manager["manager_id"], player_id, players_by_id)
 
 
-def _rewind_state(expected_count: int, player_id: int) -> bool:
-    """Drop the last pick from the state, inside a transaction, only if it is
-    still pick `expected_count` of `player_id`; False when the state moved."""
+def _claim_undo(expected_count: int, doc_id: str) -> Optional[str]:
+    """Atomically take the undo of pick `expected_count` (doc `doc_id`), or say
+    why not: it is no longer the last pick, it is already undone, another undo
+    of it is under way, or the next pick is in flight. The reservation of a
+    new pick checks the same claim, so the two never overlap."""
+    season = config.DRAFT_SEASON
+
+    def txn(transaction):
+        client = store.fs.get_client()
+        now = time.time()
+        state_ref = client.collection(_state_path(season)).document(STATE_DOC_ID)
+        snapshot = state_ref.get(transaction=transaction)
+        stored = snapshot.to_dict() if snapshot.exists else None
+        state = draft.state_from_dict(stored) if stored else draft.new_draft_state()
+        if len(state.picks) != expected_count:
+            return "El draft ha cambiado; pide <code>/deshacer</code> otra vez."
+        pick_ref = client.collection(_picks_path(season)).document(doc_id)
+        pick = pick_ref.get(transaction=transaction).to_dict() or {}
+        if pick.get("status") == PICK_STATUS_REVERTED:
+            return "Ese fichaje ya está deshecho."
+        if _recent(pick.get("undoing_at"), now):
+            return "⏳ Ya se está deshaciendo ese fichaje."
+        if draft.whose_turn(state) is not None:
+            next_round, next_position, _ = draft.pick_number_to_slot(
+                draft.current_pick_number(state), state.order
+            )
+            next_doc = (
+                client.collection(_picks_path(season))
+                .document(_pick_doc_id(next_round, next_position))
+                .get(transaction=transaction)
+                .to_dict()
+                or {}
+            )
+            if next_doc.get("status") == PICK_STATUS_RESERVED and _recent(
+                next_doc.get("reserved_at"), now
+            ):
+                return (
+                    "⏳ Hay un fichaje entrando ahora mismo. Espera a que termine "
+                    "y pide <code>/deshacer</code> otra vez."
+                )
+        transaction.update(pick_ref, {"undoing_at": now})
+        return None
+
+    return store.fs.run_transaction(txn)
+
+
+def _rewind_state(expected_count: int, player_id: int, doc_id: str) -> bool:
+    """Drop the last pick from the state and mark its doc reverted, in one
+    transaction, only if it is still pick `expected_count` of `player_id`;
+    False when the state moved."""
 
     def txn(transaction):
         client = store.fs.get_client()
@@ -469,6 +542,10 @@ def _rewind_state(expected_count: int, player_id: int) -> bool:
         # should not be charged for however long it took someone to notice.
         transaction.set(
             ref, {**draft.state_to_dict(rewound), "turn_started_at": time.time()}
+        )
+        pick_ref = client.collection(_picks_path(config.DRAFT_SEASON)).document(doc_id)
+        transaction.update(
+            pick_ref, {"status": PICK_STATUS_REVERTED, "undoing_at": None}
         )
         return True
 
@@ -526,6 +603,11 @@ def undo_last_pick(telegram_user_id: str, expected_pick: Optional[int] = None) -
             ),
         }
 
+    refusal = _claim_undo(count, doc_id)
+    if refusal is not None:
+        return {"status": "rejected", "message": refusal}
+    pick_doc = store.fs.get_document(_picks_path(config.DRAFT_SEASON), doc_id) or {}
+
     if pick_doc.get("applied_to_biwenger"):
         # Two calls instead of `revertOffer`: Biwenger hands out no id for an
         # admin transfer, so the release and the refund are driven separately.
@@ -554,6 +636,7 @@ def undo_last_pick(telegram_user_id: str, expected_pick: Optional[int] = None) -
                 "Failed to revert the Biwenger transfer for a draft undo.",
                 extra={"pick": doc_id},
             )
+            store.fs.set_document(path, doc_id, {"undoing_at": None}, merge=True)
             return {
                 "status": "rejected",
                 "message": (
@@ -563,17 +646,16 @@ def undo_last_pick(telegram_user_id: str, expected_pick: Optional[int] = None) -
                 ),
             }
 
-    if not _rewind_state(count, last_pick.player_id):
+    if not _rewind_state(count, last_pick.player_id, doc_id):
+        # Unreachable while the claim holds new reservations off; kept so a
+        # moved state is never rewound blind.
+        logger.error(
+            "Undo found the state moved under its claim.", extra={"pick": doc_id}
+        )
         return {
             "status": "rejected",
-            "message": "El draft ha cambiado mientras tanto; no deshago nada.",
+            "message": "El draft ha cambiado mientras tanto; avisa al admin.",
         }
-    store.fs.set_document(
-        _picks_path(config.DRAFT_SEASON),
-        doc_id,
-        {"status": PICK_STATUS_REVERTED},
-        merge=True,
-    )
 
     return {
         "status": "reverted",

@@ -436,8 +436,11 @@ and a button carrying it, and only that button undoes, and only while that
 pick is still the last. A repeated tap or a redelivered update therefore can
 never undo the pick before. Each Biwenger step is recorded on the pick
 (`released`, `refunded`) as it lands, so a retry after a half-failed undo
-finishes the refund without releasing twice, and the state is rewound in a
-transaction that checks the pick is still the last.
+finishes the refund without releasing twice. The undo is claimed in a
+transaction before any Biwenger call, and the reservation of a new pick checks
+that claim while an undo refuses while the next pick is in flight, so two taps
+never both release and refund, and an undo never races a transfer. The state
+is rewound, and the pick marked reverted, in one transaction.
 
 #### Scenario: undo permissions
 - **WHEN** a non-admin calls undo **THEN** it is refused
@@ -470,7 +473,12 @@ transaction that checks the pick is still the last.
   `test_a_repeated_undo_tap_undoes_one_pick_only`,
   `test_a_half_failed_undo_finishes_without_releasing_twice`,
   `test_deshacer_offers_a_button_naming_the_pick`,
-  `test_the_undo_button_sends_the_pick_it_names`
+  `test_the_undo_button_sends_the_pick_it_names`,
+  `test_an_undo_already_under_way_refuses_a_second_without_touching_biwenger`,
+  `test_a_stale_undo_claim_does_not_block_a_new_undo`,
+  `test_undo_waits_while_the_next_pick_is_in_flight`,
+  `test_a_pick_waits_while_the_last_one_is_being_undone`,
+  `test_an_undone_pick_is_marked_reverted_with_the_state`
 
 ---
 
