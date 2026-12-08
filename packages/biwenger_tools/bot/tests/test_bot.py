@@ -2235,3 +2235,72 @@ def test_a_relayed_turn_message_keeps_its_keyboard(client):
     with patch(_DRAFT_API, return_value=body), patch(_SEND) as send:
         _post(client, _update(_VALID_DRAFT_CHAT, "/pick Rodrygo"))
     assert send.call_args.kwargs["reply_markup"] == markup
+
+
+# --- a member group becomes a supergroup ---
+
+
+def _migration_update(chat_id, **ids):
+    """Telegram's service notice of a group upgrade: `migrate_to_chat_id` in
+    the old group, `migrate_from_chat_id` in the new supergroup."""
+    return {
+        "update_id": 1,
+        "message": {"chat": {"id": chat_id, "title": "IA friends"}, **ids},
+    }
+
+
+def _migration_api(migrated):
+    calls = []
+
+    def fake(base_url, path, method="POST", payload=None, timeout=60):
+        calls.append((path, payload))
+        return {"migrated": migrated}
+
+    return fake, calls
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        _migration_update(-5, migrate_to_chat_id=-1005),
+        _migration_update(-1005, migrate_from_chat_id=-5),
+    ],
+)
+def test_a_member_group_upgrade_moves_its_access(client, update):
+    fake, calls = _migration_api(migrated=True)
+    with (
+        patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
+        patch(f"{_APP}.register_bot_commands") as register,
+        patch(f"{_APP}.send_telegram_message") as send,
+    ):
+        assert _post(client, update).status_code == 200
+    assert calls == [("/public/members/migrate", {"from": -5, "to": -1005})]
+    assert register.call_args.kwargs["scope"] == {"type": "chat", "chat_id": -1005}
+    assert send.call_args.kwargs["chat_id"] == _VALID_CHAT
+    assert "supergrupo" in send.call_args.kwargs["text"]
+
+
+def test_an_unlisted_group_upgrade_tells_nobody(client):
+    fake, calls = _migration_api(migrated=False)
+    with (
+        patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
+        patch(f"{_APP}.register_bot_commands") as register,
+        patch(f"{_APP}.send_telegram_message") as send,
+    ):
+        _post(client, _migration_update(-7, migrate_to_chat_id=-1007))
+    assert len(calls) == 1
+    register.assert_not_called()
+    send.assert_not_called()
+
+
+def test_a_configured_chat_upgrade_is_not_sent_to_the_api(client):
+    with (
+        patch(f"{_APP}.api_client.call_api_json") as api,
+        patch(f"{_APP}.send_telegram_message") as send,
+    ):
+        _post(
+            client,
+            _migration_update(int(_VALID_DRAFT_CHAT), migrate_to_chat_id=-1009),
+        )
+    api.assert_not_called()
+    send.assert_not_called()

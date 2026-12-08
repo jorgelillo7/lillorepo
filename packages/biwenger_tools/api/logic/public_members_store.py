@@ -114,3 +114,18 @@ def remove(user_id: int) -> set[int]:
     _save(members, load_names())
     logger.info("Public member removed.", extra={"user_id": int(user_id)})
     return members
+
+
+def migrate(old_id: int, new_id: int) -> bool:
+    """Move a member group to the supergroup Telegram turned it into, label
+    included. `False`, and nothing written, when `old_id` was not a member."""
+    members = load()
+    if int(old_id) not in members:
+        return False
+    names = load_names()
+    label = names.pop(int(old_id), None)
+    if label:
+        names[int(new_id)] = label
+    _save((members - {int(old_id)}) | {int(new_id)}, names)
+    logger.info("Public member group became a supergroup; access moved.")
+    return True

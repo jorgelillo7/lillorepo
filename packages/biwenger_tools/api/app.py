@@ -793,6 +793,20 @@ def public_members_edit_route():
     )
 
 
+@app.route("/public/members/migrate", methods=["POST"])
+def public_members_migrate_route():
+    """`{"from": int, "to": int}`: a group Telegram turned into a supergroup."""
+    payload = request.get_json(silent=True) or {}
+    try:
+        old_id, new_id = int(payload.get("from")), int(payload.get("to"))
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "error": "from and to must be ints"}), 400
+    return _run_action(
+        "public.members.migrate",
+        lambda: actions.migrate_public_member(old_id, new_id),
+    )
+
+
 @app.route("/market/auto-bid", methods=["POST"])
 def market_auto_bid():
     """Cron-triggered (07:15 Madrid): tiered auto-bid on the daily market.

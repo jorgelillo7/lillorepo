@@ -1063,3 +1063,14 @@ def test_suggestions_for_a_non_numeric_receiver_are_not_sent(client, draft_group
         resp = client.post("/draft/pick", json={"telegram_user_id": "1", "query": "x"})
     assert resp.status_code == 200
     assert not [c for c in mock_send.call_args_list if c.kwargs.get("ephemeral")]
+
+
+def test_public_members_migrate_validates_and_passes_both_ids(client):
+    assert client.post("/public/members/migrate", json={"from": 1}).status_code == 400
+    with patch(
+        "packages.biwenger_tools.api.app.actions.migrate_public_member",
+        return_value={"migrated": True},
+    ) as migrate:
+        resp = client.post("/public/members/migrate", json={"from": "-5", "to": -1005})
+    migrate.assert_called_once_with(-5, -1005)
+    assert resp.get_json()["migrated"] is True

@@ -951,3 +951,33 @@ def test_owner_top_goes_to_the_owner_chat_through_the_same_cache():
         actions.run_league_top()
     assert cached.call_args.args[0] == "top"
     assert photo.call_args.args[1] == "owner"
+
+
+def _members_doc(monkeypatch, doc):
+    """A dict-backed `public_members/actual` for the store's own logic."""
+    from packages.biwenger_tools.api.logic import public_members_store as store
+
+    monkeypatch.setattr(store.fs, "get_document", lambda c, d: doc or None)
+
+    def save(c, d, data, merge=False):
+        if not merge:
+            doc.clear()
+        doc.update(data)
+
+    monkeypatch.setattr(store.fs, "set_document", save)
+    return store
+
+
+def test_a_member_group_moves_to_its_supergroup_with_its_label(monkeypatch):
+    doc = {"user_ids": [-5, 777], "names": {"-5": "IA friends"}, "pending": []}
+    store = _members_doc(monkeypatch, doc)
+    assert store.migrate(-5, -1005) is True
+    assert sorted(doc["user_ids"]) == [-1005, 777]
+    assert doc["names"] == {"-1005": "IA friends"}
+
+
+def test_a_group_off_the_list_is_not_let_in_by_its_upgrade(monkeypatch):
+    doc = {"user_ids": [777], "names": {}, "pending": []}
+    store = _members_doc(monkeypatch, doc)
+    assert store.migrate(-5, -1005) is False
+    assert doc["user_ids"] == [777]
