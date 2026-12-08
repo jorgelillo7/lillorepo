@@ -719,14 +719,19 @@ jobs:
           GIT_COMMIT=${GITHUB_SHA::7},\
           DEPLOY_TIME=$(TZ=Europe/Madrid date '+%d/%m/%Y %H:%M')"
 
-      - name: Refresh Chuck Norris bot commands
+      - name: Refresh Chuck Norris bot commands + webhook
         # Idempotent post-deploy hook (mirror of the biwenger-bot step).
-        # Registers the slash autocomplete and resets the "Menú" pill to
-        # default so the reply keyboard stays the single visual menu.
+        # Registers the slash autocomplete, resets the "Menú" pill to default
+        # so the reply keyboard stays the single visual menu, and re-registers
+        # the webhook so a rotated secret never leaves the bot deaf.
         run: |
           CFG=$(gcloud secrets versions access latest \
             --secret=chucknorris-secrets --project=${{ env.PROJECT_ID }})
           TELEGRAM_BOT_TOKEN=$(echo "$CFG" | jq -r .bot_token)
+          TELEGRAM_WEBHOOK_SECRET=$(echo "$CFG" | jq -r .webhook_secret)
+          BOT_URL=$(gcloud run services describe chucknorris-bot \
+            --region ${{ env.REGION }} --project ${{ env.PROJECT_ID }} \
+            --format='value(status.url)')
           # Pinned by the lock. pip refuses a constraint with extras, so any
           # `name[extra]==x` line is stripped to its plain name.
           sed 's/\[[^]]*\]==/==/' requirements_lock.txt > "$RUNNER_TEMP/constraints.txt"
@@ -734,6 +739,8 @@ jobs:
             requests python-dotenv python-json-logger
           PYTHONPATH=. \
             TELEGRAM_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" \
+            TELEGRAM_WEBHOOK_SECRET="$TELEGRAM_WEBHOOK_SECRET" \
+            CHUCKNORRIS_BOT_URL="${BOT_URL}/telegram/webhook" \
             python3 packages/chucknorris_bot/bot/setup_commands.py
 
   # -------------------------------------------------------

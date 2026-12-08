@@ -9,12 +9,14 @@ exceptions into 5xx.
 
 import time
 from datetime import datetime
+from html import escape
 
 import requests
 
 from core.constants import MADRID_TZ
 from core.sdk import firestore
 from core.sdk.telegram import (
+    send_rich_message_or_raise,
     send_telegram_message,
     send_telegram_message_or_raise,
     send_telegram_photo_or_raise,
@@ -48,6 +50,7 @@ from packages.biwenger_tools.api.logic.image_formatter import (
 )
 from packages.biwenger_tools.api.logic.lineup import (
     format_lineup_message,
+    format_lineup_rich,
     format_preview_message,
     pick_lineup,
 )
@@ -927,6 +930,8 @@ def run_kickoff_lineup(now: datetime | None = None) -> dict:
     round_id = kickoff_lineup.due(round_data, now)
     if round_id is None:
         return {"due": False, **extra}
+    if not config.KICKOFF_LINEUP_ENABLED:
+        return {"due": True, "round_id": round_id, "skipped": "disabled", **extra}
     logger.info("Kick-off lineup due.", extra={"round_id": round_id})
     return {"due": True, "round_id": round_id, **run_auto_pick_lineup(), **extra}
 
@@ -1057,7 +1062,7 @@ def run_auto_pick_lineup(
             chat_id=chat_id,
             text=(
                 "❌ No se pudo aplicar la alineación en Biwenger.\n"
-                f"<code>{exc}</code>\n"
+                f"<code>{escape(str(exc))}</code>\n"
                 "Suele ser un blip de la API — vuelve a probar /alinear "
                 "en 1-2 minutos."
             ),
@@ -1068,7 +1073,12 @@ def run_auto_pick_lineup(
     header = _lineup_header(biwenger, result, ctx, clause_line)
     if header:
         applied = f"{header}\n\n{applied}"
-    send_telegram_message_or_raise(bot_token=token, chat_id=chat_id, text=applied)
+    send_rich_message_or_raise(
+        bot_token=token,
+        chat_id=chat_id,
+        rich_html=format_lineup_rich(result, header),
+        fallback_text=applied,
+    )
     logger.info(
         "Lineup applied.",
         extra={"formation": result["formation"], "total_sf": result["total_sf"]},

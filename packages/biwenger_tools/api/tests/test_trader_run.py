@@ -46,6 +46,11 @@ def _run(monkeypatch, mode, history):
     monkeypatch.setattr(
         trader_run, "send_telegram_message", lambda **kw: sent.append(kw["text"])
     )
+    monkeypatch.setattr(
+        trader_run,
+        "send_rich_message",
+        lambda **kw: sent.append(kw["fallback_text"] + kw["rich_html"]),
+    )
     monkeypatch.setattr(config, "TRADER_MODE", mode)
     ctx = _ctx()
     result = trader_run.run(ctx, [], [], [], token="t", chat_id="c", now=_NOW)
@@ -127,6 +132,11 @@ def _live(monkeypatch, ctx, squad=None, keep_log=False):
     monkeypatch.setattr(trader_run, "price_history_store", _Store(_history()))
     monkeypatch.setattr(
         trader_run, "send_telegram_message", lambda **kw: sent.append(kw["text"])
+    )
+    monkeypatch.setattr(
+        trader_run,
+        "send_rich_message",
+        lambda **kw: sent.append(kw["fallback_text"] + kw["rich_html"]),
     )
     monkeypatch.setattr(config, "TRADER_MODE", "live")
     monkeypatch.setattr(config, "TRADER_MIN_SQUAD", 11)
@@ -312,3 +322,27 @@ def test_without_the_squad_a_day_already_stored_is_left_as_it_is(monkeypatch):
     store.stored_today = False
     trader_run.store_prices(_ctx(), [], now=_NOW)
     assert [day for day, _ in store.written] == ["2026-10-12"]
+
+
+def test_the_report_goes_as_tables_with_the_text_as_fallback(monkeypatch):
+    """The moves arrive as rich-message tables; the plain report rides along
+    as the fallback, in case Telegram refuses the rich one."""
+    ctx = _ctx(cash=0, inbox=[_offer(9, 40, 2_000_000)])
+    calls = []
+    monkeypatch.setattr(trader_run, "_log_bid", lambda *a: None)
+    monkeypatch.setattr(trader_run, "price_history_store", _Store(_history()))
+    monkeypatch.setattr(trader_run, "send_rich_message", lambda **kw: calls.append(kw))
+    monkeypatch.setattr(config, "TRADER_MODE", "live")
+    monkeypatch.setattr(config, "TRADER_MIN_SQUAD", 11)
+    trader_run.run(
+        ctx,
+        _squad(),
+        [_player(50, 500, MID)],
+        [{"status": "pending", "games": [{"date": _NOW + 5 * 86400}]}],
+        token="t",
+        chat_id="c",
+        now=_NOW,
+    )
+    (call,) = calls
+    assert "<table" in call["rich_html"] and "Pujo" in call["rich_html"]
+    assert "<table" not in call["fallback_text"] and "Pujo" in call["fallback_text"]

@@ -8,6 +8,7 @@ from packages.biwenger_tools.api.logic.trader import (
     has_eleven,
     plan,
     report,
+    report_rich,
     round_eve,
     sale_offers,
 )
@@ -221,6 +222,21 @@ def test_the_report_says_it_is_a_simulation_and_names_every_move():
     text = report(result, live=False)
     assert "simulación" in text
     assert "P40" in text and "P50" in text
+
+
+def test_the_rich_report_puts_each_list_of_moves_in_a_table():
+    squad = _eleven() + [_player(40, 300, DEF)]
+    market = [_player(50, 500, MID, price=3_000_000)]
+    result = _plan(squad, market, _history(p40=-50_000, p50=100_000), cash=5_000_000)
+    rich = report_rich(result, live=True)
+    assert rich.count("<table striped compact>") == 2
+    assert "<b>Vendo</b>" in rich and "<b>Pujo</b>" in rich
+    assert "P40" in rich and "P50" in rich and "\u00a0M" in rich
+    assert "simulación" not in rich.lower()
+
+
+def test_the_rich_report_is_silent_when_nothing_moves():
+    assert report_rich(_plan(_eleven(), [], _flat(), cash=240_000), live=True) is None
 
 
 def test_the_report_advises_the_keeper_sale_for_the_owner_to_make():

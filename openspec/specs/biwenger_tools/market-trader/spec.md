@@ -451,7 +451,9 @@ a failed accept counts no money, a refused bid is reported and the run goes on.
 After the offers inbox the digest SHALL plan on the very rows and rounds it
 already read and send the plan to Telegram, marked as a simulation, naming
 every sale, bid, hold and skip. With fewer days of prices than a buy signal
-needs, the message SHALL say so rather than read as a quiet market. Without the
+needs, the message SHALL say so rather than read as a quiet market. The sales,
+advised sales and bids SHALL each go as a rich-message table of player, amount
+and reason, with the text report as the fallback. Without the
 squad's rows the step stands down; a failure in it never costs the digest.
 
 #### Scenario: the morning's trading message
@@ -459,7 +461,12 @@ squad's rows the step stands down; a failure in it never costs the digest.
   and no bid, listing or offer decision reaches Biwenger
 - **WHEN** only two days are stored **THEN** the message says so
 - **WHEN** the step raises **THEN** the digest still completes
+- **WHEN** something moves **THEN** each list of moves is a table and the text
+  report rides along as the fallback; when nothing moves neither is sent
 - *Verifies:*
+  `test_the_rich_report_puts_each_list_of_moves_in_a_table`,
+  `test_the_rich_report_is_silent_when_nothing_moves`,
+  `test_the_report_goes_as_tables_with_the_text_as_fallback`,
   `test_a_dry_run_stores_the_day_plans_and_reports_without_touching_biwenger`,
   `test_short_history_is_said_rather_than_read_as_a_quiet_market`,
   `test_the_report_says_it_is_a_simulation_and_names_every_move`,

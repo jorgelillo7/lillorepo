@@ -46,6 +46,15 @@ checks that fire a set time before a kick-off use the same window rule.
   `test_one_failing_check_never_costs_the_others`,
   `test_a_failing_kickoff_tick_logs_the_line_the_alert_policy_matches`
 
+`KICKOFF_LINEUP_ENABLED` (default on) switches the tick's lineup off without a
+deploy, as `DAILY_LINEUP_ENABLED` does the digest's; the tick's checks keep
+running, since pausing the Scheduler job would stop them too.
+
+#### Scenario: the tick's lineup switched off
+- **WHEN** `KICKOFF_LINEUP_ENABLED` is off and the tick is due **THEN** no
+  lineup is set and the checks still run
+- *Verifies:* `test_the_kickoff_lineup_can_be_switched_off_without_the_checks`
+
 The 07:15 digest still sets a lineup every morning (`daily-digest`, "The
 morning lineup is a floor"); it is what stands if this tick fails.
 
@@ -498,10 +507,23 @@ in the message (`⭐ def·cap`), starter or substitute. Shown, not weighed: the 
 projection ledger, which now records the lists and the whole squad's points,
 says how much a star is worth.
 
+The applied lineup SHALL reach Telegram as a rich message
+(`format_lineup_rich`): the round header, then the eleven as a compact table of
+position, player and SF with the total under it, the bench as a second table,
+and the warnings as paragraphs. Three columns fit a phone's width; seven did
+not. `format_lineup_message` is its fallback when Telegram refuses the rich
+one, and the text of the preview.
+
 #### Scenario: no captain
 - **WHEN** captain is `None`
 - **THEN** the message omits © and shows the warning
-- *Verifies:* `test_format_lineup_message_renders_no_captain_warning`
+- *Verifies:* `test_format_lineup_message_renders_no_captain_warning`,
+  `test_the_rich_lineup_keeps_the_no_captain_warning`
+
+#### Scenario: the lineup as tables
+- **WHEN** a lineup is applied **THEN** the eleven and the bench are two
+  tables, the header and the notes paragraphs, names escaped
+- *Verifies:* `test_the_rich_lineup_is_a_table_of_the_eleven_and_one_of_the_bench`
 
 #### Scenario: a star is shown
 - **WHEN** a player in the message is on an Oráculo list **THEN** his line

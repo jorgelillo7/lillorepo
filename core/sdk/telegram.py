@@ -11,6 +11,7 @@ from core.utils import get_logger
 logger = get_logger(__name__)
 
 TELEGRAM_SEND_MESSAGE_URL = "https://api.telegram.org/bot{token}/sendMessage"
+TELEGRAM_SEND_RICH_URL = "https://api.telegram.org/bot{token}/sendRichMessage"
 TELEGRAM_SET_COMMANDS_URL = "https://api.telegram.org/bot{token}/setMyCommands"
 TELEGRAM_DELETE_COMMANDS_URL = "https://api.telegram.org/bot{token}/deleteMyCommands"
 TELEGRAM_SET_MENU_BUTTON_URL = "https://api.telegram.org/bot{token}/setChatMenuButton"
@@ -29,6 +30,13 @@ TELEGRAM_MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024
 # Bot API sendMessage takes 1-4096 characters; a longer text is refused, so
 # `send_telegram_message` splits it on line breaks.
 TELEGRAM_MAX_MESSAGE_LENGTH = 4096
+
+# sendRichMessage takes up to 32768 characters of content.
+TELEGRAM_MAX_RICH_LENGTH = 32768
+
+# Between a value and its unit or mark, so "4,08 M" or "⭐ cap" never breaks
+# across lines in a table cell.
+NBSP = "\u00a0"
 
 # The longest a 429's `retry_after` is waited before the one resend: a request
 # handler cannot sit out a long flood wait.
@@ -113,9 +121,19 @@ def split_message(text: str, limit: int = TELEGRAM_MAX_MESSAGE_LENGTH) -> list[s
     return parts
 
 
+# The tags Telegram's HTML parse mode knows. Only these are dropped, so a
+# stray "<" in outside text keeps what follows it.
+_TELEGRAM_TAG = re.compile(
+    r"</?(?:b|strong|i|em|u|ins|s|strike|del|span|tg-spoiler|tg-emoji|a|code"
+    r"|pre|blockquote)(?:\s[^<>]*)?>",
+    re.IGNORECASE,
+)
+
+
 def _plain(text: str) -> str:
-    """HTML message text as plain text: tags dropped, entities decoded."""
-    return html.unescape(re.sub(r"<[^>]+>", "", text))
+    """HTML message text as plain text: Telegram's tags dropped, entities
+    decoded, anything else kept as written."""
+    return html.unescape(_TELEGRAM_TAG.sub("", text))
 
 
 def send_telegram_message(
@@ -164,9 +182,84 @@ def send_telegram_message(
     return True
 
 
+def rich_paragraphs(text: str) -> str:
+    """Message text in Telegram's HTML dialect as rich-message HTML: each
+    block between blank lines a `<p>`, each line break a `<br>`. The inline
+    tags (`<b>`, `<i>`, `<code>`, `<a>`) mean the same in both."""
+    blocks = [b.strip("\n") for b in re.split(r"\n\s*\n", text) if b.strip()]
+    return "".join(
+        "<p>" + "<br>".join(line.strip() for line in b.split("\n")) + "</p>"
+        for b in blocks
+    )
+
+
+def rich_table(
+    rows: list[list[str]],
+    header: Optional[list[str]] = None,
+    right: tuple[int, ...] = (),
+    total: Optional[tuple[str, str]] = None,
+) -> str:
+    """A compact striped rich-message table. Cells are HTML already escaped;
+    the columns in `right` are right-aligned (numbers); `total` is a bold
+    last row, its label spanning every column but the last."""
+
+    def cell(tag: str, i: int, value: str) -> str:
+        align = ' align="right"' if i in right else ""
+        return f"<{tag}{align}>{value}</{tag}>"
+
+    out = ["<table striped compact>"]
+    if header:
+        out.append(
+            "<tr>" + "".join(cell("th", i, h) for i, h in enumerate(header)) + "</tr>"
+        )
+    for row in rows:
+        out.append(
+            "<tr>" + "".join(cell("td", i, v) for i, v in enumerate(row)) + "</tr>"
+        )
+    if total:
+        width = len(header or (rows[0] if rows else [None, None]))
+        out.append(
+            f'<tr><td colspan="{width - 1}"><b>{total[0]}</b></td>'
+            f'<td align="right"><b>{total[1]}</b></td></tr>'
+        )
+    out.append("</table>")
+    return "".join(out)
+
+
+def send_rich_message(
+    bot_token: str,
+    chat_id: str,
+    rich_html: str,
+    fallback_text: str,
+    reply_markup: Optional[dict] = None,
+) -> bool:
+    """Send `rich_html` with sendRichMessage; if Telegram refuses it, or it is
+    over TELEGRAM_MAX_RICH_LENGTH, send `fallback_text` as an ordinary HTML
+    message instead. `True` once one of the two is delivered."""
+    if len(rich_html) <= TELEGRAM_MAX_RICH_LENGTH:
+        payload: dict[str, Any] = {
+            "chat_id": chat_id,
+            "rich_message": {"html": rich_html},
+        }
+        if reply_markup is not None:
+            payload["reply_markup"] = reply_markup
+        url = TELEGRAM_SEND_RICH_URL.format(token=bot_token)
+        ok, _ = _call("sendRichMessage", url, json=payload, timeout=15)
+        if ok:
+            logger.info("Telegram rich message sent.", extra={"chars": len(rich_html)})
+            return True
+    logger.warning("Rich message not sent — falling back to text.")
+    return send_telegram_message(
+        bot_token=bot_token,
+        chat_id=chat_id,
+        text=fallback_text,
+        reply_markup=reply_markup,
+    )
+
+
 def answer_callback_query(
     bot_token: str, callback_query_id: str, text: str = ""
-) -> None:
+) -> bool:
     """Acknowledge an inline-keyboard tap.
 
     Telegram shows the loading spinner on the tapped button until this is
@@ -177,7 +270,8 @@ def answer_callback_query(
     payload = {"callback_query_id": callback_query_id}
     if text:
         payload["text"] = text[:200]
-    _call("answerCallbackQuery", url, json=payload, timeout=10)
+    ok, _ = _call("answerCallbackQuery", url, json=payload, timeout=10)
+    return ok
 
 
 def edit_message_text(
@@ -187,7 +281,7 @@ def edit_message_text(
     text: str,
     parse_mode: str = "HTML",
     reply_markup: Optional[dict] = None,
-) -> None:
+) -> bool:
     """Replace an existing message's text (and optionally its keyboard).
 
     Used after a callback_query tap to swap the picker for a "processing…"
@@ -204,7 +298,8 @@ def edit_message_text(
     }
     if reply_markup is not None:
         payload["reply_markup"] = reply_markup
-    _call("editMessageText", url, json=payload, timeout=10)
+    ok, _ = _call("editMessageText", url, json=payload, timeout=10)
+    return ok
 
 
 def edit_message_reply_markup(
@@ -212,7 +307,7 @@ def edit_message_reply_markup(
     chat_id: str,
     message_id: int,
     reply_markup: Optional[dict] = None,
-) -> None:
+) -> bool:
     """Replace ONLY the inline keyboard on an existing message.
 
     Pass `reply_markup={"inline_keyboard": []}` (or `None`) to strip the
@@ -224,7 +319,8 @@ def edit_message_reply_markup(
     payload: dict[str, Any] = {"chat_id": chat_id, "message_id": message_id}
     if reply_markup is not None:
         payload["reply_markup"] = reply_markup
-    _call("editMessageReplyMarkup", url, json=payload, timeout=10)
+    ok, _ = _call("editMessageReplyMarkup", url, json=payload, timeout=10)
+    return ok
 
 
 def send_telegram_photo(
@@ -335,6 +431,25 @@ def send_telegram_message_or_raise(
         text=text,
         parse_mode=parse_mode,
         disable_web_page_preview=disable_web_page_preview,
+        reply_markup=reply_markup,
+    ):
+        raise TelegramDeliveryError("Telegram message delivery failed")
+
+
+def send_rich_message_or_raise(
+    bot_token: str,
+    chat_id: str,
+    rich_html: str,
+    fallback_text: str,
+    reply_markup: Optional[dict] = None,
+) -> None:
+    """`send_rich_message` that raises `TelegramDeliveryError` when neither
+    the rich message nor its text fallback is delivered."""
+    if not send_rich_message(
+        bot_token=bot_token,
+        chat_id=chat_id,
+        rich_html=rich_html,
+        fallback_text=fallback_text,
         reply_markup=reply_markup,
     ):
         raise TelegramDeliveryError("Telegram message delivery failed")
@@ -609,4 +724,5 @@ def validate_webhook_secret(request: Any, expected: str) -> bool:
     if not expected:
         return False
     received = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
-    return hmac.compare_digest(received, expected)
+    # Bytes, not str: `compare_digest` raises on a non-ASCII str.
+    return hmac.compare_digest(received.encode(), expected.encode())

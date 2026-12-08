@@ -1,14 +1,16 @@
-"""One-shot script: registers bot commands and sets the menu button.
+"""Post-deploy hook: registers the bot commands, resets the menu button and,
+with `CHUCKNORRIS_BOT_URL` set, the webhook (only `message` updates).
 
-Run once after deploy (or whenever commands change):
   python3 packages/chucknorris_bot/bot/setup_commands.py
 
-Requires TELEGRAM_BOT_TOKEN in the environment (or .env file).
+Requires TELEGRAM_BOT_TOKEN, and TELEGRAM_WEBHOOK_SECRET for the webhook, in the
+environment (or .env file). Exits non-zero when Telegram refuses either.
 """
 
+import os
 import sys
 
-from core.sdk.telegram import configure_bot_commands
+from core.sdk.telegram import configure_bot_commands, set_webhook
 from packages.chucknorris_bot.bot import config
 
 COMMANDS = [
@@ -32,6 +34,19 @@ def main():
     if not configure_bot_commands(token, COMMANDS):
         print("ERROR: Telegram refused the commands.", file=sys.stderr)
         sys.exit(1)
+
+    bot_url = os.getenv("CHUCKNORRIS_BOT_URL", "").strip()
+    if bot_url:
+        secret = config.TELEGRAM_WEBHOOK_SECRET
+        if not secret:
+            print("ERROR: TELEGRAM_WEBHOOK_SECRET required.", file=sys.stderr)
+            sys.exit(1)
+        print(f"Setting webhook → {bot_url}")
+        if not set_webhook(token, bot_url, secret, allowed_updates=["message"]):
+            print("ERROR: Telegram refused the webhook.", file=sys.stderr)
+            sys.exit(1)
+    else:
+        print("Skipping webhook (CHUCKNORRIS_BOT_URL not set).")
 
     print("Done.")
 
