@@ -2281,7 +2281,7 @@ def test_a_label_from_an_unlisted_chat_is_ignored(client):
     send.assert_not_called()
 
 
-# --- suggestions, pick numbers on buttons, candidates seen by the asker ---
+# --- the situation, pick numbers on buttons, candidates seen by the asker ---
 
 _DRAFT_API = "packages.biwenger_tools.bot.app._call_draft_api"
 _SEND = "packages.biwenger_tools.bot.app.send_telegram_message"
@@ -2341,7 +2341,7 @@ def test_a_button_with_a_garbled_pick_number_is_dropped(client):
     call.assert_not_called()
 
 
-def test_the_suggestions_button_answers_the_tapper_only(client):
+def test_the_situation_button_answers_the_tapper_only(client):
     body = {"status": "ok", "message": "💡", "reply_markup": {"inline_keyboard": []}}
     with (
         patch(_ACK) as ack,
@@ -2355,7 +2355,7 @@ def test_the_suggestions_button_answers_the_tapper_only(client):
             ),
         )
     assert call.call_args.args[:3] == (
-        "/draft/suggestions",
+        "/draft/situation",
         "POST",
         {"telegram_user_id": "777"},
     )
@@ -2366,7 +2366,7 @@ def test_the_suggestions_button_answers_the_tapper_only(client):
     ack.assert_called_once()
 
 
-def test_suggestions_off_turn_are_a_toast(client):
+def test_situation_off_turn_is_a_toast(client):
     body = {"status": "rejected", "message": "Las <b>sugerencias</b> son para quien"}
     with (
         patch(_ACK) as ack,

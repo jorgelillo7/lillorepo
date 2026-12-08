@@ -681,37 +681,34 @@ def _market(n_per_line=6):
     return players
 
 
-def test_suggest_picks_are_the_priciest_legal_picks():
-    from packages.biwenger_tools.api.logic.draft import suggest_picks
+def test_max_spend_keeps_back_the_cheapest_rest_of_the_squad():
+    from packages.biwenger_tools.api.logic.draft import (
+        SQUAD_SIZE,
+        DraftError,
+        max_spend,
+    )
 
     state = new_draft_state(order=ORDER)
     players = _market()
-    picks = suggest_picks(state, 1, players)
-    assert len(picks) == 3
-    prices = [players[p]["price"] for p in picks]
-    assert prices == sorted(prices, reverse=True)
-    assert all(validate_pick(state, 1, p, players).ok for p in picks)
+    money = state.budgets[1]
+    ceiling = max_spend(state, 1, players)
+    assert ceiling == money - (SQUAD_SIZE - 1) * 1_000_000
+    players[999] = {"price": ceiling + 1, "position": MID}
+    assert validate_pick(state, 1, 999, players).error is DraftError.BUDGET_INFEASIBLE
 
 
-def test_suggest_picks_skip_what_the_manager_cannot_afford():
-    from packages.biwenger_tools.api.logic.draft import suggest_picks
-
-    state = new_draft_state(order=ORDER)
-    state.spent[1] = state.budgets[1] - 20_000_000
-    players = {
-        pid: {**row, "price": row["price"] * 3} for pid, row in _market().items()
-    }
-    for k, line in enumerate((GK, DEF, MID, FWD) * 4):
-        players[900 + k] = {"price": 500_000, "position": line}
-    picks = suggest_picks(state, 1, players)
-    assert len(picks) == 3
-    assert all(validate_pick(state, 1, p, players).ok for p in picks)
-    # 14 slots left at 0,5M each keep 7M back: nothing over 13M fits.
-    assert all(players[p]["price"] <= 13_000_000 for p in picks)
-
-
-def test_suggest_picks_is_empty_off_turn():
-    from packages.biwenger_tools.api.logic.draft import suggest_picks
+def test_max_spend_on_the_last_pick_is_all_the_money():
+    from packages.biwenger_tools.api.logic.draft import SQUAD_SIZE, max_spend
 
     state = new_draft_state(order=ORDER)
-    assert suggest_picks(state, 2, _market()) == []
+    state.squads[1] = list(range(1, SQUAD_SIZE))
+    state.spent[1] = state.budgets[1] - 3_000_000
+    assert max_spend(state, 1, _market()) == 3_000_000
+
+
+def test_max_spend_never_goes_below_zero():
+    from packages.biwenger_tools.api.logic.draft import max_spend
+
+    state = new_draft_state(order=ORDER)
+    state.spent[1] = state.budgets[1]
+    assert max_spend(state, 1, _market()) == 0

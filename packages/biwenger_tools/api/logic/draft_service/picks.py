@@ -305,15 +305,15 @@ def _applied_response(
             telegram_id_of(next_manager_id) if next_manager_id is not None else None
         )
         if receiver and next_manager_id is not None:
-            response["suggestions"] = {
+            response["situation"] = {
                 "telegram_user_id": receiver,
-                **_suggestions(new_state, next_manager_id, players_by_id, receiver),
+                **_situation(new_state, next_manager_id, players_by_id),
             }
     except Exception:
         logger.exception("Draft advice failed after an applied pick.")
         if next_manager_id is not None:
             response.pop("reply_markup", None)
-        response.pop("suggestions", None)
+        response.pop("situation", None)
     return response
 
 
@@ -440,12 +440,12 @@ def _apply_confirmed_pick(
 
 def turn_keyboard(pick_number: int) -> dict:
     """The 💡 button under a turn message: whoever is on turn taps it for
-    suggestions only they see."""
+    their money and needs, shown only to them."""
     return {
         "inline_keyboard": [
             [
                 {
-                    "text": "💡 Sugerencias para quien tiene el turno",
+                    "text": "💡 Tu situación (para quien tiene el turno)",
                     "callback_data": f"g:{pick_number}",
                     "style": "primary",
                 }
@@ -479,54 +479,30 @@ def _candidates_text(header: str, options: list) -> str:
     return "\n".join(lines)
 
 
-def _suggestions(
-    state: draft.DraftState, manager_id: int, players: dict, telegram_user_id: str
-) -> dict:
-    """The manager on turn's suggestions: the pick they are for, the options,
-    the text, and one button per option. A button carries the tapper it is
-    for and the pick number, so it buys nothing for anyone else or later."""
+def _situation(state: draft.DraftState, manager_id: int, players: dict) -> dict:
+    """What the manager on turn has to work with: money, the most this pick
+    may cost, and the lines still owed. Advice on sums, never on players."""
     pick_number = draft.current_pick_number(state)
-    options = [
-        _option(state, manager_id, players[pid], players)
-        for pid in draft.suggest_picks(state, manager_id, players)
-    ]
     money = state.budgets.get(manager_id, 0) - state.spent.get(manager_id, 0)
     squad = state.squads.get(manager_id, [])
     needs = draft.describe_needs(
         draft.lines_still_needed(draft.squad_lines(squad, players))
     )
-    header = (
-        f"💡 <b>Sugerencias para tu pick {pick_number}</b> (las más caras que "
-        f"puedes fichar)\n💰 Tienes {_eur(money)} · te falta como mínimo: {needs}"
-    )
-    footer = (
-        "Toca uno para ficharlo, o escribe <code>/pick nombre</code>."
-        if options
-        else "No encuentro ningún fichaje que te deje completar la plantilla."
-    )
-    lines = [_candidates_text(header, options), "", footer]
-    buttons = [
-        [
-            {
-                "text": f"{n}. {o['name']} · {_eur(o['price'])}",
-                "callback_data": (
-                    f"d:{telegram_user_id}:{o['player_id']}:{pick_number}"
-                ),
-                "style": "success",
-            }
-        ]
-        for n, o in enumerate(options, start=1)
+    ceiling = draft.max_spend(state, manager_id, players)
+    lines = [
+        f"💡 <b>Tu situación · pick {pick_number}</b>",
+        f"💰 Tienes {_eur(money)} · plantilla {len(squad)}/{draft.SQUAD_SIZE}",
+        f"🧩 Te falta como mínimo: {needs}",
+        f"💸 En este pick puedes gastar hasta <b>{_eur(ceiling)}</b>",
     ]
-    return {
-        "pick_number": pick_number,
-        "players": options,
-        "message": "\n".join(lines),
-        "reply_markup": {"inline_keyboard": buttons},
-    }
+    if ceiling < money:
+        lines.append("<i>(más, y no te llega para completar la plantilla)</i>")
+    lines += ["", "Ficha con <code>/pick nombre</code>."]
+    return {"pick_number": pick_number, "message": "\n".join(lines)}
 
 
-def suggestions_for(telegram_user_id: str) -> dict:
-    """The 💡 button: suggestions for whoever tapped it, if it is their turn."""
+def situation_for(telegram_user_id: str) -> dict:
+    """The 💡 button: the tapper's situation, if it is their turn."""
     closed = _reject_if_closed()
     if closed is not None:
         return closed
@@ -537,13 +513,11 @@ def suggestions_for(telegram_user_id: str) -> dict:
     if draft.whose_turn(state) != manager["manager_id"]:
         return _rejected(
             draft.DraftError.NOT_YOUR_TURN.name,
-            "Las sugerencias son para quien tiene el turno.",
+            "Esto es para quien tiene el turno.",
         )
     return {
         "status": "ok",
-        **_suggestions(
-            state, manager["manager_id"], _load_market(), str(telegram_user_id)
-        ),
+        **_situation(state, manager["manager_id"], _load_market()),
     }
 
 
@@ -612,7 +586,7 @@ def submit_pick(telegram_user_id: str, query: str) -> dict:
 def confirm_pick(
     telegram_user_id: str, player_id: int, expected_pick: Optional[int] = None
 ) -> dict:
-    """Apply a pick the user tapped (a candidate or a suggestion); with
+    """Apply a pick the user tapped (a candidate); with
     `expected_pick`, only while that is still the current pick."""
     closed = _reject_if_closed()
     if closed is not None:

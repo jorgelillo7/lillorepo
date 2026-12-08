@@ -1341,21 +1341,21 @@ def _handle_draft_message(text: str, user_id: str) -> None:
         )
 
 
-def _run_draft_suggestions(cb: dict) -> None:
-    """The 💡 button: the tapper's suggestions, shown to the tapper only; a
+def _run_draft_situation(cb: dict) -> None:
+    """The 💡 button: the tapper's situation, shown to the tapper only; a
     refusal (not their turn) is a toast."""
     tapper = _callback_from_user_id()
 
     def _call() -> None:
         try:
             data = _call_draft_api(
-                "/draft/suggestions", "POST", {"telegram_user_id": tapper}
+                "/draft/situation", "POST", {"telegram_user_id": tapper}
             )
         except Exception as exc:
             answer_callback_query(
                 config.TELEGRAM_BOT_TOKEN,
                 cb["id"],
-                text=_plain_toast(_error_text("Sugerencias", exc)),
+                text=_plain_toast(_error_text("Tu situación", exc)),
             )
             return
         if data.get("status") != "ok":
@@ -1454,7 +1454,7 @@ def _handle_draft_callback(cb: dict) -> None:
         return
 
     if prefix == "g":
-        _run_draft_suggestions(cb)
+        _run_draft_situation(cb)
         return
 
     if prefix != "d":

@@ -73,8 +73,8 @@ from .picks import (  # noqa: F401
     _reserve_pick,
     confirm_pick,
     export_picks,
+    situation_for,
     submit_pick,
-    suggestions_for,
     turn_keyboard,
     undo_last_pick,
 )
