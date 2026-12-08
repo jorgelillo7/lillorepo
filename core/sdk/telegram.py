@@ -121,9 +121,19 @@ def split_message(text: str, limit: int = TELEGRAM_MAX_MESSAGE_LENGTH) -> list[s
     return parts
 
 
+# The tags Telegram's HTML parse mode knows. Only these are dropped, so a
+# stray "<" in outside text keeps what follows it.
+_TELEGRAM_TAG = re.compile(
+    r"</?(?:b|strong|i|em|u|ins|s|strike|del|span|tg-spoiler|tg-emoji|a|code"
+    r"|pre|blockquote)(?:\s[^<>]*)?>",
+    re.IGNORECASE,
+)
+
+
 def _plain(text: str) -> str:
-    """HTML message text as plain text: tags dropped, entities decoded."""
-    return html.unescape(re.sub(r"<[^>]+>", "", text))
+    """HTML message text as plain text: Telegram's tags dropped, entities
+    decoded, anything else kept as written."""
+    return html.unescape(_TELEGRAM_TAG.sub("", text))
 
 
 def send_telegram_message(
@@ -249,7 +259,7 @@ def send_rich_message(
 
 def answer_callback_query(
     bot_token: str, callback_query_id: str, text: str = ""
-) -> None:
+) -> bool:
     """Acknowledge an inline-keyboard tap.
 
     Telegram shows the loading spinner on the tapped button until this is
@@ -260,7 +270,8 @@ def answer_callback_query(
     payload = {"callback_query_id": callback_query_id}
     if text:
         payload["text"] = text[:200]
-    _call("answerCallbackQuery", url, json=payload, timeout=10)
+    ok, _ = _call("answerCallbackQuery", url, json=payload, timeout=10)
+    return ok
 
 
 def edit_message_text(
@@ -270,7 +281,7 @@ def edit_message_text(
     text: str,
     parse_mode: str = "HTML",
     reply_markup: Optional[dict] = None,
-) -> None:
+) -> bool:
     """Replace an existing message's text (and optionally its keyboard).
 
     Used after a callback_query tap to swap the picker for a "processing…"
@@ -287,7 +298,8 @@ def edit_message_text(
     }
     if reply_markup is not None:
         payload["reply_markup"] = reply_markup
-    _call("editMessageText", url, json=payload, timeout=10)
+    ok, _ = _call("editMessageText", url, json=payload, timeout=10)
+    return ok
 
 
 def edit_message_reply_markup(
@@ -295,7 +307,7 @@ def edit_message_reply_markup(
     chat_id: str,
     message_id: int,
     reply_markup: Optional[dict] = None,
-) -> None:
+) -> bool:
     """Replace ONLY the inline keyboard on an existing message.
 
     Pass `reply_markup={"inline_keyboard": []}` (or `None`) to strip the
@@ -307,7 +319,8 @@ def edit_message_reply_markup(
     payload: dict[str, Any] = {"chat_id": chat_id, "message_id": message_id}
     if reply_markup is not None:
         payload["reply_markup"] = reply_markup
-    _call("editMessageReplyMarkup", url, json=payload, timeout=10)
+    ok, _ = _call("editMessageReplyMarkup", url, json=payload, timeout=10)
+    return ok
 
 
 def send_telegram_photo(
@@ -712,4 +725,5 @@ def validate_webhook_secret(request: Any, expected: str) -> bool:
     if not expected:
         return False
     received = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
-    return hmac.compare_digest(received, expected)
+    # Bytes, not str: `compare_digest` raises on a non-ASCII str.
+    return hmac.compare_digest(received.encode(), expected.encode())

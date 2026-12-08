@@ -483,6 +483,10 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
       --update-env-vars DAILY_LINEUP_ENABLED=false
     ```
 
+    The lineup the kick-off tick sets half an hour before each round has its
+    own, `KICKOFF_LINEUP_ENABLED=false`; the tick's other checks (late digest,
+    clause proposal, bid review) keep running.
+
     Last, the digest stores the day's prices (`price_snapshots`, kept 400 days)
     and runs the **market trader** (spec `market-trader`): sell bench players
     whose price keeps falling or who are out for two rounds or more, bid on
