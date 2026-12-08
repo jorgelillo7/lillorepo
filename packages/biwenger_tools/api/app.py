@@ -10,6 +10,7 @@ import os
 
 from flask import Flask, jsonify, request
 
+from core.sdk.telegram import send_telegram_message
 from core.utils import get_logger
 from core.web.logs import use_json_logging
 from packages.biwenger_tools.api import config
@@ -322,7 +323,37 @@ def offers_decide():
 # These do not use `_run_action` — the response shapes are the bot's
 # contract (every reply carries `message`, a ready-to-send Spanish
 # string) and differ per route, unlike the uniform `{"status": "ok", ...}`
-# envelope the rest of the API uses.
+# envelope the rest of the API uses. A 500 never carries the exception: the
+# body goes to the group as it is.
+
+_DRAFT_INTERNAL_ERROR = (
+    "❌ El servidor del draft ha fallado. Prueba otra vez en un momento; "
+    "si se repite, avisa al admin."
+)
+
+
+def _announce_draft(result: dict) -> dict:
+    """Post a final pick, confirmation or undo outcome to the draft group from
+    here and mark the body `sent`, so the bot, which Cloud Run may throttle
+    once it has answered Telegram, cannot lose it. An `ambiguous` pick is left
+    to the bot, which draws the candidate buttons; a failed send leaves the
+    body unmarked for the bot to relay."""
+    if result.get("status") == "ambiguous" or not config.TELEGRAM_DRAFT_CHAT_ID:
+        return result
+    texts = [t for t in [result.get("message"), *(result.get("messages") or [])] if t]
+    if not texts:
+        return result
+    delivered = all(
+        [
+            send_telegram_message(
+                bot_token=config.TELEGRAM_BOT_TOKEN,
+                chat_id=config.TELEGRAM_DRAFT_CHAT_ID,
+                text=text,
+            )
+            for text in texts
+        ]
+    )
+    return {**result, "sent": delivered} if delivered else result
 
 
 @app.route("/draft/managers", methods=["GET"])
@@ -359,7 +390,7 @@ def draft_register():
             jsonify(draft_service.register_manager(telegram_user_id, name, manager_id)),
             200,
         )
-    except Exception as exc:
+    except Exception:
         logger.exception("draft.register failed.")
         return (
             jsonify(
@@ -367,7 +398,7 @@ def draft_register():
                     "ok": False,
                     "manager_id": None,
                     "manager_name": "",
-                    "message": f"Error interno registrando al manager: {exc}",
+                    "message": _DRAFT_INTERNAL_ERROR,
                 }
             ),
             500,
@@ -379,7 +410,7 @@ def draft_state():
     """Whose turn it is, plus budgets/spend/squad size per manager."""
     try:
         return jsonify(draft_service.get_state()), 200
-    except Exception as exc:
+    except Exception:
         logger.exception("draft.state failed.")
         return (
             jsonify(
@@ -393,7 +424,7 @@ def draft_state():
                     "budgets": {},
                     "spent": {},
                     "squad_counts": {},
-                    "message": f"Error interno leyendo el estado del draft: {exc}",
+                    "message": _DRAFT_INTERNAL_ERROR,
                 }
             ),
             500,
@@ -418,19 +449,16 @@ def draft_pick():
             400,
         )
     try:
-        return jsonify(draft_service.submit_pick(telegram_user_id, query)), 200
-    except Exception as exc:
+        result = draft_service.submit_pick(telegram_user_id, query)
+    except Exception:
         logger.exception("draft.pick failed.")
-        return (
-            jsonify(
-                {
-                    "status": "rejected",
-                    "error": "INTERNAL_ERROR",
-                    "message": f"Error interno haciendo el fichaje: {exc}",
-                }
-            ),
-            500,
-        )
+        failed = {
+            "status": "rejected",
+            "error": "INTERNAL_ERROR",
+            "message": _DRAFT_INTERNAL_ERROR,
+        }
+        return jsonify(_announce_draft(failed)), 500
+    return jsonify(_announce_draft(result)), 200
 
 
 @app.route("/draft/pick/confirm", methods=["POST"])
@@ -464,19 +492,16 @@ def draft_pick_confirm():
             400,
         )
     try:
-        return jsonify(draft_service.confirm_pick(telegram_user_id, player_id)), 200
-    except Exception as exc:
+        result = draft_service.confirm_pick(telegram_user_id, player_id)
+    except Exception:
         logger.exception("draft.pick.confirm failed.")
-        return (
-            jsonify(
-                {
-                    "status": "rejected",
-                    "error": "INTERNAL_ERROR",
-                    "message": f"Error interno confirmando el fichaje: {exc}",
-                }
-            ),
-            500,
-        )
+        failed = {
+            "status": "rejected",
+            "error": "INTERNAL_ERROR",
+            "message": _DRAFT_INTERNAL_ERROR,
+        }
+        return jsonify(_announce_draft(failed)), 500
+    return jsonify(_announce_draft(result)), 200
 
 
 @app.route("/draft/undo", methods=["POST"])
@@ -490,18 +515,12 @@ def draft_undo():
             400,
         )
     try:
-        return jsonify(draft_service.undo_last_pick(telegram_user_id)), 200
-    except Exception as exc:
+        result = draft_service.undo_last_pick(telegram_user_id)
+    except Exception:
         logger.exception("draft.undo failed.")
-        return (
-            jsonify(
-                {
-                    "status": "rejected",
-                    "message": f"Error interno deshaciendo el fichaje: {exc}",
-                }
-            ),
-            500,
-        )
+        failed = {"status": "rejected", "message": _DRAFT_INTERNAL_ERROR}
+        return jsonify(_announce_draft(failed)), 500
+    return jsonify(_announce_draft(result)), 200
 
 
 @app.route("/draft/export", methods=["GET"])
@@ -509,12 +528,12 @@ def draft_export():
     """Every applied pick, in draft order — the season's audit trail."""
     try:
         return jsonify(draft_service.export_picks()), 200
-    except Exception as exc:
+    except Exception:
         logger.exception("draft.export failed.")
         return (
             jsonify(
                 {
-                    "message": f"Error interno exportando el draft: {exc}",
+                    "message": _DRAFT_INTERNAL_ERROR,
                     "picks": [],
                 }
             ),

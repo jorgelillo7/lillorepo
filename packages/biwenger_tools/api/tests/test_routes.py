@@ -557,7 +557,7 @@ def test_draft_register_returns_500_on_exception(client):
             "/draft/register", json={"telegram_user_id": "1", "name": "Ruben"}
         )
     assert resp.status_code == 500
-    assert "firestore down" in resp.get_json()["message"]
+    assert "firestore down" not in resp.get_json()["message"]
 
 
 def test_draft_register_rejects_get(client):
@@ -848,3 +848,81 @@ def test_a_failing_kickoff_tick_logs_the_line_the_alert_policy_matches(client, c
         resp = client.post("/lineups/kickoff")
     assert resp.status_code == 500
     assert any(r.getMessage() == "lineups.kickoff failed." for r in caplog.records)
+
+
+# --- Final draft outcomes are posted by the api ---
+
+
+@pytest.fixture
+def draft_group():
+    previous = cfg.TELEGRAM_DRAFT_CHAT_ID
+    cfg.TELEGRAM_DRAFT_CHAT_ID = "-100777"
+    yield "-100777"
+    cfg.TELEGRAM_DRAFT_CHAT_ID = previous
+
+
+def test_an_applied_pick_is_posted_to_the_group_by_the_api(client, draft_group):
+    fake = {"status": "applied", "message": "✅ Javi ficha", "messages": ["🎯 Te toca"]}
+    with (
+        patch(
+            "packages.biwenger_tools.api.app.draft_service.submit_pick",
+            return_value=fake,
+        ),
+        patch(
+            "packages.biwenger_tools.api.app.send_telegram_message", return_value=True
+        ) as mock_send,
+    ):
+        resp = client.post("/draft/pick", json={"telegram_user_id": "1", "query": "x"})
+    assert resp.get_json()["sent"] is True
+    assert [c.kwargs["text"] for c in mock_send.call_args_list] == [
+        "✅ Javi ficha",
+        "🎯 Te toca",
+    ]
+    assert {c.kwargs["chat_id"] for c in mock_send.call_args_list} == {draft_group}
+
+
+def test_an_ambiguous_pick_is_left_to_the_bot(client, draft_group):
+    fake = {"status": "ambiguous", "message": "¿Cuál?", "candidates": []}
+    with (
+        patch(
+            "packages.biwenger_tools.api.app.draft_service.submit_pick",
+            return_value=fake,
+        ),
+        patch("packages.biwenger_tools.api.app.send_telegram_message") as mock_send,
+    ):
+        resp = client.post("/draft/pick", json={"telegram_user_id": "1", "query": "x"})
+    mock_send.assert_not_called()
+    assert "sent" not in resp.get_json()
+
+
+def test_an_undelivered_outcome_is_left_for_the_bot_to_relay(client, draft_group):
+    fake = {"status": "reverted", "message": "↩️ Deshecho"}
+    with (
+        patch(
+            "packages.biwenger_tools.api.app.draft_service.undo_last_pick",
+            return_value=fake,
+        ),
+        patch(
+            "packages.biwenger_tools.api.app.send_telegram_message", return_value=False
+        ),
+    ):
+        resp = client.post("/draft/undo", json={"telegram_user_id": "1"})
+    assert "sent" not in resp.get_json()
+
+
+def test_a_failed_confirm_tells_the_group_without_the_exception(client, draft_group):
+    with (
+        patch(
+            "packages.biwenger_tools.api.app.draft_service.confirm_pick",
+            side_effect=RuntimeError("token=abc secret"),
+        ),
+        patch(
+            "packages.biwenger_tools.api.app.send_telegram_message", return_value=True
+        ) as mock_send,
+    ):
+        resp = client.post(
+            "/draft/pick/confirm", json={"telegram_user_id": "1", "player_id": 5}
+        )
+    assert resp.status_code == 500
+    assert resp.get_json()["sent"] is True
+    assert "secret" not in mock_send.call_args.kwargs["text"]

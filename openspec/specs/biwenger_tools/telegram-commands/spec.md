@@ -36,20 +36,35 @@ error is logged): a 500 makes Telegram deliver the same update again.
 
 Text commands SHALL map to the corresponding `api` call (parsing a `@botname`
 suffix), `/preview` SHALL call auto-pick with `?dry_run=1` — which reports
-the difference against the saved lineup rather than proposing one — and an API
-failure
-SHALL send an error message with the exception HTML-escaped inside `<code>`.
+the difference against the saved lineup rather than proposing one. An API
+failure SHALL send an error line carrying the api's own reason (its `message`
+or `error`), HTML-escaped, and never the request URL or a traceback; with no
+reason it SHALL say the action could not be completed, and on a client timeout
+that the action is still running and not to repeat it yet.
+
+The bot SHALL wait for the api call up to a bounded time (25 s) before
+answering the webhook, so a fast action runs while the request holds CPU,
+and SHALL answer by then whatever the call does, so a slow one never holds
+the worker into a redelivery.
 
 #### Scenario: routing, dry-run, and safe errors
 - **WHEN** a text command (incl. `@botname`) is received **THEN** the mapped
   API endpoint is called; `/preview` adds `dry_run=1`
-- **WHEN** the API call fails **THEN** an error message is sent with the
-  exception HTML-escaped
+- **WHEN** the API call fails with a reason **THEN** the reason is sent,
+  HTML-escaped
+- **WHEN** it fails without one **THEN** a fixed line is sent with no URL
+- **WHEN** it times out **THEN** the chat is told it is still running
+- **WHEN** the call ends within the wait **THEN** it ends before the webhook
+  answers; **WHEN** it does not **THEN** the webhook answers at the deadline
 - *Verifies:* `test_text_command_calls_api`,
   `test_command_with_botname_suffix_routes_correctly`,
   `test_preview_text_command_calls_api_with_dry_run`,
   `test_api_call_failure_sends_error_message`,
-  `test_api_call_failure_html_escapes_exception_message`
+  `test_api_call_failure_html_escapes_exception_message`,
+  `test_an_api_failure_without_a_reason_never_shows_the_url`,
+  `test_a_timeout_says_the_action_is_still_running`,
+  `test_background_work_is_waited_for_up_to_the_deadline`,
+  `test_slow_background_work_does_not_hold_the_webhook_past_the_deadline`
 
 ### Requirement: Menu keyboard and analizar picker
 
