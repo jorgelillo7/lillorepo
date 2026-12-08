@@ -178,8 +178,9 @@ owner who is under the pact when the tap arrives. It SHALL claim
 `(player, owner, amount)` in one Firestore transaction (`clausulazo_claims`)
 before calling Biwenger, so a double tap, a redelivered callback or a retried
 request finds the claim and spends nothing; a claim older than the button's two
-hours is spent. A Biwenger refusal releases the claim, so a retry with more cash
-can go through. This holds for the `/emergencia` preview and for the clause
+hours is spent. A Biwenger refusal (a 4xx) releases the claim, so a retry with
+more cash can go through; a timeout, a broken connection or a 5xx keeps it and
+says to check the app, since Biwenger may have taken the payment. This holds for the `/emergencia` preview and for the clause
 proposal before a freeze alike, which share the button.
 
 #### Scenario: the guards
@@ -188,7 +189,8 @@ proposal before a freeze alike, which share the button.
 - **WHEN** the owner joined the pact since **THEN** nothing is spent and the pact
   is named
 - **WHEN** the same clausulazo is tapped twice **THEN** Biwenger is called once
-- **WHEN** Biwenger refuses **THEN** the claim is released
+- **WHEN** Biwenger refuses **THEN** the claim is released; **WHEN** there is
+  no clear answer **THEN** it is kept
 - **WHEN** a claim is older than the button **THEN** it no longer blocks
 - **WHEN** an old button without the time is tapped **THEN** the bot passes it
   on and the api refuses it as stale
@@ -197,6 +199,7 @@ proposal before a freeze alike, which share the button.
   `test_an_owner_who_joined_the_pact_since_the_button_is_spared`,
   `test_a_second_tap_on_the_same_clausulazo_spends_nothing`,
   `test_a_refused_clausulazo_releases_its_claim_for_a_retry`,
+  `test_a_clausulazo_with_no_clear_answer_keeps_its_claim`,
   `test_the_claim_is_taken_once_and_expires_with_the_button`,
   `test_an_emergencia_button_without_issue_time_is_passed_on_for_the_api_to_refuse`
 

@@ -632,7 +632,7 @@ def _handle_callback(cb: dict) -> None:
 
     Inline-keyboard taps in scope:
     - `analizar:<id|all>` — manager picker for /analizar.
-    - `e:c:<player_id>:<owner_id>:<amount>` — confirm /emergencia.
+    - `e:c:<player_id>:<owner_id>:<amount>[:<issued>]` — confirm /emergencia.
     - `e:r:<plan_id>` — confirm a rebuild plan (composition-broken squad).
     - `e:p:<position_id>` — selector "reinforce this position".
     - `e:m` — selector "weakest line" fallback.

@@ -34,6 +34,8 @@ import html
 import time
 from typing import Optional
 
+import requests
+
 from core.sdk import firestore
 from core.sdk.telegram import send_telegram_message_or_raise
 from core.utils import format_euros, get_logger
@@ -735,6 +737,18 @@ def _claim_clausulazo(key: str, now: float) -> bool:
     return firestore.run_transaction(txn)
 
 
+def _refused(exc: Exception) -> bool:
+    """Whether Biwenger answered no (a 4xx), so nothing was paid; a timeout,
+    a broken connection or a 5xx leaves it unknown."""
+    response = getattr(exc, "response", None)
+    status = getattr(response, "status_code", None)
+    return (
+        isinstance(exc, requests.HTTPError)
+        and status is not None
+        and 400 <= status < 500
+    )
+
+
 def _release_clausulazo(key: str) -> None:
     try:
         firestore.delete_document(CLAIMS, key)
@@ -788,8 +802,17 @@ def execute_clausulazo(
             "Emergency clausulazo failed.",
             extra={"player_id": player_id, "amount": amount, "error": str(exc)},
         )
-        _send(f"❌ <b>Clausulazo rechazado</b> — <code>{_escape(str(exc))}</code>")
-        _release_clausulazo(key)
+        if _refused(exc):
+            _send(f"❌ <b>Clausulazo rechazado</b> — <code>{_escape(str(exc))}</code>")
+            _release_clausulazo(key)
+        else:
+            # No answer, or a 5xx: Biwenger may have taken it. Keeping the
+            # claim means a retry within two hours cannot pay twice.
+            _send(
+                "⚠️ <b>Clausulazo sin respuesta clara</b> — "
+                f"<code>{_escape(str(exc))}</code>. Mira en la app si entró "
+                "antes de volver a intentarlo."
+            )
         raise
 
     # Resolve the player name for the success message — the callback
