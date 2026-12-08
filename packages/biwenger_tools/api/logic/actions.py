@@ -775,6 +775,11 @@ def check_public_chat(chat_id: str, title: str) -> dict:
     return {"allowed": False}
 
 
+def migrate_public_member(old_id: int, new_id: int) -> dict:
+    """A member group's upgrade to supergroup: its access follows it."""
+    return {"migrated": public_members_store.migrate(old_id, new_id)}
+
+
 def edit_public_members(user_id: int, action: str, name: str | None = None) -> dict:
     if action == "add":
         public_members_store.add(user_id, name)

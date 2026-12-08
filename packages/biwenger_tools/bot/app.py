@@ -1548,6 +1548,58 @@ def _callback_chat_title() -> str:
     return str(chat.get("title") or chat.get("first_name") or "")
 
 
+def _group_migration() -> tuple[int, int] | None:
+    """`(old_id, new_id)` when the update is Telegram's notice that a group
+    became a supergroup; it comes once from each side."""
+    body = request.get_json(silent=True) or {}
+    message = body.get("message") or {}
+    chat_id = (message.get("chat") or {}).get("id")
+    if chat_id is None:
+        return None
+    try:
+        if message.get("migrate_to_chat_id"):
+            return int(chat_id), int(message["migrate_to_chat_id"])
+        if message.get("migrate_from_chat_id"):
+            return int(message["migrate_from_chat_id"]), int(chat_id)
+    except (TypeError, ValueError):
+        logger.warning("Webhook: unreadable group migration notice")
+    return None
+
+
+def _handle_group_migration(old_id: int, new_id: int, title: str) -> None:
+    """A group's id changed: an allowlisted group keeps its access and its
+    command menu. The owner and draft chats are configuration, so a warning
+    is all the bot can do for them."""
+    if str(old_id) in (config.TELEGRAM_CHAT_ID, config.TELEGRAM_DRAFT_CHAT_ID):
+        logger.warning("A configured chat became a supergroup; update its id.")
+        return
+    try:
+        result = api_client.call_api_json(
+            config.BIWENGER_API_URL,
+            "/public/members/migrate",
+            payload={"from": old_id, "to": new_id},
+            timeout=30,
+        )
+    except Exception:
+        logger.exception("Public group migration failed.")
+        return
+    if not (result or {}).get("migrated"):
+        return
+    register_bot_commands(
+        config.TELEGRAM_BOT_TOKEN,
+        PUBLIC_COMMANDS,
+        scope={"type": "chat", "chat_id": new_id},
+    )
+    send_telegram_message(
+        bot_token=config.TELEGRAM_BOT_TOKEN,
+        chat_id=config.TELEGRAM_CHAT_ID,
+        text=(
+            f"👥 «{html.escape(title or str(new_id))}» se ha convertido en "
+            "supergrupo y su id ha cambiado: le he pasado el acceso solo."
+        ),
+    )
+
+
 def _chat_title() -> str:
     """The chat's title (a group) or the sender's first name (a private chat),
     read off the raw update so `/publico` can show who asked."""
@@ -1747,6 +1799,11 @@ def _webhook():
                 "Webhook: ignoring callback from unknown chat",
                 extra={"chat_id": cb["chat_id"]},
             )
+        return "", 200
+
+    migration = _group_migration()
+    if migration is not None:
+        _run_in_background(_handle_group_migration, *migration, _chat_title())
         return "", 200
 
     # Image attachments before the text path: a photo update carries a caption,

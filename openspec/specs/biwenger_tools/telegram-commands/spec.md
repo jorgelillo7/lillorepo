@@ -372,6 +372,32 @@ draft registry that cannot be read SHALL cost only the names.
   `test_publico_is_owner_only`,
   `test_public_members_edit_passes_an_optional_name`
 
+### Requirement: A member group keeps its access when it becomes a supergroup
+
+Telegram turns a group into a supergroup — for instance when the bot is made
+an admin — and gives it a new id; the old id then refuses every message. The
+allowlist is keyed by id, so the group would silently lose its access. On
+Telegram's migration notice (`migrate_to_chat_id` in the old group,
+`migrate_from_chat_id` in the new one) the bot SHALL move an allowlisted
+group's access and label to the new id, give it the public command menu, and
+tell the owner. A group that was not on the list SHALL NOT be let in by its
+upgrade, and nobody is told. The owner and draft chats are configuration; for
+them the bot only logs a warning.
+
+#### Scenario: the upgrade notice
+- **WHEN** either notice arrives for an allowlisted group **THEN** the access and
+  label move to the new id, the menu is registered there and the owner is told
+- **WHEN** it arrives for a group off the list **THEN** nothing changes
+- **WHEN** it arrives for the draft or owner chat **THEN** the api is not called
+- *Verifies:* `test_a_member_group_upgrade_moves_its_access`,
+  `test_an_unlisted_group_upgrade_tells_nobody`,
+  `test_a_configured_chat_upgrade_is_not_sent_to_the_api`,
+  `test_public_members_migrate_validates_and_passes_both_ids`,
+  `test_a_member_group_moves_to_its_supergroup_with_its_label`,
+  `test_a_group_off_the_list_is_not_let_in_by_its_upgrade`
+
+---
+
 ### Requirement: Each command block is offered only in its own chats
 
 The bot serves three audiences, and the `/` menu SHALL offer each one only
