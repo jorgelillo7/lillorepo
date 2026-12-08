@@ -1234,7 +1234,7 @@ def test_an_undone_pick_is_marked_reverted_with_the_state(fake_fs, biwenger):
 
 
 def test_a_confirm_from_an_earlier_turn_buys_nothing(fake_fs, biwenger, monkeypatch):
-    """LP-22: a candidate or suggestion button tapped after the turn moved."""
+    """LP-22: a candidate button tapped after the turn moved."""
     monkeypatch.setattr(config, "DRAFT_APPLY_TO_BIWENGER", True)
     draft_service.register_manager(TG_RUBEN, "Ruben")
     result = draft_service.confirm_pick(TG_RUBEN, MESSI_ID, expected_pick=5)
@@ -1272,46 +1272,48 @@ def test_an_ambiguous_pick_names_the_pick_and_what_each_option_leaves(
     assert candidate["needs"]
 
 
-def test_an_applied_pick_carries_suggestions_for_the_next_manager(fake_fs, biwenger):
+def test_an_applied_pick_carries_situation_for_the_next_manager(fake_fs, biwenger):
     draft_service.register_manager(TG_RUBEN, "Ruben")
     draft_service.register_manager(TG_JAVI, "Javi")
     result = draft_service.submit_pick(TG_RUBEN, "messi")
-    tips = result["suggestions"]
+    tips = result["situation"]
     assert tips["telegram_user_id"] == TG_JAVI
     assert tips["pick_number"] == 2
-    assert [p["player_id"] for p in tips["players"]][:1] == [RONALDO_ID]
-    assert MESSI_ID not in [p["player_id"] for p in tips["players"]]
+    assert "Tu situación" in tips["message"]
+    assert "puedes gastar hasta" in tips["message"]
 
 
-def test_no_suggestions_when_the_next_manager_has_no_soy(fake_fs, biwenger):
+def test_no_situation_when_the_next_manager_has_no_soy(fake_fs, biwenger):
     draft_service.register_manager(TG_RUBEN, "Ruben")
     result = draft_service.submit_pick(TG_RUBEN, "messi")
-    assert "suggestions" not in result
+    assert "situation" not in result
 
 
-def test_suggestions_on_request_only_for_the_manager_on_turn(fake_fs, biwenger):
+def test_situation_on_request_only_for_the_manager_on_turn(fake_fs, biwenger):
     draft_service.register_manager(TG_RUBEN, "Ruben")
     draft_service.register_manager(TG_JAVI, "Javi")
-    mine = draft_service.suggestions_for(TG_RUBEN)
+    mine = draft_service.situation_for(TG_RUBEN)
     assert mine["status"] == "ok" and mine["pick_number"] == 1
-    assert mine["players"][0]["player_id"] == RONALDO_ID
-    assert draft_service.suggestions_for(TG_JAVI)["status"] == "rejected"
-    assert draft_service.suggestions_for(TG_JORGE)["status"] == "rejected"
+    assert draft_service.situation_for(TG_JAVI)["status"] == "rejected"
+    assert draft_service.situation_for(TG_JORGE)["status"] == "rejected"
 
 
-def test_the_turn_message_offers_suggestions_on_a_button(fake_fs, biwenger):
+def test_the_turn_message_offers_the_situation_on_a_button(fake_fs, biwenger):
     draft_service.register_manager(TG_RUBEN, "Ruben")
     result = draft_service.submit_pick(TG_RUBEN, "messi")
     button = result["reply_markup"]["inline_keyboard"][0][0]
     assert button["callback_data"] == "g:2"
 
 
-def test_suggestion_buttons_name_the_tapper_and_the_pick(fake_fs, biwenger):
+def test_the_situation_names_no_player_and_buys_nothing(fake_fs, biwenger):
+    """Sums, not picks: the choice of player stays with the manager."""
     draft_service.register_manager(TG_RUBEN, "Ruben")
-    tips = draft_service.suggestions_for(TG_RUBEN)
-    data = tips["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
-    assert data == f"d:{TG_RUBEN}:{RONALDO_ID}:1"
-    assert len(data.encode()) <= 64
+    tips = draft_service.situation_for(TG_RUBEN)
+    assert "reply_markup" not in tips and "players" not in tips
+    for row in _players_by_id().values():
+        assert row["name"] not in tips["message"]
+    ceiling = draft.max_spend(draft_service.load_state(), RUBEN_ID, _players_by_id())
+    assert store._eur(ceiling) in tips["message"]
 
 
 def test_a_pick_whose_advice_fails_is_still_reported_applied(
@@ -1323,8 +1325,8 @@ def test_a_pick_whose_advice_fails_is_still_reported_applied(
     def boom(*args, **kwargs):
         raise RuntimeError("market row without a team")
 
-    monkeypatch.setattr(picks, "_suggestions", boom)
+    monkeypatch.setattr(picks, "_situation", boom)
     result = draft_service.submit_pick(TG_RUBEN, "messi")
     assert result["status"] == "applied"
-    assert "suggestions" not in result and "reply_markup" not in result
+    assert "situation" not in result and "reply_markup" not in result
     assert len(draft_service.load_state().picks) == 1

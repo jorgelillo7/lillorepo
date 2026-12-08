@@ -522,29 +522,26 @@ def after_pick(
     return money, lines_still_needed(squad_lines(squad, players))
 
 
-def suggest_picks(
-    state: DraftState,
-    manager_id: int,
-    players: Mapping[int, Mapping],
-    limit: int = 3,
-) -> list:
-    """Up to `limit` player ids `manager_id` could legally pick now, priciest
-    first by frozen price; empty when it is not their turn."""
-    if whose_turn(state) != manager_id:
-        return []
+def max_spend(
+    state: DraftState, manager_id: int, players: Mapping[int, Mapping]
+) -> int:
+    """The most `manager_id` can pay for this pick that `validate_pick`'s
+    budget rule accepts whoever is picked. That rule reserves the rest of
+    the fifteen at the cheapest *other* free price, which is never above the
+    second-cheapest free price, so that is what is reserved here. Their
+    whole money on the last pick; never below zero. Composition can still
+    refuse a pick under it."""
+    money = state.budgets.get(manager_id, 0) - state.spent.get(manager_id, 0)
+    slots_after = SQUAD_SIZE - len(state.squads.get(manager_id, [])) - 1
+    if slots_after <= 0:
+        return max(money, 0)
     taken = _drafted_player_ids(state)
-    free = sorted(
-        (pid for pid in players if pid not in taken),
-        key=lambda pid: int(players[pid].get("price") or 0),
-        reverse=True,
+    prices = sorted(
+        int(p.get("price") or 0) for pid, p in players.items() if pid not in taken
     )
-    picks: list = []
-    for pid in free:
-        if validate_pick(state, manager_id, pid, players).ok:
-            picks.append(pid)
-            if len(picks) == limit:
-                break
-    return picks
+    if len(prices) <= slots_after or len(prices) < 2:
+        return 0
+    return max(money - slots_after * prices[1], 0)
 
 
 # ---------------------------------------------------------------------------

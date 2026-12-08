@@ -358,14 +358,14 @@ def _announce_draft(result: dict) -> dict:
             for n, text in enumerate(texts)
         ]
     )
-    _send_suggestions(result.get("suggestions"))
+    _send_situation(result.get("situation"))
     return {**result, "sent": delivered} if delivered else result
 
 
-def _send_suggestions(tips: dict | None) -> None:
-    """The next manager's suggestions, seen only by them. Best effort and
-    outside `sent`: delivery is not guaranteed, and the 💡 button under the
-    turn message asks again."""
+def _send_situation(tips: dict | None) -> None:
+    """The next manager's situation (money, ceiling, needs), seen only by
+    them. Best effort and outside `sent`: delivery is not guaranteed, and
+    the 💡 button under the turn message asks again."""
     if not tips:
         return
     receiver = str(tips.get("telegram_user_id") or "")
@@ -378,7 +378,7 @@ def _send_suggestions(tips: dict | None) -> None:
         reply_markup=tips.get("reply_markup"),
         ephemeral={"receiver_user_id": int(receiver)},
     ):
-        logger.warning("Draft suggestions were not delivered.")
+        logger.warning("Draft situation was not delivered.")
 
 
 @app.route("/draft/managers", methods=["GET"])
@@ -456,9 +456,9 @@ def draft_release():
         )
 
 
-@app.route("/draft/suggestions", methods=["POST"])
-def draft_suggestions():
-    """The 💡 button: suggestions for the tapper, if it is their turn. The bot
+@app.route("/draft/situation", methods=["POST"])
+def draft_situation():
+    """The 💡 button: the tapper's situation, if it is their turn. The bot
     shows them to the tapper only."""
     body = request.get_json(silent=True) or {}
     telegram_user_id = str(body.get("telegram_user_id") or "").strip()
@@ -467,9 +467,9 @@ def draft_suggestions():
             {"status": "rejected", "message": "Falta telegram_user_id."}
         ), 400
     try:
-        return jsonify(draft_service.suggestions_for(telegram_user_id)), 200
+        return jsonify(draft_service.situation_for(telegram_user_id)), 200
     except Exception:
-        logger.exception("draft.suggestions failed.")
+        logger.exception("draft.situation failed.")
         return (
             jsonify({"status": "rejected", "message": _DRAFT_INTERNAL_ERROR}),
             500,
