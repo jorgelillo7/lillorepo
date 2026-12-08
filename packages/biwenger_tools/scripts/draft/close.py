@@ -166,7 +166,10 @@ def main() -> int:
     if not (token and chat):
         print("Sin credenciales de Telegram — mensaje no enviado.", file=sys.stderr)
         return 1
-    print("Mensaje enviado." if send_telegram_message(token, chat, text) else "FALLO")
+    sent = send_telegram_message(
+        token, chat, text, reply_markup={"remove_keyboard": True}
+    )
+    print("Mensaje enviado." if sent else "FALLO")
 
     # The verdict is the same ceremony as the goodbye. Chained rather than left
     # as a second command, because a second command is one nobody runs.

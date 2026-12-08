@@ -2258,6 +2258,7 @@ def test_a_label_from_an_unlisted_chat_is_ignored(client):
     assert _posts(calls) == []
     send.assert_not_called()
 
+
 # --- suggestions, pick numbers on buttons, candidates seen by the asker ---
 
 _DRAFT_API = "packages.biwenger_tools.bot.app._call_draft_api"

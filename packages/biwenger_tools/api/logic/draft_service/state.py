@@ -1,9 +1,11 @@
 """The turn state and the draft lifecycle — the two documents that say
 where the draft is and whether it is still open."""
 
+import re
 import time
 from typing import Optional
 
+from core.sdk.telegram import NBSP, rich_table
 from core.utils import get_logger
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import draft
@@ -155,7 +157,72 @@ def get_state() -> dict:
         "spent": spent,
         "squad_counts": squad_counts,
         "message": message,
+        "rich": _rich_state(state, turn, pick_num, total_picks),
     }
+
+
+def _needs_by_manager(state: draft.DraftState) -> dict:
+    """`{manager_id: "2 POR · 1 DEL"}`, or empty when the market cannot be
+    read: the table then goes without the column rather than not at all."""
+    from .market import _load_market
+
+    try:
+        players = _load_market()
+        return {
+            m: re.sub(
+                r"(\d) ",
+                rf"\1{NBSP}",
+                draft.describe_needs(
+                    draft.lines_still_needed(
+                        draft.squad_lines(state.squads.get(m, []), players)
+                    )
+                ),
+            )
+            for m in state.order
+        }
+    except Exception:
+        logger.warning("Draft needs unavailable — the table goes without them.")
+        return {}
+
+
+def _rich_state(
+    state: draft.DraftState, turn: Optional[int], pick_num: int, total_picks: int
+) -> str:
+    """`/estado` as a rich message: the turn on top, then one row per manager
+    in draft order with money left, squad size and the lines still owed."""
+    if turn is None:
+        top = f"<p>🏁 <b>Draft {config.DRAFT_SEASON}</b> — terminado</p>"
+    else:
+        round_num, _, _ = draft.pick_number_to_slot(pick_num, state.order)
+        upcoming = [
+            LEAGUE_MEMBERS.get(draft.pick_number_to_slot(n, state.order)[2], "?")
+            for n in range(pick_num + 1, min(pick_num + 3, total_picks + 1))
+        ]
+        top = (
+            f"<p>🏁 <b>Draft {config.DRAFT_SEASON}</b> — Ronda "
+            f"{round_num}/{draft.NUM_ROUNDS} · Pick {pick_num}/{total_picks}<br>"
+            f"🎯 Le toca a {mention(turn)}"
+            + (f"<br>⏭️ Después: {' → '.join(upcoming)}" if upcoming else "")
+            + "</p>"
+        )
+    needs = _needs_by_manager(state) if turn is not None else {}
+    header = ["#", "Manager", "Libre", "Plantilla"] + (["Le falta"] if needs else [])
+    rows = []
+    for i, m in enumerate(state.order, start=1):
+        name = LEAGUE_MEMBERS.get(m, str(m))
+        if m == turn:
+            name = f"<b>{name}</b>"
+        free = state.budgets.get(m, 0) - state.spent.get(m, 0)
+        row = [
+            str(i),
+            name,
+            _eur(free),
+            f"{len(state.squads.get(m, []))}/{draft.SQUAD_SIZE}",
+        ]
+        if needs:
+            row.append(needs.get(m, ""))
+        rows.append(row)
+    return top + rich_table(rows, header=header, right=(0, 2, 3))
 
 
 def mention(manager_id: int) -> str:

@@ -16,6 +16,7 @@ from unittest.mock import MagicMock
 import pytest
 import requests
 
+from core.sdk.telegram import NBSP
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import draft, draft_service
 from packages.biwenger_tools.api.logic.draft_service import market, picks, store
@@ -269,7 +270,7 @@ def test_register_manager_overwrite_is_idempotent(fake_fs):
 # ---------------------------------------------------------------------------
 
 
-def test_get_state_fresh_draft(fake_fs):
+def test_get_state_fresh_draft(fake_fs, biwenger):
     state = draft_service.get_state()
     assert state["completed"] is False
     assert state["pick_number"] == 1
@@ -290,6 +291,41 @@ def test_get_state_advances_turn_after_a_pick(fake_fs, biwenger):
     assert state["manager_id"] == JAVI_ID
     assert state["squad_counts"]["Ruben"] == 1
     assert state["spent"]["Ruben"] == 5_000_000
+
+
+def test_get_state_rich_table_shows_turn_and_what_each_still_needs(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    rich = draft_service.get_state()["rich"]
+    assert "<table" in rich
+    for column in ("#", "Manager", "Libre", "Plantilla", "Le falta"):
+        assert f">{column}</th>" in rich
+    assert "<b>Javi</b>" in rich
+    assert "Le toca a" in rich and "Después:" in rich
+    assert f"{NBSP}POR" in rich
+
+
+def test_get_state_rich_table_survives_an_unreadable_market(fake_fs, monkeypatch):
+    def boom():
+        raise RuntimeError("market down")
+
+    monkeypatch.setattr(market, "_load_market", boom)
+    rich = draft_service.get_state()["rich"]
+    assert "<table" in rich
+    assert "Le falta" not in rich
+
+
+def test_get_state_rich_table_after_the_last_pick(fake_fs, biwenger, monkeypatch):
+    monkeypatch.setattr(draft, "NUM_ROUNDS", 1)
+    telegram_ids = [str(1000 + i) for i in range(len(draft.DEFAULT_ORDER))]
+    for i, (telegram_id, manager_id) in enumerate(
+        zip(telegram_ids, draft.DEFAULT_ORDER)
+    ):
+        draft_service.register_manager(telegram_id, LEAGUE_MEMBERS[manager_id])
+        draft_service.submit_pick(telegram_id, f"Filler MID {i}")
+    rich = draft_service.get_state()["rich"]
+    assert "terminado" in rich
+    assert "<table" in rich and "Le falta" not in rich
 
 
 # ---------------------------------------------------------------------------
@@ -956,6 +992,7 @@ def test_the_final_pick_closes_the_draft(fake_fs, biwenger, monkeypatch):
     assert draft_service.lifecycle()["closed"] is True
     assert draft_service.lifecycle()["closed_reason"] == "completed"
     assert "bloqueados" in result["message"]
+    assert result["reply_markup"] == {"remove_keyboard": True}
 
 
 def test_a_draft_with_no_lifecycle_record_stays_open(fake_fs, biwenger):
