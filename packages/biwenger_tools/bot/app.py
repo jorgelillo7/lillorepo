@@ -83,22 +83,13 @@ _HELP_TEXT = (
 )
 
 _DRAFT_HELP_TEXT = (
-    "🏟️ <b>Draft Lloros League</b>
-
-"
-    "🙋 /soy &lt;nombre&gt; — vincula tu Telegram con tu equipo
-"
-    "⚽ /pick &lt;jugador&gt; — ficha a un jugador en tu turno
-"
-    "📊 /estado — turno, presupuestos y plantillas
-"
-    "📤 /exportar — todos los fichajes del draft
-
-"
-    "🔒 <b>Admin</b>
-"
-    "↩️ /deshacer — revierte el último fichaje, con confirmación
-"
+    "🏟️ <b>Draft Lloros League</b>\n\n"
+    "🙋 /soy &lt;nombre&gt; — vincula tu Telegram con tu equipo\n"
+    "⚽ /pick &lt;jugador&gt; — ficha a un jugador en tu turno\n"
+    "📊 /estado — turno, presupuestos y plantillas\n"
+    "📤 /exportar — todos los fichajes del draft\n\n"
+    "🔒 <b>Admin</b>\n"
+    "↩️ /deshacer — revierte el último fichaje, con confirmación\n"
     "🔓 /liberar &lt;nombre&gt; — desvincula a un manager mal cogido"
 )
 
