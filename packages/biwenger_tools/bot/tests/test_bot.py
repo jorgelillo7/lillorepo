@@ -2367,7 +2367,7 @@ def test_the_situation_button_answers_the_tapper_only(client):
 
 
 def test_situation_off_turn_is_a_toast(client):
-    body = {"status": "rejected", "message": "Las <b>sugerencias</b> son para quien"}
+    body = {"status": "rejected", "message": "Esto es <b>para quien</b> tiene el turno"}
     with (
         patch(_ACK) as ack,
         patch(_DRAFT_API, return_value=body),
@@ -2375,7 +2375,7 @@ def test_situation_off_turn_is_a_toast(client):
     ):
         _post(client, _callback_update(_VALID_DRAFT_CHAT, "g:4", from_user_id="777"))
     send.assert_not_called()
-    assert ack.call_args.kwargs["text"] == "Las sugerencias son para quien"
+    assert ack.call_args.kwargs["text"] == "Esto es para quien tiene el turno"
 
 
 def test_a_relayed_turn_message_keeps_its_keyboard(client):

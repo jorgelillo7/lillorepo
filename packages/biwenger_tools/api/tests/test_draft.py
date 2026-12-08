@@ -693,6 +693,8 @@ def test_max_spend_keeps_back_the_cheapest_rest_of_the_squad():
     money = state.budgets[1]
     ceiling = max_spend(state, 1, players)
     assert ceiling == money - (SQUAD_SIZE - 1) * 1_000_000
+    players[998] = {"price": ceiling, "position": MID}
+    assert validate_pick(state, 1, 998, players).ok
     players[999] = {"price": ceiling + 1, "position": MID}
     assert validate_pick(state, 1, 999, players).error is DraftError.BUDGET_INFEASIBLE
 
