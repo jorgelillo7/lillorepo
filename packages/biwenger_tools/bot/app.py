@@ -85,7 +85,8 @@ _DRAFT_HELP_TEXT = (
     "/soy &lt;nombre&gt; — Vincula tu cuenta de Telegram con tu equipo\n"
     "/pick &lt;jugador&gt; — Ficha a un jugador en tu turno\n"
     "/estado — Turno actual, presupuestos y plantillas\n"
-    "/deshacer — Revierte el último fichaje (admin)\n"
+    "/deshacer — Revierte el último fichaje, con confirmación (admin)\n"
+    "/liberar &lt;nombre&gt; — Desvincula a un manager mal cogido (admin)\n"
     "/exportar — Exporta todos los fichajes del draft"
 )
 
@@ -1141,6 +1142,25 @@ def _run_draft_action(
         except Exception as exc:
             _draft_failure(label, exc, chat_id, path=path)
             return
+        if data.get("status") == "confirm" and data.get("pick_number"):
+            # An undo is only ever applied from this button, which names the
+            # pick it undoes: a repeated tap cannot reach the pick before it.
+            send_telegram_message(
+                bot_token=config.TELEGRAM_BOT_TOKEN,
+                chat_id=chat_id,
+                text=data.get("message", ""),
+                reply_markup={
+                    "inline_keyboard": [
+                        [
+                            {
+                                "text": "↩️ Sí, deshacer",
+                                "callback_data": f"u:{data['pick_number']}",
+                            }
+                        ]
+                    ]
+                },
+            )
+            return
         # Endpoints whose payload cannot fit Telegram's 4096-char limit send a
         # pre-split `messages` list; the api decides where the seams go.
         _relay_draft(data, chat_id)
@@ -1227,6 +1247,14 @@ def _handle_draft_message(text: str, user_id: str) -> None:
         )
     elif cmd == "/exportar":
         _run_draft_action("/draft/export", "GET", None, chat_id, "Exportar")
+    elif cmd == "/liberar":
+        _run_draft_action(
+            "/draft/release",
+            "POST",
+            {"telegram_user_id": user_id, "name": arg},
+            chat_id,
+            "Liberar",
+        )
     elif cmd == "/help":
         send_telegram_message(
             bot_token=config.TELEGRAM_BOT_TOKEN, chat_id=chat_id, text=_DRAFT_HELP_TEXT
@@ -1251,7 +1279,8 @@ def _callback_from_user_id() -> str:
 
 def _handle_draft_callback(cb: dict) -> None:
     """Dispatch a draft-group callback_query — `d:<user_id>:<player_id>` (pick
-    disambiguation) and `s:<manager_id>` (the `/soy` picker) are the only
+    disambiguation), `s:<manager_id>` (the `/soy` picker) and `u:<pick>` (the
+    undo confirmation; the api checks the tapper is the admin) are the only
     prefixes allowed here. Any other (`analizar:`, `e:`, `o:`) is refused, even
     though the group is never shown those buttons — defense in depth against a
     forged callback_data."""
@@ -1264,20 +1293,33 @@ def _handle_draft_callback(cb: dict) -> None:
         # api: the round-trip takes a few seconds, and a picker that still
         # looks tappable gets tapped again — three registrations for one
         # person, one confirmation message each.
+        # The picker stays up for the rest of the league; a repeated tap on
+        # your own name is answered with nothing, and a taken name is refused.
         answer_callback_query(config.TELEGRAM_BOT_TOKEN, cb_id, text="⏳ Registrando…")
-        if cb.get("message_id"):
-            edit_message_reply_markup(
-                bot_token=config.TELEGRAM_BOT_TOKEN,
-                chat_id=cb["chat_id"],
-                message_id=cb["message_id"],
-                reply_markup=None,
-            )
         _run_draft_action(
             "/draft/register",
             "POST",
             {"telegram_user_id": _callback_from_user_id(), "manager_id": value},
             cb["chat_id"],
             "Soy",
+        )
+        return
+
+    if prefix == "u":
+        answer_callback_query(config.TELEGRAM_BOT_TOKEN, cb_id, text="⏳ Deshaciendo…")
+        if cb.get("message_id"):
+            edit_message_reply_markup(
+                bot_token=config.TELEGRAM_BOT_TOKEN,
+                chat_id=cb["chat_id"],
+                message_id=cb["message_id"],
+                reply_markup={"inline_keyboard": []},
+            )
+        _run_draft_action(
+            "/draft/undo",
+            "POST",
+            {"telegram_user_id": _callback_from_user_id(), "pick": value},
+            cb["chat_id"],
+            "Deshacer",
         )
         return
 

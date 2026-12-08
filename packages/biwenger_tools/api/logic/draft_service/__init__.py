@@ -54,6 +54,7 @@ from .managers import (  # noqa: F401
     _resolve_manager_name,
     list_draft_managers,
     register_manager,
+    release_manager,
 )
 from .market import (  # noqa: F401
     _fetch_market_rows,

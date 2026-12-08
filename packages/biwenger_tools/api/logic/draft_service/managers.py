@@ -1,5 +1,6 @@
 """Who is allowed to pick: the `/soy` roll-call and its Telegram bindings."""
 
+from html import escape
 from typing import Optional
 
 from core.utils import get_logger
@@ -76,14 +77,12 @@ def register_manager(
 ) -> dict:
     """Bind a Telegram user id to a draft manager, by id or by name.
 
-    The two entry points carry different intent. `manager_id` is the picker:
-    its buttons stay tappable in the chat and are not bound to any user, so a
-    stray tap on somebody else's name must never silently reassign a user who
-    is already registered — that is exactly how a round of button-mashing
-    erased half the roll-call. Re-tapping your own name is a harmless no-op.
-    `name` is typed `/soy <nombre>`: explicit intent, so it may overwrite (a
-    manager correcting a mistake shouldn't need an admin). Claiming a manager
-    somebody else holds is allowed but reported, so the group sees the change.
+    A manager another account already holds is refused: only the admin frees
+    it, with `release_manager`, and then its owner claims it. Typed
+    `/soy <nombre>` may move your own binding to a free manager (a manager
+    correcting a mistake shouldn't need an admin); a picker tap may not, since
+    its buttons are bound to nobody. Re-claiming your own manager from the
+    picker answers with nothing, so a repeated tap adds no message.
     """
     via_picker = manager_id is not None
     if manager_id is not None:
@@ -93,39 +92,47 @@ def register_manager(
     else:
         manager_id = _resolve_manager_name(name)
 
-    if via_picker and manager_id is not None:
-        mine = _get_registered_manager(telegram_user_id)
-        if mine and int(mine.get("manager_id") or 0) != manager_id:
-            current = mine.get("manager_name", "?")
-            return {
-                "ok": False,
-                "manager_id": int(mine["manager_id"]),
-                "manager_name": current,
-                "message": (
-                    f"Ya estás registrado como <b>{current}</b>. Para cambiar, "
-                    f"escribe <code>/soy {LEAGUE_MEMBERS[manager_id]}</code>."
-                ),
-            }
     if manager_id is None:
         return {
             "ok": False,
             "manager_id": None,
             "manager_name": "",
             "message": (
-                f"No encuentro a «{name}» entre los managers del draft. "
+                f"No encuentro a «{escape(name)}» entre los managers del draft. "
                 "Escribe <code>/soy</code> a secas y elige de la lista."
             ),
         }
-    previous = next(
-        (
-            data.get("telegram_user_id", "")
-            for _, data in store.fs.list_documents(_managers_path(config.DRAFT_SEASON))
-            if int(data.get("manager_id") or 0) == manager_id
-            and str(data.get("telegram_user_id")) != str(telegram_user_id)
-        ),
-        "",
-    )
     manager_name = LEAGUE_MEMBERS[manager_id]
+    mine = _get_registered_manager(telegram_user_id)
+    if mine and int(mine.get("manager_id") or 0) == manager_id:
+        return {
+            "ok": True,
+            "manager_id": manager_id,
+            "manager_name": manager_name,
+            "message": "" if via_picker else f"Ya eres <b>{manager_name}</b>.",
+        }
+    if via_picker and mine:
+        current = mine.get("manager_name", "?")
+        return {
+            "ok": False,
+            "manager_id": int(mine["manager_id"]),
+            "manager_name": current,
+            "message": (
+                f"Ya estás registrado como <b>{current}</b>. Para cambiar, "
+                f"escribe <code>/soy {manager_name}</code>."
+            ),
+        }
+    if _holders(manager_id, exclude=telegram_user_id):
+        return {
+            "ok": False,
+            "manager_id": manager_id,
+            "manager_name": manager_name,
+            "message": (
+                f"⛔ <b>{manager_name}</b> ya lo tiene otra cuenta. Si es un error, "
+                "el admin puede liberarlo con "
+                f"<code>/liberar {manager_name}</code>."
+            ),
+        }
     store.fs.set_document(
         _managers_path(config.DRAFT_SEASON),
         str(telegram_user_id),
@@ -135,12 +142,49 @@ def register_manager(
             "manager_name": manager_name,
         },
     )
-    note = " (antes lo tenía otra cuenta)" if previous else ""
     return {
         "ok": True,
         "manager_id": manager_id,
         "manager_name": manager_name,
-        "message": f"✅ Registrado como <b>{manager_name}</b>{note}.",
+        "message": f"✅ Registrado como <b>{manager_name}</b>.",
+    }
+
+
+def _holders(manager_id: int, exclude: str = "") -> list[str]:
+    """Telegram ids bound to `manager_id`, other than `exclude`."""
+    return [
+        str(data.get("telegram_user_id") or doc_id)
+        for doc_id, data in store.fs.list_documents(_managers_path(config.DRAFT_SEASON))
+        if int(data.get("manager_id") or 0) == manager_id
+        and str(data.get("telegram_user_id") or doc_id) != str(exclude)
+    ]
+
+
+def release_manager(telegram_user_id: str, name: str) -> dict:
+    """Admin only: unbind every account from the manager named `name`, so its
+    real owner can claim it with `/soy`."""
+    admin_id = config.DRAFT_ADMIN_TELEGRAM_ID
+    if not admin_id or str(telegram_user_id) != str(admin_id):
+        return {"ok": False, "message": "Solo el admin del draft puede liberar."}
+    manager_id = _resolve_manager_name(name)
+    if manager_id is None:
+        return {
+            "ok": False,
+            "message": f"No encuentro a «{escape(name)}» entre los managers.",
+        }
+    holders = _holders(manager_id)
+    for holder in holders:
+        store.fs.delete_document(_managers_path(config.DRAFT_SEASON), holder)
+    manager_name = LEAGUE_MEMBERS[manager_id]
+    return {
+        "ok": True,
+        "released": len(holders),
+        "message": (
+            f"🔓 <b>{manager_name}</b> liberado. Su dueño ya puede escribir "
+            f"<code>/soy {manager_name}</code>."
+            if holders
+            else f"<b>{manager_name}</b> no estaba vinculado a nadie."
+        ),
     }
 
 

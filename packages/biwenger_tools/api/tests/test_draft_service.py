@@ -100,6 +100,9 @@ class FakeFirestore:
     def list_documents(self, collection_path):
         return list(self.root.get(collection_path, {}).items())
 
+    def delete_document(self, collection_path, doc_id):
+        self.root.get(collection_path, {}).pop(doc_id, None)
+
     def set_document(self, collection_path, doc_id, data, merge=False):
         coll = self.root.setdefault(collection_path, {})
         if merge and doc_id in coll:
@@ -206,6 +209,14 @@ def _players_by_id():
 # ---------------------------------------------------------------------------
 # Manager registration
 # ---------------------------------------------------------------------------
+
+
+def _undo(telegram_user_id):
+    """`/deshacer` and its confirmation tap, as the admin does them."""
+    preview = draft_service.undo_last_pick(telegram_user_id)
+    if preview.get("status") != "confirm":
+        return preview
+    return draft_service.undo_last_pick(telegram_user_id, preview["pick_number"])
 
 
 def test_register_manager_resolves_exact_name(fake_fs):
@@ -555,7 +566,7 @@ def test_undo_restarts_the_clock(fake_fs, biwenger, monkeypatch):
     before["turn_started_at"] -= 9999
     fake_fs.set_document(path, draft_service.STATE_DOC_ID, before)
 
-    draft_service.undo_last_pick(TG_ADMIN)
+    _undo(TG_ADMIN)
 
     after = fake_fs.get_document(path, draft_service.STATE_DOC_ID)
     assert after["turn_started_at"] > before["turn_started_at"] + 9000
@@ -708,7 +719,7 @@ def test_undo_rejects_non_admin(fake_fs, biwenger):
 
 
 def test_undo_rejects_when_no_picks(fake_fs):
-    result = draft_service.undo_last_pick(TG_ADMIN)
+    result = _undo(TG_ADMIN)
     assert result["status"] == "rejected"
 
 
@@ -716,7 +727,7 @@ def test_undo_reverts_last_pick_gate_off(fake_fs, biwenger):
     draft_service.register_manager(TG_RUBEN, "Ruben")
     draft_service.submit_pick(TG_RUBEN, "messi")
 
-    result = draft_service.undo_last_pick(TG_ADMIN)
+    result = _undo(TG_ADMIN)
     assert result["status"] == "reverted"
     biwenger.revert_transfer.assert_not_called()
 
@@ -736,7 +747,7 @@ def test_undo_releases_the_player_and_refunds_the_price(fake_fs, biwenger, monke
     draft_service.register_manager(TG_RUBEN, "Ruben")
     draft_service.submit_pick(TG_RUBEN, "messi")
 
-    result = draft_service.undo_last_pick(TG_ADMIN)
+    result = _undo(TG_ADMIN)
     assert result["status"] == "reverted"
     biwenger.release_player.assert_called_once_with(player_id=MESSI_ID)
     biwenger.revert_transfer.assert_not_called()
@@ -754,7 +765,7 @@ def test_undo_works_without_an_offer_id(fake_fs, biwenger, monkeypatch):
     draft_service.register_manager(TG_RUBEN, "Ruben")
     draft_service.submit_pick(TG_RUBEN, "messi")
 
-    assert draft_service.undo_last_pick(TG_ADMIN)["status"] == "reverted"
+    assert _undo(TG_ADMIN)["status"] == "reverted"
     biwenger.release_player.assert_called_once()
 
 
@@ -813,13 +824,13 @@ def test_chained_undos_rewind_the_turn_one_pick_at_a_time(fake_fs, biwenger):
     assert draft_service.get_state()["pick_number"] == 4
 
     for expected_pick in (3, 2, 1):
-        assert draft_service.undo_last_pick(TG_ADMIN)["status"] == "reverted"
+        assert _undo(TG_ADMIN)["status"] == "reverted"
         assert draft_service.get_state()["pick_number"] == expected_pick
 
     state = draft_service.get_state()
     assert not any(state["spent"].values()), "every euro handed back"
     assert not any(state["squad_counts"].values()), "every squad empty again"
-    assert draft_service.undo_last_pick(TG_ADMIN)["status"] == "rejected"
+    assert _undo(TG_ADMIN)["status"] == "rejected"
 
 
 def test_undo_then_repick_reuses_the_same_slot(fake_fs, biwenger):
@@ -830,7 +841,7 @@ def test_undo_then_repick_reuses_the_same_slot(fake_fs, biwenger):
     first = draft_service.submit_pick(TG_RUBEN, "messi")
     assert first["status"] == "applied"
 
-    undone = draft_service.undo_last_pick(TG_ADMIN)
+    undone = _undo(TG_ADMIN)
     assert undone["status"] == "reverted"
 
     again = draft_service.submit_pick(TG_RUBEN, "ronaldo")
@@ -896,7 +907,7 @@ def test_state_mentions_the_manager_on_turn(fake_fs, biwenger):
     draft_service.submit_pick(TG_RUBEN, "messi")
     message = draft_service.get_state()["message"]
     assert "Javi" in message, "next manager named even while unregistered"
-    assert "tg://user" not in message.split("Le toca a ")[1].split("\n")[0] or True
+    assert f"tg://user?id={TG_RUBEN}" not in message
 
 
 def test_out_of_turn_rejection_mentions_the_manager_on_turn(fake_fs, biwenger):
@@ -923,7 +934,7 @@ def test_a_closed_draft_rejects_picks_and_undo(fake_fs, biwenger):
     assert pick["status"] == "rejected"
     assert pick["error"] == draft_service.ERROR_DRAFT_CLOSED
 
-    undo = draft_service.undo_last_pick(TG_ADMIN)
+    undo = _undo(TG_ADMIN)
     assert undo["status"] == "rejected"
     assert undo["error"] == draft_service.ERROR_DRAFT_CLOSED
     biwenger.login.assert_not_called()
@@ -990,3 +1001,193 @@ def test_a_fresh_instance_reads_the_market_and_session_without_a_reset(monkeypat
 
     assert fresh._with_session(lambda c: c) is client
     assert fresh._MARKET_CACHE is None
+
+
+# ---------------------------------------------------------------------------
+# Who may hold a manager, and how a pick and an undo are confirmed
+# ---------------------------------------------------------------------------
+
+
+def test_a_manager_another_account_holds_cannot_be_taken(fake_fs):
+    draft_service.register_manager(TG_JAVI, "Javi")
+    result = draft_service.register_manager(TG_JORGE, "Javi")
+    assert result["ok"] is False
+    assert "/liberar" in result["message"]
+    held = fake_fs.get_document(draft_service._managers_path("test-season"), TG_JORGE)
+    assert held is None
+
+
+def test_the_admin_releases_a_manager_and_its_owner_claims_it(fake_fs):
+    draft_service.register_manager(TG_JORGE, "Javi")
+    released = draft_service.release_manager(TG_ADMIN, "Javi")
+    assert released["ok"] is True and released["released"] == 1
+    assert draft_service.register_manager(TG_JAVI, "Javi")["ok"] is True
+    path = draft_service._managers_path("test-season")
+    assert fake_fs.get_document(path, TG_JORGE) is None
+
+
+def test_only_the_admin_releases_a_manager(fake_fs):
+    draft_service.register_manager(TG_JAVI, "Javi")
+    assert draft_service.release_manager(TG_RUBEN, "Javi")["ok"] is False
+    path = draft_service._managers_path("test-season")
+    assert fake_fs.get_document(path, TG_JAVI) is not None
+
+
+def test_a_repeated_picker_tap_on_your_own_name_says_nothing(fake_fs):
+    draft_service.register_manager(TG_JAVI, manager_id=JAVI_ID)
+    again = draft_service.register_manager(TG_JAVI, manager_id=JAVI_ID)
+    assert again["ok"] is True and again["message"] == ""
+
+
+def test_an_unknown_soy_name_is_escaped(fake_fs):
+    result = draft_service.register_manager(TG_JAVI, '<a href="x">premio</a>')
+    assert "<a href" not in result["message"]
+    assert "&lt;a href" in result["message"]
+
+
+def test_a_partial_name_asks_before_picking(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    result = draft_service.submit_pick(TG_RUBEN, "mess")
+    assert result["status"] == "ambiguous"
+    assert [c["player_id"] for c in result["candidates"]] == [MESSI_ID]
+    assert draft_service.load_state().picks == []
+
+
+def test_a_whole_surname_picks_at_once(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    assert draft_service.submit_pick(TG_RUBEN, "messi")["status"] == "applied"
+
+
+def test_a_taken_player_is_never_offered_and_is_named_as_taken(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.register_manager(TG_JAVI, "Javi")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    result = draft_service.submit_pick(TG_JAVI, "messi")
+    assert result["status"] == "rejected"
+    assert "ya está fichado" in result["message"]
+
+
+def test_undo_without_a_pick_number_only_asks(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    preview = draft_service.undo_last_pick(TG_ADMIN)
+    assert preview["status"] == "confirm" and preview["pick_number"] == 1
+    assert len(draft_service.load_state().picks) == 1
+
+
+def test_a_repeated_undo_tap_undoes_one_pick_only(fake_fs, biwenger):
+    """LP-22: the same confirmation twice must not reach the pick before."""
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.register_manager(TG_JAVI, "Javi")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    draft_service.submit_pick(TG_JAVI, "ronaldo")
+    assert draft_service.undo_last_pick(TG_ADMIN, 2)["status"] == "reverted"
+    second = draft_service.undo_last_pick(TG_ADMIN, 2)
+    assert second["status"] == "rejected"
+    assert len(draft_service.load_state().picks) == 1
+
+
+def test_a_half_failed_undo_finishes_without_releasing_twice(
+    fake_fs, biwenger, monkeypatch
+):
+    monkeypatch.setattr(config, "DRAFT_APPLY_TO_BIWENGER", True)
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    biwenger.apply_bonus.side_effect = [RuntimeError("503"), None]
+
+    first = draft_service.undo_last_pick(TG_ADMIN, 1)
+    assert first["status"] == "rejected"
+    assert len(draft_service.load_state().picks) == 1
+
+    second = draft_service.undo_last_pick(TG_ADMIN, 1)
+    assert second["status"] == "reverted"
+    biwenger.release_player.assert_called_once()
+    assert biwenger.apply_bonus.call_count == 2
+
+
+def test_the_export_shows_each_manager_s_median_wait(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    path = draft_service._picks_path("test-season")
+    doc_id = next(iter(fake_fs.root[path]))
+    fake_fs.set_document(path, doc_id, {"waited_seconds": 90}, merge=True)
+    export = draft_service.export_picks()
+    assert "de mediana" in " ".join(export["messages"])
+
+
+def _last_doc(fake_fs):
+    path = draft_service._picks_path("test-season")
+    state = draft_service.load_state()
+    last = state.picks[-1]
+    return path, draft_service._pick_doc_id(last.round, last.position)
+
+
+def test_an_undo_already_under_way_refuses_a_second_without_touching_biwenger(
+    fake_fs, biwenger, monkeypatch
+):
+    """LP-22: two overlapping taps must not both release and refund."""
+    import time
+
+    monkeypatch.setattr(config, "DRAFT_APPLY_TO_BIWENGER", True)
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    path, doc_id = _last_doc(fake_fs)
+    fake_fs.set_document(path, doc_id, {"undoing_at": time.time()}, merge=True)
+
+    result = draft_service.undo_last_pick(TG_ADMIN, 1)
+    assert result["status"] == "rejected"
+    biwenger.release_player.assert_not_called()
+    biwenger.apply_bonus.assert_not_called()
+
+
+def test_a_stale_undo_claim_does_not_block_a_new_undo(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    path, doc_id = _last_doc(fake_fs)
+    fake_fs.set_document(path, doc_id, {"undoing_at": 1.0}, merge=True)
+    assert draft_service.undo_last_pick(TG_ADMIN, 1)["status"] == "reverted"
+
+
+def test_undo_waits_while_the_next_pick_is_in_flight(fake_fs, biwenger):
+    import time
+
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    path = draft_service._picks_path("test-season")
+    state = draft_service.load_state()
+    rnd, pos, _ = draft.pick_number_to_slot(2, state.order)
+    fake_fs.set_document(
+        path,
+        draft_service._pick_doc_id(rnd, pos),
+        {"status": "reserved", "reserved_at": time.time()},
+    )
+    result = draft_service.undo_last_pick(TG_ADMIN, 1)
+    assert result["status"] == "rejected"
+    assert len(draft_service.load_state().picks) == 1
+
+
+def test_a_pick_waits_while_the_last_one_is_being_undone(
+    fake_fs, biwenger, monkeypatch
+):
+    import time
+
+    monkeypatch.setattr(config, "DRAFT_APPLY_TO_BIWENGER", True)
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.register_manager(TG_JAVI, "Javi")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    path, doc_id = _last_doc(fake_fs)
+    fake_fs.set_document(path, doc_id, {"undoing_at": time.time()}, merge=True)
+    biwenger.transfer_player.reset_mock()
+
+    result = draft_service.submit_pick(TG_JAVI, "ronaldo")
+    assert result["status"] == "rejected"
+    biwenger.transfer_player.assert_not_called()
+
+
+def test_an_undone_pick_is_marked_reverted_with_the_state(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.submit_pick(TG_RUBEN, "messi")
+    path, doc_id = _last_doc(fake_fs)
+    draft_service.undo_last_pick(TG_ADMIN, 1)
+    doc = fake_fs.get_document(path, doc_id)
+    assert doc["status"] == "reverted" and doc["undoing_at"] is None

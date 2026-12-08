@@ -29,7 +29,7 @@ que se paga, pase lo que pase con el mercado real durante el draft.
 <b>Cómo va</b>
 · <code>/soy &lt;nombre&gt;</code> para registrarte — hazlo antes de tu turno.
 · <code>/pick &lt;jugador&gt;</code> cuando te toque. El bot avisa al siguiente.
-· <code>/equipos</code> y <code>/resumen</code> para mirar sin tocar nada.
+· <code>/estado</code> y <code>/exportar</code> para mirar sin tocar nada.
 
 <b>Dos avisos</b>
 · Los fichajes se aplican <b>de verdad</b> en Biwenger, con la cuenta de Jorge.
@@ -71,6 +71,11 @@ def main() -> int:
     ap.add_argument("--csv", required=True, help="frozen closed-market export")
     ap.add_argument("--write", action="store_true", help="do it (default: dry run)")
     ap.add_argument("--skip-upload", action="store_true", help="CSV already in place")
+    ap.add_argument(
+        "--reopen-closed",
+        action="store_true",
+        help="open a draft that was already closed (real money again)",
+    )
     args = ap.parse_args()
 
     if not os.path.exists(args.csv):
@@ -91,6 +96,13 @@ def main() -> int:
     print(f"Ya hechos: {len(state.picks)}")
     print(f"\n--- mensaje ---\n{text}\n")
 
+    if draft_service.lifecycle().get("closed") and not args.reopen_closed:
+        print(
+            "El draft de esta temporada está cerrado. Abrirlo reactivaría /pick "
+            "y /deshacer con dinero real; repite con --reopen-closed si es eso.",
+            file=sys.stderr,
+        )
+        return 1
     if state.picks:
         print(
             "AVISO: ya hay picks aplicados. Abrir de nuevo reinicia el reloj "
