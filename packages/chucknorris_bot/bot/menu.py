@@ -5,7 +5,7 @@ Same pattern as `biwenger_tools/bot/menu.py`: a list of
 label → action router consumed by the webhook handler.
 """
 
-from core.sdk.telegram import build_persistent_reply_keyboard
+from core.sdk.telegram import build_reply_keyboard
 
 # Main-menu actions. Order matters — the keyboard rows mirror this.
 # Categories without an emoji button (version, help) stay accessible
@@ -22,6 +22,15 @@ MAIN_MENU_ACTIONS = [
 LABEL_TO_CATEGORY = {label: key for key, label in MAIN_MENU_ACTIONS}
 
 
+# Random on its own row, in blue: it is what most taps want; the four
+# categories share the two rows under it.
+KEYBOARD_ROWS = [["🎲 Random"], ["🧪 Science", "🍔 Food"], ["🐾 Animal", "💻 Dev"]]
+PLACEHOLDER = "Pick a fact…"
+
+
 def main_menu_reply_keyboard() -> dict:
-    """Two-column persistent reply keyboard with every fact category."""
-    return build_persistent_reply_keyboard([label for _, label in MAIN_MENU_ACTIONS])
+    """Persistent reply keyboard: Random first and highlighted, then the
+    categories two per row."""
+    return build_reply_keyboard(
+        KEYBOARD_ROWS, styles={"🎲 Random": "primary"}, placeholder=PLACEHOLDER
+    )

@@ -22,11 +22,14 @@ The webhook SHALL reject requests without the correct
 ### Requirement: Help/start show the persistent keyboard
 
 `/help` and `/start` SHALL send the welcome text plus a persistent reply
-keyboard exposing the fact categories (🎲 Random, 💻 Dev, …).
+keyboard exposing the fact categories (🎲 Random, 💻 Dev, …): 🎲 Random alone
+on the first row in blue (`style: primary`), the four categories two per row
+under it, and a placeholder in the input field.
 
 #### Scenario: keyboard attached
 - **WHEN** `/help` or `/start` is received
-- **THEN** the reply carries `is_persistent: true` and the category buttons
+- **THEN** the reply carries `is_persistent: true` and the category buttons,
+  Random first and highlighted, with a placeholder
 - *Verifies:* `test_help_attaches_persistent_reply_keyboard`,
   `test_start_attaches_persistent_reply_keyboard`
 

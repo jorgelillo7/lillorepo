@@ -68,6 +68,8 @@ def test_help_attaches_persistent_reply_keyboard(client):
     flattened = [b["text"] for row in markup["keyboard"] for b in row]
     assert "🎲 Random" in flattened
     assert "💻 Dev" in flattened
+    assert markup["keyboard"][0] == [{"text": "🎲 Random", "style": "primary"}]
+    assert markup.get("input_field_placeholder")
 
 
 def test_start_attaches_persistent_reply_keyboard(client):

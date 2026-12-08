@@ -3,43 +3,77 @@
 Two flavours of keyboard are used:
 
 - **Persistent reply keyboard** (`main_menu_reply_keyboard`) — sits
-  below the input field, always visible. The user taps a button and
-  the label text is sent as a regular message; the webhook handler
-  routes it via the label → action mapping. This is the primary UX.
-- **Inline keyboards** (`managers_keyboard`, `pact_keyboard`) — the
-  manager picker (`analizar:<id|all>`) and the non-aggression pact
-  editor (`pact:<id>`), both dispatched on the callback prefix.
+  below the input field, always visible: the daily actions in three rows,
+  coloured by kind, and "⚙️ Más". The user taps a button and the label
+  text is sent as a regular message; the webhook handler routes it via
+  the label → action mapping. This is the primary UX.
+- **Inline keyboards** — the "Más" submenu (`more_keyboard`, `m:<key>`),
+  the manager picker (`analizar:<id|all>`) and the non-aggression pact
+  editor (`pact:<id>`), each dispatched on its callback prefix.
 """
 
 from typing import Iterable
 
-from core.sdk.telegram import build_persistent_reply_keyboard
+from core.sdk.telegram import build_reply_keyboard
 
-# Main-menu actions. Order matters — the rows in the keyboard mirror this.
-# Layout (2 columns):
-#   Lectura/análisis  ·  Decisiones tácticas
-#   Acciones mercado  ·  Operación crítica / utilidad
-MAIN_MENU_ACTIONS = [
-    ("analizar", "📊 Analizar"),
-    ("mercado", "🛒 Mercado"),
-    ("alinear", "📋 Alinear"),
-    ("recomendar", "💡 Recomendar"),
-    ("comparar", "⚖️ Comparar"),
-    ("saldos", "💰 Saldos"),
-    ("pacto", "🤝 Pacto"),
-    ("ofertas", "📥 Ofertas"),
-    ("pujar", "💸 Pujar"),
-    ("emergencia", "🚨 Emergencia"),
-    ("scrapper", "🧹 Scraper"),
+# The daily actions, as the keyboard shows them: one tuple per row.
+KEYBOARD_ROWS = [
+    [("analizar", "📊 Analizar"), ("mercado", "🛒 Mercado"), ("alinear", "📋 Alinear")],
+    [("ofertas", "📥 Ofertas"), ("saldos", "💰 Saldos"), ("pujar", "💸 Pujar")],
+    [("mas", "⚙️ Más"), ("emergencia", "🚨 Emergencia")],
 ]
 
-# Reverse map for the webhook handler: `"📊 Analizar"` → `"analizar"`.
-LABEL_TO_ACTION = {label: key for key, label in MAIN_MENU_ACTIONS}
+# Blue for what is read every day, green for the inbox that can bring money,
+# red for the one button that spends it irreversibly.
+KEYBOARD_STYLES = {
+    "analizar": "primary",
+    "mercado": "primary",
+    "alinear": "primary",
+    "ofertas": "success",
+    "emergencia": "danger",
+}
+
+MAIN_MENU_ACTIONS = [action for row in KEYBOARD_ROWS for action in row]
+
+# Behind "⚙️ Más": what is used now and then. Two per row.
+MORE_ACTIONS = [
+    ("comparar", "⚖️ Comparar"),
+    ("recomendar", "💡 Recomendar"),
+    ("top", "🏆 Top 5"),
+    ("alinear_dry", "👀 Preview alineación"),
+    ("pacto", "🤝 Pacto"),
+    ("publico", "👥 Público"),
+    ("scrapper", "🧹 Scraper"),
+    ("version", "📦 Versión"),
+]
+
+MORE_LABELS = dict(MORE_ACTIONS)
+
+# Label → action for typed or tapped labels. The "Más" actions are mapped
+# too: a keyboard pinned before they moved still sends their labels.
+LABEL_TO_ACTION = {label: key for key, label in MAIN_MENU_ACTIONS + MORE_ACTIONS}
+
+PLACEHOLDER = "¿Qué miramos?"
 
 
 def main_menu_reply_keyboard() -> dict:
-    """Two-column persistent reply keyboard with every main-menu action."""
-    return build_persistent_reply_keyboard([label for _, label in MAIN_MENU_ACTIONS])
+    """The persistent reply keyboard: daily actions in three coloured rows."""
+    styles = {
+        label: KEYBOARD_STYLES[key]
+        for key, label in MAIN_MENU_ACTIONS
+        if key in KEYBOARD_STYLES
+    }
+    rows = [[label for _, label in row] for row in KEYBOARD_ROWS]
+    return build_reply_keyboard(rows, styles=styles, placeholder=PLACEHOLDER)
+
+
+def more_keyboard() -> dict:
+    """Inline keyboard behind "⚙️ Más": two actions per row, `m:<key>`."""
+    buttons = [
+        {"text": label, "callback_data": f"m:{key}"} for key, label in MORE_ACTIONS
+    ]
+    rows = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
+    return {"inline_keyboard": rows}
 
 
 def managers_keyboard(managers: Iterable[dict]) -> dict:

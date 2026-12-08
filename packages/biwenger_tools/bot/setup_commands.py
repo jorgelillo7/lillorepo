@@ -24,6 +24,7 @@ from packages.biwenger_tools.bot import config
 
 COMMANDS = [
     {"command": "menu", "description": "Menú visual con botones (recomendado)"},
+    {"command": "mas", "description": "Las acciones de vez en cuando"},
     {"command": "analizar", "description": "Análisis (te pregunta a quién)"},
     {"command": "mercado", "description": "Solo el mercado"},
     {"command": "alinear", "description": "Aplica la mejor alineación posible"},

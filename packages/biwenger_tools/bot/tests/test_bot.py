@@ -9,7 +9,11 @@ import pytest
 
 import packages.biwenger_tools.bot.config as cfg
 from packages.biwenger_tools.bot.app import app
-from packages.biwenger_tools.bot.menu import MAIN_MENU_ACTIONS
+from packages.biwenger_tools.bot.menu import (
+    KEYBOARD_ROWS,
+    MAIN_MENU_ACTIONS,
+    MORE_ACTIONS,
+)
 
 _VALID_SECRET = "test-secret"
 _VALID_CHAT = "111222333"
@@ -279,12 +283,68 @@ def test_menu_sends_persistent_reply_keyboard(client):
     assert markup is not None
     assert markup.get("is_persistent") is True
     assert markup.get("resize_keyboard") is True
-    # Two columns, derived from the source rather than hard-coded: a test that
-    # breaks whenever a button is added is pinning the count, not the layout.
-    expected_rows = -(-len(MAIN_MENU_ACTIONS) // 2)
-    assert len(markup["keyboard"]) == expected_rows
-    flattened = [b["text"] for row in markup["keyboard"] for b in row]
-    assert flattened == [label for _, label in MAIN_MENU_ACTIONS]
+    assert markup.get("input_field_placeholder")
+    # Rows derived from the source rather than hard-coded: a test that breaks
+    # whenever a button is added is pinning the count, not the layout.
+    shown = [[b["text"] for b in row] for row in markup["keyboard"]]
+    assert shown == [[label for _, label in row] for row in KEYBOARD_ROWS]
+
+
+def test_the_keyboard_colours_the_daily_reads_and_the_emergency():
+    from packages.biwenger_tools.bot.menu import main_menu_reply_keyboard
+
+    styles = {
+        b["text"]: b.get("style")
+        for row in main_menu_reply_keyboard()["keyboard"]
+        for b in row
+    }
+    assert styles["🚨 Emergencia"] == "danger"
+    assert styles["📊 Analizar"] == "primary"
+    assert styles["⚙️ Más"] is None
+
+
+def test_the_mas_label_opens_the_submenu(client):
+    with patch("packages.biwenger_tools.bot.app.send_telegram_message") as mock_send:
+        resp = _post(client, _update(_VALID_CHAT, "⚙️ Más"))
+    assert resp.status_code == 200
+    rows = mock_send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+    data = [b["callback_data"] for row in rows for b in row]
+    assert data == [f"m:{key}" for key, _ in MORE_ACTIONS]
+
+
+def test_a_submenu_action_turns_the_submenu_into_its_status(client):
+    """No new message for the status: the submenu tapped becomes it."""
+    with (
+        patch("packages.biwenger_tools.bot.app.answer_callback_query"),
+        patch("packages.biwenger_tools.bot.app.edit_message_text") as mock_edit,
+        patch("packages.biwenger_tools.bot.app.send_telegram_message") as mock_send,
+        patch("packages.biwenger_tools.bot.app._run_in_background") as mock_bg,
+    ):
+        resp = _post(client, _callback_update(_VALID_CHAT, "m:comparar"))
+    assert resp.status_code == 200
+    assert "Comparar" in mock_edit.call_args.kwargs["text"]
+    mock_send.assert_not_called()
+    assert mock_bg.call_args[0][1] == "comparar"
+
+
+def test_a_submenu_picker_clears_the_submenu_and_opens(client):
+    with (
+        patch("packages.biwenger_tools.bot.app.answer_callback_query"),
+        patch("packages.biwenger_tools.bot.app.edit_message_text") as mock_edit,
+        patch("packages.biwenger_tools.bot.app._open_pact_picker") as mock_pact,
+    ):
+        resp = _post(client, _callback_update(_VALID_CHAT, "m:pacto"))
+    assert resp.status_code == 200
+    mock_edit.assert_called_once()
+    mock_pact.assert_called_once()
+
+
+def test_a_label_moved_into_the_submenu_still_works_when_typed(client):
+    """A keyboard pinned before the move still sends the old label."""
+    with patch("packages.biwenger_tools.bot.app._dispatch_action") as mock:
+        resp = _post(client, _update(_VALID_CHAT, "⚖️ Comparar"))
+    assert resp.status_code == 200
+    assert mock.call_args[0][0] == "comparar"
 
 
 def test_start_aliases_menu(client):
@@ -1265,9 +1325,8 @@ def test_every_menu_button_has_somewhere_to_go():
     """A button whose key is neither an api route nor a picker is dead on tap."""
     from packages.biwenger_tools.bot.app import _ACTION_ROUTES, _PICKER_ACTIONS
 
-    dead = (
-        {k for k, _ in MAIN_MENU_ACTIONS} - set(_ACTION_ROUTES) - set(_PICKER_ACTIONS)
-    )
+    keys = {k for k, _ in MAIN_MENU_ACTIONS + MORE_ACTIONS}
+    dead = keys - set(_ACTION_ROUTES) - set(_PICKER_ACTIONS)
     assert not dead, f"botones sin destino: {sorted(dead)}"
 
 
