@@ -4,6 +4,8 @@ multi-photo flows. Route wiring is tested in `test_routes.py`."""
 from contextlib import ExitStack
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import league_compare
 
@@ -613,16 +615,23 @@ def test_public_league_cash_refuses_a_non_member():
     text.assert_not_called()
 
 
-def _owner_cash():
+def _owner_cash(context_fails=False):
     from unittest.mock import MagicMock
 
     from packages.biwenger_tools.api.logic import actions
 
     ctx = MagicMock()
     ctx.biwenger.user_id = 1
+    build = (
+        {"side_effect": RuntimeError("JP down")}
+        if context_fails
+        else {"return_value": ctx}
+    )
     with (
         patch(_patches("require_telegram"), return_value=("tok", "chat")),
-        patch(_patches("build_context"), return_value=ctx),
+        patch(_patches("build_biwenger_session"), return_value=ctx.biwenger),
+        patch(_patches("BiwengerClient.get_competition_maps"), return_value=({}, {})),
+        patch(_patches("build_context"), **build),
         patch(
             _patches("_cash_figures"), return_value=(_FIGURES, {1: []}, [])
         ) as figures,
@@ -642,6 +651,74 @@ def _owner_cash():
 def test_owner_league_cash_keeps_the_exposure_block():
     _, _, _, image = _owner_cash()
     assert image.call_args.kwargs["exposure"]
+
+
+def test_owner_league_cash_without_jp_still_sends_the_table():
+    """The cash table needs no JP; only the exposure block does."""
+    _, _, _, image = _owner_cash(context_fails=True)
+    assert not image.call_args.kwargs["exposure"]
+    assert any("JP no responde" in n for n in image.call_args.args[2])
+
+
+def _cash_ctx():
+    ctx = _clauses_ctx(my_lock=None)
+    ctx.biwenger.get_league_users.return_value = {1: "Me", 2: "$$ Rival $$"}
+    ctx.biwenger.get_account_state.return_value = {"cash": 50_000_000}
+    return ctx
+
+
+def test_saldos_end_to_end_owner_then_member_from_the_cache(monkeypatch):
+    """Only Biwenger, Firestore and Telegram are faked: the owner's read fills
+    the cache, a member is served from it with the member's wording, and the
+    real image renders a team name full of `$`."""
+    from packages.biwenger_tools.api.logic import actions, public_cache
+    from packages.biwenger_tools.api.logic.image_formatter import build_cash_image
+    from packages.biwenger_tools.api.tests.test_public_cache import _FakeStore
+
+    store = _FakeStore()
+    monkeypatch.setattr(public_cache, "_claim", store.claim)
+    monkeypatch.setattr(public_cache, "_write", store.write)
+    ctx = _cash_ctx()
+    with (
+        patch(_patches("require_telegram"), return_value=("tok", "owner-chat")),
+        patch(_patches("build_biwenger_session"), return_value=ctx.biwenger),
+        patch(
+            _patches("BiwengerClient.get_competition_maps"),
+            return_value=(ctx.biwenger_players, {}),
+        ),
+        patch(_patches("build_context"), return_value=ctx),
+        patch(_patches("pact_store.load"), return_value=set()),
+        patch(_patches("board_archive_store.load"), return_value=[]),
+        patch(_patches("public_members_store.is_member"), return_value=True),
+        patch(_patches("build_cash_image"), wraps=build_cash_image) as image,
+        patch(_patches("send_telegram_photo_or_raise")) as photo,
+    ):
+        owner = actions.run_league_cash()
+        member = actions.run_public_league_cash("777")
+
+    assert owner["sent"] == 1 and owner["self_check_ok"] is True
+    assert member == {"sent": 1}
+    ctx.biwenger.get_all_board_messages.assert_called_once()
+    assert [c.args[1] for c in photo.call_args_list] == ["owner-chat", "777"]
+    owner_call, member_call = image.call_args_list
+    assert owner_call.kwargs["exposure"] is not None
+    assert not any("JP no responde" in n for n in owner_call.args[2])
+    assert not member_call.kwargs.get("exposure")
+    member_notes = " ".join(member_call.args[2])
+    assert "Tu saldo" not in member_notes and "tus cláusulas" not in member_notes
+    assert not any(r.get("is_me") for r in member_call.args[0])
+
+
+def test_saldos_says_so_when_biwenger_returns_no_managers():
+    from packages.biwenger_tools.api.logic import actions
+
+    ctx = _cash_ctx()
+    ctx.biwenger.get_league_users.return_value = {}
+    with (
+        patch(_patches("board_archive_store.load"), return_value=[]),
+        pytest.raises(RuntimeError, match="managers"),
+    ):
+        actions._cash_figures(ctx.biwenger, ctx.biwenger_players)
 
 
 def test_owner_league_cash_always_reads_fresh_and_refreshes_the_cache():

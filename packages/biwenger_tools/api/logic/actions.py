@@ -459,11 +459,18 @@ def _cash_figures(biwenger, players: dict) -> tuple[dict, dict, list[dict]]:
     plain JSON so the cache can hold it — plus the squads and raw money rows
     the owner's exposure block needs."""
     money, squads, book, n_entries, lost = _league_money(biwenger, players)
+    if not money:
+        raise RuntimeError("Biwenger no ha devuelto los managers de la liga.")
     real_mine = biwenger.get_account_state()["cash"]
     rebuilt_mine = book.cash_of(biwenger.user_id)
+    unknown = book.unknown_types
     figures = {
         "rows": league_cash.ranked(money),
-        "notes": league_cash.notes(book.unknown_types, rebuilt_mine, real_mine, lost),
+        "notes": league_cash.notes(unknown, rebuilt_mine, real_mine, lost),
+        "public_notes": league_cash.notes(
+            unknown, rebuilt_mine, real_mine, lost, public=True
+        ),
+        "read_at": time.time(),
         "self_check_ok": rebuilt_mine == real_mine,
         "board_entries": n_entries,
         "unknown_types": sorted(book.unknown_types),
@@ -472,8 +479,23 @@ def _cash_figures(biwenger, players: dict) -> tuple[dict, dict, list[dict]]:
     return figures, squads, money
 
 
-def _cash_title() -> str:
-    return f"💰 Saldos · {datetime.now(MADRID_TZ).strftime('%d/%m %H:%M')}"
+def _cash_title(read_at: float | None = None) -> str:
+    """The image title, stamped with when the figures were read."""
+    when = datetime.fromtimestamp(read_at, MADRID_TZ) if read_at else None
+    return f"💰 Saldos · {(when or datetime.now(MADRID_TZ)).strftime('%d/%m %H:%M')}"
+
+
+def _owner_exposure(money: list[dict], squads: dict, user_id: int) -> list | None:
+    """The owner's three best-projected players and who reaches their clause,
+    or None when JP, Oráculo or the round cannot be read: the cash table
+    needs none of them and goes out without the block."""
+    try:
+        ctx = build_context()
+        top = league_cash.exposed(_my_clause_rows(ctx, squads.get(user_id, [])), 3)
+        return league_cash.exposure_rows(top, _rivals(money))
+    except Exception:
+        logger.exception("Cash exposure block unavailable; sending the table alone.")
+        return None
 
 
 def run_league_cash() -> dict:
@@ -489,16 +511,16 @@ def run_league_cash() -> dict:
         return {"sent": 0, "reason": "telegram_credentials_missing"}
     token, chat_id = telegram
 
-    ctx = build_context()
-    biwenger = ctx.biwenger
-    figures, squads, money = _cash_figures(biwenger, ctx.biwenger_players)
+    biwenger = build_biwenger_session()
+    players, _ = BiwengerClient.get_competition_maps(config.ALL_PLAYERS_DATA_URL)
+    figures, squads, money = _cash_figures(biwenger, players)
     public_cache.refresh(_CASH_KEY, figures)
-    top = league_cash.exposed(_my_clause_rows(ctx, squads[biwenger.user_id]), 3)
-    exposure = league_cash.exposure_rows(top, _rivals(money))
-    title = _cash_title()
-    image = build_cash_image(
-        figures["rows"], title, figures["notes"], exposure=exposure
-    )
+    exposure = _owner_exposure(money, squads, biwenger.user_id)
+    notes = figures["notes"]
+    if exposure is None:
+        notes = [*notes, "⚠️ JP no responde: falta el bloque de tus cláusulas."]
+    title = _cash_title(figures.get("read_at"))
+    image = build_cash_image(figures["rows"], title, notes, exposure=exposure)
     send_telegram_photo_or_raise(token, chat_id, image, title)
     logger.info(
         "League cash sent.",
@@ -539,15 +561,20 @@ def _read_public_cash() -> dict:
 
 
 def run_public_league_cash(chat_id: str) -> dict:
-    """`/saldos` for an allowlisted member: the league table and notes, never
-    the owner's exposure block, sent to the chat that asked."""
+    """`/saldos` for an allowlisted member: the league table and the notes
+    worded for a member, never the owner's exposure block nor his row in
+    bold, sent to the chat that asked and stamped with when it was read."""
     if not public_members_store.is_member(chat_id):
         logger.warning("Public cash refused.", extra={"chat_id": chat_id})
         return {"sent": 0, "reason": "not_a_member"}
     try:
         figures = public_cache.get_or_read(_CASH_KEY, _read_public_cash)
-        title = _cash_title()
-        image = build_cash_image(figures["rows"], title, figures["notes"])
+        title = _cash_title(figures.get("read_at"))
+        rows = [{**row, "is_me": False} for row in figures["rows"]]
+        notes = figures.get("public_notes") or [
+            n for n in figures["notes"] if not n.startswith(("✅", "⚠️ Tu saldo"))
+        ]
+        image = build_cash_image(rows, title, notes)
         send_telegram_photo_or_raise(config.TELEGRAM_BOT_TOKEN, chat_id, image, title)
     except Exception:
         logger.exception("Public cash failed.", extra={"chat_id": chat_id})

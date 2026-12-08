@@ -132,7 +132,7 @@ def render(summary: dict, title: str, note: str = "") -> str:
     """
     has_gain = any("gain" in record for record in summary.values())
     value_rows = "\n".join(
-        f"{i}. <b>{m}</b> — {_eur(summary[m]['value'])}"
+        f"{i}. <b>{escape(m)}</b> — {_eur(summary[m]['value'])}"
         + (f" ({_eur(summary[m]['gain'])} sobre lo que pagó)" if has_gain else "")
         for i, m in enumerate(rank(summary, "gain" if has_gain else "value"), 1)
     )
@@ -141,14 +141,14 @@ def render(summary: dict, title: str, note: str = "") -> str:
     by_eleven = all("eleven" in record for record in summary.values())
     if by_eleven:
         projection_rows = "\n".join(
-            f"{i}. <b>{m}</b> — {_thousands(summary[m]['eleven'])} SF "
+            f"{i}. <b>{escape(m)}</b> — {_thousands(summary[m]['eleven'])} SF "
             f"<i>(plantilla {_thousands(summary[m]['projection'])}, "
             f"{summary[m].get('size', 0)} jug.)</i>"
             for i, m in enumerate(rank(summary, "eleven"), 1)
         )
     else:
         projection_rows = "\n".join(
-            f"{i}. <b>{m}</b> — {_thousands(summary[m]['projection'])} SF"
+            f"{i}. <b>{escape(m)}</b> — {_thousands(summary[m]['projection'])} SF"
             for i, m in enumerate(rank(summary, "projection"), 1)
         )
     projection_heading = (
