@@ -33,8 +33,9 @@ TELEGRAM_CHAT_ID = (
     _TELEGRAM_CFG.get("chat_id") or os.getenv("TELEGRAM_CHAT_ID") or ""
 ).strip()
 # The league's supergroup, where the draft runs. `TELEGRAM_CHAT_ID` above is the
-# owner's private chat: anything addressed to the seven presidents goes here
-# instead, and the operational draft scripts all mean this one.
+# owner's chat (a group of the owner and the bot): anything addressed to the
+# seven presidents goes here instead, and the operational draft scripts all
+# mean this one.
 TELEGRAM_DRAFT_CHAT_ID = (
     _TELEGRAM_CFG.get("draft_chat_id") or os.getenv("TELEGRAM_DRAFT_CHAT_ID") or ""
 ).strip()
