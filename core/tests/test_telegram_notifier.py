@@ -5,6 +5,7 @@ import requests
 import requests_mock
 
 from core.sdk.telegram import (
+    TELEGRAM_DELETE_COMMANDS_URL,
     TELEGRAM_FILE_DOWNLOAD_URL,
     TELEGRAM_GET_FILE_URL,
     TELEGRAM_SEND_MESSAGE_URL,
@@ -18,6 +19,9 @@ from core.sdk.telegram import (
     parse_command,
     register_bot_commands,
     send_telegram_message,
+    send_telegram_photo,
+    set_webhook,
+    split_message,
     validate_webhook_secret,
 )
 
@@ -41,22 +45,33 @@ def test_send_telegram_message_success(caplog):
         assert body["chat_id"] == TEST_CHAT_ID
         assert body["text"] == "hello <b>world</b>"
         assert body["parse_mode"] == "HTML"
-        assert body["disable_web_page_preview"] is True
+        assert body["link_preview_options"] == {"is_disabled": True}
+        assert "disable_web_page_preview" not in body
         assert any("Telegram message sent" in r.message for r in caplog.records)
 
 
-def test_send_telegram_message_truncates_long_text():
-    long_text = "x" * 5000
+def test_a_long_message_goes_out_in_parts_cut_on_line_breaks():
+    line = "<b>" + "x" * 90 + "</b>"
+    text = "\n".join([line] * 100)  # ~9,800 characters
     with requests_mock.Mocker() as m:
         m.post(
-            TELEGRAM_SEND_MESSAGE_URL.format(token=TEST_BOT_TOKEN),
-            json={"ok": True},
-            status_code=200,
+            TELEGRAM_SEND_MESSAGE_URL.format(token=TEST_BOT_TOKEN), json={"ok": True}
         )
-        send_telegram_message(TEST_BOT_TOKEN, TEST_CHAT_ID, long_text)
-        sent = m.last_request.json()["text"]
-        assert len(sent) == 4096
-        assert sent.endswith("...")
+        markup = {"inline_keyboard": [[{"text": "ok", "callback_data": "x"}]]}
+        assert send_telegram_message(
+            TEST_BOT_TOKEN, TEST_CHAT_ID, text, reply_markup=markup
+        )
+        bodies = [r.json() for r in m.request_history]
+    assert len(bodies) == 3
+    assert all(len(b["text"]) <= 4096 for b in bodies)
+    assert all(b["text"].count("<b>") == b["text"].count("</b>") for b in bodies)
+    assert "\n".join(b["text"] for b in bodies) == text
+    assert [("reply_markup" in b) for b in bodies] == [False, False, True]
+
+
+def test_split_message_cuts_a_single_overlong_line_hard():
+    parts = split_message("y" * 5000, limit=4096)
+    assert [len(p) for p in parts] == [4096, 904]
 
 
 def test_send_telegram_message_returns_false_and_logs_on_api_failure(caplog):
@@ -70,6 +85,110 @@ def test_send_telegram_message_returns_false_and_logs_on_api_failure(caplog):
         assert any(
             "Failed to send Telegram message" in r.message for r in caplog.records
         )
+
+
+def test_a_failed_call_never_logs_the_token(caplog):
+    """A `requests` error's text carries the URL, and the URL the token."""
+    token = "123456:SECRET-TOKEN"
+    with requests_mock.Mocker() as m:
+        m.post(
+            TELEGRAM_SEND_MESSAGE_URL.format(token=token),
+            exc=requests.ConnectionError(f"Max retries exceeded with url: /bot{token}"),
+        )
+        assert send_telegram_message(token, TEST_CHAT_ID, "hi") is False
+        m.post(TELEGRAM_SEND_MESSAGE_URL.format(token=token), status_code=400)
+        assert send_telegram_message(token, TEST_CHAT_ID, "hi") is False
+    logged = " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
+    assert "SECRET-TOKEN" not in logged
+
+
+def test_a_429_waits_and_sends_once_more(monkeypatch):
+    waits = []
+    monkeypatch.setattr("core.sdk.telegram._sleep", waits.append)
+    with requests_mock.Mocker() as m:
+        m.post(
+            TELEGRAM_SEND_MESSAGE_URL.format(token=TEST_BOT_TOKEN),
+            [
+                {
+                    "status_code": 429,
+                    "json": {
+                        "ok": False,
+                        "error_code": 429,
+                        "description": "Too Many Requests: retry after 3",
+                        "parameters": {"retry_after": 3},
+                    },
+                },
+                {"json": {"ok": True}},
+            ],
+        )
+        assert send_telegram_message(TEST_BOT_TOKEN, TEST_CHAT_ID, "hi") is True
+        assert m.call_count == 2
+    assert waits == [3]
+
+
+def test_a_timeout_is_not_sent_again():
+    """The message may have arrived: a second send could duplicate it."""
+    with requests_mock.Mocker() as m:
+        m.post(
+            TELEGRAM_SEND_MESSAGE_URL.format(token=TEST_BOT_TOKEN),
+            exc=requests.ReadTimeout,
+        )
+        assert send_telegram_message(TEST_BOT_TOKEN, TEST_CHAT_ID, "hi") is False
+        assert m.call_count == 1
+
+
+def test_html_telegram_cannot_parse_is_sent_again_as_plain_text():
+    refused = {
+        "status_code": 400,
+        "json": {
+            "ok": False,
+            "error_code": 400,
+            "description": "Bad Request: can't parse entities: unclosed tag",
+        },
+    }
+    with requests_mock.Mocker() as m:
+        m.post(
+            TELEGRAM_SEND_MESSAGE_URL.format(token=TEST_BOT_TOKEN),
+            [refused, {"json": {"ok": True}}],
+        )
+        ok = send_telegram_message(TEST_BOT_TOKEN, TEST_CHAT_ID, "<b>A &amp; B <3")
+        retry = m.request_history[-1].json()
+    assert ok is True
+    assert "parse_mode" not in retry and retry["text"] == "A & B <3"
+
+
+def test_a_photo_caption_is_plain_text_by_default():
+    url = f"https://api.telegram.org/bot{TEST_BOT_TOKEN}/sendPhoto"
+    with requests_mock.Mocker() as m:
+        m.post(url, json={"ok": True})
+        assert send_telegram_photo(TEST_BOT_TOKEN, TEST_CHAT_ID, b"png", "A&B <3")
+        assert "parse_mode" not in m.last_request.text
+
+
+def test_set_webhook_says_when_telegram_refuses():
+    url = f"https://api.telegram.org/bot{TEST_BOT_TOKEN}/setWebhook"
+    with requests_mock.Mocker() as m:
+        m.post(url, status_code=400, json={"ok": False, "description": "bad url"})
+        assert set_webhook(TEST_BOT_TOKEN, "https://x", "s") is False
+        m.post(url, json={"ok": True})
+        assert set_webhook(TEST_BOT_TOKEN, "https://x", "s") is True
+        assert m.last_request.json()["allowed_updates"] == [
+            "message",
+            "callback_query",
+        ]
+
+
+def test_an_empty_command_list_clears_the_scope():
+    with requests_mock.Mocker() as m:
+        m.post(
+            TELEGRAM_DELETE_COMMANDS_URL.format(token=TEST_BOT_TOKEN), json={"ok": True}
+        )
+        m.post(
+            TELEGRAM_SET_MENU_BUTTON_URL.format(token=TEST_BOT_TOKEN), json={"ok": True}
+        )
+        assert configure_bot_commands(TEST_BOT_TOKEN, []) is True
+        methods = [r.url.rsplit("/", 1)[-1] for r in m.request_history]
+    assert methods == ["deleteMyCommands", "setChatMenuButton"]
 
 
 # --- parse_command ---
@@ -378,5 +497,6 @@ def test_download_telegram_file_raises_when_getfile_refuses():
             status_code=400,
         )
 
-        with pytest.raises(requests.RequestException):
+        with pytest.raises(requests.RequestException) as raised:
             download_telegram_file(TEST_BOT_TOKEN, "huge")
+    assert TEST_BOT_TOKEN not in str(raised.value)

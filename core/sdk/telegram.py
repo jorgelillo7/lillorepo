@@ -1,4 +1,7 @@
 import hmac
+import html
+import re
+import time
 from typing import Any, Optional
 
 import requests
@@ -9,6 +12,7 @@ logger = get_logger(__name__)
 
 TELEGRAM_SEND_MESSAGE_URL = "https://api.telegram.org/bot{token}/sendMessage"
 TELEGRAM_SET_COMMANDS_URL = "https://api.telegram.org/bot{token}/setMyCommands"
+TELEGRAM_DELETE_COMMANDS_URL = "https://api.telegram.org/bot{token}/deleteMyCommands"
 TELEGRAM_SET_MENU_BUTTON_URL = "https://api.telegram.org/bot{token}/setChatMenuButton"
 TELEGRAM_ANSWER_CALLBACK_URL = "https://api.telegram.org/bot{token}/answerCallbackQuery"
 TELEGRAM_EDIT_MESSAGE_URL = "https://api.telegram.org/bot{token}/editMessageText"
@@ -22,55 +26,142 @@ TELEGRAM_FILE_DOWNLOAD_URL = "https://api.telegram.org/file/bot{token}/{path}"
 # through the Bot API, however the file got into the chat.
 TELEGRAM_MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024
 
-# Hard limit on Bot API sendMessage; anything longer is truncated server-side.
+# Bot API sendMessage takes 1-4096 characters; a longer text is refused, so
+# `send_telegram_message` splits it on line breaks.
 TELEGRAM_MAX_MESSAGE_LENGTH = 4096
+
+# The longest a 429's `retry_after` is waited before the one resend: a request
+# handler cannot sit out a long flood wait.
+_MAX_RETRY_AFTER_S = 10
+_sleep = time.sleep
+
+
+def _call(
+    method: str,
+    url: str,
+    *,
+    timeout: int,
+    json: Optional[dict] = None,
+    data: Optional[dict] = None,
+    files: Optional[dict] = None,
+) -> tuple[bool, str]:
+    """POST one Bot API call; `(ok, description)`.
+
+    Never logs the URL or the exception text, both of which hold the bot
+    token: only the method, the HTTP status and Telegram's own `error_code`
+    and `description`. A 429 is waited out (`retry_after`, capped) and sent
+    once more, which cannot duplicate a message Telegram refused. A timeout
+    or a broken connection is not retried: the call may have gone through.
+    """
+    for attempt in range(2):
+        try:
+            response = requests.post(
+                url, json=json, data=data, files=files, timeout=timeout
+            )
+        except requests.RequestException as exc:
+            logger.error(
+                "Telegram call failed before an answer.",
+                extra={"method": method, "error_type": type(exc).__name__},
+            )
+            return False, ""
+        try:
+            body = response.json()
+        except ValueError:
+            body = {}
+        if response.ok and body.get("ok", True):
+            return True, ""
+        description = str(body.get("description") or "")
+        retry_after = (body.get("parameters") or {}).get("retry_after")
+        logger.error(
+            "Telegram refused the call.",
+            extra={
+                "method": method,
+                "status": response.status_code,
+                "error_code": body.get("error_code"),
+                "description": description,
+                "retry_after": retry_after,
+            },
+        )
+        if response.status_code == 429 and attempt == 0:
+            _sleep(min(int(retry_after or 1), _MAX_RETRY_AFTER_S))
+            continue
+        return False, description
+    return False, ""
+
+
+def split_message(text: str, limit: int = TELEGRAM_MAX_MESSAGE_LENGTH) -> list[str]:
+    """`text` in parts of at most `limit` characters, cut on line breaks so an
+    HTML tag that opens and closes on one line is never split. A single line
+    longer than `limit` is cut hard."""
+    parts: list[str] = []
+    current = ""
+    for line in text.split("\n"):
+        while len(line) > limit:
+            if current:
+                parts.append(current)
+                current = ""
+            parts.append(line[:limit])
+            line = line[limit:]
+        candidate = f"{current}\n{line}" if current else line
+        if len(candidate) > limit:
+            parts.append(current)
+            current = line
+        else:
+            current = candidate
+    if current or not parts:
+        parts.append(current)
+    return parts
+
+
+def _plain(text: str) -> str:
+    """HTML message text as plain text: tags dropped, entities decoded."""
+    return html.unescape(re.sub(r"<[^>]+>", "", text))
 
 
 def send_telegram_message(
     bot_token: str,
     chat_id: str,
     text: str,
-    parse_mode: str = "HTML",
+    parse_mode: Optional[str] = "HTML",
     disable_web_page_preview: bool = True,
     reply_markup: Optional[dict] = None,
 ) -> bool:
-    """Sends a text message to a Telegram chat via the Bot API.
+    """Send a text message; `True` once every part is delivered.
 
-    Returns ``True`` if the message was delivered, ``False`` on any
-    network or 4xx/5xx failure (also logged). Callers that need to
-    react to a failed delivery (the auto-bid endpoint surfaces it as
-    a 500 so the bot can notify the user) check the return value;
-    fire-and-forget callers can keep ignoring it.
-
-    Truncates messages over TELEGRAM_MAX_MESSAGE_LENGTH chars. For long
-    content that needs splitting, do the splitting at the call site so
-    each chunk forms a coherent unit. `reply_markup` accepts a Telegram
-    InlineKeyboard dict (or any of the markup shapes the Bot API documents).
+    `False` on any failure, logged without the token, so a fire-and-forget
+    caller can ignore it and one that must surface it (`_or_raise`) can.
+    A text over TELEGRAM_MAX_MESSAGE_LENGTH goes out in parts split on line
+    breaks, the keyboard on the last. A part Telegram cannot parse as HTML is
+    sent once more as plain text, so it arrives without its bold rather than
+    not at all. `reply_markup` is any markup shape the Bot API documents.
     """
-    if len(text) > TELEGRAM_MAX_MESSAGE_LENGTH:
+    parts = split_message(text)
+    if len(parts) > 1:
         logger.warning(
-            "Telegram message exceeds limit — truncating.",
-            extra={"length": len(text), "limit": TELEGRAM_MAX_MESSAGE_LENGTH},
+            "Telegram message over the limit — sent in parts.",
+            extra={"length": len(text), "parts": len(parts)},
         )
-        text = text[: TELEGRAM_MAX_MESSAGE_LENGTH - 3] + "..."
-
     url = TELEGRAM_SEND_MESSAGE_URL.format(token=bot_token)
-    payload: dict[str, Any] = {
-        "chat_id": chat_id,
-        "text": text,
-        "parse_mode": parse_mode,
-        "disable_web_page_preview": disable_web_page_preview,
-    }
-    if reply_markup is not None:
-        payload["reply_markup"] = reply_markup
-    try:
-        response = requests.post(url, json=payload, timeout=15)
-        response.raise_for_status()
-        logger.info("Telegram message sent.", extra={"chars": len(text)})
-        return True
-    except requests.RequestException as e:
-        logger.error("Failed to send Telegram message.", extra={"error": str(e)})
-        return False
+    for i, part in enumerate(parts):
+        payload: dict[str, Any] = {
+            "chat_id": chat_id,
+            "text": part,
+            "link_preview_options": {"is_disabled": disable_web_page_preview},
+        }
+        if parse_mode:
+            payload["parse_mode"] = parse_mode
+        if reply_markup is not None and i == len(parts) - 1:
+            payload["reply_markup"] = reply_markup
+        ok, description = _call("sendMessage", url, json=payload, timeout=15)
+        if not ok and parse_mode and "can't parse entities" in description.lower():
+            payload.pop("parse_mode")
+            payload["text"] = _plain(part)
+            ok, _ = _call("sendMessage", url, json=payload, timeout=15)
+        if not ok:
+            logger.error("Failed to send Telegram message.", extra={"part": i})
+            return False
+    logger.info("Telegram message sent.", extra={"chars": len(text)})
+    return True
 
 
 def answer_callback_query(
@@ -86,11 +177,7 @@ def answer_callback_query(
     payload = {"callback_query_id": callback_query_id}
     if text:
         payload["text"] = text[:200]
-    try:
-        response = requests.post(url, json=payload, timeout=10)
-        response.raise_for_status()
-    except requests.RequestException as e:
-        logger.error("Failed to answer callback_query.", extra={"error": str(e)})
+    _call("answerCallbackQuery", url, json=payload, timeout=10)
 
 
 def edit_message_text(
@@ -104,7 +191,8 @@ def edit_message_text(
     """Replace an existing message's text (and optionally its keyboard).
 
     Used after a callback_query tap to swap the picker for a "processing…"
-    status without leaving a stale menu hanging on the chat.
+    status without leaving a stale menu hanging on the chat. Link previews
+    stay off, as on a sent message.
     """
     url = TELEGRAM_EDIT_MESSAGE_URL.format(token=bot_token)
     payload: dict[str, Any] = {
@@ -112,14 +200,11 @@ def edit_message_text(
         "message_id": message_id,
         "text": text,
         "parse_mode": parse_mode,
+        "link_preview_options": {"is_disabled": True},
     }
     if reply_markup is not None:
         payload["reply_markup"] = reply_markup
-    try:
-        response = requests.post(url, json=payload, timeout=10)
-        response.raise_for_status()
-    except requests.RequestException as e:
-        logger.error("Failed to edit Telegram message.", extra={"error": str(e)})
+    _call("editMessageText", url, json=payload, timeout=10)
 
 
 def edit_message_reply_markup(
@@ -139,11 +224,7 @@ def edit_message_reply_markup(
     payload: dict[str, Any] = {"chat_id": chat_id, "message_id": message_id}
     if reply_markup is not None:
         payload["reply_markup"] = reply_markup
-    try:
-        response = requests.post(url, json=payload, timeout=10)
-        response.raise_for_status()
-    except requests.RequestException as e:
-        logger.error("Failed to edit Telegram reply markup.", extra={"error": str(e)})
+    _call("editMessageReplyMarkup", url, json=payload, timeout=10)
 
 
 def send_telegram_photo(
@@ -151,26 +232,27 @@ def send_telegram_photo(
     chat_id: str,
     image_bytes: bytes,
     caption: str = "",
+    parse_mode: Optional[str] = None,
 ) -> bool:
-    """Sends a PNG image to a Telegram chat via sendPhoto.
+    """Send a PNG via sendPhoto; `True`, or `False` and logged.
 
-    Returns ``True`` on success, ``False`` on any 4xx/5xx/network
-    failure (also logged). Same contract as `send_telegram_message`.
+    The caption is plain text unless `parse_mode` is given, so a manager's
+    name with `&` or `<` cannot make Telegram refuse the photo.
     """
     url = f"https://api.telegram.org/bot{bot_token}/sendPhoto"
-    try:
-        response = requests.post(
-            url,
-            data={"chat_id": chat_id, "caption": caption, "parse_mode": "HTML"},
-            files={"photo": ("image.png", image_bytes, "image/png")},
-            timeout=30,
-        )
-        response.raise_for_status()
+    data = {"chat_id": chat_id, "caption": caption}
+    if parse_mode:
+        data["parse_mode"] = parse_mode
+    ok, _ = _call(
+        "sendPhoto",
+        url,
+        data=data,
+        files={"photo": ("image.png", image_bytes, "image/png")},
+        timeout=30,
+    )
+    if ok:
         logger.info("Telegram photo sent.", extra={"caption": caption[:40]})
-        return True
-    except requests.RequestException as e:
-        logger.error("Failed to send Telegram photo.", extra={"error": str(e)})
-        return False
+    return ok
 
 
 def send_telegram_animation(
@@ -183,26 +265,18 @@ def send_telegram_animation(
 
     Telegram fetches the URL itself, so nothing is uploaded from here — which
     also means a URL Telegram cannot reach fails as a 4xx rather than a
-    timeout. Same contract as the helpers above: True, or False and logged.
+    timeout. The caption is plain text. `True`, or `False` and logged.
     """
     url = f"https://api.telegram.org/bot{bot_token}/sendAnimation"
-    try:
-        response = requests.post(
-            url,
-            data={
-                "chat_id": chat_id,
-                "animation": animation_url,
-                "caption": caption,
-                "parse_mode": "HTML",
-            },
-            timeout=30,
-        )
-        response.raise_for_status()
+    ok, _ = _call(
+        "sendAnimation",
+        url,
+        data={"chat_id": chat_id, "animation": animation_url, "caption": caption},
+        timeout=30,
+    )
+    if ok:
         logger.info("Telegram animation sent.", extra={"url": animation_url[:60]})
-        return True
-    except requests.RequestException as e:
-        logger.error("Failed to send Telegram animation.", extra={"error": str(e)})
-        return False
+    return ok
 
 
 def download_telegram_file(bot_token: str, file_id: str, timeout: int = 60) -> bytes:
@@ -212,23 +286,29 @@ def download_telegram_file(bot_token: str, file_id: str, timeout: int = 60) -> b
     fetched from Telegram's file host. Raises `requests.RequestException` on
     either — including the 400 `getFile` returns for anything over
     `TELEGRAM_MAX_DOWNLOAD_BYTES`, which is a hard Bot API limit and not a
-    transient failure.
+    transient failure. The raised error never carries the URL, which holds
+    the token, so a caller may log it.
     """
-    meta = requests.get(
-        TELEGRAM_GET_FILE_URL.format(token=bot_token),
-        params={"file_id": file_id},
-        timeout=timeout,
-    )
-    meta.raise_for_status()
-    file_path = (meta.json().get("result") or {}).get("file_path", "")
-    if not file_path:
-        raise requests.RequestException("getFile returned no file_path")
-
-    content = requests.get(
-        TELEGRAM_FILE_DOWNLOAD_URL.format(token=bot_token, path=file_path),
-        timeout=timeout,
-    )
-    content.raise_for_status()
+    try:
+        meta = requests.get(
+            TELEGRAM_GET_FILE_URL.format(token=bot_token),
+            params={"file_id": file_id},
+            timeout=timeout,
+        )
+        meta.raise_for_status()
+        file_path = (meta.json().get("result") or {}).get("file_path", "")
+        if not file_path:
+            raise requests.RequestException("getFile returned no file_path")
+        content = requests.get(
+            TELEGRAM_FILE_DOWNLOAD_URL.format(token=bot_token, path=file_path),
+            timeout=timeout,
+        )
+        content.raise_for_status()
+    except requests.RequestException as exc:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        raise requests.RequestException(
+            f"Telegram file download failed ({type(exc).__name__}, status {status})"
+        ) from None
     logger.info(
         "Telegram file downloaded.",
         extra={"file_path": file_path, "bytes": len(content.content)},
@@ -286,30 +366,40 @@ def build_persistent_reply_keyboard(labels: list[str], cols: int = 2) -> dict:
 
 def register_bot_commands(
     bot_token: str, commands: list[dict], scope: Optional[dict] = None
-) -> None:
-    """Registers bot commands so they appear in the Telegram '/' menu.
+) -> bool:
+    """Registers bot commands so they appear in the Telegram '/' menu;
+    `True` once Telegram accepts them.
 
     Each entry in `commands` must have 'command' (lowercase, no slash)
     and 'description' keys. `scope` is a Telegram `BotCommandScope` dict
     (e.g. `{"type": "chat", "chat_id": "<id>"}`) to limit the menu to one
-    chat; `None` registers globally, unchanged from before this parameter.
+    chat; `None` registers globally.
     """
     url = TELEGRAM_SET_COMMANDS_URL.format(token=bot_token)
     payload: dict[str, Any] = {"commands": commands}
     if scope is not None:
         payload["scope"] = scope
-    try:
-        response = requests.post(url, json=payload, timeout=15)
-        response.raise_for_status()
+    ok, _ = _call("setMyCommands", url, json=payload, timeout=15)
+    if ok:
         extra: dict[str, Any] = {"count": len(commands)}
         if scope is not None:
             extra["scope"] = scope
         logger.info("Bot commands registered.", extra=extra)
-    except requests.RequestException as e:
-        logger.error("Failed to register bot commands.", extra={"error": str(e)})
+    return ok
 
 
-def set_commands_menu_button(bot_token: str) -> None:
+def delete_bot_commands(bot_token: str, scope: Optional[dict] = None) -> bool:
+    """Clear the command list of `scope` (the default scope when `None`),
+    the documented way to leave a scope with no commands; `True` once done."""
+    url = TELEGRAM_DELETE_COMMANDS_URL.format(token=bot_token)
+    payload: dict[str, Any] = {} if scope is None else {"scope": scope}
+    ok, _ = _call("deleteMyCommands", url, json=payload, timeout=15)
+    if ok:
+        logger.info("Bot commands cleared.", extra={"scope": scope})
+    return ok
+
+
+def set_commands_menu_button(bot_token: str) -> bool:
     """Sets the bot's menu button to show the registered command list.
 
     Renders as a blue "Menú" pill on the left of the input. Mostly
@@ -317,18 +407,15 @@ def set_commands_menu_button(bot_token: str) -> None:
     keyboard for a cleaner look (see `configure_bot_commands`).
     """
     url = TELEGRAM_SET_MENU_BUTTON_URL.format(token=bot_token)
-    try:
-        response = requests.post(
-            url, json={"menu_button": {"type": "commands"}}, timeout=15
-        )
-        response.raise_for_status()
+    menu = {"menu_button": {"type": "commands"}}
+    ok, _ = _call("setChatMenuButton", url, json=menu, timeout=15)
+    if ok:
         logger.info("Menu button set to 'commands'.")
-    except requests.RequestException as e:
-        logger.error("Failed to set menu button.", extra={"error": str(e)})
+    return ok
 
 
-def reset_menu_button_to_default(bot_token: str) -> None:
-    """Resets the bot's menu button to Telegram's `default`.
+def reset_menu_button_to_default(bot_token: str) -> bool:
+    """Resets the bot's default menu button to Telegram's `default`.
 
     Removes the blue "Menú" pill on the left of the input. The slash
     autocomplete that pops up when the user types `/` is unaffected
@@ -336,36 +423,36 @@ def reset_menu_button_to_default(bot_token: str) -> None:
     from the menu button. Idempotent.
     """
     url = TELEGRAM_SET_MENU_BUTTON_URL.format(token=bot_token)
-    try:
-        response = requests.post(
-            url, json={"menu_button": {"type": "default"}}, timeout=15
-        )
-        response.raise_for_status()
+    menu = {"menu_button": {"type": "default"}}
+    ok, _ = _call("setChatMenuButton", url, json=menu, timeout=15)
+    if ok:
         logger.info("Menu button reset to 'default'.")
-    except requests.RequestException as e:
-        logger.error("Failed to reset menu button.", extra={"error": str(e)})
+    return ok
 
 
 def configure_bot_commands(
     bot_token: str, commands: list[dict], scope: Optional[dict] = None
-) -> None:
-    """Idiomatic post-deploy setup shared by every bot in this repo.
+) -> bool:
+    """Idiomatic post-deploy setup shared by every bot in this repo; `True`
+    when every call was accepted.
 
     Registers `commands` for the slash autocomplete that Telegram pops
-    up when the user types `/`, and resets the left "Menú" pill to the
-    default — bots in this repo expose their main actions via a
-    persistent reply keyboard (`build_persistent_reply_keyboard`), so
-    a redundant pill on the left adds clutter without adding value.
+    up when the user types `/` (an empty list clears the scope), and
+    resets the left "Menú" pill to the default — bots in this repo
+    expose their main actions via a persistent reply keyboard
+    (`build_persistent_reply_keyboard`), so a redundant pill on the left
+    adds clutter without adding value.
 
-    `scope` limits the registered menu to one chat (see
-    `register_bot_commands`). The menu button is chat-agnostic in the
-    Bot API (no `scope` field on `setChatMenuButton`), so it is left
-    untouched for a scoped call — resetting it here would affect every
-    chat, not just the one being configured.
+    A scoped call leaves the menu button alone: this helper resets only the
+    bot's default button, which every chat without its own falls back to.
     """
-    register_bot_commands(bot_token, commands, scope=scope)
+    if commands:
+        ok = register_bot_commands(bot_token, commands, scope=scope)
+    else:
+        ok = delete_bot_commands(bot_token, scope=scope)
     if scope is None:
-        reset_menu_button_to_default(bot_token)
+        ok = reset_menu_button_to_default(bot_token) and ok
+    return ok
 
 
 def set_webhook(
@@ -373,35 +460,31 @@ def set_webhook(
     url: str,
     secret_token: str,
     allowed_updates: Optional[list[str]] = None,
-) -> None:
-    """Register a webhook with Telegram.
+) -> bool:
+    """Register a webhook with Telegram; `True` once Telegram accepts it.
 
-    `allowed_updates` defaults to `["message", "callback_query"]` — that
-    combination is the *only* one that lets the bot receive both text
-    commands and inline-keyboard taps. Calling `setWebhook` without this
-    parameter falls back to Telegram's default, which excludes
-    `callback_query` and silently drops every inline-keyboard tap.
+    `allowed_updates` defaults to `["message", "callback_query"]`, sent on
+    every call: left out, Telegram keeps whatever list an earlier call set,
+    so a bot could stay deaf to inline-keyboard taps without anyone noticing.
     """
     if allowed_updates is None:
         allowed_updates = ["message", "callback_query"]
     api_url = f"https://api.telegram.org/bot{bot_token}/setWebhook"
-    try:
-        response = requests.post(
-            api_url,
-            json={
-                "url": url,
-                "secret_token": secret_token,
-                "allowed_updates": allowed_updates,
-            },
-            timeout=15,
-        )
-        response.raise_for_status()
+    ok, _ = _call(
+        "setWebhook",
+        api_url,
+        json={
+            "url": url,
+            "secret_token": secret_token,
+            "allowed_updates": allowed_updates,
+        },
+        timeout=15,
+    )
+    if ok:
         logger.info(
-            "Webhook set.",
-            extra={"url": url, "allowed_updates": allowed_updates},
+            "Webhook set.", extra={"url": url, "allowed_updates": allowed_updates}
         )
-    except requests.RequestException as e:
-        logger.error("Failed to set webhook.", extra={"error": str(e)})
+    return ok
 
 
 def parse_command(text: str) -> str:

@@ -130,9 +130,10 @@ block for its own chats only: the public block for private chats, the draft
 block for the draft group, and the full list for the owner's chat (nothing in
 any other group). It refuses to run without the owner's chat id. With
 `BIWENGER_BOT_URL` set, it also registers the webhook with
-`allowed_updates=["message", "callback_query"]`. **Never register the webhook
-by hand with a bare `setWebhook`**: without `callback_query`, Telegram silently
-drops every button tap. To run it locally, see
+`allowed_updates=["message", "callback_query"]`, and fails the deploy if
+Telegram refuses any of it. **Never register the webhook by hand with a bare
+`setWebhook`**: without `allowed_updates`, Telegram keeps whatever list was set
+before, so a list without `callback_query` would keep every button tap dropped. To run it locally, see
 [`../OPERATIONS.md`](../OPERATIONS.md) → *Commands, menu and webhook*.
 
 A group authorized from `/publico` gets the public block scoped to it at that

@@ -21,6 +21,7 @@ note instead. The manual `POST /market/auto-bid` endpoint is not affected.
 import time
 from dataclasses import replace
 from datetime import date, datetime
+from html import escape
 from typing import cast
 
 from core.constants import MADRID_TZ
@@ -292,7 +293,7 @@ def _notify_digest_failure(exc: Exception) -> None:
             chat_id=chat_id,
             text=(
                 "🚨 <b>Digest diario falló</b>\n"
-                f"<code>{type(exc).__name__}: {exc}</code>\n"
+                f"<code>{escape(f'{type(exc).__name__}: {exc}')}</code>\n"
                 "Las pujas automáticas pueden no haberse ejecutado."
             ),
         )

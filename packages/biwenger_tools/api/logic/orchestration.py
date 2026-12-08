@@ -12,6 +12,7 @@
 import time
 from dataclasses import dataclass
 from datetime import datetime
+from html import escape
 from typing import Optional, Tuple
 
 from core.constants import MADRID_TZ
@@ -335,7 +336,7 @@ def send_image_or_text_fallback(
             bot_token=token,
             chat_id=chat_id,
             text=(
-                f"⚠️ <b>{caption}</b> — la foto no salió "
+                f"⚠️ <b>{escape(caption)}</b> — la foto no salió "
                 "(Telegram rechazó el envío). Continúo con el resto."
             ),
         )

@@ -1415,7 +1415,10 @@ def webhook():
     # Inline-keyboard tap first — callback updates carry no `message.text`.
     cb = extract_webhook_callback(request)
     if cb is not None:
-        if cb["chat_id"] == config.TELEGRAM_CHAT_ID:
+        if not cb["chat_id"]:
+            # A tap on an inline-mode message carries no chat: never the owner's.
+            logger.info("Webhook: ignoring callback with no chat")
+        elif cb["chat_id"] == config.TELEGRAM_CHAT_ID:
             _handle_callback(cb)
         elif (
             config.TELEGRAM_DRAFT_CHAT_ID
@@ -1450,6 +1453,8 @@ def webhook():
 
     chat_id, text, user_id = extract_webhook_update(request)
 
+    if not chat_id:
+        return "", 200
     if chat_id == config.TELEGRAM_CHAT_ID:
         _handle_owner_message(text)
     elif config.TELEGRAM_DRAFT_CHAT_ID and chat_id == config.TELEGRAM_DRAFT_CHAT_ID:

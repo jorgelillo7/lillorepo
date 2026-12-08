@@ -62,6 +62,7 @@ This file is the operational how-to.
     data = urllib.parse.urlencode({
         "url": sys.argv[1] + "/telegram/webhook",
         "secret_token": cfg["webhook_secret"],
+        "allowed_updates": json.dumps(["message"]),
     }).encode()
     api = f"https://api.telegram.org/bot{cfg['bot_token']}/setWebhook"
     print(urllib.request.urlopen(api, data).read().decode())

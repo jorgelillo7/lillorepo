@@ -10,20 +10,63 @@ parsing, and webhook validation/extraction.
 
 ### Requirement: Message delivery
 
-`send_telegram_message` SHALL POST with `parse_mode=HTML` and web-page preview
-disabled, truncate text to Telegram's 4096-char limit (ending in "..."), return
-`True` on success and `False` on a 4xx/5xx (logging the failure) so callers can
-choose to swallow or re-raise. (A raising variant, `send_telegram_message_or_raise`,
-exists for callers that must surface delivery failures — see auto-bid /
-daily-digest specs.)
+`send_telegram_message` SHALL POST with `parse_mode=HTML` and link previews off
+(`link_preview_options`, which replaced `disable_web_page_preview` in Bot API
+7.0), return `True` once delivered and `False` on a failure (logged) so callers
+can choose to swallow or re-raise. (A raising variant,
+`send_telegram_message_or_raise`, exists for callers that must surface delivery
+failures — see auto-bid / daily-digest specs.)
 
-#### Scenario: success, truncation, failure signal
-- **WHEN** a message is sent **THEN** it posts as HTML, preview disabled, returns True
-- **WHEN** the text exceeds 4096 chars **THEN** it is truncated to 4096 ending "..."
+A text over Telegram's 4096-character limit SHALL go out in parts cut on line
+breaks, the keyboard on the last part: a cut inside an HTML tag would make
+Telegram refuse the whole message. A part Telegram cannot parse as HTML SHALL
+be sent once more as plain text, so it arrives without its formatting rather
+than not at all. Photo and animation captions are plain text unless a
+`parse_mode` is given.
+
+#### Scenario: success, long text, failure signal
+- **WHEN** a message is sent **THEN** it posts as HTML, previews off, returns True
+- **WHEN** the text exceeds 4096 chars **THEN** it goes in parts of at most 4096,
+  cut on line breaks, each tag closed in its part, the keyboard on the last
 - **WHEN** the API returns 4xx/5xx **THEN** it returns False and logs the failure
+- **WHEN** Telegram cannot parse the HTML **THEN** the text is resent once,
+  plain
+- **WHEN** a photo carries a caption **THEN** it is sent without `parse_mode`
 - *Verifies:* `test_send_telegram_message_success`,
-  `test_send_telegram_message_truncates_long_text`,
-  `test_send_telegram_message_returns_false_and_logs_on_api_failure`
+  `test_a_long_message_goes_out_in_parts_cut_on_line_breaks`,
+  `test_split_message_cuts_a_single_overlong_line_hard`,
+  `test_send_telegram_message_returns_false_and_logs_on_api_failure`,
+  `test_html_telegram_cannot_parse_is_sent_again_as_plain_text`,
+  `test_a_photo_caption_is_plain_text_by_default`
+
+### Requirement: Calls fail safely
+
+Every Bot API call SHALL go through one helper that never logs the request URL
+or a `requests` error's text, both of which hold the bot token; it logs the
+method, the HTTP status and Telegram's own `error_code` and `description`. A
+429 SHALL be waited out (`retry_after`, at most 10 s) and sent once more,
+since Telegram refused it; a timeout or a broken connection SHALL NOT be
+retried, since the call may have gone through. A file download that fails
+raises an error without the URL. `set_webhook`, `register_bot_commands`,
+`delete_bot_commands` and `configure_bot_commands` SHALL return whether
+Telegram accepted the call, so the deploy's setup scripts exit non-zero on a
+refusal; an empty command list clears the scope with `deleteMyCommands`.
+
+#### Scenario: no token in the logs, one resend on a 429
+- **WHEN** a call fails on the network or with a 4xx **THEN** the token appears
+  in no log record
+- **WHEN** Telegram answers 429 with `retry_after` **THEN** it is waited out and
+  the call sent once more
+- **WHEN** the call times out **THEN** it is not sent again
+- **WHEN** a file download fails **THEN** the raised error holds no token
+- **WHEN** `setWebhook` is refused **THEN** `set_webhook` returns False; it
+  always sends `allowed_updates`
+- **WHEN** a scope gets no commands **THEN** they are cleared, not set to `[]`
+- *Verifies:* `test_a_failed_call_never_logs_the_token`,
+  `test_a_429_waits_and_sends_once_more`, `test_a_timeout_is_not_sent_again`,
+  `test_download_telegram_file_raises_when_getfile_refuses`,
+  `test_set_webhook_says_when_telegram_refuses`,
+  `test_an_empty_command_list_clears_the_scope`
 
 ### Requirement: Command parsing
 
