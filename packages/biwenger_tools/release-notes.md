@@ -2,6 +2,15 @@
 
 The incredible, and sometimes chaotic, evolution of our little big project.
 
+### **v13.7 - Telegram, Tidied Up (December 2026)**
+
+* **🔕 Quieter mornings**: the bot only speaks when there is news.
+* **🎨 Menus you can read**: a coloured three-row keyboard with the occasional actions behind ⚙️ Más; every help reads as a grouped menu; `/menu` brings the buttons back in every chat.
+* **📋 Tables in the chat**: the lineup, parked offers, market moves and `/estado` arrive as compact tables.
+* **🔒 Safer money buttons**: a clausulazo is paid once, from a fresh button, never on a pacted owner; the owner's chat obeys only the owner.
+* **👥 Friends' chats**: buttons under the help, `/menu` to pin them, and a group keeps its access when Telegram turns it into a supergroup.
+* **🏟️ A friendlier draft**: on your turn, your situation privately (money, what you still need, the most this pick may cost); ambiguous names answered privately; buttons that only work for their own pick; errors that say why; a guessed pick and an undo are confirmed first.
+
 ### **v13.6 - Kept Through a Slump (December 2026)**
 
 * **🟥 A card ban is not a write-off**: auto-bid values a player out for a yellow or a red card by his season's points per game, and can buy him for his return instead of skipping him.
