@@ -597,7 +597,11 @@ over HTTP with an ID token. Stateless orchestrator — no business logic.
     ```
 
     Leave `BIWENGER_BOT_URL` out to refresh only the commands; Telegram keeps
-    the last webhook.
+    the last webhook. If the deploy fails only in this step with "Telegram
+    call failed before an answer", it was a network blip: the services are
+    already serving. Check the revisions and `getWebhookInfo`, then
+    `gh run rerun <id> --failed`. The Bot API behaviours behind all this are in
+    [`docs/technical/backend/telegram.md`](../../docs/technical/backend/telegram.md).
 
   * **Public league info (a league mate's `/saldos` and `/movimientos`):**
     1. Either the mate opens a private chat with this bot, or the owner
@@ -611,8 +615,17 @@ over HTTP with an ID token. Stateless orchestrator — no business logic.
        button. Authorizing a group also gives it the public `/` menu.
     3. The chat's `/` menu shows `/saldos`, `/movimientos`, `/analizar`
        (rivals only, never the owner's team), `/top` (every squad's best
-       five), `/mercado` and `/ayuda`, and nothing else answers. A chat not on the list gets no
-       reply at all.
+       five), `/mercado`, `/menu` and `/ayuda`, and nothing else answers. A
+       chat not on the list gets no reply at all.
+    4. In a group where the bot is an admin, `/menu` pins the buttons below
+       the input field and re-registers that group's `/` menu (the deploy
+       does not refresh a group's own list). Where it is not an admin, the
+       inline buttons under the help are the ones that work.
+    5. Making the bot an admin can turn the group into a supergroup with a
+       new id. The bot moves the access to the new id by itself and tells
+       the owner; buttons on messages from before the upgrade stop working.
+       If the owner or draft chat is ever upgraded, update `chat_id` or
+       `draft_chat_id` in the `biwenger-telegram` secret by hand.
 
     Every fresh read is paid from the owner's Biwenger account: about 13
     requests for `/saldos` and 4 for `/movimientos`. Public reads share a
@@ -786,8 +799,9 @@ day** — deliberately not downloaded automatically: a late export carries the
 wrong prices.
 
 One command uploads the CSV, marks the draft open, stamps the starting instant
-and sends the welcome message to the group. Without `--write` it only shows
-what it would do:
+and sends the welcome message to the group, followed by the group's keyboard
+(📊 Estado · 📤 Exportar · 🙋 Soy; `/menu` brings it back, the last pick and
+`close.py` remove it). Without `--write` it only shows what it would do:
 
 ```bash
 PYTHONPATH=. python3 packages/biwenger_tools/scripts/draft/open.py \
@@ -822,7 +836,10 @@ fire.
 
 Each manager types `/soy` in the group and taps their name. It is stored in
 `draft/{season}/managers` and **survives the reset**, so it happens once even
-with a rehearsal first.
+with a rehearsal first. Without it a manager gets no private "Tu situación"
+when their turn comes (money, lines still owed, the most the pick may cost):
+those messages need the bot to be an admin of the group, and delivery is not
+guaranteed, so the 💡 button on each turn message asks again.
 
 ### 3. Turn on writing to Biwenger
 

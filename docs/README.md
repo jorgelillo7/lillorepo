@@ -29,6 +29,7 @@ One entry per document. Runbooks first, then setup, then deep dives.
 | Doc | What's in it |
 |---|---|
 | [`technical/backend/python-conventions.md`](technical/backend/python-conventions.md) | This repo's own Python rules, `LP-1` … `LP-24`: dependencies, layers, errors, tests — each with its motive and how it is checked |
+| [`technical/backend/telegram.md`](technical/backend/telegram.md) | The Telegram Bot API behaviours the bots rely on: privacy mode and admins, a group's id changing on its upgrade to supergroup, command scopes, buttons, messages only one person sees, rich messages |
 | [`technical/backend/second-projection-source.md`](technical/backend/second-projection-source.md) | Adding a second projection provider beside Jornada Perfecta: why, the division of labour, and the shadow-mode sequencing |
 | [`technical/backend/container-strategy.md`](technical/backend/container-strategy.md) | How service images are built, the two dependency universes, and why not distroless |
 | [`technical/reverse-engineering/frida-android-intercept.md`](technical/reverse-engineering/frida-android-intercept.md) | How the JP token was captured (Frida + Android JS bundle); scripts alongside |
