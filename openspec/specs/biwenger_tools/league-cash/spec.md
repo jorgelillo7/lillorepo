@@ -3,7 +3,8 @@
 Every manager's cash and maximum bid, which the league hides
 (`settings.balance = "hidden"`): no endpoint returns a rival's balance. It is
 rebuilt from the league board, where Biwenger logs every movement of money,
-and sent as one image to the owner's chat on `/saldos`. The same figures warn
+and sent as one image on `/saldos`: to the owner's chat with his exposure
+block, and to an allowlisted member's chat without it. The same figures warn
 the owner, in the daily digest, when one of their players is about to lose
 its clause protection.
 
@@ -57,14 +58,19 @@ budget *is* the starting Biwenger balance) plus, over the board entries dated at
 | `bonus` | `amount` reaches `user` (admin bonuses, draft-undo refunds, cup prizes) |
 | `roundFinished` | each `results[].bonus` reaches its `user` |
 
-A manager with no entry at all SHALL be at the starting balance.
+A manager with no entry at all SHALL be at the starting balance. A
+`roundFinished` without a round id SHALL be named among the unknown movements,
+not fail the rebuild.
 
 #### Scenario: movements of every kind
 - **WHEN** a manager buys at the market, sells to the market, pays and
   receives clauses, drafts, raises a clause and is paid a round
 - **THEN** the cash is the starting balance plus the signed sum of all of them
+- **WHEN** a `roundFinished` carries no round id **THEN** it is named, and
+  the rest is still rebuilt
 - *Verifies:* `test_every_movement_kind_moves_the_right_side`,
-  `test_a_manager_with_no_entries_keeps_the_starting_balance`
+  `test_a_manager_with_no_entries_keeps_the_starting_balance`,
+  `test_a_round_without_an_id_is_named_not_fatal`
 
 ### Requirement: A clause refund adds cash
 
@@ -128,7 +134,12 @@ without an archive, and it does not pretend to be protected.
   the image says so
 - **WHEN** the archive holds an entry Biwenger later folded more clausulazos
   into **THEN** its money counts once and it is not reported as lost
-- *Verifies:* `test_entries_before_the_season_start_are_ignored`,
+- **WHEN** the live read repeats an entry across a page boundary, or the
+  archive alone holds both a mid-burst copy and its folded copy **THEN** the
+  money counts once: the union is deduped and any entry folded into another
+  entry of the union is dropped
+- *Verifies:* `test_a_live_entry_repeated_across_pages_is_booked_once`,
+  `test_two_archived_copies_of_a_folded_entry_count_once`, `test_entries_before_the_season_start_are_ignored`,
   `test_a_read_that_never_reaches_the_season_start_raises`,
   `test_get_all_board_messages_stops_at_the_page_holding_until_type`
   (`packages/biwenger_tools/sdk/tests/test_biwenger_client.py`),
@@ -261,8 +272,10 @@ the clauses of the squad he holds today (`owner.invested`, from the squad reads
 the image already makes); it is already out of his cash, and lowering a clause
 gives back 75 % of it on the spot.
 
-It goes to `TELEGRAM_CHAT_ID` only, like `/comparar`: the league hides these
-numbers from everyone, and the tooling is the owner's edge. Its tables SHALL be
+The owner's image goes to `TELEGRAM_CHAT_ID`; the public variant below is the
+only other reader. The owner's table SHALL NOT depend on JP, Oráculo or the
+round: when they fail it goes out without the exposure block and says so. A
+league read that returns no managers SHALL fail with that reason. Its tables SHALL be
 drawn at the type size set, never shrunk to fit, with every figure inside its
 cell: the default fitting once drew them at 5 pt.
 
@@ -397,11 +410,13 @@ say, so the same summary coming back later is sent.
 ### Requirement: The public `/saldos` is the league's figures, never the owner's edge
 
 The public variant SHALL send the same table the owner gets: every playing
-manager's cash, money in clauses and maximum bid, with the trust notes. It
-SHALL send it to the chat that asked, never to the owner's. The block about
-the owner's best players and who reaches their clauses SHALL NOT be drawn,
-because it is the owner's information about his own team. No projection
-SHALL appear.
+manager's cash, money in clauses and maximum bid, with the trust notes worded
+for a member (never "tu saldo", never the owner's real balance) and no row in
+bold. It SHALL send it to the chat that asked, never to the owner's, titled
+with the time the figures were read, which may be minutes before the request.
+The block about the owner's best players and who reaches their clauses SHALL
+NOT be drawn, because it is the owner's information about his own team. No
+projection SHALL appear.
 
 A failure SHALL reach the member only as "no disponible ahora". The detail
 goes to the logs.
@@ -412,10 +427,19 @@ goes to the logs.
 - **WHEN** the owner asks **THEN** his image still carries the exposure block
 - **WHEN** the read fails **THEN** the member gets a short unavailable note
   and no exception text
+- **WHEN** JP is down **THEN** the owner still gets the table, with a note
+- **WHEN** the owner reads and a member asks next **THEN** the member is
+  served the cached figures in member wording, and a team name full of `$`
+  still renders
 - *Verifies:* `test_public_league_cash_goes_to_the_asking_chat`,
   `test_public_league_cash_draws_no_exposure_block`,
   `test_owner_league_cash_keeps_the_exposure_block`,
-  `test_public_league_cash_failure_says_unavailable`
+  `test_public_league_cash_failure_says_unavailable`,
+  `test_owner_league_cash_without_jp_still_sends_the_table`,
+  `test_saldos_end_to_end_owner_then_member_from_the_cache`,
+  `test_saldos_says_so_when_biwenger_returns_no_managers`,
+  `test_public_notes_never_address_the_owner_or_show_his_balance`,
+  `test_a_team_name_with_dollars_does_not_break_the_cash_image`
 
 ### Requirement: `/movimientos` lists the last 24 hours of the board
 

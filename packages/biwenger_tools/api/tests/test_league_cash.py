@@ -555,3 +555,46 @@ def test_a_round_is_paid_once_its_round_finished_entry_is_on_the_board():
 
     assert league_cash.round_paid(entries, 4909) is True
     assert league_cash.round_paid(entries, 4910) is False
+
+
+def test_a_live_entry_repeated_across_pages_is_booked_once():
+    """Offset paging while a new entry lands returns the boundary entry twice."""
+    sale = _sale(2_000_000, SEASON_START + 50)
+    entries, lost = league_cash.with_archive([sale, dict(sale), _season_started()], [])
+    assert lost == 0
+    assert league_cash.rebuild(entries, START).cash_of(ME) == START + 2_000_000
+
+
+def test_two_archived_copies_of_a_folded_entry_count_once():
+    """The mid-burst copy and its folded copy are both gone from the live board:
+    only the folded one is money."""
+    early = _sale(1_000_000, SEASON_START + 100)
+    folded = _entry(
+        "transfer",
+        [
+            {"from": _user(ME), "amount": 1_000_000},
+            {"from": _user(ME), "amount": 3_000_000},
+        ],
+        SEASON_START + 160,
+    )
+    entries, lost = league_cash.with_archive(
+        [_season_started()], [early, folded, _season_started()]
+    )
+    assert lost == 1
+    assert league_cash.rebuild(entries, START).cash_of(ME) == START + 4_000_000
+
+
+def test_a_round_without_an_id_is_named_not_fatal():
+    broken = _entry("roundFinished", {"results": []}, SEASON_START + 5)
+    book = _rebuild(_season_started(), broken)
+    assert "roundFinished sin jornada" in book.unknown_types
+
+
+def test_public_notes_never_address_the_owner_or_show_his_balance():
+    lines = league_cash.notes(
+        frozenset(), rebuilt_mine=10_000_000, real_mine=12_000_000, public=True
+    )
+    text = " ".join(lines)
+    assert "Tu saldo" not in text and "tus cláusulas" not in text
+    assert "12.000.000" not in text and "10.000.000" not in text
+    assert lines[0].startswith("⚠️")
