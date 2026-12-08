@@ -214,7 +214,8 @@ Every pick button SHALL carry the pick number it was offered for, and the api
 SHALL refuse it, inside the reservation's transaction, once that is no longer
 the current pick. Buttons outlive their turn, and a stale one tapped later must
 not buy a player. A failed private send SHALL NOT unmark a public outcome
-already posted.
+already posted, and advice that fails to compute SHALL NOT turn a pick already
+bought into a reported failure.
 
 "Lines still needed" is a floor for each line taken on its own: the fewest
 more players able to play that line that every legal fifteen needs.
@@ -228,6 +229,8 @@ more players able to play that line that every legal fifteen needs.
 - **WHEN** a pick button from an earlier pick is tapped **THEN** nothing is bought
 - **WHEN** a confirm is tapped twice **THEN** Biwenger is called once
 - **WHEN** the private send of suggestions fails **THEN** the outcome stays `sent`
+- **WHEN** computing the advice fails after the pick is bought **THEN** the pick is
+  still reported applied, without suggestions
 - **WHEN** a `/pick` is ambiguous **THEN** only the asker sees the candidates,
   each with the money it leaves and the lines still needed
 - *Verifies:* `test_suggest_picks_are_the_priciest_legal_picks`,
@@ -256,7 +259,10 @@ more players able to play that line that every legal fifteen needs.
   `test_a_button_with_a_garbled_pick_number_is_dropped`,
   `test_the_suggestions_button_answers_the_tapper_only`,
   `test_suggestions_off_turn_are_a_toast`,
-  `test_a_relayed_turn_message_keeps_its_keyboard`
+  `test_a_relayed_turn_message_keeps_its_keyboard`,
+  `test_a_pick_whose_advice_fails_is_still_reported_applied`,
+  `test_a_garbled_pick_number_is_refused_before_the_service`,
+  `test_suggestions_for_a_non_numeric_receiver_are_not_sent`
 
 ---
 

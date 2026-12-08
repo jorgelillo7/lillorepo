@@ -1034,3 +1034,32 @@ def test_suggestions_route_answers_the_tapper(client):
         resp = client.post("/draft/suggestions", json={"telegram_user_id": "5"})
     mock_tips.assert_called_once_with("5")
     assert resp.status_code == 200 and resp.get_json()["message"] == "💡"
+
+
+def test_a_garbled_pick_number_is_refused_before_the_service(client):
+    with patch(
+        "packages.biwenger_tools.api.app.draft_service.confirm_pick"
+    ) as mock_confirm:
+        resp = client.post(
+            "/draft/pick/confirm",
+            json={"telegram_user_id": "1", "player_id": 5, "pick": "x"},
+        )
+    assert resp.status_code == 400
+    mock_confirm.assert_not_called()
+
+
+def test_suggestions_for_a_non_numeric_receiver_are_not_sent(client, draft_group):
+    tips = {**_tips(), "telegram_user_id": "²"}
+    fake = {"status": "applied", "message": "✅", "suggestions": tips}
+    with (
+        patch(
+            "packages.biwenger_tools.api.app.draft_service.submit_pick",
+            return_value=fake,
+        ),
+        patch(
+            "packages.biwenger_tools.api.app.send_telegram_message", return_value=True
+        ) as mock_send,
+    ):
+        resp = client.post("/draft/pick", json={"telegram_user_id": "1", "query": "x"})
+    assert resp.status_code == 200
+    assert not [c for c in mock_send.call_args_list if c.kwargs.get("ephemeral")]

@@ -1275,3 +1275,19 @@ def test_suggestion_buttons_name_the_tapper_and_the_pick(fake_fs, biwenger):
     data = tips["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
     assert data == f"d:{TG_RUBEN}:{RONALDO_ID}:1"
     assert len(data.encode()) <= 64
+
+
+def test_a_pick_whose_advice_fails_is_still_reported_applied(
+    fake_fs, biwenger, monkeypatch
+):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.register_manager(TG_JAVI, "Javi")
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("market row without a team")
+
+    monkeypatch.setattr(picks, "_suggestions", boom)
+    result = draft_service.submit_pick(TG_RUBEN, "messi")
+    assert result["status"] == "applied"
+    assert "suggestions" not in result and "reply_markup" not in result
+    assert len(draft_service.load_state().picks) == 1

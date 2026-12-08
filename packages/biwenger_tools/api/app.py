@@ -366,14 +366,17 @@ def _send_suggestions(tips: dict | None) -> None:
     """The next manager's suggestions, seen only by them. Best effort and
     outside `sent`: delivery is not guaranteed, and the 💡 button under the
     turn message asks again."""
-    if not tips or not str(tips.get("telegram_user_id") or "").isdigit():
+    if not tips:
+        return
+    receiver = str(tips.get("telegram_user_id") or "")
+    if not (receiver.isascii() and receiver.isdigit()):
         return
     if not send_telegram_message(
         bot_token=config.TELEGRAM_BOT_TOKEN,
         chat_id=config.TELEGRAM_DRAFT_CHAT_ID,
         text=tips.get("message", ""),
         reply_markup=tips.get("reply_markup"),
-        ephemeral={"receiver_user_id": int(tips["telegram_user_id"])},
+        ephemeral={"receiver_user_id": int(receiver)},
     ):
         logger.warning("Draft suggestions were not delivered.")
 
@@ -563,7 +566,16 @@ def draft_pick_confirm():
     try:
         expected = int(expected) if expected is not None else None
     except (TypeError, ValueError):
-        expected = None
+        return (
+            jsonify(
+                {
+                    "status": "rejected",
+                    "error": "BAD_REQUEST",
+                    "message": "pick debe ser un entero.",
+                }
+            ),
+            400,
+        )
     try:
         result = draft_service.confirm_pick(telegram_user_id, player_id, expected)
     except Exception:

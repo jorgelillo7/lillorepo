@@ -291,14 +291,25 @@ def _applied_response(
         "remaining": remaining,
         "next_manager": next_manager,
     }
-    if next_manager_id is not None:
-        response["reply_markup"] = turn_keyboard(draft.current_pick_number(new_state))
-    receiver = telegram_id_of(next_manager_id) if next_manager_id is not None else None
-    if receiver and next_manager_id is not None:
-        response["suggestions"] = {
-            "telegram_user_id": receiver,
-            **_suggestions(new_state, next_manager_id, players_by_id, receiver),
-        }
+    # The pick is bought and recorded by now: advice that fails must not
+    # turn a done pick into a reported failure.
+    try:
+        if next_manager_id is not None:
+            response["reply_markup"] = turn_keyboard(
+                draft.current_pick_number(new_state)
+            )
+        receiver = (
+            telegram_id_of(next_manager_id) if next_manager_id is not None else None
+        )
+        if receiver and next_manager_id is not None:
+            response["suggestions"] = {
+                "telegram_user_id": receiver,
+                **_suggestions(new_state, next_manager_id, players_by_id, receiver),
+            }
+    except Exception:
+        logger.exception("Draft advice failed after an applied pick.")
+        response.pop("reply_markup", None)
+        response.pop("suggestions", None)
     return response
 
 
