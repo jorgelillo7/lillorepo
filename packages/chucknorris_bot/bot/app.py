@@ -67,6 +67,8 @@ def _send_joke(chat_id: str, category: str | None = None) -> None:
         bot_token=config.TELEGRAM_BOT_TOKEN,
         chat_id=chat_id,
         text=joke,
+        # Outside text, sent plain: a `<` or `&` in it cannot sink the message.
+        parse_mode=None,
     )
 
 

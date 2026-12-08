@@ -29,7 +29,9 @@ def main():
         sys.exit(1)
 
     print("Configuring commands + resetting menu button to default…")
-    configure_bot_commands(token, COMMANDS)
+    if not configure_bot_commands(token, COMMANDS):
+        print("ERROR: Telegram refused the commands.", file=sys.stderr)
+        sys.exit(1)
 
     print("Done.")
 

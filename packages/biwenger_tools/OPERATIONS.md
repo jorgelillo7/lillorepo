@@ -578,9 +578,10 @@ over HTTP with an ID token. Stateless orchestrator — no business logic.
     for any other group). It refuses to run without `TELEGRAM_CHAT_ID`. It
     also calls `setChatMenuButton`, and with
     `BIWENGER_BOT_URL` set it also re-registers the webhook with
-    `allowed_updates=["message", "callback_query"]` — without `callback_query`
-    Telegram silently drops menu taps, so never register the webhook by hand
-    with a bare `setWebhook`. To run it locally (with `TELEGRAM_BOT_TOKEN`,
+    `allowed_updates=["message", "callback_query"]` — a bare `setWebhook` keeps
+    whatever list was set before, and a list without `callback_query` drops
+    every menu tap, so never register the webhook by hand that way. Any call
+    Telegram refuses makes the script exit 1 and the deploy fail. To run it locally (with `TELEGRAM_BOT_TOKEN`,
     `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_CHAT_ID` and `TELEGRAM_DRAFT_CHAT_ID`
     in `bot/.env`):
 

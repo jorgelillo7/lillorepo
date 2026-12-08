@@ -430,7 +430,7 @@ def main() -> None:
         elapsed = (datetime.now(timezone.utc) - started_at).total_seconds()
         _notify(
             "❌ <b>Scraper falló</b>\n"
-            f"<code>{type(exc).__name__}: {exc}</code>\n"
+            f"<code>{escape(f'{type(exc).__name__}: {exc}')}</code>\n"
             f"⏱️ {elapsed:.0f}s · ver logs en Cloud Run"
         )
         raise  # let Cloud Run mark the execution as failed

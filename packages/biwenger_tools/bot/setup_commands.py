@@ -110,23 +110,30 @@ def main():
 
     # Telegram shows the narrowest list that matches a chat: chat >
     # all_private_chats > default. Each block reaches only its own chats.
+    failed: list[str] = []
     print("Default scope: no commands (other groups see none)…")
-    configure_bot_commands(token, [])
+    if not configure_bot_commands(token, []):
+        failed.append("default scope")
     print("Private chats: the public commands…")
-    configure_bot_commands(token, PUBLIC_COMMANDS, scope={"type": "all_private_chats"})
+    if not configure_bot_commands(
+        token, PUBLIC_COMMANDS, scope={"type": "all_private_chats"}
+    ):
+        failed.append("private chats")
     print(f"Owner chat {owner_chat_id}: base and management commands…")
-    configure_bot_commands(
+    if not configure_bot_commands(
         token, COMMANDS, scope={"type": "chat", "chat_id": owner_chat_id}
-    )
+    ):
+        failed.append("owner chat")
 
     draft_chat_id = config.TELEGRAM_DRAFT_CHAT_ID
     if draft_chat_id:
         print(f"Draft group {draft_chat_id}: draft commands…")
-        configure_bot_commands(
+        if not configure_bot_commands(
             token,
             DRAFT_COMMANDS,
             scope={"type": "chat", "chat_id": draft_chat_id},
-        )
+        ):
+            failed.append("draft group")
     else:
         print("Skipping draft commands (draft_chat_id not set).")
 
@@ -140,10 +147,14 @@ def main():
             )
             sys.exit(1)
         print(f"Setting webhook → {bot_url}")
-        set_webhook(token, bot_url, secret)
+        if not set_webhook(token, bot_url, secret):
+            failed.append("webhook")
     else:
         print("Skipping webhook (BIWENGER_BOT_URL not set).")
 
+    if failed:
+        print(f"ERROR: Telegram refused: {', '.join(failed)}.", file=sys.stderr)
+        sys.exit(1)
     print("Done.")
 
 
