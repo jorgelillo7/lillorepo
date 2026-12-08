@@ -216,6 +216,38 @@ SHALL NOT reach Biwenger a second time.
 
 ---
 
+### Requirement: The api posts every final outcome itself
+
+The api SHALL post the outcome of a pick, a confirmation and an undo to the
+draft group itself, including a failure, and mark the response `sent`; the bot
+SHALL relay only a body not marked `sent`. Cloud Run may throttle the bot once
+it has answered Telegram, and a pick that landed in Biwenger with no word in
+the group, or no ping for the next manager, stalls the draft. An ambiguous pick
+is the exception: the bot draws its candidate buttons. A send that fails
+leaves the body unmarked, so the bot relays it. A failure SHALL be told in a
+fixed Spanish line, never with the exception, and a bot that times out waiting
+for a pick SHALL say it is still running.
+
+#### Scenario: one sender per outcome
+- **WHEN** a pick is applied **THEN** the api posts its message and any
+  follow-ups to the group and the bot posts nothing
+- **WHEN** the pick is ambiguous **THEN** the api posts nothing
+- **WHEN** the api's send fails **THEN** the body is not marked and the bot relays it
+- **WHEN** a confirmation raises **THEN** the group gets the fixed line, not the exception
+- **WHEN** the bot times out on a pick **THEN** it says the pick is still running
+- *Verifies:* `test_an_applied_pick_is_posted_to_the_group_by_the_api`,
+  `test_an_ambiguous_pick_is_left_to_the_bot`,
+  `test_an_undelivered_outcome_is_left_for_the_bot_to_relay`,
+  `test_a_failed_confirm_tells_the_group_without_the_exception`,
+  `test_a_pick_the_api_already_posted_is_not_posted_again`,
+  `test_a_pick_from_an_api_that_did_not_post_is_relayed`,
+  `test_a_failed_pick_the_api_already_posted_is_not_reported_twice`,
+  `test_a_draft_refusal_relays_the_api_text_not_the_url`,
+  `test_a_draft_pick_timeout_says_it_is_still_running`,
+  `test_draft_writes_get_a_longer_timeout_than_reads`
+
+---
+
 ### Requirement: Biwenger writes are gated
 
 `DRAFT_APPLY_TO_BIWENGER` SHALL default to false. With the gate off the draft
