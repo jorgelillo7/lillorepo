@@ -11,13 +11,14 @@ from packages.biwenger_tools.api.logic import draft
 from packages.biwenger_tools.constants import LEAGUE_MEMBERS
 
 from . import store
-from .managers import _get_registered_manager
+from .managers import _get_registered_manager, telegram_id_of
 from .market import _load_market, _transfer_landed, _with_session
 from .state import _reject_if_closed, close_draft, load_state, mention
 from .store import (
     ERROR_BIWENGER_TRANSFER_FAILED,
     ERROR_NOT_REGISTERED,
     ERROR_PICK_IN_PROGRESS,
+    ERROR_STALE_PICK,
     PICK_STATUS_APPLIED,
     PICK_STATUS_RESERVED,
     PICK_STATUS_REVERTED,
@@ -42,8 +43,15 @@ def _recent(stamp, now: float) -> bool:
     return bool(stamp) and now - float(stamp) < IN_FLIGHT_S
 
 
-def _reserve_pick(manager_id: int, player_id: int, players_by_id: dict) -> dict:
-    """Validate the pick and, if legal, atomically reserve its slot.
+def _reserve_pick(
+    manager_id: int,
+    player_id: int,
+    players_by_id: dict,
+    expected_pick: Optional[int] = None,
+) -> dict:
+    """Validate the pick and, if legal, atomically reserve its slot. With
+    `expected_pick` (a button's pick number), refuse unless it is still the
+    current pick: a button outlives its turn.
 
     Returns one of:
       `{"outcome": "invalid", "error": ..., "message": ...}`
@@ -83,6 +91,19 @@ def _reserve_pick(manager_id: int, player_id: int, players_by_id: dict) -> dict:
                         "Espera a que termine y repite el /pick."
                     ),
                 }
+
+        if (
+            expected_pick is not None
+            and draft.current_pick_number(state) != expected_pick
+        ):
+            return {
+                "outcome": "invalid",
+                "error": ERROR_STALE_PICK,
+                "message": (
+                    "⌛ Ese botón era de un turno anterior. Pide <code>/pick</code> "
+                    "otra vez."
+                ),
+            }
 
         result = draft.validate_pick(state, manager_id, player_id, players_by_id)
         if not result.ok:
@@ -258,7 +279,7 @@ def _applied_response(
         f"Le quedan {_eur(remaining)}. {turn_note}"
     )
 
-    return {
+    response = {
         "status": "applied",
         "message": message,
         "player": {
@@ -270,16 +291,41 @@ def _applied_response(
         "remaining": remaining,
         "next_manager": next_manager,
     }
+    # The pick is bought and recorded by now: advice that fails must not
+    # turn a done pick into a reported failure.
+    try:
+        if next_manager_id is not None:
+            response["reply_markup"] = turn_keyboard(
+                draft.current_pick_number(new_state)
+            )
+        receiver = (
+            telegram_id_of(next_manager_id) if next_manager_id is not None else None
+        )
+        if receiver and next_manager_id is not None:
+            response["suggestions"] = {
+                "telegram_user_id": receiver,
+                **_suggestions(new_state, next_manager_id, players_by_id, receiver),
+            }
+    except Exception:
+        logger.exception("Draft advice failed after an applied pick.")
+        response.pop("reply_markup", None)
+        response.pop("suggestions", None)
+    return response
 
 
-def _apply_confirmed_pick(manager_id: int, player_id: int, players_by_id: dict) -> dict:
+def _apply_confirmed_pick(
+    manager_id: int,
+    player_id: int,
+    players_by_id: dict,
+    expected_pick: Optional[int] = None,
+) -> dict:
     if player_id not in players_by_id:
         return _rejected(
             draft.DraftError.PLAYER_UNKNOWN.name,
             "No encuentro a ese jugador en el mercado del draft.",
         )
 
-    reservation = _reserve_pick(manager_id, player_id, players_by_id)
+    reservation = _reserve_pick(manager_id, player_id, players_by_id, expected_pick)
     outcome = reservation["outcome"]
 
     if outcome == "invalid":
@@ -388,6 +434,115 @@ def _apply_confirmed_pick(manager_id: int, player_id: int, players_by_id: dict) 
 # ---------------------------------------------------------------------------
 
 
+def turn_keyboard(pick_number: int) -> dict:
+    """The 💡 button under a turn message: whoever is on turn taps it for
+    suggestions only they see."""
+    return {
+        "inline_keyboard": [
+            [
+                {
+                    "text": "💡 Sugerencias para quien tiene el turno",
+                    "callback_data": f"g:{pick_number}",
+                    "style": "primary",
+                }
+            ]
+        ]
+    }
+
+
+def _option(state: draft.DraftState, manager_id: int, row: dict, players: dict) -> dict:
+    """One player as a button offers it: who, what, and what the pick leaves."""
+    money, needs = draft.after_pick(state, manager_id, row["player_id"], players)
+    return {
+        "player_id": row["player_id"],
+        "name": row["name"],
+        "team": row["team"],
+        "price": row["price"],
+        "money_left": money,
+        "needs": draft.describe_needs(needs),
+    }
+
+
+def _candidates_text(header: str, options: list) -> str:
+    """A header, then one line per option with what picking it leaves."""
+    lines = [header, ""]
+    for n, o in enumerate(options, start=1):
+        lines.append(
+            f"{n}. <b>{escape(o['name'])}</b> ({escape(o['team'])}) · "
+            f"{_eur(o['price'])} → te quedan {_eur(o['money_left'])} · "
+            f"faltan {o['needs']}"
+        )
+    return "\n".join(lines)
+
+
+def _suggestions(
+    state: draft.DraftState, manager_id: int, players: dict, telegram_user_id: str
+) -> dict:
+    """The manager on turn's suggestions: the pick they are for, the options,
+    the text, and one button per option. A button carries the tapper it is
+    for and the pick number, so it buys nothing for anyone else or later."""
+    pick_number = draft.current_pick_number(state)
+    options = [
+        _option(state, manager_id, players[pid], players)
+        for pid in draft.suggest_picks(state, manager_id, players)
+    ]
+    money = state.budgets.get(manager_id, 0) - state.spent.get(manager_id, 0)
+    squad = state.squads.get(manager_id, [])
+    needs = draft.describe_needs(
+        draft.lines_still_needed(draft.squad_lines(squad, players))
+    )
+    header = (
+        f"💡 <b>Sugerencias para tu pick {pick_number}</b> (las más caras que "
+        f"puedes fichar)\n💰 Tienes {_eur(money)} · te falta como mínimo: {needs}"
+    )
+    footer = (
+        "Toca uno para ficharlo, o escribe <code>/pick nombre</code>."
+        if options
+        else "No encuentro ningún fichaje que te deje completar la plantilla."
+    )
+    lines = [_candidates_text(header, options), "", footer]
+    buttons = [
+        [
+            {
+                "text": f"{n}. {o['name']} · {_eur(o['price'])}",
+                "callback_data": (
+                    f"d:{telegram_user_id}:{o['player_id']}:{pick_number}"
+                ),
+                "style": "success",
+            }
+        ]
+        for n, o in enumerate(options, start=1)
+    ]
+    return {
+        "pick_number": pick_number,
+        "players": options,
+        "message": "\n".join(lines),
+        "reply_markup": {"inline_keyboard": buttons},
+    }
+
+
+def suggestions_for(telegram_user_id: str) -> dict:
+    """The 💡 button: suggestions for whoever tapped it, if it is their turn."""
+    closed = _reject_if_closed()
+    if closed is not None:
+        return closed
+    manager = _get_registered_manager(telegram_user_id)
+    if manager is None:
+        return _rejected(ERROR_NOT_REGISTERED, "Primero dime quién eres con /soy.")
+    state = load_state()
+    if draft.whose_turn(state) != manager["manager_id"]:
+        return _rejected(
+            draft.DraftError.NOT_YOUR_TURN.name,
+            "Las sugerencias son para quien tiene el turno.",
+        )
+    return {
+        "status": "ok",
+        **_suggestions(
+            state, manager["manager_id"], _load_market(), str(telegram_user_id)
+        ),
+    }
+
+
 def _taken_player_ids() -> set[int]:
     """Every player already in a drafted squad."""
     return draft._drafted_player_ids(load_state())
@@ -430,27 +585,31 @@ def submit_pick(telegram_user_id: str, query: str) -> dict:
             draft.DraftError.PLAYER_UNKNOWN.name,
             "No encuentro a ese jugador libre en el mercado del draft.",
         )
+    state = load_state()
     return {
         "status": "ambiguous",
+        "pick_number": draft.current_pick_number(state),
         "candidates": [
-            {
-                "player_id": row["player_id"],
-                "name": row["name"],
-                "team": row["team"],
-                "price": row["price"],
-            }
+            _option(state, manager["manager_id"], row, players_by_id)
             for row in match.candidates
         ],
-        "message": (
+        "message": _candidates_text(
             "¿Es este? Pulsa para confirmar el fichaje:"
             if match.ok
-            else "Hay varios jugadores libres que encajan con eso, elige uno:"
+            else "Hay varios jugadores libres que encajan con eso, elige uno:",
+            [
+                _option(state, manager["manager_id"], row, players_by_id)
+                for row in match.candidates
+            ],
         ),
     }
 
 
-def confirm_pick(telegram_user_id: str, player_id: int) -> dict:
-    """Apply a pick the user already disambiguated (tapped a candidate)."""
+def confirm_pick(
+    telegram_user_id: str, player_id: int, expected_pick: Optional[int] = None
+) -> dict:
+    """Apply a pick the user tapped (a candidate or a suggestion); with
+    `expected_pick`, only while that is still the current pick."""
     closed = _reject_if_closed()
     if closed is not None:
         return closed
@@ -462,7 +621,9 @@ def confirm_pick(telegram_user_id: str, player_id: int) -> dict:
         )
 
     players_by_id = _load_market()
-    return _apply_confirmed_pick(manager["manager_id"], player_id, players_by_id)
+    return _apply_confirmed_pick(
+        manager["manager_id"], player_id, players_by_id, expected_pick
+    )
 
 
 def _claim_undo(expected_count: int, doc_id: str) -> Optional[str]:

@@ -188,6 +188,14 @@ def release_manager(telegram_user_id: str, name: str) -> dict:
     }
 
 
+def telegram_id_of(manager_id: int) -> Optional[str]:
+    """The Telegram user bound to `manager_id` by `/soy`, if any."""
+    for _, data in store.fs.list_documents(_managers_path(config.DRAFT_SEASON)):
+        if int(data.get("manager_id") or 0) == manager_id:
+            return str(data.get("telegram_user_id") or "") or None
+    return None
+
+
 def _get_registered_manager(telegram_user_id: str) -> Optional[dict]:
     return store.fs.get_document(
         _managers_path(config.DRAFT_SEASON), str(telegram_user_id)
