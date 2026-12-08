@@ -140,12 +140,15 @@ def run(
         result, live=live, keeper_dry_run=config.TRADER_KEEPER_SALE == "dry_run"
     )
     if len(history) < _HISTORY_DAYS:
-        text = (
+        # A short history is said even when nothing moves: it is not a quiet market.
+        note = (
             f"ℹ️ Solo hay {len(history)} días de precios; hacen falta "
             f"{_HISTORY_DAYS} para ver una subida de "
-            f"{config.TRADER_BUY_AFTER_RISES}.\n\n" + text
+            f"{config.TRADER_BUY_AFTER_RISES}."
         )
-    send_telegram_message(bot_token=token, chat_id=chat_id, text=text)
+        text = f"{note}\n\n{text}" if text else note
+    if text:
+        send_telegram_message(bot_token=token, chat_id=chat_id, text=text)
     summary = {
         "mode": "live" if live else "dry_run",
         "history_days": len(history),

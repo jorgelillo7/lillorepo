@@ -2,10 +2,10 @@
 
 Bids are sealed until the 07:00 close, so the only thing that changes after the
 morning is news: a bid on a player who is ruled out, or out of the predicted
-eleven, at the evening's read is better withdrawn, and cash that arrived since can
-back a higher bid. Biwenger's withdraw call is not captured in the SDK yet, so
-this only reports (`BID_RECHECK`: `off` or `dry_run`); the owner acts in the
-app. Spec: `openspec/specs/biwenger_tools/auto-bid/spec.md`.
+eleven, at the evening's read is better withdrawn. Biwenger's withdraw call is
+not captured in the SDK yet, so this only reports (`BID_RECHECK`: `off` or
+`dry_run`); the owner acts in the app.
+Spec: `openspec/specs/biwenger_tools/auto-bid/spec.md`.
 """
 
 from datetime import datetime
@@ -68,19 +68,15 @@ def review(pending: list[dict], players: dict, jp_index: dict) -> list[dict]:
     return out
 
 
-def message(hits: list[dict], free_cash: int) -> str | None:
-    """The evening note, or `None` when there is nothing to say."""
-    if not hits and free_cash <= 0:
+def message(hits: list[dict]) -> str | None:
+    """The evening note, or `None` when no waiting bid is hit by news."""
+    if not hits:
         return None
     lines = ["🌙 <b>Revisión de pujas</b> <i>(solo aviso: actúa tú en la app)</i>"]
     for h in hits:
         lines.append(
             f"• Retiraría {escape(str(h['name']))} "
             f"({format_euros(h['amount'])}): {h['why']}"
-        )
-    if free_cash > 0:
-        lines.append(
-            f"• Te quedan {format_euros(free_cash)} sin comprometer antes del cierre."
         )
     return "\n".join(lines)
 
@@ -100,8 +96,8 @@ def _claim(day: str) -> bool:
 
 
 def run(round_data: dict, now: datetime) -> dict:
-    """Report the waiting bids worth withdrawing and the free cash, once, at
-    the evening's last tick. Never acts on Biwenger."""
+    """Report the waiting bids worth withdrawing, once, at the evening's last
+    tick; the free cash is only logged in the result. Never acts on Biwenger."""
     if config.BID_RECHECK == "off" or not due(now):
         return {}
     if not _claim(now.date().isoformat()):
@@ -111,7 +107,7 @@ def run(round_data: dict, now: datetime) -> dict:
     committed = sum(int(b.get("amount") or 0) for b in pending)
     cash = int(ctx.biwenger.get_account_state()["cash"])
     hits = review(pending, ctx.biwenger_players, ctx.jp_index)
-    text = message(hits, cash - committed)
+    text = message(hits)
     telegram = require_telegram()
     if text and telegram is not None:
         token, chat_id = telegram

@@ -230,12 +230,10 @@ def test_the_report_advises_the_keeper_sale_for_the_owner_to_make():
     assert "Vendo: nadie" in text
 
 
-def test_a_morning_with_no_move_is_one_line():
+def test_a_morning_with_no_move_says_nothing():
     result = _plan(_eleven(), [], _flat(), cash=240_000)
-    assert report(result, live=True) == (
-        "🤖 <b>Mercado automático</b>: hoy ni vendo ni pujo · saldo 0,24 M"
-    )
-    assert "se queda" not in report(result, live=False)
+    assert report(result, live=True) is None
+    assert report(result, live=False) is None
 
 
 # --- the round's eve ---------------------------------------------------------

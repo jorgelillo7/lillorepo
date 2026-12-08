@@ -3,7 +3,8 @@
 Biwenger freezes clauses 24 h before a round's first kick-off. Ninety minutes
 before that, the kick-off tick asks this module for the best rival clause the
 cash can pay that passes `clause_rails` and the non-aggression pact, and sends
-it with the emergency flow's confirm button. Nothing is ever paid without the
+it with the emergency flow's confirm button; when none passes it says nothing.
+Nothing is ever paid without the
 tap. One proposal per round: a Firestore lock keeps a duplicate tick quiet.
 Spec: `openspec/specs/biwenger_tools/clausulazo-recommendations/spec.md`.
 """
@@ -143,28 +144,19 @@ def run(round_data: dict, now: datetime) -> dict:
     )
 
     telegram = require_telegram()
-    if telegram is not None:
+    # A freeze with nothing worth proposing says nothing: silence means none passed.
+    if telegram is not None and best is not None:
         token, chat_id = telegram
-        if best is None:
-            send_telegram_message_or_raise(
-                bot_token=token,
-                chat_id=chat_id,
-                text=(
-                    "🎯 Antes del cierre de cláusulas: ninguna asequible pasa las "
-                    "reglas. Mejor guardar el dinero para el mercado."
-                ),
-            )
-        else:
-            send_telegram_message_or_raise(
-                bot_token=token,
-                chat_id=chat_id,
-                text=format_proposal(best, cash),
-                reply_markup=emergency._confirmation_keyboard(
-                    player_id=int(best["bw_id"]),
-                    owner_id=int(best["owner_user_id"]),
-                    amount=int(best["clause_value"]),
-                ),
-            )
+        send_telegram_message_or_raise(
+            bot_token=token,
+            chat_id=chat_id,
+            text=format_proposal(best, cash),
+            reply_markup=emergency._confirmation_keyboard(
+                player_id=int(best["bw_id"]),
+                owner_id=int(best["owner_user_id"]),
+                amount=int(best["clause_value"]),
+            ),
+        )
     logger.info(
         "Clause proposal sent.", extra={"round_id": round_id, "proposal": proposal}
     )

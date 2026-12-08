@@ -588,7 +588,8 @@ At the kick-off job's last tick of the evening (23:30–23:45), `BID_RECHECK`
 (`off` / `dry_run`, default `dry_run`) SHALL review the waiting bids once a day:
 a bid on a player Jornada Perfecta rules out, or does not have in its eleven,
 at that read is named for withdrawal (whatever he was at bid time, which the
-log does not keep), and cash not committed to a bid is reported.
+log does not keep). Free cash alone is not news: it was there nearly every
+night and drowned the one message that matters.
 It never acts on Biwenger: the withdraw call is not in the SDK, so there is no
 `live` yet, and the owner acts in the app.
 
@@ -596,7 +597,8 @@ It never acts on Biwenger: the withdraw call is not in the SDK, so there is no
 - **WHEN** it is the evening's last tick **THEN** the review runs, once;
   **WHEN** any other tick or `off` **THEN** it does nothing and opens no session
 - **WHEN** a waiting bid's player is out or dropped **THEN** he is named
-- **WHEN** nothing changed and no cash is free **THEN** nothing is sent
+- **WHEN** no waiting bid is hit by news **THEN** nothing is sent, whatever
+  cash is free
 - **THEN** no bid is placed or raised
 - *Verifies:* `test_the_review_is_due_only_at_the_evening_s_last_tick`,
   `test_a_bid_on_a_player_ruled_out_or_dropped_is_named`,

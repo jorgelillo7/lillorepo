@@ -105,12 +105,11 @@ def test_the_due_tick_proposes_the_best_clause_with_the_confirm_button():
     assert buttons[0]["callback_data"] == "e:c:77:5:4400000"
 
 
-def test_nothing_worth_it_is_said_without_a_button():
+def test_nothing_worth_it_sends_nothing():
     _, sent, patches = _proposal_env([])
     result = _run(patches)
     assert result["proposal"] is None
-    (msg,) = sent
-    assert msg.get("reply_markup") is None
+    assert sent == []
 
 
 def test_a_second_delivery_of_the_due_tick_proposes_nothing():
@@ -172,9 +171,10 @@ def test_the_review_reads_each_waiting_bid():
 
 
 def test_the_review_says_nothing_when_nothing_changed():
-    assert bid_recheck.message([], 0) is None
-    text = bid_recheck.message([], 500_000)
-    assert "sin comprometer" in text
+    assert bid_recheck.message([]) is None
+    hit = {"name": "Lesionado", "amount": 1_000_000, "why": "no puede jugar"}
+    text = bid_recheck.message([hit])
+    assert "Retiraría Lesionado" in text and "sin comprometer" not in text
 
 
 def test_the_review_never_acts_on_biwenger():
