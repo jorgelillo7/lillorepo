@@ -67,6 +67,34 @@ has left `core` for `packages/biwenger_tools/`. It still cannot shrink an
 all six images share one base, and `core_srcs.tar` ships all of `core/`
 regardless. The size win needs both this item and per-service bases.
 
+## Telegram bots — review leftovers
+
+A review of the three bots found these after the rest were fixed (#926–#932).
+Each is rare and costs nothing today; the trigger says when it stops being so.
+
+- **A draft slot stuck `reserved` has no way out through the bot.** If the api
+  dies between Biwenger's transfer and recording it, the group is told to
+  warn the admin, but `/deshacer` acts on the last *applied* pick, not the
+  stuck one. A small admin script should re-check `_transfer_landed` and then
+  finalise or free the slot. *Trigger:* before the next draft, alongside the
+  rehearsal.
+- **`scripts/draft/close.py` has no dry-run test.** A wrong import there once
+  broke the manual close, which is the path used when the api did not close
+  the draft itself. *Trigger:* the next change to `close.py`, or the
+  rehearsal.
+- **A long message that fails on its second part reports failure after the
+  first was delivered** (`send_telegram_message` splits at 4096), so a caller
+  that retries (`_or_raise`) sends part one twice. *Trigger:* a duplicated
+  long message seen in a chat.
+- **`parse_command` drops any `@suffix` without checking it names this bot**,
+  so in a group where the bot is an admin, `/estado@otherbot` is handled.
+  *Trigger:* a second bot in the draft or a public group.
+- **Anonymous group admins share one `from.id`** (GroupAnonymousBot), so two
+  of them are one user to `/soy` and `/pick`. *Trigger:* a manager posting as
+  the group in the draft.
+
+---
+
 ## interactive_fiction — 3D rooms
 
 The game is the 3D reader: each scene is a room grown from its picture, with
