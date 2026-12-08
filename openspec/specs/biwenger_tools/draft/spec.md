@@ -21,8 +21,10 @@ The bot SHALL route by chat id. The owner chat (a group of the owner and the
 bot, obeyed only for the owner's user id) keeps the full admin
 command set; the draft supergroup SHALL expose only the draft commands. No
 admin command or admin callback prefix may be invoked from the group, and the
-reply-keyboard label router SHALL NOT be consulted for group messages — plain
-group chatter must never trigger an action.
+owner's reply-keyboard label router SHALL NOT be consulted for group messages —
+plain group chatter must never trigger an action. The group's own keyboard
+labels (see "The draft group has its own keyboard") map to draft commands only
+on an exact match.
 
 #### Scenario: group cannot reach admin commands
 - **WHEN** an admin command or an `e:`/`o:`/`analizar:` callback arrives from the draft group
@@ -622,3 +624,57 @@ wants whole. The api decides where the seams go; the bot only relays them.
   `test_the_export_shows_each_manager_s_median_wait`,
   `test_export_picks_with_nothing_yet_sends_no_blocks`,
   `test_exportar_sends_one_message_per_manager_block`
+
+---
+
+### Requirement: `/estado` is a table that refreshes in place
+
+`/estado` SHALL show the turn (round, pick, who is on turn with a mention, the
+next two) above a table with one row per manager in draft order: position,
+name, money left, squad size and the lines still owed ("Le falta", the
+per-line floor of `lines_still_needed`). The manager on turn is in bold. When
+the frozen market cannot be read the table SHALL go without "Le falta" rather
+than not at all; a finished draft shows the table without it.
+
+Under it, SHALL sit "📊 Actualizar", which redraws the same message in place
+rather than posting a new one, and "📤 Exportar". When Telegram refuses the
+rich message, the plain text is sent with the same buttons.
+
+#### Scenario: the table and its buttons
+- **WHEN** `/estado` runs mid-draft **THEN** the table carries "Le falta" and the
+  turn header
+- **WHEN** the market is unreadable **THEN** the table comes without "Le falta"
+- **WHEN** the draft is finished **THEN** the table is headed "terminado"
+- **WHEN** "📊 Actualizar" is tapped **THEN** the message is edited in place
+- **WHEN** "📤 Exportar" is tapped **THEN** the export runs
+- **WHEN** the rich message is refused **THEN** the text goes with the buttons
+- *Verifies:* `test_get_state_rich_table_shows_turn_and_what_each_still_needs`,
+  `test_get_state_rich_table_survives_an_unreadable_market`,
+  `test_get_state_rich_table_after_the_last_pick`,
+  `test_estado_is_a_rich_table_with_refresh_and_export`,
+  `test_estado_without_a_table_sends_the_text_with_the_buttons`,
+  `test_refresh_redraws_the_estado_in_place`,
+  `test_export_button_runs_the_export`,
+  `test_edit_rich_message_sends_the_rich_html`,
+  `test_an_edit_that_changes_nothing_counts_as_done`
+
+---
+
+### Requirement: The draft group has its own keyboard
+
+Opening the draft SHALL pin a reply keyboard in the group: 📊 Estado,
+📤 Exportar and 🙋 Soy. A tap arrives as plain text, which the bot reads
+because it is an admin there; an exact label runs its command, and any other
+text — including chatter that merely contains a label — runs nothing. The
+last pick, and `close.py`, SHALL take the keyboard away.
+
+#### Scenario: the keyboard's lifecycle
+- **WHEN** the draft opens **THEN** the keyboard is sent after the greeting
+- **WHEN** a label is tapped **THEN** its command runs
+- **WHEN** a message only contains a label **THEN** nothing runs
+- **WHEN** the final pick lands **THEN** its message removes the keyboard
+- *Verifies:* `test_the_draft_keyboard_offers_estado_exportar_and_soy`,
+  `test_a_draft_keyboard_label_runs_its_command`,
+  `test_chatter_that_contains_a_label_runs_nothing`,
+  `test_the_final_pick_closes_the_draft`; `open.py` and `close.py` are
+  operational scripts, exercised by their dry runs

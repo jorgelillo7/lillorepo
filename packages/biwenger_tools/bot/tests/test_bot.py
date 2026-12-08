@@ -2132,6 +2132,133 @@ def test_draft_writes_get_a_longer_timeout_than_reads():
     assert mock_call.call_args_list[1].kwargs["timeout"] == 60
 
 
+# --- /estado as a table with buttons, and the draft group's keyboard ---
+
+_STATE_API = "packages.biwenger_tools.bot.app._call_draft_api"
+
+
+def test_estado_is_a_rich_table_with_refresh_and_export(client):
+    body = {"message": "texto", "rich": "<table></table>"}
+    with (
+        patch(_STATE_API, return_value=body),
+        patch("packages.biwenger_tools.bot.app.send_rich_message") as rich,
+    ):
+        _post(client, _update(_VALID_DRAFT_CHAT, "/estado"))
+    kwargs = rich.call_args.kwargs
+    assert kwargs["rich_html"] == "<table></table>"
+    assert kwargs["fallback_text"] == "texto"
+    data = [b["callback_data"] for b in kwargs["reply_markup"]["inline_keyboard"][0]]
+    assert data == ["r:estado", "x:export"]
+
+
+def test_estado_without_a_table_sends_the_text_with_the_buttons(client):
+    with (
+        patch(_STATE_API, return_value={"message": "texto"}),
+        patch("packages.biwenger_tools.bot.app.send_telegram_message") as send,
+    ):
+        _post(client, _update(_VALID_DRAFT_CHAT, "/estado"))
+    assert send.call_args.kwargs["text"] == "texto"
+    assert send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+
+
+def test_refresh_redraws_the_estado_in_place(client):
+    with (
+        patch("packages.biwenger_tools.bot.app.answer_callback_query"),
+        patch(_STATE_API, return_value={"message": "t", "rich": "<p>n</p>"}),
+        patch(
+            "packages.biwenger_tools.bot.app.edit_rich_message", return_value=True
+        ) as edit,
+        patch("packages.biwenger_tools.bot.app.send_rich_message") as rich,
+    ):
+        _post(
+            client,
+            _callback_update(
+                _VALID_DRAFT_CHAT, "r:estado", message_id=77, from_user_id="5"
+            ),
+        )
+    assert edit.call_args.kwargs["message_id"] == 77
+    rich.assert_not_called()
+
+
+def test_export_button_runs_the_export(client):
+    with (
+        patch("packages.biwenger_tools.bot.app.answer_callback_query"),
+        patch(_STATE_API, return_value={"message": "csv"}) as call,
+        patch("packages.biwenger_tools.bot.app.send_telegram_message"),
+    ):
+        _post(client, _callback_update(_VALID_DRAFT_CHAT, "x:export", from_user_id="5"))
+    assert call.call_args.args[:2] == ("/draft/export", "GET")
+
+
+def test_a_draft_keyboard_label_runs_its_command(client):
+    with (
+        patch(_STATE_API, return_value={"message": "t", "rich": "<p>x</p>"}) as call,
+        patch("packages.biwenger_tools.bot.app.send_rich_message"),
+    ):
+        _post(client, _update(_VALID_DRAFT_CHAT, "📊 Estado"))
+    assert call.call_args.args[0] == "/draft/state"
+
+
+def test_chatter_that_contains_a_label_runs_nothing(client):
+    with patch(_STATE_API) as call:
+        _post(client, _update(_VALID_DRAFT_CHAT, "mirad el 📊 Estado de esto"))
+    call.assert_not_called()
+
+
+def test_the_draft_keyboard_offers_estado_exportar_and_soy():
+    from packages.biwenger_tools.bot import menu
+
+    labels = [b["text"] for b in menu.draft_reply_keyboard()["keyboard"][0]]
+    assert labels == ["📊 Estado", "📤 Exportar", "🙋 Soy"]
+
+
+# --- the public reply keyboard, for allowlisted chats ---
+
+
+def test_teclado_pins_the_public_keyboard(client):
+    fake, _ = _public_api(members=(-100123,))
+    with (
+        patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
+        patch(f"{_APP}.send_telegram_message") as send,
+    ):
+        _post(client, _group_update("-100123", "/teclado", _MEMBER))
+    keyboard = send.call_args.kwargs["reply_markup"]["keyboard"]
+    assert [b["text"] for b in keyboard[0]] == ["💰 Saldos", "📋 Movimientos"]
+    assert all(b["style"] == "primary" for row in keyboard for b in row)
+
+
+def test_a_public_keyboard_label_runs_its_command(client):
+    fake, calls = _public_api(members=(-100123,))
+    with (
+        patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
+        patch(f"{_APP}.send_telegram_message"),
+    ):
+        _post(client, _group_update("-100123", "💰 Saldos", _MEMBER))
+    assert _posts(calls) == [("/public/league/cash", {"chat_id": "-100123"})]
+
+
+def test_group_chatter_still_costs_no_api_call(client):
+    fake, calls = _public_api(members=(-100123,))
+    with (
+        patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
+        patch(f"{_APP}.send_telegram_message") as send,
+    ):
+        _post(client, _group_update("-100123", "qué saldos más tristes", _MEMBER))
+    assert calls == []
+    send.assert_not_called()
+
+
+def test_a_label_from_an_unlisted_chat_is_ignored(client):
+    fake, calls = _public_api(members=())
+    with (
+        patch(f"{_APP}.api_client.call_api_json", side_effect=fake),
+        patch(f"{_APP}.send_telegram_message") as send,
+    ):
+        _post(client, _group_update("-100999", "💰 Saldos", _MEMBER))
+    assert _posts(calls) == []
+    send.assert_not_called()
+
+
 # --- suggestions, pick numbers on buttons, candidates seen by the asker ---
 
 _DRAFT_API = "packages.biwenger_tools.bot.app._call_draft_api"

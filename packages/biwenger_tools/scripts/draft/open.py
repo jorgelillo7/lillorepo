@@ -19,6 +19,7 @@ import sys
 from core.sdk.telegram import send_telegram_message
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import draft, draft_service
+from packages.biwenger_tools.bot import menu
 from packages.biwenger_tools.constants import LEAGUE_MEMBERS
 
 WELCOME = """🏁 <b>Draft {season} — abierto</b>
@@ -132,6 +133,13 @@ def main() -> int:
         ),
     )
     print("Mensaje enviado." if sent else "FALLO")
+    keyboard = send_telegram_message(
+        token,
+        chat,
+        "⌨️ Debajo del campo de texto tenéis 📊 Estado, 📤 Exportar y 🙋 Soy.",
+        reply_markup=menu.draft_reply_keyboard(),
+    )
+    print("Teclado enviado." if keyboard else "FALLO (teclado)")
     return 0
 
 

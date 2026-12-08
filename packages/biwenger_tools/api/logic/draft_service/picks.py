@@ -293,6 +293,9 @@ def _applied_response(
     }
     # The pick is bought and recorded by now: advice that fails must not
     # turn a done pick into a reported failure.
+    if next_manager_id is None:
+        # The last pick takes the draft group's reply keyboard away with it.
+        response["reply_markup"] = {"remove_keyboard": True}
     try:
         if next_manager_id is not None:
             response["reply_markup"] = turn_keyboard(
@@ -308,7 +311,8 @@ def _applied_response(
             }
     except Exception:
         logger.exception("Draft advice failed after an applied pick.")
-        response.pop("reply_markup", None)
+        if next_manager_id is not None:
+            response.pop("reply_markup", None)
         response.pop("suggestions", None)
     return response
 

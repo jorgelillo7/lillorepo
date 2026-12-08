@@ -195,8 +195,8 @@ instead, for the chats the owner chooses, without opening anything else to
 them.
 
 A chat on the public allowlist SHALL be routed to a public handler that
-answers `/saldos`, `/movimientos`, `/analizar`, `/top`, `/mercado` and
-`/ayuda`. Any
+answers `/saldos`, `/movimientos`, `/analizar`, `/top`, `/mercado`,
+`/teclado` and `/ayuda`. Any
 other command
 gets the short help; text that is not a command gets nothing and costs no api
 call, so chatter in a group the owner opened is never answered. An allowlisted chat is either a mate's private chat (his
@@ -206,6 +206,21 @@ never because a member of it is. The admin commands, the reply-keyboard label
 router, every admin callback prefix and the photo path SHALL be unreachable
 from those chats, as they are from the draft group, and that includes the
 owner's own messages inside such a group.
+
+Where the bot is a group admin, and so reads plain text, `/teclado` SHALL pin
+the same four actions as a reply keyboard. A tap arrives as its exact label,
+which runs that command after the same allowlist gate; any other text still
+gets nothing and costs no api call.
+
+#### Scenario: the pinned public keyboard
+- **WHEN** an allowlisted chat sends `/teclado` **THEN** the keyboard is pinned
+- **WHEN** a label is tapped **THEN** that command's public api call is made
+- **WHEN** group chatter arrives **THEN** no api call is made
+- **WHEN** a chat off the allowlist sends a label **THEN** nothing is answered
+- *Verifies:* `test_teclado_pins_the_public_keyboard`,
+  `test_a_public_keyboard_label_runs_its_command`,
+  `test_group_chatter_still_costs_no_api_call`,
+  `test_a_label_from_an_unlisted_chat_is_ignored`
 
 The short help SHALL carry inline buttons for the public set (💰 Saldos,
 📋 Movimientos, 👤 Analizar, 🏆 Top 5, and a link to the web's market page),
