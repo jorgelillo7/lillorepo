@@ -353,11 +353,29 @@ def _announce_draft(result: dict) -> dict:
                 bot_token=config.TELEGRAM_BOT_TOKEN,
                 chat_id=config.TELEGRAM_DRAFT_CHAT_ID,
                 text=text,
+                reply_markup=result.get("reply_markup") if n == 0 else None,
             )
-            for text in texts
+            for n, text in enumerate(texts)
         ]
     )
+    _send_suggestions(result.get("suggestions"))
     return {**result, "sent": delivered} if delivered else result
+
+
+def _send_suggestions(tips: dict | None) -> None:
+    """The next manager's suggestions, seen only by them. Best effort and
+    outside `sent`: delivery is not guaranteed, and the 💡 button under the
+    turn message asks again."""
+    if not tips or not str(tips.get("telegram_user_id") or "").isdigit():
+        return
+    if not send_telegram_message(
+        bot_token=config.TELEGRAM_BOT_TOKEN,
+        chat_id=config.TELEGRAM_DRAFT_CHAT_ID,
+        text=tips.get("message", ""),
+        reply_markup=tips.get("reply_markup"),
+        ephemeral={"receiver_user_id": int(tips["telegram_user_id"])},
+    ):
+        logger.warning("Draft suggestions were not delivered.")
 
 
 @app.route("/draft/managers", methods=["GET"])
@@ -431,6 +449,26 @@ def draft_release():
         logger.exception("draft.release failed.")
         return (
             jsonify({"ok": False, "message": "❌ No se pudo liberar al manager."}),
+            500,
+        )
+
+
+@app.route("/draft/suggestions", methods=["POST"])
+def draft_suggestions():
+    """The 💡 button: suggestions for the tapper, if it is their turn. The bot
+    shows them to the tapper only."""
+    body = request.get_json(silent=True) or {}
+    telegram_user_id = str(body.get("telegram_user_id") or "").strip()
+    if not telegram_user_id:
+        return jsonify(
+            {"status": "rejected", "message": "Falta telegram_user_id."}
+        ), 400
+    try:
+        return jsonify(draft_service.suggestions_for(telegram_user_id)), 200
+    except Exception:
+        logger.exception("draft.suggestions failed.")
+        return (
+            jsonify({"status": "rejected", "message": _DRAFT_INTERNAL_ERROR}),
             500,
         )
 
@@ -521,8 +559,13 @@ def draft_pick_confirm():
             ),
             400,
         )
+    expected = body.get("pick")
     try:
-        result = draft_service.confirm_pick(telegram_user_id, player_id)
+        expected = int(expected) if expected is not None else None
+    except (TypeError, ValueError):
+        expected = None
+    try:
+        result = draft_service.confirm_pick(telegram_user_id, player_id, expected)
     except Exception:
         logger.exception("draft.pick.confirm failed.")
         failed = {

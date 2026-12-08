@@ -23,6 +23,7 @@ outcome.
 
 import html
 import os
+import re
 import threading
 
 import requests as http_requests
@@ -1047,11 +1048,14 @@ def _relay_draft(data: dict, chat_id: str) -> None:
     """Post a draft body's `message` and `messages` unless the api already did."""
     if data.get("sent"):
         return
-    for text in [data.get("message"), *(data.get("messages") or [])]:
-        if text:
-            send_telegram_message(
-                bot_token=config.TELEGRAM_BOT_TOKEN, chat_id=chat_id, text=text
-            )
+    texts = [t for t in [data.get("message"), *(data.get("messages") or [])] if t]
+    for n, text in enumerate(texts):
+        send_telegram_message(
+            bot_token=config.TELEGRAM_BOT_TOKEN,
+            chat_id=chat_id,
+            text=text,
+            reply_markup=data.get("reply_markup") if n == 0 else None,
+        )
 
 
 def _draft_failure(label: str, exc: Exception, chat_id: str, **log_extra) -> None:
@@ -1113,22 +1117,27 @@ def _run_draft_who_am_i(chat_id: str) -> None:
     _run_in_background(_call)
 
 
-def _draft_candidates_keyboard(requesting_user_id: str, candidates: list) -> dict:
+def _draft_candidates_keyboard(
+    requesting_user_id: str, candidates: list, pick_number: int | None = None
+) -> dict:
     """Inline keyboard for an ambiguous `/pick` — one button per candidate.
 
-    `callback_data` is `d:<requesting_user_id>:<player_id>` so the tap
-    handler can both resolve the player and verify the tapper is the same
-    user who ran `/pick` — nobody else can confirm someone else's pick.
+    `callback_data` is `d:<requesting_user_id>:<player_id>[:<pick_number>]`
+    so the tap handler can resolve the player, verify the tapper is the user
+    who ran `/pick`, and the api can refuse a button from an earlier turn.
     """
     rows = []
-    for c in candidates:
+    suffix = f":{pick_number}" if pick_number else ""
+    for n, c in enumerate(candidates, start=1):
         price = c.get("price", 0)
-        label = f"{c.get('name', '?')} ({c.get('team', '?')}) · {price:,} EUR"
+        label = f"{n}. {c.get('name', '?')} ({c.get('team', '?')}) · {price:,} EUR"
         rows.append(
             [
                 {
                     "text": label,
-                    "callback_data": f"d:{requesting_user_id}:{c.get('player_id')}",
+                    "callback_data": (
+                        f"d:{requesting_user_id}:{c.get('player_id')}{suffix}"
+                    ),
                 }
             ]
         )
@@ -1196,18 +1205,29 @@ def _run_draft_pick(user_id: str, query: str, chat_id: str) -> None:
         if data.get("sent"):
             return
         if data.get("status") == "ambiguous":
-            send_telegram_message(
-                bot_token=config.TELEGRAM_BOT_TOKEN,
-                chat_id=chat_id,
-                text=message,
-                reply_markup=_draft_candidates_keyboard(
-                    user_id, data.get("candidates", [])
-                ),
+            # Seen only by whoever asked; the group sees the pick once made.
+            # Delivery is not guaranteed, so a refused send goes public.
+            markup = _draft_candidates_keyboard(
+                user_id, data.get("candidates", []), data.get("pick_number")
             )
-        elif message:
-            send_telegram_message(
-                bot_token=config.TELEGRAM_BOT_TOKEN, chat_id=chat_id, text=message
-            )
+            if not (
+                user_id.isdigit()
+                and send_telegram_message(
+                    bot_token=config.TELEGRAM_BOT_TOKEN,
+                    chat_id=chat_id,
+                    text=message,
+                    reply_markup=markup,
+                    ephemeral={"receiver_user_id": int(user_id)},
+                )
+            ):
+                send_telegram_message(
+                    bot_token=config.TELEGRAM_BOT_TOKEN,
+                    chat_id=chat_id,
+                    text=message,
+                    reply_markup=markup,
+                )
+        else:
+            _relay_draft(data, chat_id)
 
     _run_in_background(_call)
 
@@ -1270,6 +1290,50 @@ def _handle_draft_message(text: str, user_id: str) -> None:
         )
 
 
+def _run_draft_suggestions(cb: dict) -> None:
+    """The 💡 button: the tapper's suggestions, shown to the tapper only; a
+    refusal (not their turn) is a toast."""
+    tapper = _callback_from_user_id()
+
+    def _call() -> None:
+        try:
+            data = _call_draft_api(
+                "/draft/suggestions", "POST", {"telegram_user_id": tapper}
+            )
+        except Exception as exc:
+            answer_callback_query(
+                config.TELEGRAM_BOT_TOKEN,
+                cb["id"],
+                text=_plain_toast(_error_text("Sugerencias", exc)),
+            )
+            return
+        if data.get("status") != "ok":
+            answer_callback_query(
+                config.TELEGRAM_BOT_TOKEN,
+                cb["id"],
+                text=_plain_toast(data.get("message", "")),
+            )
+            return
+        answer_callback_query(config.TELEGRAM_BOT_TOKEN, cb["id"])
+        ephemeral: dict = {"callback_query_id": cb["id"]}
+        if tapper.isdigit():
+            ephemeral["receiver_user_id"] = int(tapper)
+        send_telegram_message(
+            bot_token=config.TELEGRAM_BOT_TOKEN,
+            chat_id=cb["chat_id"],
+            text=data.get("message", ""),
+            reply_markup=data.get("reply_markup"),
+            ephemeral=ephemeral,
+        )
+
+    _run_in_background(_call)
+
+
+def _plain_toast(text: str) -> str:
+    """A callback toast: no HTML, at most 200 characters."""
+    return re.sub(r"<[^>]+>", "", text)[:200]
+
+
 def _callback_from_user_id() -> str:
     """The tapping user's Telegram id, read off the raw update body.
 
@@ -1328,6 +1392,10 @@ def _handle_draft_callback(cb: dict) -> None:
         )
         return
 
+    if prefix == "g":
+        _run_draft_suggestions(cb)
+        return
+
     if prefix != "d":
         answer_callback_query(config.TELEGRAM_BOT_TOKEN, cb_id)
         logger.info(
@@ -1336,12 +1404,13 @@ def _handle_draft_callback(cb: dict) -> None:
         )
         return
 
-    parts = value.split(":", 1)
-    if len(parts) != 2:
+    parts = value.split(":")
+    if len(parts) not in (2, 3) or (len(parts) == 3 and not parts[2].isdigit()):
         answer_callback_query(config.TELEGRAM_BOT_TOKEN, cb_id)
         logger.info("Webhook: malformed draft callback", extra={"data": cb_data})
         return
-    requesting_user_id, player_id_str = parts
+    requesting_user_id, player_id_str = parts[0], parts[1]
+    pick = parts[2] if len(parts) == 3 else None
 
     if _callback_from_user_id() != requesting_user_id:
         answer_callback_query(
@@ -1373,11 +1442,13 @@ def _handle_draft_callback(cb: dict) -> None:
 
     def _call() -> None:
         try:
-            data = _call_draft_api(
-                "/draft/pick/confirm",
-                "POST",
-                {"telegram_user_id": requesting_user_id, "player_id": player_id},
-            )
+            params: dict = {
+                "telegram_user_id": requesting_user_id,
+                "player_id": player_id,
+            }
+            if pick is not None:
+                params["pick"] = pick
+            data = _call_draft_api("/draft/pick/confirm", "POST", params)
         except Exception as exc:
             _draft_failure("Confirmar fichaje", exc, chat_id, player_id=player_id)
             return

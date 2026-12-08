@@ -143,8 +143,11 @@ def send_telegram_message(
     parse_mode: Optional[str] = "HTML",
     disable_web_page_preview: bool = True,
     reply_markup: Optional[dict] = None,
+    ephemeral: Optional[dict] = None,
 ) -> bool:
-    """Send a text message; `True` once every part is delivered.
+    """Send a text message; `True` once every part is delivered. `ephemeral`
+    is the Bot API's `ephemeral_message_parameters` (`receiver_user_id` or
+    `callback_query_id`): only that user sees the message in a group.
 
     `False` on any failure, logged without the token, so a fire-and-forget
     caller can ignore it and one that must surface it (`_or_raise`) can.
@@ -168,6 +171,8 @@ def send_telegram_message(
         }
         if parse_mode:
             payload["parse_mode"] = parse_mode
+        if ephemeral:
+            payload["ephemeral_message_parameters"] = ephemeral
         if reply_markup is not None and i == len(parts) - 1:
             payload["reply_markup"] = reply_markup
         ok, description = _call("sendMessage", url, json=payload, timeout=15)
