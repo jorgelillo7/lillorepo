@@ -72,9 +72,10 @@ def test_help_attaches_persistent_reply_keyboard(client):
     assert markup.get("input_field_placeholder")
 
 
-def test_start_attaches_persistent_reply_keyboard(client):
+@pytest.mark.parametrize("command", ["/start", "/menu"])
+def test_start_attaches_persistent_reply_keyboard(client, command):
     with patch("packages.chucknorris_bot.bot.app.send_telegram_message") as mock_send:
-        resp = _post(client, _update("123", "/start"))
+        resp = _post(client, _update("123", command))
     assert resp.status_code == 200
     markup = mock_send.call_args.kwargs.get("reply_markup")
     assert markup is not None
