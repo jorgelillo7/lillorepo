@@ -3,17 +3,25 @@
 import inspect
 import re
 import sys
+import threading
+import time
 from unittest.mock import patch
 
 import pytest
+import requests
 
+import packages.biwenger_tools.bot.app as bot_app
 import packages.biwenger_tools.bot.config as cfg
+from packages.biwenger_tools.bot.api_client import ApiError
 from packages.biwenger_tools.bot.app import app
 from packages.biwenger_tools.bot.menu import (
     KEYBOARD_ROWS,
     MAIN_MENU_ACTIONS,
     MORE_ACTIONS,
 )
+
+# The real helper, captured before the autouse fixture makes it synchronous.
+_REAL_RUN_IN_BACKGROUND = bot_app._run_in_background
 
 _VALID_SECRET = "test-secret"
 _VALID_CHAT = "111222333"
@@ -192,7 +200,7 @@ def test_api_call_failure_sends_error_message(client):
     with (
         patch(
             "packages.biwenger_tools.bot.app.api_client.call_api",
-            side_effect=RuntimeError("permission denied"),
+            side_effect=ApiError(500, "permission denied", {}),
         ),
         patch("packages.biwenger_tools.bot.app.send_telegram_message") as mock_send,
     ):
@@ -205,14 +213,12 @@ def test_api_call_failure_sends_error_message(client):
 
 
 def test_api_call_failure_html_escapes_exception_message(client):
-    """The error message embeds `exc` inside `<code>...</code>`. If `exc`
-    itself contains `<` / `>` / `&` (e.g. an HTTP error body with markup),
-    the second Telegram send would also 400 and the user would see
-    nothing. Defensive escape keeps the failure path actionable."""
+    """The api's reason is escaped: markup in it would make the second
+    Telegram send 400 too and leave the user with no feedback at all."""
     with (
         patch(
             "packages.biwenger_tools.bot.app.api_client.call_api",
-            side_effect=RuntimeError("500: <error>boom & boom</error>"),
+            side_effect=ApiError(500, "<error>boom & boom</error>", {}),
         ),
         patch("packages.biwenger_tools.bot.app.send_telegram_message") as mock_send,
     ):
@@ -223,6 +229,56 @@ def test_api_call_failure_html_escapes_exception_message(client):
     assert "&lt;error&gt;boom &amp; boom&lt;/error&gt;" in error_text
     # The literal raw `<error>` substring must NOT leak through.
     assert "<error>" not in error_text
+
+
+def test_an_api_failure_without_a_reason_never_shows_the_url(client):
+    """`requests` puts the internal api URL in its message; the chat gets a
+    fixed line and the log keeps the detail."""
+    raw = "500 Server Error: Internal Server Error for url: https://api.run.app/x"
+    with (
+        patch(
+            "packages.biwenger_tools.bot.app.api_client.call_api",
+            side_effect=requests.HTTPError(raw),
+        ),
+        patch("packages.biwenger_tools.bot.app.send_telegram_message") as mock_send,
+    ):
+        _post(client, _update(_VALID_CHAT, "/mercado"))
+    error_text = mock_send.call_args_list[1].kwargs["text"]
+    assert "run.app" not in error_text
+    assert "no se pudo completar" in error_text
+
+
+def test_a_timeout_says_the_action_is_still_running(client):
+    """On a client timeout the api may still finish (an offer accepted, a
+    pick applied): the chat must not read it as a failure to retry."""
+    with (
+        patch(
+            "packages.biwenger_tools.bot.app.api_client.call_api",
+            side_effect=requests.Timeout("read timed out"),
+        ),
+        patch("packages.biwenger_tools.bot.app.send_telegram_message") as mock_send,
+    ):
+        _post(client, _update(_VALID_CHAT, "/mercado"))
+    assert "tardando" in mock_send.call_args_list[1].kwargs["text"]
+
+
+def test_background_work_is_waited_for_up_to_the_deadline():
+    """A fast call ends before the webhook answers, so it runs with CPU."""
+    done = []
+    _REAL_RUN_IN_BACKGROUND(lambda: (time.sleep(0.05), done.append(True)))
+    assert done == [True]
+
+
+def test_slow_background_work_does_not_hold_the_webhook_past_the_deadline():
+    """Past the wait the webhook answers and the work goes on: a held worker
+    is what made Telegram redeliver the update."""
+    release = threading.Event()
+    with patch.object(bot_app, "BACKGROUND_WAIT_S", 0.05):
+        start = time.monotonic()
+        _REAL_RUN_IN_BACKGROUND(release.wait, 5)
+        elapsed = time.monotonic() - start
+    release.set()
+    assert elapsed < 1
 
 
 # --- /analizar opens the manager picker ---
@@ -1271,7 +1327,7 @@ def test_portada_failure_is_reported_instead_of_leaving_the_ack_hanging(client):
     with (
         patch(
             "packages.biwenger_tools.bot.app.api_client.call_api_json",
-            side_effect=RuntimeError("403 Forbidden"),
+            side_effect=ApiError(403, "403 Forbidden", {}),
         ),
         patch("packages.biwenger_tools.bot.app.send_telegram_message") as mock_send,
     ):
@@ -1937,3 +1993,85 @@ def test_liberar_is_routed_with_the_caller(client):
         _post(client, _update(_VALID_DRAFT_CHAT, "/liberar Javi"))
     assert mock_call.call_args.args[0] == "/draft/release"
     assert mock_call.call_args.args[2]["name"] == "Javi"
+
+
+# --- Draft outcomes the api already posted ---
+
+
+def test_a_pick_the_api_already_posted_is_not_posted_again(client):
+    with (
+        patch(
+            "packages.biwenger_tools.bot.app._call_draft_api",
+            return_value={
+                "status": "applied",
+                "message": "✅ Javi ficha",
+                "sent": True,
+            },
+        ),
+        patch("packages.biwenger_tools.bot.app.send_telegram_message") as mock_send,
+    ):
+        _post(client, _update(_VALID_DRAFT_CHAT, "/pick Rodrygo"))
+    mock_send.assert_not_called()
+
+
+def test_a_pick_from_an_api_that_did_not_post_is_relayed(client):
+    with (
+        patch(
+            "packages.biwenger_tools.bot.app._call_draft_api",
+            return_value={"status": "applied", "message": "✅ Javi ficha"},
+        ),
+        patch("packages.biwenger_tools.bot.app.send_telegram_message") as mock_send,
+    ):
+        _post(client, _update(_VALID_DRAFT_CHAT, "/pick Rodrygo"))
+    assert mock_send.call_args.kwargs["text"] == "✅ Javi ficha"
+
+
+def test_a_failed_pick_the_api_already_posted_is_not_reported_twice(client):
+    body = {"status": "rejected", "message": "❌ falló", "sent": True}
+    with (
+        patch(
+            "packages.biwenger_tools.bot.app._call_draft_api",
+            side_effect=ApiError(500, "❌ falló", body),
+        ),
+        patch("packages.biwenger_tools.bot.app.send_telegram_message") as mock_send,
+    ):
+        _post(client, _update(_VALID_DRAFT_CHAT, "/pick Rodrygo"))
+    mock_send.assert_not_called()
+
+
+def test_a_draft_refusal_relays_the_api_text_not_the_url(client):
+    body = {"message": "❌ El servidor del draft ha fallado."}
+    with (
+        patch(
+            "packages.biwenger_tools.bot.app._call_draft_api",
+            side_effect=ApiError(500, body["message"], body),
+        ),
+        patch("packages.biwenger_tools.bot.app.send_telegram_message") as mock_send,
+    ):
+        _post(client, _update(_VALID_DRAFT_CHAT, "/estado"))
+    assert mock_send.call_args.kwargs["text"] == body["message"]
+    assert mock_send.call_args.kwargs["chat_id"] == _VALID_DRAFT_CHAT
+
+
+def test_a_draft_pick_timeout_says_it_is_still_running(client):
+    with (
+        patch(
+            "packages.biwenger_tools.bot.app._call_draft_api",
+            side_effect=requests.Timeout("read timed out"),
+        ),
+        patch("packages.biwenger_tools.bot.app.send_telegram_message") as mock_send,
+    ):
+        _post(client, _update(_VALID_DRAFT_CHAT, "/pick Rodrygo"))
+    assert "tardando" in mock_send.call_args.kwargs["text"]
+
+
+def test_draft_writes_get_a_longer_timeout_than_reads():
+    with patch(
+        "packages.biwenger_tools.bot.app.api_client.call_api_json", return_value={}
+    ) as mock_call:
+        bot_app._call_draft_api("/draft/pick", "POST", {})
+        bot_app._call_draft_api("/draft/state", "GET", None)
+    assert (
+        mock_call.call_args_list[0].kwargs["timeout"] == bot_app.DRAFT_WRITE_TIMEOUT_S
+    )
+    assert mock_call.call_args_list[1].kwargs["timeout"] == 60

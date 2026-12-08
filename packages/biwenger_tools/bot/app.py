@@ -12,17 +12,20 @@ Two chats are routed, each with its own command set:
    chat. Any other chat is dropped silently (200, no reply).
 
 The bot acknowledges every tap, edits the picker into a "procesando…"
-message, then spawns a daemon thread to call biwenger-api so the webhook
-returns 200 to Telegram immediately. Without that fire-and-forget pattern
-a slow api call (e.g. /alinear on a 20+ player squad) blocks the gunicorn
-worker past its 30 s timeout — Telegram retries the webhook and the user
-sees the same "procesando…" line repeated 5-10 times.
+message, then runs the api call in a thread and waits for it up to
+`BACKGROUND_WAIT_S` before answering Telegram. Fast calls finish while the
+request still holds CPU; a slow one (e.g. /alinear on a 20+ player squad)
+goes on after the 200, so the webhook never runs into a redelivery. Cloud
+Run may throttle the bot once it has answered, so anything that must not be
+lost is sent by biwenger-api itself: the admin actions and every final draft
+outcome.
 """
 
 import html
 import os
 import threading
 
+import requests as http_requests
 from flask import Flask, request
 
 from core.sdk.telegram import (
@@ -248,21 +251,44 @@ def _run_pact_toggle(value: str, edit_into: tuple[str, int] | None) -> None:
         send_telegram_message(
             bot_token=config.TELEGRAM_BOT_TOKEN,
             chat_id=config.TELEGRAM_CHAT_ID,
-            text=(f"❌ No pude cambiar el pacto: <code>{html.escape(str(exc))}</code>"),
+            text=_error_text("Pacto", exc),
         )
         return
     _send_pact_picker(edit_into, managers=(result or {}).get("managers"))
 
 
-def _run_in_background(fn, *args, **kwargs) -> None:
-    """Spawn `fn` in a daemon thread so the webhook returns 200 immediately.
+# Long enough for a warm api call and most cold ones, short enough that the
+# single-worker bot never nears Telegram's patience or gunicorn's 180 s.
+BACKGROUND_WAIT_S = 25.0
 
-    Long-running api calls (notably /alinear with a 20+ player squad) used
-    to block the gunicorn worker past its 30 s timeout — Telegram then
-    retried the webhook and the user saw "procesando…" 5-10 times.
+
+def _run_in_background(fn, *args, **kwargs) -> None:
+    """Run `fn` in a daemon thread, waiting up to `BACKGROUND_WAIT_S` for it.
+
+    Within the wait the work runs while the webhook request still holds CPU;
+    past it the webhook answers and the thread goes on, best-effort, since
+    Cloud Run may throttle an instance that has no request in flight.
     Tests patch this helper to run sync so assertions stay deterministic.
     """
-    threading.Thread(target=fn, args=args, kwargs=kwargs, daemon=True).start()
+    worker = threading.Thread(target=fn, args=args, kwargs=kwargs, daemon=True)
+    worker.start()
+    worker.join(BACKGROUND_WAIT_S)
+
+
+def _error_text(label: str, exc: Exception) -> str:
+    """The Spanish line a failed api call shows: the api's own reason when it
+    gave one, a "still running" note on a timeout, never a URL or traceback."""
+    if isinstance(exc, api_client.ApiError) and exc.user_message:
+        return f"❌ <b>{html.escape(label)}</b>: {html.escape(exc.user_message)}"
+    if isinstance(exc, http_requests.Timeout):
+        return (
+            f"⏳ <b>{html.escape(label)}</b> está tardando más de lo normal. "
+            "Si termina, el resultado saldrá aquí; no lo repitas todavía."
+        )
+    return (
+        f"❌ <b>{html.escape(label)}</b> no se pudo completar. "
+        "Vuelve a intentarlo en un rato."
+    )
 
 
 def _report_api_error(
@@ -275,18 +301,13 @@ def _report_api_error(
 ) -> None:
     """Log an api failure and post an HTML-escaped error to the chat.
 
-    Defensive HTML escape on `exc` — request body fragments and gcloud-style
-    messages can contain `<`/`>`/`&` which would otherwise trigger a second
-    Telegram 400 and leave the user with no feedback at all.
+    The chat sees `_error_text`; the full exception goes to the log only.
     """
     logger.error(log, extra={**log_extra, "error": str(exc)})
     send_telegram_message(
         bot_token=config.TELEGRAM_BOT_TOKEN,
         chat_id=chat_id or config.TELEGRAM_CHAT_ID,
-        text=(
-            f"❌ Error al ejecutar <b>{html.escape(label)}</b>: "
-            f"<code>{html.escape(str(exc))}</code>"
-        ),
+        text=_error_text(label, exc),
     )
 
 
@@ -619,11 +640,7 @@ def _run_offer_decision(
             send_telegram_message(
                 bot_token=config.TELEGRAM_BOT_TOKEN,
                 chat_id=config.TELEGRAM_CHAT_ID,
-                text=(
-                    f"❌ Error al {label.lower()} oferta "
-                    f"<code>{offer_id}</code>: "
-                    f"<code>{html.escape(str(exc))}</code>"
-                ),
+                text=_error_text(f"{label} oferta {offer_id}", exc),
             )
 
     _run_in_background(_call_decide)
@@ -996,11 +1013,16 @@ def _handle_portada(media: dict) -> None:
 #
 # Reachable only from `config.TELEGRAM_DRAFT_CHAT_ID`. `biwenger-api` owns all
 # draft state and player-name matching; every /draft/* response carries a
-# ready-to-send Spanish `message` this layer just relays. Unlike the admin
-# actions above (where biwenger-api posts to Telegram directly and the bot
-# never reads the response body), the draft flow needs the parsed JSON back
-# — an ambiguous /pick returns candidates to render as buttons, and every
-# command's result text lives in the body, not pushed server-side.
+# ready-to-send Spanish `message`. The api posts the final outcome of a pick,
+# a confirmation and an undo to the group itself and marks the body `sent`,
+# so a bot throttled after answering Telegram cannot lose it; this layer
+# relays only what is not `sent` (an ambiguous pick's buttons, read-only
+# answers, older api revisions).
+
+# A pick logs in to Biwenger and transfers on a possibly cold api: give it
+# time, and on a timeout say it is still running rather than that it failed.
+DRAFT_WRITE_TIMEOUT_S = 150
+_DRAFT_WRITES = {"/draft/pick", "/draft/pick/confirm", "/draft/undo"}
 
 
 def _command_arg(text: str) -> str:
@@ -1011,7 +1033,38 @@ def _command_arg(text: str) -> str:
 
 def _call_draft_api(path: str, method: str, payload: dict | None) -> dict:
     """Call a `/draft/*` endpoint and return its parsed JSON body."""
-    return api_client.call_api_json(config.BIWENGER_API_URL, path, method, payload)
+    timeout = DRAFT_WRITE_TIMEOUT_S if path in _DRAFT_WRITES else 60
+    return api_client.call_api_json(
+        config.BIWENGER_API_URL, path, method, payload, timeout=timeout
+    )
+
+
+def _relay_draft(data: dict, chat_id: str) -> None:
+    """Post a draft body's `message` and `messages` unless the api already did."""
+    if data.get("sent"):
+        return
+    for text in [data.get("message"), *(data.get("messages") or [])]:
+        if text:
+            send_telegram_message(
+                bot_token=config.TELEGRAM_BOT_TOKEN, chat_id=chat_id, text=text
+            )
+
+
+def _draft_failure(label: str, exc: Exception, chat_id: str, **log_extra) -> None:
+    """Tell the group a draft call failed, once: nothing when the api already
+    posted it, the api's own text when it sent one, else `_error_text`."""
+    if isinstance(exc, api_client.ApiError) and (
+        exc.body.get("sent") or exc.body.get("message")
+    ):
+        logger.error(
+            "Webhook: draft api call refused",
+            extra={**log_extra, "status": exc.status, "error": str(exc)},
+        )
+        _relay_draft(exc.body, chat_id)
+        return
+    _report_api_error(
+        label, exc, log="Webhook: draft api call failed", chat_id=chat_id, **log_extra
+    )
 
 
 def _draft_managers_keyboard(managers: list) -> dict:
@@ -1087,22 +1140,15 @@ def _run_draft_action(
         try:
             data = _call_draft_api(path, method, params)
         except Exception as exc:
-            _report_api_error(
-                label,
-                exc,
-                log="Webhook: draft api call failed",
-                chat_id=chat_id,
-                path=path,
-            )
+            _draft_failure(label, exc, chat_id, path=path)
             return
-        message = data.get("message", "")
         if data.get("status") == "confirm" and data.get("pick_number"):
             # An undo is only ever applied from this button, which names the
             # pick it undoes: a repeated tap cannot reach the pick before it.
             send_telegram_message(
                 bot_token=config.TELEGRAM_BOT_TOKEN,
                 chat_id=chat_id,
-                text=message,
+                text=data.get("message", ""),
                 reply_markup={
                     "inline_keyboard": [
                         [
@@ -1114,16 +1160,10 @@ def _run_draft_action(
                     ]
                 },
             )
-        elif message:
-            send_telegram_message(
-                bot_token=config.TELEGRAM_BOT_TOKEN, chat_id=chat_id, text=message
-            )
+            return
         # Endpoints whose payload cannot fit Telegram's 4096-char limit send a
-        # pre-split list; the api decides where the seams go.
-        for extra in data.get("messages") or []:
-            send_telegram_message(
-                bot_token=config.TELEGRAM_BOT_TOKEN, chat_id=chat_id, text=extra
-            )
+        # pre-split `messages` list; the api decides where the seams go.
+        _relay_draft(data, chat_id)
 
     _run_in_background(_call)
 
@@ -1144,16 +1184,12 @@ def _run_draft_pick(user_id: str, query: str, chat_id: str) -> None:
                 {"telegram_user_id": user_id, "query": query},
             )
         except Exception as exc:
-            _report_api_error(
-                "Pick",
-                exc,
-                log="Webhook: draft pick failed",
-                chat_id=chat_id,
-                user_id=user_id,
-            )
+            _draft_failure("Pick", exc, chat_id, user_id=user_id)
             return
 
         message = data.get("message", "")
+        if data.get("sent"):
+            return
         if data.get("status") == "ambiguous":
             send_telegram_message(
                 bot_token=config.TELEGRAM_BOT_TOKEN,
@@ -1338,18 +1374,9 @@ def _handle_draft_callback(cb: dict) -> None:
                 {"telegram_user_id": requesting_user_id, "player_id": player_id},
             )
         except Exception as exc:
-            logger.error(
-                "Webhook: draft pick confirm failed",
-                extra={"player_id": player_id, "error": str(exc)},
-            )
-            send_telegram_message(
-                bot_token=config.TELEGRAM_BOT_TOKEN,
-                chat_id=chat_id,
-                text=(
-                    f"❌ Error al confirmar el fichaje: "
-                    f"<code>{html.escape(str(exc))}</code>"
-                ),
-            )
+            _draft_failure("Confirmar fichaje", exc, chat_id, player_id=player_id)
+            return
+        if data.get("sent"):
             return
         message = data.get("message", "") or "Fichaje confirmado."
         if edit_into is not None:
