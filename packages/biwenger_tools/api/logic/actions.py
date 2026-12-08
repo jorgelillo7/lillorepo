@@ -9,6 +9,7 @@ exceptions into 5xx.
 
 import time
 from datetime import datetime
+from html import escape
 
 import requests
 
@@ -929,6 +930,8 @@ def run_kickoff_lineup(now: datetime | None = None) -> dict:
     round_id = kickoff_lineup.due(round_data, now)
     if round_id is None:
         return {"due": False, **extra}
+    if not config.KICKOFF_LINEUP_ENABLED:
+        return {"due": True, "round_id": round_id, "skipped": "disabled", **extra}
     logger.info("Kick-off lineup due.", extra={"round_id": round_id})
     return {"due": True, "round_id": round_id, **run_auto_pick_lineup(), **extra}
 
@@ -1059,7 +1062,7 @@ def run_auto_pick_lineup(
             chat_id=chat_id,
             text=(
                 "❌ No se pudo aplicar la alineación en Biwenger.\n"
-                f"<code>{exc}</code>\n"
+                f"<code>{escape(str(exc))}</code>\n"
                 "Suele ser un blip de la API — vuelve a probar /alinear "
                 "en 1-2 minutos."
             ),

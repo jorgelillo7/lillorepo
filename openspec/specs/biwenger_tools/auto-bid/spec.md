@@ -584,13 +584,14 @@ is not written again.
 
 ### Requirement: The evening reviews the day's waiting bids
 
-At the kick-off job's last tick of the evening (23:30–23:45), `BID_RECHECK`
+At the kick-off job's last two ticks of the evening (23:30 and 23:45), `BID_RECHECK`
 (`off` / `dry_run`, default `dry_run`) SHALL review the waiting bids once a day:
 a bid on a player Jornada Perfecta rules out, or does not have in its eleven,
 at that read is named for withdrawal (whatever he was at bid time, which the
 log does not keep). Free cash alone is not news: it was there nearly every
 night and drowned the one message that matters.
-It never acts on Biwenger: the withdraw call is not in the SDK, so there is no
+A review that fails on a read or a send lets the evening go, so 23:45 tries
+again. It never acts on Biwenger: the withdraw call is not in the SDK, so there is no
 `live` yet, and the owner acts in the app.
 
 #### Scenario: the review
@@ -599,13 +600,16 @@ It never acts on Biwenger: the withdraw call is not in the SDK, so there is no
 - **WHEN** a waiting bid's player is out or dropped **THEN** he is named
 - **WHEN** no waiting bid is hit by news **THEN** nothing is sent, whatever
   cash is free
+- **WHEN** the 23:30 review fails **THEN** its claim is released and 23:45 runs it
 - **THEN** no bid is placed or raised
 - *Verifies:* `test_the_review_is_due_only_at_the_evening_s_last_tick`,
   `test_a_bid_on_a_player_ruled_out_or_dropped_is_named`,
   `test_the_review_reads_each_waiting_bid`,
   `test_the_review_says_nothing_when_nothing_changed`,
   `test_the_review_never_acts_on_biwenger`,
-  `test_the_review_can_be_switched_off`
+  `test_the_review_can_be_switched_off`,
+  `test_a_failed_review_releases_the_evening_for_the_next_tick`,
+  `test_the_review_runs_at_the_last_two_ticks_only`
 
 
 

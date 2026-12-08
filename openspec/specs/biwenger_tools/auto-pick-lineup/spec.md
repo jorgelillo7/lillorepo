@@ -46,6 +46,15 @@ checks that fire a set time before a kick-off use the same window rule.
   `test_one_failing_check_never_costs_the_others`,
   `test_a_failing_kickoff_tick_logs_the_line_the_alert_policy_matches`
 
+`KICKOFF_LINEUP_ENABLED` (default on) switches the tick's lineup off without a
+deploy, as `DAILY_LINEUP_ENABLED` does the digest's; the tick's checks keep
+running, since pausing the Scheduler job would stop them too.
+
+#### Scenario: the tick's lineup switched off
+- **WHEN** `KICKOFF_LINEUP_ENABLED` is off and the tick is due **THEN** no
+  lineup is set and the checks still run
+- *Verifies:* `test_the_kickoff_lineup_can_be_switched_off_without_the_checks`
+
 The 07:15 digest still sets a lineup every morning (`daily-digest`, "The
 morning lineup is a floor"); it is what stands if this tick fails.
 
