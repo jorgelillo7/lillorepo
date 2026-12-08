@@ -629,3 +629,89 @@ def test_join_market_to_biwenger_reports_ambiguous_names_as_unmatched():
     matched, unmatched = join_market_to_biwenger(rows, biwenger_players)
     assert matched == []
     assert unmatched == rows
+
+
+# --- advice for the manager on turn: what a pick leaves, what to pick ---
+
+
+def test_lines_still_needed_counts_the_bench_too():
+    from packages.biwenger_tools.api.logic.draft import lines_still_needed
+
+    # An empty squad needs at least 2 keepers, 4 defenders, 4 midfielders
+    # (some formation has 3 of each in the XI, plus the bench) and 1 forward
+    # (`4-6-0` exists, plus the bench forward).
+    needs = lines_still_needed([])
+    assert needs[GK] == 2
+    assert needs[FWD] == 1
+    assert GK not in lines_still_needed(_lines(gk=2))
+
+
+def test_a_hybrid_counts_for_every_line_it_can_play():
+    from packages.biwenger_tools.api.logic.draft import lines_still_needed
+
+    needs = lines_still_needed(_lines(hybrids=[(MID, FWD)]))
+    assert FWD not in needs
+    assert needs[MID] == lines_still_needed([])[MID] - 1
+
+
+def test_describe_needs_names_lines_in_order():
+    from packages.biwenger_tools.api.logic.draft import describe_needs
+
+    assert describe_needs({FWD: 1, GK: 2}) == "2 POR · 1 DEL"
+    assert describe_needs({}) == "nada obligatorio"
+
+
+def test_after_pick_reports_money_left_and_lines_still_needed():
+    from packages.biwenger_tools.api.logic.draft import after_pick
+
+    state = new_draft_state(order=ORDER)
+    players = {101: {"price": 5_000_000, "position": GK}}
+    money, needs = after_pick(state, 1, 101, players)
+    assert money == state.budgets[1] - 5_000_000
+    assert needs[GK] == 1
+
+
+def _market(n_per_line=6):
+    players = {}
+    pid = 100
+    for line in (GK, DEF, MID, FWD):
+        for k in range(n_per_line):
+            pid += 1
+            players[pid] = {"price": 1_000_000 * (k + 1), "position": line}
+    return players
+
+
+def test_suggest_picks_are_the_priciest_legal_picks():
+    from packages.biwenger_tools.api.logic.draft import suggest_picks
+
+    state = new_draft_state(order=ORDER)
+    players = _market()
+    picks = suggest_picks(state, 1, players)
+    assert len(picks) == 3
+    prices = [players[p]["price"] for p in picks]
+    assert prices == sorted(prices, reverse=True)
+    assert all(validate_pick(state, 1, p, players).ok for p in picks)
+
+
+def test_suggest_picks_skip_what_the_manager_cannot_afford():
+    from packages.biwenger_tools.api.logic.draft import suggest_picks
+
+    state = new_draft_state(order=ORDER)
+    state.spent[1] = state.budgets[1] - 20_000_000
+    players = {
+        pid: {**row, "price": row["price"] * 3} for pid, row in _market().items()
+    }
+    for k, line in enumerate((GK, DEF, MID, FWD) * 4):
+        players[900 + k] = {"price": 500_000, "position": line}
+    picks = suggest_picks(state, 1, players)
+    assert len(picks) == 3
+    assert all(validate_pick(state, 1, p, players).ok for p in picks)
+    # 14 slots left at 0,5M each keep 7M back: nothing over 13M fits.
+    assert all(players[p]["price"] <= 13_000_000 for p in picks)
+
+
+def test_suggest_picks_is_empty_off_turn():
+    from packages.biwenger_tools.api.logic.draft import suggest_picks
+
+    state = new_draft_state(order=ORDER)
+    assert suggest_picks(state, 2, _market()) == []

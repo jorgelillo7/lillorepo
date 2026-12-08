@@ -486,6 +486,68 @@ def apply_pick(
 
 
 # ---------------------------------------------------------------------------
+# Advice for the manager on turn
+# ---------------------------------------------------------------------------
+
+LINE_SHORT = {GK: "POR", DEF: "DEF", MID: "MED", FWD: "DEL"}
+
+
+def lines_still_needed(eligibilities: Sequence[frozenset]) -> dict:
+    """Per line, the fewest more players able to play it that every legal
+    fifteen still needs, each line taken on its own: a floor, never a plan.
+    Lines already covered are left out."""
+    needs = {}
+    for line in _LINES:
+        floor = min(requirement[line] for requirement in _draft_requirements())
+        held = sum(1 for e in eligibilities if line in e)
+        if floor > held:
+            needs[line] = floor - held
+    return needs
+
+
+def describe_needs(needs: Mapping[int, int]) -> str:
+    """`{GK: 2, FWD: 1}` -> `"2 POR · 1 DEL"`, lines in squad order."""
+    parts = [f"{needs[line]} {LINE_SHORT[line]}" for line in _LINES if needs.get(line)]
+    return " · ".join(parts) or "nada obligatorio"
+
+
+def after_pick(
+    state: DraftState, manager_id: int, player_id: int, players: Mapping[int, Mapping]
+) -> tuple:
+    """`(money_left, lines_still_needed)` for `manager_id` if they pick
+    `player_id` now. Does not validate the pick."""
+    price = int((players.get(player_id) or {}).get("price") or 0)
+    money = state.budgets.get(manager_id, 0) - state.spent.get(manager_id, 0) - price
+    squad = state.squads.get(manager_id, []) + [player_id]
+    return money, lines_still_needed(squad_lines(squad, players))
+
+
+def suggest_picks(
+    state: DraftState,
+    manager_id: int,
+    players: Mapping[int, Mapping],
+    limit: int = 3,
+) -> list:
+    """Up to `limit` player ids `manager_id` could legally pick now, priciest
+    first by frozen price; empty when it is not their turn."""
+    if whose_turn(state) != manager_id:
+        return []
+    taken = _drafted_player_ids(state)
+    free = sorted(
+        (pid for pid in players if pid not in taken),
+        key=lambda pid: int(players[pid].get("price") or 0),
+        reverse=True,
+    )
+    picks: list = []
+    for pid in free:
+        if validate_pick(state, manager_id, pid, players).ok:
+            picks.append(pid)
+            if len(picks) == limit:
+                break
+    return picks
+
+
+# ---------------------------------------------------------------------------
 # Free-text player name resolution (Telegram shorthand -> CSV row)
 # ---------------------------------------------------------------------------
 

@@ -74,6 +74,8 @@ from .picks import (  # noqa: F401
     confirm_pick,
     export_picks,
     submit_pick,
+    suggestions_for,
+    turn_keyboard,
     undo_last_pick,
 )
 from .state import (  # noqa: F401

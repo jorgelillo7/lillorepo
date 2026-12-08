@@ -194,6 +194,78 @@ inline buttons, and confirming one SHALL be possible only for the user who ran
 
 ---
 
+### Requirement: The manager on turn is advised, privately
+
+After each pick, the manager whose turn it now is SHALL get up to three
+suggestions that only they see in the group: the priciest players by frozen
+price that `validate_pick` would accept, each with the money it leaves and the
+lines still needed. Only frozen prices are used, so no projection data reaches
+the group. The turn message SHALL carry a 💡 button that shows the same advice
+to whoever is on turn, because a message seen by one person may not be
+delivered. Anyone else who taps it gets a short refusal that only they see.
+A suggestion SHALL never be applied on its own; it is a button the manager
+taps.
+
+Candidates for an ambiguous `/pick` SHALL also be shown only to the manager who
+asked, each with what it leaves. If that private send fails, they are posted
+in the group.
+
+Every pick button SHALL carry the pick number it was offered for, and the api
+SHALL refuse it, inside the reservation's transaction, once that is no longer
+the current pick. Buttons outlive their turn, and a stale one tapped later must
+not buy a player. A failed private send SHALL NOT unmark a public outcome
+already posted, and advice that fails to compute SHALL NOT turn a pick already
+bought into a reported failure.
+
+"Lines still needed" is a floor for each line taken on its own: the fewest
+more players able to play that line that every legal fifteen needs.
+
+#### Scenario: advice and stale buttons
+- **WHEN** a pick is applied and the next manager has done `/soy` **THEN** the
+  api sends them suggestions that only they see, and the turn message has a 💡 button
+- **WHEN** the next manager has not done `/soy` **THEN** no suggestions are sent
+- **WHEN** the manager on turn taps 💡 **THEN** they get their suggestions, privately
+- **WHEN** anyone else taps 💡 **THEN** they get a refusal toast
+- **WHEN** a pick button from an earlier pick is tapped **THEN** nothing is bought
+- **WHEN** a confirm is tapped twice **THEN** Biwenger is called once
+- **WHEN** the private send of suggestions fails **THEN** the outcome stays `sent`
+- **WHEN** computing the advice fails after the pick is bought **THEN** the pick is
+  still reported applied, without suggestions
+- **WHEN** a `/pick` is ambiguous **THEN** only the asker sees the candidates,
+  each with the money it leaves and the lines still needed
+- *Verifies:* `test_suggest_picks_are_the_priciest_legal_picks`,
+  `test_suggest_picks_skip_what_the_manager_cannot_afford`,
+  `test_suggest_picks_is_empty_off_turn`,
+  `test_lines_still_needed_counts_the_bench_too`,
+  `test_a_hybrid_counts_for_every_line_it_can_play`,
+  `test_after_pick_reports_money_left_and_lines_still_needed`,
+  `test_an_applied_pick_carries_suggestions_for_the_next_manager`,
+  `test_no_suggestions_when_the_next_manager_has_no_soy`,
+  `test_suggestions_on_request_only_for_the_manager_on_turn`,
+  `test_the_turn_message_offers_suggestions_on_a_button`,
+  `test_suggestion_buttons_name_the_tapper_and_the_pick`,
+  `test_a_confirm_from_an_earlier_turn_buys_nothing`,
+  `test_a_confirm_for_the_current_pick_goes_through`,
+  `test_a_repeated_confirm_tap_buys_once`,
+  `test_an_ambiguous_pick_names_the_pick_and_what_each_option_leaves`,
+  `test_the_next_manager_gets_suggestions_only_they_see`,
+  `test_a_failed_suggestion_send_still_marks_the_outcome_sent`,
+  `test_the_turn_message_carries_its_keyboard`,
+  `test_a_confirm_passes_the_pick_number`,
+  `test_suggestions_route_answers_the_tapper`,
+  `test_ambiguous_candidates_are_shown_to_the_asker_only`,
+  `test_ambiguous_candidates_go_public_when_the_private_send_fails`,
+  `test_a_button_with_a_pick_number_sends_it`,
+  `test_a_button_with_a_garbled_pick_number_is_dropped`,
+  `test_the_suggestions_button_answers_the_tapper_only`,
+  `test_suggestions_off_turn_are_a_toast`,
+  `test_a_relayed_turn_message_keeps_its_keyboard`,
+  `test_a_pick_whose_advice_fails_is_still_reported_applied`,
+  `test_a_garbled_pick_number_is_refused_before_the_service`,
+  `test_suggestions_for_a_non_numeric_receiver_are_not_sent`
+
+---
+
 ### Requirement: Prices come from the frozen market export
 
 Prices SHALL come from the closed-market CSV exported on the agreed day, never

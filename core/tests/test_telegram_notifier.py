@@ -76,6 +76,27 @@ def test_a_long_message_goes_out_in_parts_cut_on_line_breaks():
     assert [("reply_markup" in b) for b in bodies] == [False, False, True]
 
 
+def test_an_ephemeral_message_carries_its_receiver():
+    with requests_mock.Mocker() as m:
+        m.post(
+            TELEGRAM_SEND_MESSAGE_URL.format(token=TEST_BOT_TOKEN), json={"ok": True}
+        )
+        assert send_telegram_message(
+            TEST_BOT_TOKEN, TEST_CHAT_ID, "solo tú", ephemeral={"receiver_user_id": 7}
+        )
+        body = m.last_request.json()
+    assert body["ephemeral_message_parameters"] == {"receiver_user_id": 7}
+
+
+def test_a_plain_message_has_no_ephemeral_parameters():
+    with requests_mock.Mocker() as m:
+        m.post(
+            TELEGRAM_SEND_MESSAGE_URL.format(token=TEST_BOT_TOKEN), json={"ok": True}
+        )
+        send_telegram_message(TEST_BOT_TOKEN, TEST_CHAT_ID, "todos")
+        assert "ephemeral_message_parameters" not in m.last_request.json()
+
+
 def test_split_message_cuts_a_single_overlong_line_hard():
     parts = split_message("y" * 5000, limit=4096)
     assert [len(p) for p in parts] == [4096, 904]

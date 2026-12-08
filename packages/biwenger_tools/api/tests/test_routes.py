@@ -660,7 +660,7 @@ def test_draft_pick_confirm_calls_service(client):
         resp = client.post(
             "/draft/pick/confirm", json={"telegram_user_id": "1", "player_id": 42}
         )
-    mock_run.assert_called_once_with("1", 42)
+    mock_run.assert_called_once_with("1", 42, None)
     assert resp.status_code == 200
     assert resp.get_json()["status"] == "applied"
 
@@ -940,3 +940,126 @@ def test_a_failed_confirm_tells_the_group_without_the_exception(client, draft_gr
     assert resp.status_code == 500
     assert resp.get_json()["sent"] is True
     assert "secret" not in mock_send.call_args.kwargs["text"]
+
+
+# --- suggestions for the manager on turn, and the pick number on buttons ---
+
+
+def _tips():
+    return {
+        "telegram_user_id": "222",
+        "pick_number": 2,
+        "players": [],
+        "message": "💡 Sugerencias",
+        "reply_markup": {"inline_keyboard": []},
+    }
+
+
+def test_the_next_manager_gets_suggestions_only_they_see(client, draft_group):
+    fake = {"status": "applied", "message": "✅ Javi ficha", "suggestions": _tips()}
+    with (
+        patch(
+            "packages.biwenger_tools.api.app.draft_service.submit_pick",
+            return_value=fake,
+        ),
+        patch(
+            "packages.biwenger_tools.api.app.send_telegram_message", return_value=True
+        ) as mock_send,
+    ):
+        resp = client.post("/draft/pick", json={"telegram_user_id": "1", "query": "x"})
+    ephemeral = [c for c in mock_send.call_args_list if c.kwargs.get("ephemeral")]
+    assert [c.kwargs["ephemeral"] for c in ephemeral] == [{"receiver_user_id": 222}]
+    assert ephemeral[0].kwargs["chat_id"] == draft_group
+    assert resp.get_json()["sent"] is True
+
+
+def test_a_failed_suggestion_send_still_marks_the_outcome_sent(client, draft_group):
+    """The public outcome landed; the bot must not post it again."""
+    fake = {"status": "applied", "message": "✅ Javi ficha", "suggestions": _tips()}
+
+    def send(**kwargs):
+        return not kwargs.get("ephemeral")
+
+    with (
+        patch(
+            "packages.biwenger_tools.api.app.draft_service.submit_pick",
+            return_value=fake,
+        ),
+        patch(
+            "packages.biwenger_tools.api.app.send_telegram_message", side_effect=send
+        ),
+    ):
+        resp = client.post("/draft/pick", json={"telegram_user_id": "1", "query": "x"})
+    assert resp.get_json()["sent"] is True
+
+
+def test_the_turn_message_carries_its_keyboard(client, draft_group):
+    markup = {"inline_keyboard": [[{"text": "💡", "callback_data": "g:2"}]]}
+    fake = {"status": "applied", "message": "✅ ficha", "reply_markup": markup}
+    with (
+        patch(
+            "packages.biwenger_tools.api.app.draft_service.submit_pick",
+            return_value=fake,
+        ),
+        patch(
+            "packages.biwenger_tools.api.app.send_telegram_message", return_value=True
+        ) as mock_send,
+    ):
+        client.post("/draft/pick", json={"telegram_user_id": "1", "query": "x"})
+    assert mock_send.call_args_list[0].kwargs["reply_markup"] == markup
+
+
+def test_a_confirm_passes_the_pick_number(client, draft_group):
+    with (
+        patch(
+            "packages.biwenger_tools.api.app.draft_service.confirm_pick",
+            return_value={"status": "rejected", "message": "⌛"},
+        ) as mock_confirm,
+        patch(
+            "packages.biwenger_tools.api.app.send_telegram_message", return_value=True
+        ),
+    ):
+        client.post(
+            "/draft/pick/confirm",
+            json={"telegram_user_id": "1", "player_id": 5, "pick": "7"},
+        )
+    mock_confirm.assert_called_once_with("1", 5, 7)
+
+
+def test_suggestions_route_answers_the_tapper(client):
+    with patch(
+        "packages.biwenger_tools.api.app.draft_service.suggestions_for",
+        return_value={"status": "ok", "message": "💡"},
+    ) as mock_tips:
+        resp = client.post("/draft/suggestions", json={"telegram_user_id": "5"})
+    mock_tips.assert_called_once_with("5")
+    assert resp.status_code == 200 and resp.get_json()["message"] == "💡"
+
+
+def test_a_garbled_pick_number_is_refused_before_the_service(client):
+    with patch(
+        "packages.biwenger_tools.api.app.draft_service.confirm_pick"
+    ) as mock_confirm:
+        resp = client.post(
+            "/draft/pick/confirm",
+            json={"telegram_user_id": "1", "player_id": 5, "pick": "x"},
+        )
+    assert resp.status_code == 400
+    mock_confirm.assert_not_called()
+
+
+def test_suggestions_for_a_non_numeric_receiver_are_not_sent(client, draft_group):
+    tips = {**_tips(), "telegram_user_id": "²"}
+    fake = {"status": "applied", "message": "✅", "suggestions": tips}
+    with (
+        patch(
+            "packages.biwenger_tools.api.app.draft_service.submit_pick",
+            return_value=fake,
+        ),
+        patch(
+            "packages.biwenger_tools.api.app.send_telegram_message", return_value=True
+        ) as mock_send,
+    ):
+        resp = client.post("/draft/pick", json={"telegram_user_id": "1", "query": "x"})
+    assert resp.status_code == 200
+    assert not [c for c in mock_send.call_args_list if c.kwargs.get("ephemeral")]

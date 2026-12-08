@@ -2257,3 +2257,107 @@ def test_a_label_from_an_unlisted_chat_is_ignored(client):
         _post(client, _group_update("-100999", "💰 Saldos", _MEMBER))
     assert _posts(calls) == []
     send.assert_not_called()
+
+# --- suggestions, pick numbers on buttons, candidates seen by the asker ---
+
+_DRAFT_API = "packages.biwenger_tools.bot.app._call_draft_api"
+_SEND = "packages.biwenger_tools.bot.app.send_telegram_message"
+_ACK = "packages.biwenger_tools.bot.app.answer_callback_query"
+
+
+def test_ambiguous_candidates_are_shown_to_the_asker_only(client):
+    body = {
+        "status": "ambiguous",
+        "pick_number": 9,
+        "candidates": [{"player_id": 1, "name": "Rodri", "team": "X", "price": 1}],
+        "message": "¿Cuál?",
+    }
+    with patch(_DRAFT_API, return_value=body), patch(_SEND, return_value=True) as send:
+        _post(client, _group_update(_VALID_DRAFT_CHAT, "/pick rodri", "777"))
+    assert send.call_count == 1
+    assert send.call_args.kwargs["ephemeral"] == {"receiver_user_id": 777}
+    button = send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]
+    assert button["callback_data"] == "d:777:1:9"
+
+
+def test_ambiguous_candidates_go_public_when_the_private_send_fails(client):
+    body = {
+        "status": "ambiguous",
+        "candidates": [{"player_id": 1, "name": "Rodri", "team": "X", "price": 1}],
+        "message": "¿Cuál?",
+    }
+    with patch(_DRAFT_API, return_value=body), patch(_SEND, return_value=False) as send:
+        _post(client, _group_update(_VALID_DRAFT_CHAT, "/pick rodri", "777"))
+    assert send.call_count == 2
+    assert "ephemeral" not in send.call_args.kwargs
+
+
+def test_a_button_with_a_pick_number_sends_it(client):
+    with (
+        patch(_ACK),
+        patch("packages.biwenger_tools.bot.app.edit_message_reply_markup"),
+        patch(_DRAFT_API, return_value={"status": "applied", "sent": True}) as call,
+        patch(_SEND),
+    ):
+        _post(
+            client,
+            _callback_update(_VALID_DRAFT_CHAT, "d:777:5:12", from_user_id="777"),
+        )
+    assert call.call_args.args[2] == {
+        "telegram_user_id": "777",
+        "player_id": 5,
+        "pick": "12",
+    }
+
+
+def test_a_button_with_a_garbled_pick_number_is_dropped(client):
+    with patch(_ACK), patch(_DRAFT_API) as call:
+        _post(
+            client, _callback_update(_VALID_DRAFT_CHAT, "d:777:5:x", from_user_id="777")
+        )
+    call.assert_not_called()
+
+
+def test_the_suggestions_button_answers_the_tapper_only(client):
+    body = {"status": "ok", "message": "💡", "reply_markup": {"inline_keyboard": []}}
+    with (
+        patch(_ACK) as ack,
+        patch(_DRAFT_API, return_value=body) as call,
+        patch(_SEND, return_value=True) as send,
+    ):
+        _post(
+            client,
+            _callback_update(
+                _VALID_DRAFT_CHAT, "g:4", from_user_id="777", query_id="q-9"
+            ),
+        )
+    assert call.call_args.args[:3] == (
+        "/draft/suggestions",
+        "POST",
+        {"telegram_user_id": "777"},
+    )
+    assert send.call_args.kwargs["ephemeral"] == {
+        "callback_query_id": "q-9",
+        "receiver_user_id": 777,
+    }
+    ack.assert_called_once()
+
+
+def test_suggestions_off_turn_are_a_toast(client):
+    body = {"status": "rejected", "message": "Las <b>sugerencias</b> son para quien"}
+    with (
+        patch(_ACK) as ack,
+        patch(_DRAFT_API, return_value=body),
+        patch(_SEND) as send,
+    ):
+        _post(client, _callback_update(_VALID_DRAFT_CHAT, "g:4", from_user_id="777"))
+    send.assert_not_called()
+    assert ack.call_args.kwargs["text"] == "Las sugerencias son para quien"
+
+
+def test_a_relayed_turn_message_keeps_its_keyboard(client):
+    markup = {"inline_keyboard": [[{"text": "💡", "callback_data": "g:2"}]]}
+    body = {"status": "applied", "message": "✅ ficha", "reply_markup": markup}
+    with patch(_DRAFT_API, return_value=body), patch(_SEND) as send:
+        _post(client, _update(_VALID_DRAFT_CHAT, "/pick Rodrygo"))
+    assert send.call_args.kwargs["reply_markup"] == markup

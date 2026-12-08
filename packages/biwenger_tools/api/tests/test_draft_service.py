@@ -1191,3 +1191,103 @@ def test_an_undone_pick_is_marked_reverted_with_the_state(fake_fs, biwenger):
     draft_service.undo_last_pick(TG_ADMIN, 1)
     doc = fake_fs.get_document(path, doc_id)
     assert doc["status"] == "reverted" and doc["undoing_at"] is None
+
+
+# --- the pick number on buttons, and the advice for the manager on turn ---
+
+
+def test_a_confirm_from_an_earlier_turn_buys_nothing(fake_fs, biwenger, monkeypatch):
+    """LP-22: a candidate or suggestion button tapped after the turn moved."""
+    monkeypatch.setattr(config, "DRAFT_APPLY_TO_BIWENGER", True)
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    result = draft_service.confirm_pick(TG_RUBEN, MESSI_ID, expected_pick=5)
+    assert result["status"] == "rejected"
+    biwenger.transfer_player.assert_not_called()
+    assert draft_service.load_state().picks == []
+
+
+def test_a_confirm_for_the_current_pick_goes_through(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    result = draft_service.confirm_pick(TG_RUBEN, MESSI_ID, expected_pick=1)
+    assert result["status"] == "applied"
+
+
+def test_a_repeated_confirm_tap_buys_once(fake_fs, biwenger, monkeypatch):
+    """LP-22: the second tap names a pick that is no longer the current one."""
+    monkeypatch.setattr(config, "DRAFT_APPLY_TO_BIWENGER", True)
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.confirm_pick(TG_RUBEN, MESSI_ID, expected_pick=1)
+    again = draft_service.confirm_pick(TG_RUBEN, MESSI_ID, expected_pick=1)
+    assert again["status"] in ("rejected", "applied")
+    assert biwenger.transfer_player.call_count == 1
+    assert len(draft_service.load_state().picks) == 1
+
+
+def test_an_ambiguous_pick_names_the_pick_and_what_each_option_leaves(
+    fake_fs, biwenger
+):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    result = draft_service.submit_pick(TG_RUBEN, "mess")
+    assert result["pick_number"] == 1
+    candidate = result["candidates"][0]
+    state = draft_service.load_state()
+    assert candidate["money_left"] == state.budgets[RUBEN_ID] - 5_000_000
+    assert candidate["needs"]
+
+
+def test_an_applied_pick_carries_suggestions_for_the_next_manager(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.register_manager(TG_JAVI, "Javi")
+    result = draft_service.submit_pick(TG_RUBEN, "messi")
+    tips = result["suggestions"]
+    assert tips["telegram_user_id"] == TG_JAVI
+    assert tips["pick_number"] == 2
+    assert [p["player_id"] for p in tips["players"]][:1] == [RONALDO_ID]
+    assert MESSI_ID not in [p["player_id"] for p in tips["players"]]
+
+
+def test_no_suggestions_when_the_next_manager_has_no_soy(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    result = draft_service.submit_pick(TG_RUBEN, "messi")
+    assert "suggestions" not in result
+
+
+def test_suggestions_on_request_only_for_the_manager_on_turn(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.register_manager(TG_JAVI, "Javi")
+    mine = draft_service.suggestions_for(TG_RUBEN)
+    assert mine["status"] == "ok" and mine["pick_number"] == 1
+    assert mine["players"][0]["player_id"] == RONALDO_ID
+    assert draft_service.suggestions_for(TG_JAVI)["status"] == "rejected"
+    assert draft_service.suggestions_for(TG_JORGE)["status"] == "rejected"
+
+
+def test_the_turn_message_offers_suggestions_on_a_button(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    result = draft_service.submit_pick(TG_RUBEN, "messi")
+    button = result["reply_markup"]["inline_keyboard"][0][0]
+    assert button["callback_data"] == "g:2"
+
+
+def test_suggestion_buttons_name_the_tapper_and_the_pick(fake_fs, biwenger):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    tips = draft_service.suggestions_for(TG_RUBEN)
+    data = tips["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
+    assert data == f"d:{TG_RUBEN}:{RONALDO_ID}:1"
+    assert len(data.encode()) <= 64
+
+
+def test_a_pick_whose_advice_fails_is_still_reported_applied(
+    fake_fs, biwenger, monkeypatch
+):
+    draft_service.register_manager(TG_RUBEN, "Ruben")
+    draft_service.register_manager(TG_JAVI, "Javi")
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("market row without a team")
+
+    monkeypatch.setattr(picks, "_suggestions", boom)
+    result = draft_service.submit_pick(TG_RUBEN, "messi")
+    assert result["status"] == "applied"
+    assert "suggestions" not in result and "reply_markup" not in result
+    assert len(draft_service.load_state().picks) == 1
