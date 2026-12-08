@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta
 from html import escape
 
 from core.constants import MADRID_TZ
+from core.sdk.telegram import NBSP, rich_table
 from packages.biwenger_tools.api.logic import lineup
 from packages.biwenger_tools.api.logic.price_history import streak
 from packages.biwenger_tools.api.player_formatting import CANNOT_PLAY, availability
@@ -569,3 +570,83 @@ def report(result: Plan, live: bool, keeper_dry_run: bool = False) -> str | None
     for row, why in result.skipped:
         lines.append(f"• <i>{escape(row['name'])}: {why}</i>")
     return "\n".join(lines)
+
+
+def report_rich(result: Plan, live: bool, keeper_dry_run: bool = False) -> str | None:
+    """`report` as rich-message HTML: each list of moves a table of player,
+    amount and reason; what stays and what is skipped as paragraphs. `None`
+    when nothing moves."""
+    if not (result.sells or result.waiting or result.advised or result.buys):
+        return None
+    verb_sell, verb_buy = ("Vendo", "Pujo") if live else ("Vendería", "Pujaría")
+
+    def amount(m: Move) -> str:
+        return _eur(m.amount).replace(" ", NBSP)
+
+    def falling(m: Move) -> str:
+        return escape(m.reason) if m.reason else f"{-m.streak} días bajando"
+
+    def table(rows: list[list[str]]) -> str:
+        return rich_table(rows, header=["Jugador", "Importe", "Por qué"], right=(1,))
+
+    def italic(items: list[str]) -> str:
+        return "".join(f"<p><i>{item}</i></p>" for item in items)
+
+    title = "<h3>🤖 Mercado automático</h3>" + (
+        "" if live else "<p><i>Simulación, no se ha tocado nada.</i></p>"
+    )
+    parts = [title]
+    if result.round_eve:
+        parts.append(
+            "<p>⚠️ La jornada empieza en dos días o menos: el saldo no puede "
+            "quedar en negativo.</p>"
+        )
+    parts.append(
+        f"<p>Saldo {_eur(result.cash).replace(' ', NBSP)} → "
+        f"{_eur(result.cash_after).replace(' ', NBSP)}</p>"
+    )
+    if result.sells:
+        parts.append(f"<p><b>{verb_sell}</b></p>")
+        parts.append(
+            table(
+                [[escape(m.row["name"]), amount(m), falling(m)] for m in result.sells]
+            )
+        )
+    elif not result.waiting:
+        parts.append(f"<p>{verb_sell}: nadie</p>")
+    parts.append(
+        italic(
+            [
+                f"{escape(m.row['name'])}: a la venta, sin oferta aceptable aún"
+                for m in result.waiting
+            ]
+            + [f"se queda {escape(row['name'])}: {why}" for row, why in result.held]
+        )
+    )
+    if result.advised:
+        parts.append(
+            "<p><b>Vendería el portero</b> (prueba: aún no vende porteros solo)</p>"
+            if keeper_dry_run
+            else "<p><b>Te aconsejo vender</b> (portero: lo vendes tú)</p>"
+        )
+        parts.append(
+            table(
+                [[escape(m.row["name"]), amount(m), falling(m)] for m in result.advised]
+            )
+        )
+    if result.buys:
+        parts.append(f"<p><b>{verb_buy}</b></p>")
+        parts.append(
+            table(
+                [
+                    [escape(m.row["name"]), amount(m), f"{m.streak} días subiendo"]
+                    for m in result.buys
+                ]
+            )
+        )
+    else:
+        parts.append(f"<p>{verb_buy}: por nadie</p>")
+    parts.append(
+        italic([f"{escape(row['name'])}: {why}" for row, why in result.skipped])
+    )
+    return "".join(parts)

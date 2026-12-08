@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from html import escape
 from itertools import product
 
+from core.sdk.telegram import NBSP, rich_paragraphs, rich_table
 from core.utils import get_logger
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import provider_watch
@@ -247,17 +248,26 @@ def format_lineup_message(result: dict) -> str:
                 f"{pos_name[pos_id]} {escape(row['name'])} (SF:{sf}){cap}{_star(row)}"
             )
 
-    if captain is None:
-        lines.append(
-            "\n⚠️ <b>Sin capitán</b>: ningún titular cabe bajo el tope de 3M de MV. "
-            "Asigna capitán manualmente en la app."
-        )
-
     filled = [(pos_name[pos], r) for pos, r in zip((GK, DEF, MID, FWD), reserves) if r]
     if filled:
         lines.append("\n<b>Suplentes:</b>")
         for label, r in filled:
             lines.append(f"  {label} {escape(r['name'])} (SF:{_sf(r)}){_star(r)}")
+
+    lines += _lineup_notes(result)
+    return "\n".join(lines)
+
+
+def _lineup_notes(result: dict) -> list[str]:
+    """The warnings under the lineup: no captain, JP substitutes promoted by
+    projection, and uncalled players fielded to fill a slot."""
+    starters = result["starters"]
+    lines: list[str] = []
+    if result.get("captain") is None:
+        lines.append(
+            "\n⚠️ <b>Sin capitán</b>: ningún titular cabe bajo el tope de 3M de MV. "
+            "Asigna capitán manualmente en la app."
+        )
 
     # Two different things happened to two different kinds of uncalled player,
     # and one warning for both told the reader the opposite of the truth: a
@@ -281,7 +291,49 @@ def format_lineup_message(result: dict) -> str:
         for r in fillers:
             lines.append(f"  · {escape(r['name'])}")
 
-    return "\n".join(lines)
+    return lines
+
+
+def format_lineup_rich(result: dict, header: str = "") -> str:
+    """`format_lineup_message` as rich-message HTML: `header` and the notes as
+    paragraphs, the eleven and the bench as compact tables of position,
+    player and SF."""
+    captain = result.get("captain")
+    captain_bw_id = captain["bw_id"] if captain else None
+
+    def name(row: dict) -> str:
+        cap = " ©" if captain_bw_id and row["bw_id"] == captain_bw_id else ""
+        star = _star(row).replace("⭐ ", f"⭐{NBSP}")
+        return f"{escape(row['name'])}{cap}{star}"
+
+    eleven = []
+    for pos_id in (GK, DEF, MID, FWD):
+        group = sorted(
+            (r for r, p in result["starters"] if p == pos_id), key=_sf, reverse=True
+        )
+        eleven += [[_POSITION_LABELS[pos_id], name(r), str(_sf(r))] for r in group]
+    bench = [
+        [_POSITION_LABELS[pos], name(r), str(_sf(r))]
+        for pos, r in zip((GK, DEF, MID, FWD), result["reserves"])
+        if r
+    ]
+    parts = [rich_paragraphs(header)] if header else []
+    parts.append(f"<h3>✅ Alineación aplicada — {result['formation']}</h3>")
+    parts.append(
+        rich_table(
+            eleven,
+            header=["Pos", "Jugador", "SF"],
+            right=(2,),
+            total=("Total", str(result["total_sf"])),
+        )
+    )
+    if bench:
+        parts.append("<p><b>Suplentes</b></p>")
+        parts.append(rich_table(bench, right=(2,)))
+    notes = _lineup_notes(result)
+    if notes:
+        parts.append(rich_paragraphs("\n".join(notes)))
+    return "".join(parts)
 
 
 # ---------------------------------------------------------------------------

@@ -28,6 +28,7 @@ from packages.biwenger_tools.api.logic.lineup import (
     _sf,
     _trim_pool_by_position,
     format_lineup_message,
+    format_lineup_rich,
     pick_lineup,
 )
 from packages.biwenger_tools.api.logic.rows import build_squad_rows
@@ -118,6 +119,45 @@ def test_format_lineup_message_renders_no_captain_warning():
     assert "©" not in msg
     assert "Sin capitán" in msg
     assert "tope de 3M" in msg
+
+
+def test_the_rich_lineup_is_a_table_of_the_eleven_and_one_of_the_bench():
+    """Position, player and SF in a compact table with the total under it,
+    the bench in its own; the round header and the notes as paragraphs."""
+    captain = _named(4, "Fwd & Co")
+    result = {
+        "formation": "4-4-2",
+        "starters": [(_named(1, "Keeper"), GK)]
+        + [(_named(2, "Defender"), DEF)] * 4
+        + [(_named(3, "Midfielder"), MID)] * 4
+        + [(captain, FWD)] * 2,
+        "reserves": [None, _named(5, "Bench"), None, None],
+        "captain": captain,
+        "total_sf": 110,
+    }
+    rich = format_lineup_rich(result, header="📅 Jornada 15\nSiguiente: J8")
+    assert rich.startswith("<p>📅 Jornada 15<br>Siguiente: J8</p>")
+    assert "<h3>✅ Alineación aplicada — 4-4-2</h3>" in rich
+    assert rich.count("<table striped compact>") == 2
+    assert "<td>Fwd &amp; Co ©</td>" in rich
+    assert "<b>Total</b>" in rich and "<b>110</b>" in rich
+    assert "<td>Bench</td>" in rich
+    assert "Sin capitán" not in rich
+
+
+def test_the_rich_lineup_keeps_the_no_captain_warning():
+    result = {
+        "formation": "4-4-2",
+        "starters": [(_named(1, "Keeper"), GK)]
+        + [(_named(2, "Defender"), DEF)] * 4
+        + [(_named(3, "Midfielder"), MID)] * 4
+        + [(_named(4, "Forward"), FWD)] * 2,
+        "reserves": [None, None, None, None],
+        "captain": None,
+        "total_sf": 0,
+    }
+    rich = format_lineup_rich(result)
+    assert "Sin capitán" in rich and "Suplentes" not in rich
 
 
 # --- build_squad_rows: keeps cf-base price -------------------------------

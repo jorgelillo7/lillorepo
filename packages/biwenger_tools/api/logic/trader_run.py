@@ -15,7 +15,7 @@ import time
 from datetime import datetime
 
 from core.constants import MADRID_TZ
-from core.sdk.telegram import send_telegram_message
+from core.sdk.telegram import send_rich_message, send_telegram_message
 from core.utils import get_logger
 from packages.biwenger_tools.api import config
 from packages.biwenger_tools.api.logic import (
@@ -136,9 +136,10 @@ def run(
             recently_owned=owned_before,
             kickoffs=kickoffs,
         )
-    text = trader.report(
-        result, live=live, keeper_dry_run=config.TRADER_KEEPER_SALE == "dry_run"
-    )
+    keeper_dry_run = config.TRADER_KEEPER_SALE == "dry_run"
+    text = trader.report(result, live=live, keeper_dry_run=keeper_dry_run)
+    rich = trader.report_rich(result, live=live, keeper_dry_run=keeper_dry_run)
+    note = ""
     if len(history) < _HISTORY_DAYS:
         # A short history is said even when nothing moves: it is not a quiet market.
         note = (
@@ -146,9 +147,15 @@ def run(
             f"{_HISTORY_DAYS} para ver una subida de "
             f"{config.TRADER_BUY_AFTER_RISES}."
         )
-        text = f"{note}\n\n{text}" if text else note
-    if text:
-        send_telegram_message(bot_token=token, chat_id=chat_id, text=text)
+    if text and rich:
+        send_rich_message(
+            bot_token=token,
+            chat_id=chat_id,
+            rich_html=(f"<p>{note}</p>" if note else "") + rich,
+            fallback_text=f"{note}\n\n{text}" if note else text,
+        )
+    elif note:
+        send_telegram_message(bot_token=token, chat_id=chat_id, text=note)
     summary = {
         "mode": "live" if live else "dry_run",
         "history_days": len(history),

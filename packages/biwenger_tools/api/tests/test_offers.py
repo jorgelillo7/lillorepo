@@ -886,6 +886,7 @@ def test_offers_held_back_by_the_floor_arrive_as_one_summary_line():
     with (
         patch(_p("require_telegram"), return_value=("tok", "chat")),
         patch(_p("send_telegram_message")) as mock_send,
+        patch(_p("send_rich_message")) as mock_rich,
         patch(_p("_starter_ids"), return_value=set()),
         patch(_p("_score_offer"), side_effect=[_accept(1), held]),
         patch(_p("apply_squad_floor")),
@@ -895,9 +896,13 @@ def test_offers_held_back_by_the_floor_arrive_as_one_summary_line():
     ):
         offers.run_offers_inbox(ctx, only_accept=True)
     texts = [c.kwargs["text"] for c in mock_send.call_args_list]
-    assert texts[0] == "offer 1" and len(texts) == 2
-    assert "aparcada" in texts[1] and "offer 2" not in texts[1]
-    assert mock_send.call_args_list[1].kwargs.get("reply_markup") is None
+    assert texts == ["offer 1"]
+    parked = mock_rich.call_args.kwargs
+    assert (
+        "aparcada" in parked["fallback_text"]
+        and "offer 2" not in parked["fallback_text"]
+    )
+    assert "<table" in parked["rich_html"] and parked.get("reply_markup") is None
 
 
 def test_a_starter_with_cover_is_not_called_squad_filler():
@@ -1148,3 +1153,14 @@ def test_the_inbox_and_a_settled_decision_are_logged(_no_offer_log):
         offers.run_offer_decision(11, offers.DECISION_ACCEPT)
     ((args, _),) = _no_offer_log.record_decision.call_args_list
     assert args[:3] == (11, offers.DECISION_ACCEPT, "owner")
+
+
+def test_parked_offers_go_as_a_table_with_amounts_that_do_not_break():
+    parked = [
+        {"name": "Copete", "offer_amount": 2_223_600},
+        {"name": "R&R", "offer_amount": 3_000_000},
+    ]
+    rich = offers._format_parked_rich(parked, 15)
+    assert "2 ofertas aparcadas" in rich and "<table striped compact>" in rich
+    assert rich.index("R&amp;R") < rich.index("Copete")
+    assert "2.223.600\u00a0€" in rich

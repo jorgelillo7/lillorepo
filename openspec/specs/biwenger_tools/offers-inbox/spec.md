@@ -75,8 +75,10 @@ count as gone; the room left goes to the ACEPTAR offers furthest over the
 market, and the rest become DUDOSO, saying the floor is why. Bids still waiting
 do not count — an auction can be lost — and a sale the trader already closed
 is not subtracted twice, since the squad read no longer holds him. The digest
-names the offers held back this way in **one summary line, without buttons**
-("📥 N ofertas aparcadas · tienes 14 jugadores; vender te deja sin suplentes"): they were worth
+names the offers held back this way in **one message, without buttons**
+("📥 N ofertas aparcadas · tienes 14 jugadores; vender te deja sin suplentes"),
+the offers as a rich-message table of player and amount, highest first, with
+the text list as its fallback: they were worth
 taking alone and hiding them would hide the trade-off, but on 25/10 three
 cards with buttons for offers the squad could not take distracted more than
 they told. `/ofertas` still shows each in full. The reason names the trader
@@ -103,6 +105,7 @@ role line above it.
   `test_offers_that_would_take_the_squad_below_its_minimum_are_held_back`,
   `test_the_room_left_goes_to_the_offer_furthest_over_the_market`,
   `test_an_offer_for_a_player_the_trader_sells_says_so_and_stays_accepted`,
+  `test_parked_offers_go_as_a_table_with_amounts_that_do_not_break`,
   `test_offers_held_back_by_the_floor_arrive_as_one_summary_line`,
   `test_the_floor_reason_names_the_trader_only_when_he_sells`,
   `test_an_unread_squad_holds_no_offer_back`,
