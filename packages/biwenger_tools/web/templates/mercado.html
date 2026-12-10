@@ -141,7 +141,7 @@
                     <tbody>
                         {% for c in n.baile %}
                         <tr>
-                            <td class="align-top">{{ c.fecha[11:] }}</td>
+                            <td class="align-top num">{{ n.clocks[loop.index0] }}</td>
                             <th scope="row">
                                 <span class="block">{{ c.jugador }}</span>
                                 <span class="row__meta block font-normal">{{ c.equipo_vendedor }} → {{ c.equipo_comprador }}</span>

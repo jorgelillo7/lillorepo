@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from html import escape
 from typing import NamedTuple
 
+import requests
 from bs4 import BeautifulSoup
 
 from core.constants import MADRID_TZ
@@ -36,6 +37,7 @@ from packages.biwenger_tools.scraper_job import config
 from packages.biwenger_tools.scraper_job.logic.processing import (
     build_tabla_justicia,
     categorize_title,
+    exact_instants,
     parse_anulaciones,
     parse_clausulazos,
     process_participation,
@@ -44,6 +46,7 @@ from packages.biwenger_tools.scraper_job.logic.processing import (
 from packages.biwenger_tools.sdk.biwenger import (
     BOARD_FOLD_WINDOW_SECONDS,
     BiwengerClient,
+    BiwengerError,
 )
 
 logger = get_logger(__name__)
@@ -188,6 +191,28 @@ def _same_clausulazo(stored: Clausulazo, fetched: Clausulazo) -> bool:
     return stored.precio == fetched.precio and 0 <= elapsed <= BOARD_FOLD_WINDOW_SECONDS
 
 
+def _owners(
+    biwenger: BiwengerClient, cfg, players_map: dict
+) -> dict[str, tuple[str, dict]]:
+    """Each owned player's name → its team and that team's `owner` record; empty,
+    with a WARNING, when a squad cannot be read."""
+    owners: dict[str, tuple[str, dict]] = {}
+    try:
+        users = biwenger.get_league_users(cfg.LEAGUE_USERS_URL, frozenset())
+        for user_id, team in users.items():
+            for p in biwenger.get_manager_squad(cfg.MANAGER_SQUAD_URL, user_id):
+                name = players_map.get(p.get("id"), {}).get("name")
+                if name:
+                    owners[name] = (team, p.get("owner") or {})
+    except (requests.RequestException, BiwengerError):
+        logger.warning(
+            "Squads unread; new clausulazos stored without their own second.",
+            exc_info=True,
+        )
+        return {}
+    return owners
+
+
 def _write_clausulazos_and_tabla(biwenger: BiwengerClient, cfg) -> _Tally:
     """Store the feed's new clausulazos and rebuild the justice table from all of them.
 
@@ -208,6 +233,8 @@ def _write_clausulazos_and_tabla(biwenger: BiwengerClient, cfg) -> _Tally:
 
     stored = list(_stored_clausulazos(season).values())
     new = [f for f in fetched if not any(_same_clausulazo(s, f) for s in stored)]
+    if new:
+        new = exact_instants(new, _owners(biwenger, cfg, players_map))
     missing_count = sum(
         1 for s in stored if not any(_same_clausulazo(s, f) for f in fetched)
     )

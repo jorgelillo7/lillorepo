@@ -71,7 +71,10 @@ py_library(
     name = "cascades",
     srcs = ["cascades.py"],
     visibility = ["//packages/biwenger_tools:__subpackages__"],
-    deps = [":domain"],
+    deps = [
+        ":domain",
+        "//core:base",
+    ],
 )
 
 # Which board entries the archive keeps: the scraper archives the season, the

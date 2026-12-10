@@ -40,6 +40,7 @@ LOGIN_URL = biwenger_sdk.LOGIN_URL
 ACCOUNT_URL = biwenger_sdk.ACCOUNT_URL
 ALL_PLAYERS_DATA_URL = biwenger_sdk.ALL_PLAYERS_DATA_URL
 LEAGUE_USERS_URL = biwenger_sdk.league_standings_url(LEAGUE_ID)
+MANAGER_SQUAD_URL = biwenger_sdk.manager_squad_url("{manager_id}")
 CLAUSULAZOS_URL = biwenger_sdk.clausulazos_url(LEAGUE_ID)
 ADMIN_TRANSFERS_URL = biwenger_sdk.admin_transfers_url(LEAGUE_ID)
 BOARD_MESSAGES_URL = biwenger_sdk.league_board_url(LEAGUE_ID)

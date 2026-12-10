@@ -335,3 +335,15 @@ def test_a_clausulazo_keeps_its_second_and_place_in_its_board_entry():
     old = Clausulazo.from_firestore("y", stored_before)
     assert (old.segundos, old.orden) == (None, None)
     assert "segundos" not in old.to_firestore()
+
+
+def test_a_clausulazo_keeps_its_own_second():
+    c = Clausulazo(
+        "10-12-2026 20:59", "Suazo", "B", "A", 6_160_000, instante=1796932074
+    )
+    doc = c.to_firestore()
+    assert doc["instante"] == 1796932074
+    assert Clausulazo.from_firestore("x", doc).instante == 1796932074
+    plain = Clausulazo("10-12-2026 20:59", "Suazo", "B", "A", 6_160_000)
+    assert "instante" not in plain.to_firestore()
+    assert Clausulazo.from_firestore("y", plain.to_firestore()).instante is None

@@ -6,7 +6,7 @@ cascades get a table of their own on /mercado".
 
 from datetime import date
 
-from packages.biwenger_tools.cascades import find_cascades
+from packages.biwenger_tools.cascades import clock, find_cascades
 from packages.biwenger_tools.domain.models import Clausulazo
 
 TEAMS = ["A", "B", "C", "D", "E", "F", "G"]
@@ -167,3 +167,57 @@ def test_with_the_board_order_stored_one_team_started_it():
     assert [c.jugador for c in cascade.baile][:2] == ["Grimaldo", "Gerard Martín"]
     # B after Grimaldo, E at 20:01 after 20:00, F at 20:02 after 20:01.
     assert cascade.responses == 3
+
+
+def test_the_baile_runs_on_own_seconds_and_shows_them_in_its_last_minute():
+    entry = 1796932782  # 10-12-2026 20:59:42, the board entry's second
+    folded = [
+        Clausulazo(
+            "10-12-2026 20:59",
+            f"J{i}",
+            "B",
+            "A",
+            1,
+            segundos=entry,
+            orden=i,
+            instante=entry - back,
+        )
+        for i, back in enumerate((708, 27, 0))
+    ]
+    unknown = Clausulazo("10-12-2026 20:59", "J3", "C", "D", 1, segundos=entry, orden=3)
+    rest = [
+        _c("10-12-2026 20:30", "C", "D", player="C"),
+        _c("10-12-2026 20:31", "D", "A", player="D"),
+        _c("10-12-2026 20:32", "A", "C", player="A"),
+    ]
+    [cascade] = find_cascades(folded + [unknown] + rest)
+    assert (cascade.first, cascade.last) == ("20:30", "20:59")
+    assert dict(zip((c.jugador for c in cascade.baile), cascade.clocks)) == {
+        "J0": "20:47",
+        "J1": "20:59:15",
+        "J2": "20:59:42",
+        "J3": "20:59",
+        "C": "20:30",
+        "D": "20:31",
+        "A": "20:32",
+    }
+    assert clock(unknown, seconds=True) == "20:59"
+
+
+def test_a_folded_burst_starts_at_its_first_clausulazos_own_minute():
+    entry = 1796932782
+    folded = [
+        Clausulazo(
+            "10-12-2026 20:59",
+            f"J{i}",
+            s,
+            b,
+            1,
+            segundos=entry,
+            orden=i,
+            instante=entry - back,
+        )
+        for i, (s, b, back) in enumerate(zip("ABCDE", "BCDEA", (708, 400, 300, 100, 0)))
+    ]
+    [cascade] = find_cascades(folded)
+    assert (cascade.first, cascade.last) == ("20:47", "20:59")
