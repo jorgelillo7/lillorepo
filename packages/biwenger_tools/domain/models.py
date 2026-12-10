@@ -189,6 +189,10 @@ class Clausulazo:
     # place orders two clausulazos of one minute. None on those stored before.
     segundos: int | None = None
     orden: int | None = None
+    # The unix second the buyer became the player's owner: the clausulazo's
+    # own time, which the board entry's second is not once moves were folded.
+    # None when it could not be told apart (see `exact_instants`).
+    instante: int | None = None
 
     # clausulazos timestamps carry no seconds.
     _FECHA_FMT: ClassVar[str] = "%d-%m-%Y %H:%M"
@@ -205,6 +209,7 @@ class Clausulazo:
             precio=int(data.get("precio", 0) or 0),
             segundos=data.get("segundos"),
             orden=data.get("orden"),
+            instante=data.get("instante"),
         )
 
     def to_firestore(self) -> dict:
@@ -219,6 +224,8 @@ class Clausulazo:
             doc["segundos"] = self.segundos
         if self.orden is not None:
             doc["orden"] = self.orden
+        if self.instante is not None:
+            doc["instante"] = self.instante
         return doc
 
 

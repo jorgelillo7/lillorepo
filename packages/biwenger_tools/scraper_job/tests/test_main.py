@@ -13,6 +13,7 @@ from datetime import datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 from freezegun import freeze_time
 
 from core.constants import MADRID_TZ
@@ -681,3 +682,49 @@ def test_an_entry_still_inside_the_fold_window_waits_for_the_next_run(
             main()
     (written,) = _archive_writes(mock_external_deps["firestore"])
     assert dict(written).keys() == {board_entry_key(_SEASON_START)}
+
+
+def _squads(deps, owner: dict) -> None:
+    """Lillo owns Nico, with `owner` as his ownership record."""
+    deps["biwenger"].get_all_players_data_map.return_value = {1: {"name": "Nico"}}
+    deps["biwenger"].get_league_users.return_value = {7: "Lillo"}
+    deps["biwenger"].get_manager_squad.return_value = [{"id": 1, "owner": owner}]
+
+
+def test_a_new_clausulazo_is_stored_with_its_buyers_ownership_second(
+    mock_external_deps,
+):
+    _feed_and_store(
+        mock_external_deps,
+        stored=[],
+        fetched=[_clause_entry(_DECEMBER_TS, "Nico", "Rival", "Lillo", 9_000_000)],
+    )
+    _squads(mock_external_deps, {"date": _DECEMBER_TS - 42, "price": 9_000_000})
+
+    main()
+
+    [(_, doc)] = _batch_for(
+        mock_external_deps["firestore"], "clausulazos/25-26/transfers"
+    )
+    assert doc["instante"] == _DECEMBER_TS - 42
+
+
+def test_a_failed_squad_read_stores_the_clausulazo_without_its_second(
+    mock_external_deps,
+):
+    _feed_and_store(
+        mock_external_deps,
+        stored=[],
+        fetched=[_clause_entry(_DECEMBER_TS, "Nico", "Rival", "Lillo", 9_000_000)],
+    )
+    _squads(mock_external_deps, {})
+    mock_external_deps[
+        "biwenger"
+    ].get_manager_squad.side_effect = requests.ConnectionError("down")
+
+    main()
+
+    [(_, doc)] = _batch_for(
+        mock_external_deps["firestore"], "clausulazos/25-26/transfers"
+    )
+    assert "instante" not in doc

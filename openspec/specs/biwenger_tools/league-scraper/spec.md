@@ -123,6 +123,26 @@ them from Firestore too. The stored copy is the only history left.
   `test_a_clausulazo_biwenger_redated_is_neither_duplicated_nor_missed`,
   `test_a_later_clausulazo_at_the_same_price_is_its_own`
 
+#### Scenario: a new clausulazo keeps its own second
+Biwenger folds clausulazos made up to 15 minutes apart into one board entry
+dated by its last, so the entry's second is not each one's. The buyer's
+ownership of the player is.
+- **WHEN** a new clausulazo's buyer still owns the player at the clause's price,
+  since a second within the fold window before the entry's **THEN** that second
+  is stored as `instante`
+- **WHEN** the player has another owner, another price, an ownership outside the
+  window, or a later clausulazo in the same entry **THEN** none is stored; the
+  same when an entry's seconds would not grow with its order
+- **WHEN** the squads cannot be read **THEN** the clausulazo is stored without
+  `instante`, with a WARNING
+- *Verifies:* `test_a_folded_clausulazo_takes_its_buyers_ownership_second`,
+  `test_an_ownership_that_is_not_the_clausulazos_is_not_taken`,
+  `test_an_ownership_older_than_the_fold_window_is_not_taken`,
+  `test_an_entry_whose_seconds_run_against_its_order_keeps_none`,
+  `test_a_player_claused_twice_in_one_entry_gives_the_second_only_to_the_last`,
+  `test_a_new_clausulazo_is_stored_with_its_buyers_ownership_second`,
+  `test_a_failed_squad_read_stores_the_clausulazo_without_its_second`
+
 #### Scenario: between the rollover and the new season
 - **WHEN** the feed still returns last season's clausulazos **THEN** none is
   stored, counted in the justice table or reported missing

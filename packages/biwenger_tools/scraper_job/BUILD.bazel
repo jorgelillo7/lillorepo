@@ -32,6 +32,7 @@ python_job(
             "//packages/biwenger_tools:domain",
             "@pypi//beautifulsoup4",
             "@pypi//python_dotenv",
+            "@pypi//requests",
             "@pypi//unidecode",
         ],
         test_deps = [

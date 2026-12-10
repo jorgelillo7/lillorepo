@@ -2,6 +2,7 @@ from packages.biwenger_tools.domain.models import Clausulazo, LeagueMessage
 from packages.biwenger_tools.scraper_job.logic.processing import (
     build_tabla_justicia,
     categorize_title,
+    exact_instants,
     parse_clausulazos,
     process_participation,
     sort_messages,
@@ -235,3 +236,66 @@ def test_each_clausulazo_carries_its_entry_second_and_place():
         ("Grimaldo", 1795715683, 0),
         ("Gerard Martín", 1795715683, 2),
     ]
+
+
+ENTRY = 1_797_018_000  # the board entry's second, its last move's
+
+
+def _folded(jugador, comprador, precio, orden):
+    return Clausulazo(
+        "10-12-2026 20:59",
+        jugador,
+        "Vendedor",
+        comprador,
+        precio,
+        segundos=ENTRY,
+        orden=orden,
+    )
+
+
+def test_a_folded_clausulazo_takes_its_buyers_ownership_second():
+    baile = [
+        _folded("Suazo", "Cebollitas", 6_160_000, 0),
+        _folded("Oyarzabal", "Kairat", 20_859_375, 1),
+    ]
+    owners = {
+        "Suazo": ("Cebollitas", {"date": ENTRY - 708, "price": 6_160_000}),
+        "Oyarzabal": ("Kairat", {"date": ENTRY, "price": 20_859_375}),
+    }
+    assert [c.instante for c in exact_instants(baile, owners)] == [ENTRY - 708, ENTRY]
+
+
+def test_an_ownership_that_is_not_the_clausulazos_is_not_taken():
+    baile = [
+        _folded("Rodri", "Rayo", 21_287_500, 0),  # claused again since: dearer
+        _folded("Hancko", "Rayo", 10_368_750, 1),  # sold on: another owner
+        _folded("Isco", "Kairat", 15_131_251, 2),  # bought after the entry
+        _folded("Lemar", "Kairat", 8_190_000, 3),  # nobody's player now
+    ]
+    owners = {
+        "Rodri": ("Rayo", {"date": ENTRY - 60, "price": 33_261_718}),
+        "Hancko": ("Cebollitas", {"date": ENTRY - 60, "price": 10_368_750}),
+        "Isco": ("Kairat", {"date": ENTRY + 1, "price": 15_131_251}),
+    }
+    assert [c.instante for c in exact_instants(baile, owners)] == [None] * 4
+
+
+def test_an_ownership_older_than_the_fold_window_is_not_taken():
+    c = _folded("Suazo", "Cebollitas", 6_160_000, 0)
+    owners = {"Suazo": ("Cebollitas", {"date": ENTRY - 901, "price": 6_160_000})}
+    assert exact_instants([c], owners)[0].instante is None
+
+
+def test_an_entry_whose_seconds_run_against_its_order_keeps_none():
+    baile = [_folded("A", "X", 1, 0), _folded("B", "Y", 2, 1)]
+    owners = {
+        "A": ("X", {"date": ENTRY, "price": 1}),
+        "B": ("Y", {"date": ENTRY - 30, "price": 2}),
+    }
+    assert [c.instante for c in exact_instants(baile, owners)] == [None, None]
+
+
+def test_a_player_claused_twice_in_one_entry_gives_the_second_only_to_the_last():
+    baile = [_folded("Pedri", "X", 5, 0), _folded("Pedri", "X", 5, 1)]
+    owners = {"Pedri": ("X", {"date": ENTRY, "price": 5})}
+    assert [c.instante for c in exact_instants(baile, owners)] == [None, ENTRY]

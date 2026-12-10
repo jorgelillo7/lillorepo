@@ -85,6 +85,12 @@ string, instead of dropping it, means no data is lost silently.
   and writing it back adds neither
 - *Verifies:* `test_a_clausulazo_keeps_its_second_and_place_in_its_board_entry`
 
+#### Scenario: a clausulazo's own second
+- **WHEN** a clausulazo carries the second its buyer became the player's owner
+  **THEN** it is stored as `instante` and read back; one without it stores no
+  `instante` and reads back `None`
+- *Verifies:* `test_a_clausulazo_keeps_its_own_second`
+
 #### Scenario: an unparseable date survives as given
 - **WHEN** a message's `fecha` matches no known format **THEN** the same string
   is stored and read back

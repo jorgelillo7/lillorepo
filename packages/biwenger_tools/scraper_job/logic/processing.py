@@ -1,4 +1,5 @@
 from collections import defaultdict
+from dataclasses import replace
 from datetime import datetime
 
 import unidecode
@@ -12,6 +13,7 @@ from packages.biwenger_tools.domain.models import (
     LeagueMessage,
     Participation,
 )
+from packages.biwenger_tools.sdk.biwenger import BOARD_FOLD_WINDOW_SECONDS
 
 logger = get_logger(__name__)
 
@@ -146,6 +148,49 @@ def parse_clausulazos(raw_data: dict, players_map: dict) -> list:
             )
 
     return clausulazos
+
+
+def exact_instants(
+    clausulazos: list[Clausulazo], owners: dict[str, tuple[str, dict]]
+) -> list[Clausulazo]:
+    """The clausulazos with `instante` set from their player's ownership.
+
+    `owners` maps a player's name to its current team and that team's `owner`
+    record (`date`, `price`). The ownership is the clausulazo's only when the
+    buyer still owns the player at the clause's price, since a moment within the
+    fold window before the board entry's second, and when it is the player's
+    last clausulazo in the entry. An entry whose found seconds do not grow with
+    its order keeps none of them. Any other clausulazo is returned unchanged.
+    """
+    found: dict[int, int] = {}
+    last_in_entry: dict[tuple, int] = {}
+    for i, c in enumerate(clausulazos):
+        if c.segundos is not None:
+            last_in_entry[(c.segundos, c.jugador)] = i
+    for i, c in enumerate(clausulazos):
+        team, owner = owners.get(c.jugador, ("", {}))
+        when = owner.get("date")
+        if (
+            c.segundos is not None
+            and last_in_entry.get((c.segundos, c.jugador)) == i
+            and team == c.equipo_comprador
+            and owner.get("price") == c.precio
+            and isinstance(when, int)
+            and 0 <= c.segundos - when <= BOARD_FOLD_WINDOW_SECONDS
+        ):
+            found[i] = when
+    entries: dict[int, list[int]] = defaultdict(list)
+    for i in sorted(found, key=lambda i: clausulazos[i].orden or 0):
+        entries[clausulazos[i].segundos or 0].append(i)
+    for members in entries.values():
+        seconds = [found[i] for i in members]
+        if seconds != sorted(seconds):
+            for i in members:
+                del found[i]
+    return [
+        replace(c, instante=found[i]) if i in found else c
+        for i, c in enumerate(clausulazos)
+    ]
 
 
 def parse_anulaciones(raw_data: dict, players_map: dict) -> list:

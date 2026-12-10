@@ -955,6 +955,7 @@ Scripts that read Jornada Perfecta or Oráculo (`league_compare.py`,
   - `list-messages <SEASON> [--author X] [--limit N]` — inspect `comunicados/{SEASON}/messages` and find a `doc-id`.
   - `move-message <FROM> <TO> --doc-id <ID> [--rename-author <NAME>]` — copy one message across seasons (same id_hash), optionally rewriting `autor`, and rebuild `participacion/{TO}/authors/{autor}` accordingly.
   - `wipe-season <SEASON>` — delete every doc under `comunicados`, `participacion`, `clausulazos`, `tabla_justicia` for that season.
+- **`scraper/backfill_instants.py`** — give stored clausulazos their own second (`instante`) from the buyers' current ownership, where it is still theirs; dry-run unless `--apply`, writes only that field and reads it back.
 - **`scraper/rename_team.py`** — rename a team across `clausulazos/{season}/transfers` and rebuild `tabla_justicia/{season}/teams` from the corrected data.
 - **`scraper/recategorise.py`** — recompute `categoria` for every message and rebuild `participacion/{season}/authors`; supports `--autor-alias OLD=NEW`.
 - **`scraper/check_categorias.py`** — read-only audit of `categoria` mismatches.
