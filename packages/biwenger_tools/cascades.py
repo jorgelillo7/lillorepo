@@ -15,6 +15,8 @@ from packages.biwenger_tools.domain.models import Clausulazo
 # and a midnight cut split 16/02/26 in two.
 DAY_STARTS = timedelta(hours=6)
 MIN_CLAUSULAZOS = 5
+# The burst's closing minutes, whose clausulazos show their second.
+CLOSING_MINUTES = 5
 # Teams of the season that may stay out of a cascade.
 MAX_UNINVOLVED = 2
 
@@ -26,7 +28,7 @@ class Cascade:
     """One cascade day. `baile` is its clausulazos oldest first; `starters` the
     first one, or every one of its first minute when they were stored without
     their board second and place, which alone order a minute. `clocks` is each
-    one's time, with seconds in the baile's last minute."""
+    one's time, with seconds in the baile's last `CLOSING_MINUTES`."""
 
     day: date
     first: str
@@ -134,15 +136,15 @@ def _cascade(day: date, baile: list[Clausulazo], active: int) -> Cascade:
         lost[c.equipo_vendedor] += c.precio
     top_payer = max(paid, key=lambda team: (paid[team], bought[team]))
     most_hit = max(hits, key=lambda team: (hits[team], lost[team]))
-    closing = moment(baile[-1]).replace(second=0)
+    closing = moment(baile[-1]).replace(second=0) - timedelta(
+        minutes=CLOSING_MINUTES - 1
+    )
     return Cascade(
         day=day,
         first=clock(baile[0], seconds=False),
         last=clock(baile[-1], seconds=False),
         baile=tuple(baile),
-        clocks=tuple(
-            clock(c, seconds=moment(c).replace(second=0) == closing) for c in baile
-        ),
+        clocks=tuple(clock(c, seconds=moment(c) >= closing) for c in baile),
         starters=tuple(starters),
         involved=len(_teams(baile)),
         active=active,

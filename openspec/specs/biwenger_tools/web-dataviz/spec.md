@@ -555,8 +555,8 @@ most clausulazos. Opening a row SHALL show every clausulazo of the day in
 order, with its time, player, seller, buyer and price. Times SHALL be each
 clausulazo's own (`instante`) when stored, else its board entry's minute, and
 the start of the burst SHALL be its first clausulazo's. Clausulazos of the
-burst's last minute SHALL show the second, because a burst crowds the minute
-before it closes and the minute alone does not tell who came first. A cancelled clausulazo
+burst's last five minutes SHALL show the second, because a burst crowds the
+minutes before it closes and the minute alone does not tell who came first. A cancelled clausulazo
 SHALL count for nothing. A season without a cascade SHALL show no table.
 
 Six days in two seasons were cascades, from 6 to 34 clausulazos, most of them
@@ -607,10 +607,11 @@ at six in the morning because the nights run late: a midnight cut split
   top lists them in that order
 - **WHEN** clausulazos folded into one board entry carry their own seconds
   **THEN** each reads its own time, the burst starts at the first one's minute,
-  and those of the last minute read HH:MM:SS (20:59:15); the rest, and any
+  and those of its last five minutes (20:55 to 20:59) read HH:MM:SS (20:55:42);
+  the rest, and any
   stored without its own second, read HH:MM
 - *Verifies:* `test_mercado_shows_the_cascades_newest_first_with_their_baile`,
-  `test_the_baile_runs_on_own_seconds_and_shows_them_in_its_last_minute`,
+  `test_the_baile_runs_on_own_seconds_and_shows_them_in_its_last_five_minutes`,
   `test_a_folded_burst_starts_at_its_first_clausulazos_own_minute`,
   `test_mercado_without_a_cascade_shows_no_table`,
   `test_mercado_puts_the_justice_table_first_then_the_cascades_then_the_history`

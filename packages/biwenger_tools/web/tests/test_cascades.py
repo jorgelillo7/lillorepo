@@ -169,7 +169,7 @@ def test_with_the_board_order_stored_one_team_started_it():
     assert cascade.responses == 3
 
 
-def test_the_baile_runs_on_own_seconds_and_shows_them_in_its_last_minute():
+def test_the_baile_runs_on_own_seconds_and_shows_them_in_its_last_five_minutes():
     entry = 1796932782  # 10-12-2026 20:59:42, the board entry's second
     folded = [
         Clausulazo(
@@ -182,9 +182,9 @@ def test_the_baile_runs_on_own_seconds_and_shows_them_in_its_last_minute():
             orden=i,
             instante=entry - back,
         )
-        for i, back in enumerate((708, 27, 0))
+        for i, back in enumerate((708, 300, 240, 27, 0))
     ]
-    unknown = Clausulazo("10-12-2026 20:59", "J3", "C", "D", 1, segundos=entry, orden=3)
+    unknown = Clausulazo("10-12-2026 20:59", "J5", "C", "D", 1, segundos=entry, orden=5)
     rest = [
         _c("10-12-2026 20:30", "C", "D", player="C"),
         _c("10-12-2026 20:31", "D", "A", player="D"),
@@ -194,9 +194,11 @@ def test_the_baile_runs_on_own_seconds_and_shows_them_in_its_last_minute():
     assert (cascade.first, cascade.last) == ("20:30", "20:59")
     assert dict(zip((c.jugador for c in cascade.baile), cascade.clocks)) == {
         "J0": "20:47",
-        "J1": "20:59:15",
-        "J2": "20:59:42",
-        "J3": "20:59",
+        "J1": "20:54",
+        "J2": "20:55:42",
+        "J3": "20:59:15",
+        "J4": "20:59:42",
+        "J5": "20:59",
         "C": "20:30",
         "D": "20:31",
         "A": "20:32",
