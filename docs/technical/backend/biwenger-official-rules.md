@@ -63,6 +63,15 @@ league's own screen:
    elevens and the lowest-valued for value elevens, priced at the matchday's
    start.
 
+**Selling a player does not touch the registered lineup** (rule 2, confirmed
+by the owner for our league; the rules text does not say it). The eleven frozen
+at the matchday's start scores whole until the matchday ends: a player sold
+or claused away during it still scores for the manager who fielded him,
+whether his match was already played or not, and his slot does not count as
+unoccupied under rule 5. Selling mid-matchday therefore costs no points; the
+trader's guards against selling starters are about the next lineup, not the
+one in play.
+
 ## Fichajes
 
 1. You cannot bid above your **Puja Máxima**.

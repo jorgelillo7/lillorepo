@@ -1,10 +1,13 @@
 """Tests for `trader`: which players to sell and buy on price streaks, inside
 the owner's two limits — an available eleven, and no risk on a round's eve."""
 
+from datetime import date
+
 from packages.biwenger_tools.api.logic.lineup import DEF, FWD, GK, MID
 from packages.biwenger_tools.api.logic.trader import (
     Move,
     Rules,
+    eleven_to_hold,
     has_eleven,
     plan,
     report,
@@ -92,6 +95,32 @@ def test_a_starter_of_the_best_eleven_is_never_sold_however_he_falls():
     assert (20, "titular del mejor once") in [
         (r["bw_id"], why) for r, why in result.held
     ]
+
+
+def test_a_starter_of_a_recent_eleven_is_held_after_he_drops_out():
+    """The projection can change source overnight (the Oráculo blend is off
+    while a round is in play), and one switch must not be enough to sell a
+    starter."""
+    squad = _eleven() + [_player(40, 100, MID), _player(41, 100, DEF)]
+    history = _history(p40=-50_000)
+
+    held = plan(
+        squad,
+        [],
+        history,
+        cash=0,
+        round_eve=False,
+        negative_limit=3_000_000,
+        rules=RULES,
+        recent_eleven={40},
+    )
+    assert held.sells == []
+    assert (40, "titular de un once reciente") in [
+        (r["bw_id"], why) for r, why in held.held
+    ]
+
+    sold = _plan(squad, [], history)
+    assert [m.row["bw_id"] for m in sold.sells] == [40]
 
 
 def test_with_no_eleven_that_plays_even_the_bench_is_kept():
@@ -1281,3 +1310,19 @@ def test_a_weak_season_or_too_few_games_is_still_sold():
         rules=rules,
     )
     assert sorted(m.row["bw_id"] for m in result.sells) == [40, 41]
+
+
+def test_the_eleven_held_is_the_last_one_computed_with_the_blend_on():
+    """A weekend of a round in play: Sunday and Monday run on JP alone, so
+    both hold Saturday's eleven, and so does Tuesday."""
+    sat, sun, mon = date(2026, 12, 12), date(2026, 12, 13), date(2026, 12, 14)
+    elevens = {sat: ({40}, True), sun: ({41}, False), mon: ({42}, False)}
+    assert eleven_to_hold(elevens, mon) == {40}
+
+
+def test_with_no_blended_eleven_in_the_window_yesterday_s_is_held():
+    """Oráculo down for days: the guard falls back to yesterday's eleven
+    rather than to none, or to one too old to mean anything."""
+    sun, mon = date(2026, 12, 13), date(2026, 12, 14)
+    assert eleven_to_hold({sun: ({41}, False), mon: ({42}, False)}, mon) == {42}
+    assert eleven_to_hold({sun: ({41}, False)}, mon) == set()

@@ -130,3 +130,26 @@ def test_a_day_stored_after_until_takes_no_place_in_the_window(monkeypatch):
         store.write(date(2026, 10, day), {7: day})
 
     assert store.recent(3, until=date(2026, 10, 11)) == [{7: 9}, {7: 10}, {7: 11}]
+
+
+def test_the_day_s_eleven_is_stored_beside_its_prices_with_its_source(monkeypatch):
+    """The trader holds recent starters, so the eleven it computed is kept
+    with the day, and whether the Oráculo blend was on when it was."""
+    monkeypatch.setattr(store, "fs", _FakeFirestore())
+    store.write(date(2026, 10, 11), {7: 1}, {7, 8}, eleven={8, 7}, blended=True)
+    store.write(date(2026, 10, 12), {7: 1}, {7, 8}, eleven={7}, blended=False)
+
+    assert store.recent_elevens(date(2026, 10, 12), 4) == {
+        date(2026, 10, 11): ({7, 8}, True),
+        date(2026, 10, 12): ({7}, False),
+    }
+
+
+def test_recent_elevens_keep_to_the_window_and_skip_days_without_one(monkeypatch):
+    monkeypatch.setattr(store, "fs", _FakeFirestore())
+    store.write(date(2026, 10, 7), {7: 1}, {7}, eleven={7}, blended=True)
+    store.write(date(2026, 10, 10), {7: 1}, {7})
+    store.write(date(2026, 10, 11), {7: 1}, {7}, eleven={7}, blended=True)
+    store.write(date(2026, 10, 13), {7: 1}, {7}, eleven={7}, blended=True)
+
+    assert list(store.recent_elevens(date(2026, 10, 12), 4)) == [date(2026, 10, 11)]

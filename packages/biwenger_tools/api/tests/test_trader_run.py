@@ -1,5 +1,6 @@
 """Tests for `trader_run`: the digest's trading step, wired at its boundaries."""
 
+from datetime import date, timedelta
 from unittest.mock import MagicMock
 
 from packages.biwenger_tools.api import config
@@ -9,13 +10,22 @@ _NOW = 1_791_792_000  # Monday 12/10/2026 10:00 Madrid
 
 
 class _Store:
-    def __init__(self, history):
+    def __init__(self, history, elevens=None):
         self.history = history
         self.written = []
+        self.elevens = dict(elevens or {})
         self.stored_today = False
 
-    def write(self, day, prices, squad=None):
+    def write(self, day, prices, squad=None, eleven=None, blended=False):
         self.written.append((day.isoformat(), prices))
+        self.elevens[day.isoformat()] = (eleven, blended)
+
+    def recent_elevens(self, until, days):
+        return {
+            date.fromisoformat(d): e
+            for d, e in self.elevens.items()
+            if until - timedelta(days=days) < date.fromisoformat(d) <= until
+        }
 
     def recent(self, days, until=None):
         return self.history[-days:]
@@ -125,11 +135,11 @@ def _history():
     return days
 
 
-def _live(monkeypatch, ctx, squad=None, keep_log=False):
+def _live(monkeypatch, ctx, squad=None, keep_log=False, store=None):
     sent = []
     if not keep_log:
         monkeypatch.setattr(trader_run, "_log_bid", lambda *a: None)
-    monkeypatch.setattr(trader_run, "price_history_store", _Store(_history()))
+    monkeypatch.setattr(trader_run, "price_history_store", store or _Store(_history()))
     monkeypatch.setattr(
         trader_run, "send_telegram_message", lambda **kw: sent.append(kw["text"])
     )
@@ -346,3 +356,30 @@ def test_the_report_goes_as_tables_with_the_text_as_fallback(monkeypatch):
     (call,) = calls
     assert "<table" in call["rich_html"] and "Pujo" in call["rich_html"]
     assert "<table" not in call["fallback_text"] and "Pujo" in call["fallback_text"]
+
+
+def test_the_day_s_best_eleven_is_stored_with_its_prices_and_source(monkeypatch):
+    store = _Store(_history())
+    ctx = _ctx(cash=0)
+    _live(monkeypatch, ctx, store=store)
+    assert store.elevens["2026-10-12"] == (
+        {1, 10, 11, 12, 13, 20, 21, 22, 23, 30, 31},
+        True,
+    )
+
+    ctx.oraculo_scale = None
+    _live(monkeypatch, ctx, store=store)
+    assert store.elevens["2026-10-12"][1] is False
+
+
+def test_a_live_run_holds_a_faller_who_started_the_last_blended_eleven(monkeypatch):
+    """P40 falls and is off today's eleven, but started the last eleven
+    computed with the blend on, three days ago."""
+    ctx = _ctx(cash=0, inbox=[_offer(9, 40, 2_000_000)])
+    store = _Store(
+        _history(),
+        elevens={"2026-10-09": ({40}, True), "2026-10-11": ({41}, False)},
+    )
+    result, _ = _live(monkeypatch, ctx, store=store)
+    assert result["sold"] == []
+    ctx.biwenger.decide_offer.assert_not_called()
