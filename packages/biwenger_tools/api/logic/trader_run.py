@@ -12,7 +12,7 @@ Every mutation is attempted once; a failure is reported and the run goes on.
 """
 
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from core.constants import MADRID_TZ
 from core.sdk.telegram import send_rich_message, send_telegram_message
@@ -58,9 +58,9 @@ def _rules(players: dict | None = None) -> trader.Rules:
 
 
 def store_prices(ctx, squad_rows: list[dict], now: float | None = None) -> None:
-    """Store today's catalogue prices and the squad's ids, and keep the
-    history's retention current. Without the squad (`squad_rows` empty) a day
-    already stored is left alone, so its squad is never wiped."""
+    """Store today's catalogue prices, the squad's ids and its best eleven,
+    and keep the history's retention current. Without the squad (`squad_rows`
+    empty) a day already stored is left alone, so its squad is never wiped."""
     now = time.time() if now is None else now
     today = datetime.fromtimestamp(now, MADRID_TZ).date()
     if not squad_rows and price_history_store.prices_on(today) is not None:
@@ -69,6 +69,7 @@ def store_prices(ctx, squad_rows: list[dict], now: float | None = None) -> None:
         today,
         price_history.prices_of(ctx.biwenger_players),
         {r["bw_id"] for r in squad_rows},
+        trader.best_eleven_ids(squad_rows) if squad_rows else set(),
     )
     try:
         price_history_store.extend_expiry()
@@ -106,6 +107,8 @@ def run(
     already_bid = {p for b in pending for p in b.get("requestedPlayers") or []}
     eve = trader.round_eve(rounds, now)
     kickoffs = trader.round_starts(rounds, now)
+    today = datetime.fromtimestamp(now, MADRID_TZ).date()
+    yesterday_eleven = price_history_store.eleven_on(today - timedelta(days=1)) or set()
     live = mode == "live"
     if live:
         result = _act(
@@ -120,6 +123,7 @@ def run(
             now,
             owned_before,
             kickoffs,
+            yesterday_eleven,
         )
     else:
         result = trader.plan(
@@ -135,6 +139,7 @@ def run(
             now=now,
             recently_owned=owned_before,
             kickoffs=kickoffs,
+            yesterday_eleven=yesterday_eleven,
         )
     keeper_dry_run = config.TRADER_KEEPER_SALE == "dry_run"
     text = trader.report(result, live=live, keeper_dry_run=keeper_dry_run)
@@ -207,12 +212,13 @@ def _act(
     now,
     owned_before=frozenset(),
     kickoffs=(),
+    yesterday_eleven=frozenset(),
 ) -> trader.Plan:
     """Sell, list, then bid with what was received. Returns what happened."""
     rules = _rules(ctx.biwenger_players)
     biwenger = ctx.biwenger
     planned, held, _, advised = trader.plan_sells(
-        squad_rows, history, rules, now, kickoffs
+        squad_rows, history, rules, now, kickoffs, yesterday_eleven
     )
 
     sold: list[trader.Move] = []

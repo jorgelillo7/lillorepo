@@ -130,3 +130,20 @@ def test_a_day_stored_after_until_takes_no_place_in_the_window(monkeypatch):
         store.write(date(2026, 10, day), {7: day})
 
     assert store.recent(3, until=date(2026, 10, 11)) == [{7: 9}, {7: 10}, {7: 11}]
+
+
+def test_the_day_s_eleven_is_stored_beside_its_prices(monkeypatch):
+    """The trader holds yesterday's starters, so the eleven it computed is
+    kept with the day."""
+    monkeypatch.setattr(store, "fs", _FakeFirestore())
+    store.write(date(2026, 10, 12), {7: 1}, {7, 8}, eleven={8, 7})
+
+    assert store.eleven_on(date(2026, 10, 12)) == {7, 8}
+
+
+def test_a_day_never_stored_or_stored_without_an_eleven_has_none(monkeypatch):
+    monkeypatch.setattr(store, "fs", _FakeFirestore())
+    store.write(date(2026, 10, 12), {7: 1}, {7})
+
+    assert store.eleven_on(date(2026, 10, 11)) is None
+    assert store.eleven_on(date(2026, 10, 12)) is None

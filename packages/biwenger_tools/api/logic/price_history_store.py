@@ -1,10 +1,12 @@
 """Firestore persistence for the daily price snapshots the trader reads.
 
 One document a day, `price_snapshots/{YYYY-MM-DD}`, holding every player's
-cf-base price and the ids in the squad that day (so a player just sold is
-not bought back). Each carries `expires_at`, which the collection's TTL
-policy (`infra/firestore.tf`) deletes after `TTL_DAYS`: more than a season,
-so price history outlives the questions asked of it.
+cf-base price, the ids in the squad that day (so a player just sold is
+not bought back) and the best eleven the trader computed (so a starter is
+not sold the first day he drops out of it). Each carries `expires_at`,
+which the collection's TTL policy (`infra/firestore.tf`) deletes after
+`TTL_DAYS`: more than a season, so price history outlives the questions
+asked of it.
 """
 
 from datetime import date, datetime, timedelta, timezone
@@ -21,9 +23,14 @@ def _expiry(day: date) -> datetime:
     )
 
 
-def write(day: date, prices: dict[int, int], squad: set[int] | None = None) -> None:
-    """Store `day`'s prices, and the squad's player ids that day, replacing an
-    earlier write of the same day."""
+def write(
+    day: date,
+    prices: dict[int, int],
+    squad: set[int] | None = None,
+    eleven: set[int] | None = None,
+) -> None:
+    """Store `day`'s prices, the squad's player ids and the best eleven's ids
+    that day, replacing an earlier write of the same day."""
     fs.set_document(
         COLLECTION,
         day.isoformat(),
@@ -31,6 +38,7 @@ def write(day: date, prices: dict[int, int], squad: set[int] | None = None) -> N
             "date": day.isoformat(),
             "prices": {str(k): v for k, v in prices.items()},
             "squad": sorted(squad or ()),
+            "eleven": sorted(eleven or ()),
             "expires_at": _expiry(day),
         },
     )
@@ -69,6 +77,15 @@ def recent_squads(days: int) -> list[set[int]]:
     recorded one, oldest first."""
     docs = fs.query(COLLECTION, order_by="date", direction="DESCENDING", limit=days)
     return [{int(p) for p in d["squad"]} for d in reversed(docs) if d.get("squad")]
+
+
+def eleven_on(day: date) -> set[int] | None:
+    """The best eleven's ids stored for `day`, or `None` when the day was
+    never stored or stored without one."""
+    doc = fs.get_document(COLLECTION, day.isoformat())
+    if not doc or not doc.get("eleven"):
+        return None
+    return {int(p) for p in doc["eleven"]}
 
 
 def prices_on(day: date) -> dict[int, int] | None:

@@ -100,6 +100,27 @@ the rest would no longer field a full eleven of players the projection expects
 to play. Either way he is held, and the plan says why. Good players are kept
 for their points; price rotation is for the bench, and the bench is kept.
 
+Nor SHALL a starter of **yesterday's** best eleven be sold ("titular del once
+de ayer"): to be sold off the bench a player must be out of the eleven two
+days running. Each day's eleven is stored with its prices
+(`price_snapshots/{day}.eleven`). The projection changes source overnight
+around every round — the Oráculo blend is off while a round is in play,
+because the clubs still to play have no points for their next fixture — and
+one switch is not the player's form. On 13/12 that switch alone took Revivo
+from the eleven to the bench, falling for eight days, and the same morning's
+plan sold him. A day with no stored eleven protects nobody.
+
+#### Scenario: one day out of the eleven
+- **WHEN** a falling player started yesterday's best eleven and is not in
+  today's **THEN** he is held, and he can be sold the next day if he is still
+  out
+- **WHEN** no eleven was stored yesterday **THEN** only today's eleven is held
+- *Verifies:* `test_a_starter_of_yesterday_s_eleven_is_held_for_a_day_after_he_drops_out`,
+  `test_a_live_run_holds_a_faller_who_started_yesterday`,
+  `test_the_day_s_best_eleven_is_stored_with_its_prices`,
+  `test_the_day_s_eleven_is_stored_beside_its_prices`,
+  `test_a_day_never_stored_or_stored_without_an_eleven_has_none`
+
 The floor was 14 until 11/11. At 14 every signing was matched by a sale the
 next morning — Rioja, the only forward on the bench, the day Adrián Niño was
 bid for — and one injury would have left a line without cover. Two spare

@@ -267,13 +267,16 @@ def plan_sells(
     rules: Rules,
     now: float = 0.0,
     kickoffs: tuple = (),
+    yesterday_eleven: frozenset | set = frozenset(),
 ) -> tuple[list[Move], list[tuple[dict, str]], list[dict], list[Move]]:
     """`(sells, held, keep, advised)`: the players to sell at today's price — the
     fallers, and the bench projected below `dead_sf` whatever his price —
     weakest projection first, and why the others stay. Never a starter of the
-    best eleven, never below `min_squad` — an eleven and a bench — never one
-    whose sale leaves no eleven that plays, never one with a good season
-    (`keep_ppg`) for a slump, and never anyone signed less than
+    best eleven, nor of `yesterday_eleven` — the projection can switch source
+    overnight, and one switch must not sell a starter — never below
+    `min_squad` — an eleven and a bench — never one whose sale leaves no
+    eleven that plays, never one with a good season (`keep_ppg`) for a
+    slump, and never anyone signed less than
     `hold_days` ago — auto-bid signs at the same floor `dead_sf` reads, so a
     few points of projection noise must not undo a signing days later. A
     keeper left out of the eleven goes too, whatever his price: a manager's
@@ -312,6 +315,9 @@ def plan_sells(
     for row, s in fallers:
         if row["bw_id"] in starters:
             held.append((row, "titular del mejor once"))
+            continue
+        if row["bw_id"] in yesterday_eleven:
+            held.append((row, "titular del once de ayer"))
             continue
         long_absence = _long_absence(row, now, rules, kickoffs)
         if availability(row.get("jp_player")) == "out" and not long_absence:
@@ -474,11 +480,14 @@ def plan(
     now: float = 0.0,
     recently_owned: frozenset | set = frozenset(),
     kickoffs: tuple = (),
+    yesterday_eleven: frozenset | set = frozenset(),
 ) -> Plan:
     """The day's sells and bids, the sells assumed sold at today's price. Bids
     already waiting (`committed`) are spent; `floor` is the lowest the wallet
     may end at."""
-    sells, held, keep, advised = plan_sells(squad, history, rules, now, kickoffs)
+    sells, held, keep, advised = plan_sells(
+        squad, history, rules, now, kickoffs, yesterday_eleven
+    )
     floor = 0 if round_eve else -negative_limit
     buys, skipped, wallet = plan_buys(
         keep,

@@ -94,6 +94,32 @@ def test_a_starter_of_the_best_eleven_is_never_sold_however_he_falls():
     ]
 
 
+def test_a_starter_of_yesterday_s_eleven_is_held_for_a_day_after_he_drops_out():
+    """The projection can change source overnight (the Oráculo blend is off
+    while a round is in play), and one switch must not be enough to sell a
+    starter: he has to be out of the eleven two days running."""
+    squad = _eleven() + [_player(40, 100, MID), _player(41, 100, DEF)]
+    history = _history(p40=-50_000)
+
+    held = plan(
+        squad,
+        [],
+        history,
+        cash=0,
+        round_eve=False,
+        negative_limit=3_000_000,
+        rules=RULES,
+        yesterday_eleven={40},
+    )
+    assert held.sells == []
+    assert (40, "titular del once de ayer") in [
+        (r["bw_id"], why) for r, why in held.held
+    ]
+
+    sold = _plan(squad, [], history)
+    assert [m.row["bw_id"] for m in sold.sells] == [40]
+
+
 def test_with_no_eleven_that_plays_even_the_bench_is_kept():
     """A squad already short of a playing eleven sells nobody: the bench is
     what covers the gap."""
