@@ -96,6 +96,10 @@ TRADER_DEAD_SF = 300
 # and selling him on the first dip buys high and sells low. A week: across the
 # league's flips, the ones sold within seven days were up most often.
 TRADER_HOLD_DAYS = 7
+# Days back the trader looks for the last eleven computed with the Oráculo
+# blend on, whose starters it holds: the blend is off while a round is in
+# play, usually two or three mornings, and an older eleven means little.
+TRADER_ELEVEN_LOOKBACK_DAYS = 4
 # A player scoring this many points a game, over at least five games, is not
 # sold for a falling price or a low projection: a slump passes and his price
 # comes back.

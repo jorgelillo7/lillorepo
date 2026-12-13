@@ -100,26 +100,59 @@ the rest would no longer field a full eleven of players the projection expects
 to play. Either way he is held, and the plan says why. Good players are kept
 for their points; price rotation is for the bench, and the bench is kept.
 
-Nor SHALL a starter of **yesterday's** best eleven be sold ("titular del once
-de ayer"): to be sold off the bench a player must be out of the eleven two
-days running. Each day's eleven is stored with its prices
-(`price_snapshots/{day}.eleven`). The projection changes source overnight
-around every round — the Oráculo blend is off while a round is in play,
-because the clubs still to play have no points for their next fixture — and
-one switch is not the player's form. On 13/12 that switch alone took Revivo
-from the eleven to the bench, falling for eight days, and the same morning's
-plan sold him. A day with no stored eleven protects nobody.
+Nor SHALL a starter of the **last comparable eleven** be sold ("titular de
+un once reciente"): losing his place in today's eleven once is not enough.
 
-#### Scenario: one day out of the eleven
-- **WHEN** a falling player started yesterday's best eleven and is not in
-  today's **THEN** he is held, and he can be sold the next day if he is still
-  out
-- **WHEN** no eleven was stored yesterday **THEN** only today's eleven is held
-- *Verifies:* `test_a_starter_of_yesterday_s_eleven_is_held_for_a_day_after_he_drops_out`,
-  `test_a_live_run_holds_a_faller_who_started_yesterday`,
-  `test_the_day_s_best_eleven_is_stored_with_its_prices`,
-  `test_the_day_s_eleven_is_stored_beside_its_prices`,
-  `test_a_day_never_stored_or_stored_without_an_eleven_has_none`
+Why it is needed. The projection behind the eleven changes source around every
+round. The Oráculo blend is on when at least 60 % of the players have Oráculo
+points for their next game; while a round is in play the clubs still to play
+have none for the following round, coverage drops, and the eleven runs on JP
+alone — usually the Sunday and Monday of a round weekend (logged: Mon 07/12
+0 %, Tue 08 – Sat 12/12 90–100 %, Sun 13/12 47 %). The two sources rank
+players differently, so a player at the edge of the eleven can drop out of it
+for the switch alone, not for his form. On 13/12 that is what happened to
+Revivo: a starter on Saturday with the blend on, on the bench on Sunday with
+JP alone, falling for eight days, and sold that morning.
+
+How it works:
+
+1. Every morning the trader stores the best eleven it computed beside the
+   day's prices, and whether the blend was on: `price_snapshots/{day}`, fields
+   `eleven` and `eleven_blended`.
+2. It then looks back over the `TRADER_ELEVEN_LOOKBACK_DAYS` (4) days before
+   today and holds the starters of the **newest eleven computed with the blend
+   on** (`trader.eleven_to_hold`), besides today's own starters.
+3. With no blended eleven in those four days — Oráculo down for a while — it
+   holds **yesterday's** eleven instead, whatever its source. With nothing
+   stored at all, only today's eleven is held, as before this rule.
+
+The effect, on a round weekend:
+
+| Morning | Blend | Eleven held besides today's |
+|---|---|---|
+| Sat | on | Friday's |
+| Sun | off | Saturday's |
+| Mon | off | Saturday's (Sunday's ran on JP alone) |
+| Tue | on | Saturday's — Monday was off too |
+| Wed | on | Tuesday's |
+
+So a player is sold off the bench only once he has been out of two elevens in
+a row computed the same way (with the blend on), or out of two days running
+while Oráculo is down. The four-day bound keeps the guard from clinging to an
+eleven too old to mean anything.
+
+#### Scenario: a round weekend on JP alone
+- **WHEN** Sunday and Monday run with the blend off and a falling bench player
+  started Saturday's blended eleven **THEN** he is held on both mornings
+- **WHEN** no eleven in the last four days was blended **THEN** yesterday's
+  eleven is held; with none stored, only today's
+- *Verifies:* `test_the_eleven_held_is_the_last_one_computed_with_the_blend_on`,
+  `test_with_no_blended_eleven_in_the_window_yesterday_s_is_held`,
+  `test_a_starter_of_a_recent_eleven_is_held_after_he_drops_out`,
+  `test_a_live_run_holds_a_faller_who_started_the_last_blended_eleven`,
+  `test_the_day_s_best_eleven_is_stored_with_its_prices_and_source`,
+  `test_the_day_s_eleven_is_stored_beside_its_prices_with_its_source`,
+  `test_recent_elevens_keep_to_the_window_and_skip_days_without_one`
 
 The floor was 14 until 11/11. At 14 every signing was matched by a sale the
 next morning — Rioja, the only forward on the bench, the day Adrián Niño was

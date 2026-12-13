@@ -70,6 +70,7 @@ def store_prices(ctx, squad_rows: list[dict], now: float | None = None) -> None:
         price_history.prices_of(ctx.biwenger_players),
         {r["bw_id"] for r in squad_rows},
         trader.best_eleven_ids(squad_rows) if squad_rows else set(),
+        blended=getattr(ctx, "oraculo_scale", None) is not None,
     )
     try:
         price_history_store.extend_expiry()
@@ -107,8 +108,13 @@ def run(
     already_bid = {p for b in pending for p in b.get("requestedPlayers") or []}
     eve = trader.round_eve(rounds, now)
     kickoffs = trader.round_starts(rounds, now)
-    today = datetime.fromtimestamp(now, MADRID_TZ).date()
-    yesterday_eleven = price_history_store.eleven_on(today - timedelta(days=1)) or set()
+    yesterday = datetime.fromtimestamp(now, MADRID_TZ).date() - timedelta(days=1)
+    recent_eleven = trader.eleven_to_hold(
+        price_history_store.recent_elevens(
+            yesterday, config.TRADER_ELEVEN_LOOKBACK_DAYS
+        ),
+        yesterday,
+    )
     live = mode == "live"
     if live:
         result = _act(
@@ -123,7 +129,7 @@ def run(
             now,
             owned_before,
             kickoffs,
-            yesterday_eleven,
+            recent_eleven,
         )
     else:
         result = trader.plan(
@@ -139,7 +145,7 @@ def run(
             now=now,
             recently_owned=owned_before,
             kickoffs=kickoffs,
-            yesterday_eleven=yesterday_eleven,
+            recent_eleven=recent_eleven,
         )
     keeper_dry_run = config.TRADER_KEEPER_SALE == "dry_run"
     text = trader.report(result, live=live, keeper_dry_run=keeper_dry_run)
@@ -212,13 +218,13 @@ def _act(
     now,
     owned_before=frozenset(),
     kickoffs=(),
-    yesterday_eleven=frozenset(),
+    recent_eleven=frozenset(),
 ) -> trader.Plan:
     """Sell, list, then bid with what was received. Returns what happened."""
     rules = _rules(ctx.biwenger_players)
     biwenger = ctx.biwenger
     planned, held, _, advised = trader.plan_sells(
-        squad_rows, history, rules, now, kickoffs, yesterday_eleven
+        squad_rows, history, rules, now, kickoffs, recent_eleven
     )
 
     sold: list[trader.Move] = []

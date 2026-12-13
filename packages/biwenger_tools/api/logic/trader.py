@@ -261,19 +261,31 @@ def _lines(row: dict) -> set:
     return {row.get("position_id"), *(row.get("alt_positions") or [])} - {None}
 
 
+def eleven_to_hold(elevens: dict[date, tuple[set, bool]], yesterday: date) -> set:
+    """The starters to hold besides today's: the newest eleven in `elevens`
+    computed with the Oráculo blend on, else `yesterday`'s, else none.
+    Today's eleven may run on JP alone, and only an eleven computed the same
+    way says the player lost his place."""
+    blended = [day for day, (_, on) in elevens.items() if on]
+    if blended:
+        return set(elevens[max(blended)][0])
+    return set(elevens.get(yesterday, (set(), False))[0])
+
+
 def plan_sells(
     squad: list[dict],
     history: list[dict[int, int]],
     rules: Rules,
     now: float = 0.0,
     kickoffs: tuple = (),
-    yesterday_eleven: frozenset | set = frozenset(),
+    recent_eleven: frozenset | set = frozenset(),
 ) -> tuple[list[Move], list[tuple[dict, str]], list[dict], list[Move]]:
     """`(sells, held, keep, advised)`: the players to sell at today's price — the
     fallers, and the bench projected below `dead_sf` whatever his price —
     weakest projection first, and why the others stay. Never a starter of the
-    best eleven, nor of `yesterday_eleven` — the projection can switch source
-    overnight, and one switch must not sell a starter — never below
+    best eleven, nor of `recent_eleven` (`eleven_to_hold`) — the projection
+    switches source around every round, and a switch must not sell a
+    starter — never below
     `min_squad` — an eleven and a bench — never one whose sale leaves no
     eleven that plays, never one with a good season (`keep_ppg`) for a
     slump, and never anyone signed less than
@@ -316,8 +328,8 @@ def plan_sells(
         if row["bw_id"] in starters:
             held.append((row, "titular del mejor once"))
             continue
-        if row["bw_id"] in yesterday_eleven:
-            held.append((row, "titular del once de ayer"))
+        if row["bw_id"] in recent_eleven:
+            held.append((row, "titular de un once reciente"))
             continue
         long_absence = _long_absence(row, now, rules, kickoffs)
         if availability(row.get("jp_player")) == "out" and not long_absence:
@@ -480,13 +492,13 @@ def plan(
     now: float = 0.0,
     recently_owned: frozenset | set = frozenset(),
     kickoffs: tuple = (),
-    yesterday_eleven: frozenset | set = frozenset(),
+    recent_eleven: frozenset | set = frozenset(),
 ) -> Plan:
     """The day's sells and bids, the sells assumed sold at today's price. Bids
     already waiting (`committed`) are spent; `floor` is the lowest the wallet
     may end at."""
     sells, held, keep, advised = plan_sells(
-        squad, history, rules, now, kickoffs, yesterday_eleven
+        squad, history, rules, now, kickoffs, recent_eleven
     )
     floor = 0 if round_eve else -negative_limit
     buys, skipped, wallet = plan_buys(
