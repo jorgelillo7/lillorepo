@@ -203,7 +203,7 @@ async function main(): Promise<number> {
               continue;
             }
             for (const [n, ending] of endings.entries()) {
-              const path = d!.kind === "codes" ? report.endPaths[ending] : report.deadEndPaths[ending];
+              const path = d!.kind === "codes" ? (report.ownEndingPaths?.[ending] ?? report.endPaths[ending]) : report.deadEndPaths[ending];
               // The first code a path gives, when the previous chapter ends with it, is carried over instead of typed.
               const first = path?.map((p) => /^«(.*)»$/.exec(p)?.[1]).find((p) => p !== undefined);
               const carried = i > 0 && first !== undefined && first in reports[i - 1].endCodes ? { from: series.chapters[i - 1].id, code: first } : undefined;

@@ -354,9 +354,19 @@ kind of contract break no single chapter's test can see. Visit counts above 3
 SHALL be one state to the explorer, so a passage that counts its visits and
 can be returned to forever is still explored a finite number of times.
 
-A chapter that takes the previous one's code SHALL be explored once per code,
-plus a wrong one, and the results merged, so its memory is that of one
-exploration and the codes it rejects come from the same runs. A text field the
+A chapter that takes the previous one's code SHALL try every code briefly, to
+tell whether it is accepted and what state it lets the reader in with. Up to
+eight accepted codes, each SHALL be played in full; past that, a sample SHALL
+be: codes chosen until every pair of values the codes carry in is played
+together at least once (pairwise coverage), the code's own words left out.
+Each run is separate, so memory is that of one exploration. Chained codes
+multiply chapter by chapter; the sample grows with the values carried in, not
+with the number of codes. A run MAY still ask for every code.
+
+A chapter's endings, when its end code extends the one it was entered with,
+SHALL be the chapter's own first word: `HELP_UNARMED_4_SNOW` entered with
+`HELP` is the ending `UNARMED`, the rest is state carried on. The reader SHALL
+record and show that ending, and the played run SHALL play one path to each. A text field the
 story compares with a string SHALL be tried empty and with each such string,
 so a path behind a combination is played without the answer being written
 anywhere but the story.
@@ -380,9 +390,18 @@ anywhere but the story.
 
 #### Scenario: one carried code at a time
 - **WHEN** a chapter takes the previous chapter's code
-- **THEN** it is explored once per code and once with a wrong one, and a code that reaches no further than the wrong one is reported
+- **THEN** every code and a wrong one are tried, a code that reaches no further than the wrong one is reported, and past eight codes a sample covering every pair of carried-in values is played in full, still reaching what one pair opens
 - *Verifies:* `explore.test.ts: a chapter explored one carried code at a time reports which codes reach no further than a wrong one`,
-  `explore.test.ts: a code of the previous chapter that the next treats like a wrong one is named`
+  `explore.test.ts: a code of the previous chapter that the next treats like a wrong one is named`,
+  `explore.test.ts: past a handful of codes, a sample with every pair of carried-in values is played in full, and still reaches what one pair opens`,
+  `explore.test.ts: every code can still be played in full`
+
+#### Scenario: a chapter's own endings
+- **WHEN** a chapter's end codes extend the code it was entered with
+- **THEN** its endings are each code's own first word, and the reader records that word when the chapter ends
+- *Verifies:* `discoveries.test.ts: a code that extends the one it was entered with stands for the chapter's own first word`,
+  `discoveries.test.ts: a chapter entered with codes counts its own endings, not every code`,
+  `progression.test.ts: a finished chapter's ending is its code without the code it was entered with`
 
 ### Requirement: One gate runs before a deploy, and the live site is checked after it
 

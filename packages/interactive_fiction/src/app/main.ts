@@ -18,7 +18,7 @@ import { openStatus, statusButton } from "./hud.ts";
 import { segment } from "./pacing.ts";
 import { chapterLabel, chapterName, make, openAchievements, openChapters, openCredits, openPath, openSettings, openSheet } from "./panels.ts";
 import { picture, upgradeImages } from "./picture.ts";
-import { advance, finish, freshStart, isStale, outcomeOf, undo, withCarriedCode, withNewVariables, type Outcome, type Progress } from "./progression.ts";
+import { advance, endingOf, finish, freshStart, isStale, outcomeOf, undo, withCarriedCode, withNewVariables, type Outcome, type Progress } from "./progression.ts";
 import type { LoadedRoom, Placed, Room3d } from "./room3d.ts";
 import { isSlow, roomFile, roomsToKeep, routeOf, showingFor, stageHotspots, type Connection, type Showing } from "./rooms.ts";
 import { clear, lastPlayed, load, loadCodes, loadFound, recordFound, store, storeCode, storeLastPlayed } from "./save.ts";
@@ -518,7 +518,7 @@ async function show(arrived: boolean): Promise<void> {
   if (outcome.ended && s.progress.code) storeCode(series.id, s.chapter.id, s.progress.code);
   recordFound(series.id, s.chapter.id, { passage: page.passage });
   if (outcome.ended) {
-    const ending = s.chapter.data.discoveries?.kind === "codes" ? s.progress.code : page.passage;
+    const ending = s.chapter.data.discoveries?.kind === "codes" ? endingOf(s.progress, series.carry) : page.passage;
     if (ending) recordFound(series.id, s.chapter.id, { ending });
   }
   store(series.id, s.chapter.id, s.progress);
@@ -637,7 +637,7 @@ $("subs-menu").addEventListener("click", showTitle);
 $("subs-back").addEventListener("click", stepBack);
 $("subs-path").addEventListener("click", () => {
   const s = session;
-  if (s?.chapter.data.discoveries) openPath(s.chapter.data.discoveries, loadFound(series.id)[s.chapter.id] ?? { endings: [], passages: [] }, s.progress);
+  if (s?.chapter.data.discoveries) openPath(s.chapter.data.discoveries, loadFound(series.id)[s.chapter.id] ?? { endings: [], passages: [] }, s.progress, series.carry);
 });
 $("subs-share").addEventListener("click", () => void share());
 

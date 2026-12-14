@@ -13,13 +13,26 @@ export interface ChapterDiscoveries {
   passages: number;
 }
 
+/**
+ * The ending a chapter's end code stands for. A code that extends the one it was entered with —
+ * that code, a separator, then the chapter's own part — ends where the chapter's own first word
+ * does: `HELP_UNARMED_4_SNOW` entered with `HELP` is the ending `UNARMED`; the rest is state carried
+ * on, not an ending. Any other code is its own ending.
+ */
+export function ownEnding(code: string, entered: string | undefined): string {
+  if (!entered || code.length <= entered.length + 1 || !code.startsWith(entered)) return code;
+  const sep = code[entered.length];
+  if (/[A-Za-z0-9]/.test(sep)) return code;
+  return code.slice(entered.length + 1).split(sep)[0] || code;
+}
+
 export interface Found {
   endings: string[];
   passages: string[];
 }
 
 export function discoveriesOf(report: ExploreReport): ChapterDiscoveries {
-  const codes = Object.keys(report.endCodes).sort();
+  const codes = Object.keys(report.ownEndings ?? report.endCodes).sort();
   return codes.length
     ? { kind: "codes", endings: codes, passages: report.visited.length }
     : { kind: "passages", endings: Object.keys(report.deadEnds).sort(), passages: report.visited.length };

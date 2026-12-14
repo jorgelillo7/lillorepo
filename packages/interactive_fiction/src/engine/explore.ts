@@ -2,6 +2,7 @@
 
 import type { Carry } from "../contract.ts";
 import { Runtime, VISITS, destinationOf, type Action, type GameOverRule, type Rendered, type Vars } from "./runtime.ts";
+import { ownEnding } from "./discoveries.ts";
 import { isDataMap } from "./values.ts";
 import type { Story } from "./source.ts";
 import { toText } from "./values.ts";
@@ -44,6 +45,12 @@ export interface ExploreReport {
   errors: Record<string, string>;
   /** With a carried code, how many passages each code tried lets the reader reach. */
   reachedByCode?: Record<string, number>;
+  /** With a carried code, the codes played in full when not all were: the sample. */
+  sampled?: string[];
+  /** With a carried code, the end codes without the code they were entered with: the chapter's own endings. */
+  ownEndings?: Record<string, number>;
+  /** The shortest path to each of {@link ownEndings}. */
+  ownEndingPaths?: Record<string, string[]>;
 }
 
 /**
@@ -291,26 +298,108 @@ export function rejectedIn(report: ExploreReport, previous: string[]): string[] 
 }
 
 /**
- * A chapter explored once per carried code, plus a wrong one, as one report. One code at a time
- * keeps memory to the largest single exploration; `maxStates` applies to each.
+ * A chapter explored with the previous chapter's codes, plus a wrong one, as one report.
+ *
+ * Every code is tried briefly ({@link PROBE_STATES} states): far enough to see whether the chapter
+ * accepts it, and with what state it lets the reader in. With more than {@link EVERY_CODE_UP_TO}
+ * codes, only a sample is then played in full: codes chosen until every pair of values the codes
+ * carry in (each variable and datamap key of that state) is played together at least once. The
+ * code itself and anything that differs with every code (the words it is made of) are not counted.
+ * `everyCode` plays them all. Each exploration is run on its own, so memory stays at one's.
  */
-export function exploreWithCodes(story: Story, carry: Carry, previous: string[], options: Omit<ExploreOptions, "inputs" | "endVar"> = {}): ExploreReport {
-  const reports = [...previous, WRONG_CODE].map((code) => ({ code, report: explore(story, { ...options, endVar: carry.from, inputs: { [carry.to]: [code] } }) }));
-  return mergeReports(reports);
+export function exploreWithCodes(
+  story: Story,
+  carry: Carry,
+  previous: string[],
+  options: Omit<ExploreOptions, "inputs" | "endVar"> & { everyCode?: boolean } = {},
+): ExploreReport {
+  const { everyCode, onVisit, ...rest } = options;
+  const run = (code: string, more: ExploreOptions = {}) => explore(story, { ...rest, ...more, endVar: carry.from, inputs: { [carry.to]: [code] } });
+  const wrong = run(WRONG_CODE, { onVisit });
+  const beyond = new Set(wrong.reached);
+  const entries = new Map<string, Vars>();
+  const reachedByCode: Record<string, number> = { [WRONG_CODE]: wrong.reached.length };
+  for (const code of previous) {
+    const probe = run(code, {
+      maxStates: PROBE_STATES,
+      onVisit: (passage, vars) => {
+        if (!entries.has(code) && !beyond.has(passage)) entries.set(code, vars);
+      },
+    });
+    reachedByCode[code] = probe.reached.length;
+  }
+  const accepted = previous.filter((code) => entries.has(code));
+  const sample = everyCode || accepted.length <= EVERY_CODE_UP_TO ? accepted : coveringSample(accepted, entries, carry.to);
+  const parts = [{ code: WRONG_CODE, report: wrong }, ...sample.map((code) => ({ code, report: run(code, { onVisit }) }))];
+  return { ...mergeReports(parts), reachedByCode, sampled: sample.length < accepted.length ? sample : undefined };
+}
+
+/** States a code is tried for before deciding whether the chapter accepts it. */
+export const PROBE_STATES = 5_000;
+
+/** Up to this many codes accepted, every one is played in full. */
+export const EVERY_CODE_UP_TO = 8;
+
+/** The leaves of a state, as `path` → value text: every variable and every datamap key inside it. */
+function leaves(vars: Vars, skip: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const walk = (path: string, v: Vars[string]) => {
+    if (isDataMap(v)) for (const [k, x] of Object.entries(v.entries)) walk(`${path}'s ${k}`, x);
+    else out.set(path, JSON.stringify(v));
+  };
+  for (const [k, v] of Object.entries(vars)) if (k !== skip && k !== VISITS) walk(k, v);
+  return out;
+}
+
+/** Codes chosen greedily until every pair of carried-in values that some code has is in one chosen. */
+function coveringSample(codes: string[], entries: Map<string, Vars>, carried: string): string[] {
+  const states = new Map(codes.map((c) => [c, leaves(entries.get(c)!, carried)]));
+  const distinct = new Map<string, Set<string>>();
+  for (const s of states.values()) for (const [path, v] of s) (distinct.get(path) ?? distinct.set(path, new Set()).get(path)!).add(v);
+  // A leaf the same for all says nothing; one different for every code is the code's own words.
+  const told = [...distinct].filter(([, values]) => values.size > 1 && values.size < codes.length).map(([path]) => path).sort();
+  const pairsOf = (code: string): Set<string> => {
+    const s = states.get(code)!;
+    const values = told.map((path) => `${path}=${s.get(path) ?? "-"}`);
+    const pairs = new Set<string>(values);
+    for (let i = 0; i < values.length; i++) for (let j = i + 1; j < values.length; j++) pairs.add(`${values[i]}&${values[j]}`);
+    return pairs;
+  };
+  const left = new Map(codes.map((c) => [c, pairsOf(c)]));
+  const uncovered = new Set([...left.values()].flatMap((p) => [...p]));
+  const chosen: string[] = [];
+  while (uncovered.size) {
+    let best = "";
+    let gain = 0;
+    for (const [code, pairs] of left) {
+      let g = 0;
+      for (const p of pairs) if (uncovered.has(p)) g++;
+      if (g > gain) [best, gain] = [code, g];
+    }
+    chosen.push(best);
+    for (const p of left.get(best)!) uncovered.delete(p);
+    left.delete(best);
+  }
+  return codes.filter((c) => chosen.includes(c));
 }
 
 function mergeReports(parts: { code: string; report: ExploreReport }[]): ExploreReport {
   const reachedAll = new Set(parts.flatMap(({ report }) => report.reached));
   const visited = new Set(parts.flatMap(({ report }) => report.visited));
   const unreached = [...new Set(parts.flatMap(({ report }) => report.unreached))].filter((n) => !reachedAll.has(n)).sort();
-  const sum = (pick: (r: ExploreReport) => Record<string, number>) => {
+  const sum = (pick: (r: ExploreReport) => Record<string, number>, key: (k: string, code: string) => string = (k) => k) => {
     const out: Record<string, number> = {};
-    for (const { report } of parts) for (const [k, n] of Object.entries(pick(report))) out[k] = (out[k] ?? 0) + n;
+    for (const { code, report } of parts) for (const [k, n] of Object.entries(pick(report))) out[key(k, code)] = (out[key(k, code)] ?? 0) + n;
     return out;
   };
-  const shortest = (pick: (r: ExploreReport) => Record<string, string[]>) => {
+  const shortest = (pick: (r: ExploreReport) => Record<string, string[]>, key: (k: string, code: string) => string = (k) => k) => {
     const out: Record<string, string[]> = {};
-    for (const { report } of parts) for (const [k, p] of Object.entries(pick(report))) if (!out[k] || p.length < out[k].length) out[k] = p;
+    for (const { code, report } of parts) {
+      for (const [k, p] of Object.entries(pick(report))) {
+        const at = key(k, code);
+        if (!out[at] || p.length < out[at].length) out[at] = p;
+      }
+    }
     return out;
   };
   return {
@@ -324,7 +413,8 @@ function mergeReports(parts: { code: string; report: ExploreReport }[]): Explore
     endPaths: shortest((r) => r.endPaths),
     deadEndPaths: shortest((r) => r.deadEndPaths),
     errors: Object.assign({}, ...parts.map(({ report }) => report.errors)),
-    reachedByCode: Object.fromEntries(parts.map(({ code, report }) => [code, report.reached.length])),
+    ownEndings: sum((r) => r.endCodes, ownEnding),
+    ownEndingPaths: shortest((r) => r.endPaths, ownEnding),
   };
 }
 

@@ -4,11 +4,11 @@
  * the notices that ask the reader something.
  */
 
-import type { ChapterData, ChapterSummary, SeriesEntry } from "../contract.ts";
+import type { Carry, ChapterData, ChapterSummary, SeriesEntry } from "../contract.ts";
 import { achievements, summarize, type ChapterDiscoveries, type Found } from "../engine/discoveries.ts";
 import { applyVolume, unlock } from "./audio.ts";
 import { openModal, shortTitle } from "./dom.ts";
-import { choicesOf, type Progress } from "./progression.ts";
+import { choicesOf, endingOf, type Progress } from "./progression.ts";
 import { load, loadFound } from "./save.ts";
 import { settings, updateSettings, type Settings } from "./settings.ts";
 
@@ -166,9 +166,9 @@ export function openCredits(series: SeriesEntry, notes: string[]): void {
 }
 
 /** "Tu camino": the ending reached, how many there are (unfound ones hidden), the choices made, how much was seen. */
-export function openPath(discoveries: ChapterDiscoveries, found: Found, progress: Progress): void {
+export function openPath(discoveries: ChapterDiscoveries, found: Found, progress: Progress, carry: Carry | null): void {
   const sum = summarize(discoveries, found);
-  const current = discoveries.kind === "codes" ? progress.code : progress.passage;
+  const current = discoveries.kind === "codes" ? endingOf(progress, carry) : progress.passage;
   const choices = choicesOf(progress);
   const content: Node[] = [make("p", {}, `Finales descubiertos: ${sum.endingsFound} de ${sum.endings.length}`), endingChips(sum.endings, current)];
   if (choices.length) {

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { WRONG_CODE, answersFor, explore, exploreSeries, exploreWithCodes, rejectedCodes, rejectedIn, sharedPassages, shipProblems } from "../src/engine/explore.ts";
 import { parseTwee } from "../src/engine/source.ts";
 
@@ -103,4 +103,34 @@ test("a chapter explored one carried code at a time reports which codes reach no
   const report = exploreWithCodes(fixture("02.twee"), carry, ["KEY", "GHOST"]);
   expect(Object.keys(report.reachedByCode ?? {}).sort()).toEqual(["GHOST", "KEY", WRONG_CODE].sort());
   expect(rejectedIn(report, ["KEY", "GHOST"])).toEqual(["GHOST"]);
+});
+
+describe("codes carried into a chapter", () => {
+  // Twelve codes, each carrying in a knife, a mood and a light; only one pair opens a passage.
+  const knives = ["kept", "lost", "used"];
+  const moods = ["calm", "sad"];
+  const lights = ["on", "off"];
+  const combos = knives.flatMap((k) => moods.flatMap((m) => lights.map((l) => [k, m, l])));
+  const codes = combos.map((c) => c.join("-").toUpperCase());
+  const set = combos.map((c, i) => `(if: $previous is "${codes[i]}")[(set:$knife to "${c[0]}")(set:$mood to "${c[1]}")(set:$light to "${c[2]}")]`).join("\n");
+  const story = parseTwee(
+    `:: Start\n(input: bind $previous)(link:"Give")[\n${set}\n(if: $knife is "")[(go-to:"Start")](else:)[(go-to:"Hall")]]\n\n` +
+      `:: Hall\n(if: $knife is "used" and $mood is "sad")[ [[Secret]] ][[Out]]\n\n:: Secret\n[[Out]]\n\n:: Out\n(set:$code to $previous + "_DONE")\n\n` +
+      `:: Setup [startup]\n(set:$previous to "")(set:$knife to "")(set:$mood to "")(set:$light to "")(set:$code to "")`,
+  );
+  const carry = { from: "code", to: "previous" };
+
+  test("past a handful of codes, a sample with every pair of carried-in values is played in full, and still reaches what one pair opens", () => {
+    const report = exploreWithCodes(story, carry, codes);
+    expect(report.sampled!.length).toBeLessThan(codes.length);
+    expect(report.unreached).toEqual([]);
+    expect(rejectedIn(report, codes)).toEqual([]);
+    expect(report.ownEndings).toEqual({ DONE: expect.any(Number) });
+  });
+
+  test("every code can still be played in full", () => {
+    const report = exploreWithCodes(story, carry, codes, { everyCode: true });
+    expect(report.sampled).toBeUndefined();
+    expect(Object.keys(report.endCodes)).toHaveLength(codes.length);
+  });
 });

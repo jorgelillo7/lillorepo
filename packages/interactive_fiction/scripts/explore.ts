@@ -46,6 +46,9 @@ for (const id of only ? [only] : seriesIds()) {
     const previous = i > 0 ? Object.keys(reports[i - 1].endCodes) : [];
     console.log(`\n## ${entry.id} · ${story.title}${entry.draft ? " (draft)" : ""}`);
     console.log(`  ${report.states} states explored${report.truncated ? " — TRUNCATED, results incomplete" : ""}`);
+    if (report.sampled) {
+      console.log(`  Played in full with ${report.sampled.length} of ${previous.length} codes, a sample with every pair of values they carry in: ${report.sampled.join(", ")}`);
+    }
     section("Unreachable passages", report.unreached.filter((p) => !shared[i].has(p)));
     section("Shared with another chapter and not used in this one", report.unreached.filter((p) => shared[i].has(p)));
     section(
@@ -58,6 +61,7 @@ for (const id of only ? [only] : seriesIds()) {
         ([c, n]) => `${c} (${n} ways): ${(report.endPaths[c] ?? []).join(" → ")}`,
       ),
     );
+    if (report.ownEndings) section("Endings (each code's own first word)", Object.entries(report.ownEndings).map(([e, n]) => `${e} (${n} ways)`));
     section(
       "Runtime errors",
       Object.entries(report.errors).map(([p, m]) => `${p}: ${m}`),
