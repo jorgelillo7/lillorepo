@@ -81,7 +81,8 @@ The supported macros SHALL be:
   `link-goto`, `restart`;
 - **values:** `a`, `str`, `uppercase`, `cond`, `find`, `dm`, `dm-names`,
   `dm-values`, `min`, `max`, `range`, `subarray`, `split`, `joined`,
-  `str-replaced`, `folded`, `passages`, `passage`.
+  `str-replaced`, `folded`, `passages`, `passage`;
+- **keywords:** `it`, `its`, `whitespace`, `visits` (also `visit`).
 
 A `(link-goto:)` SHALL count as a link: its target is checked like any other.
 
@@ -145,6 +146,13 @@ previous one) is built from them:
   `tags`, in that same order by name, filtered by a `where` lambda;
   `(passage:)` is the passage being visited — not the header, footer or
   displayed passage that asks.
+- `visits` is how often the passage being visited has been visited, this
+  visit included. Only passages whose own text names it are counted; reading
+  it while visiting a passage that does not SHALL fail, never give a wrong
+  number. The count SHALL live in the state from before the passage rendered,
+  so resuming or undoing renders the same count and never adds a visit.
+- An array minus an array drops every item equal to one the second lists, as
+  in Harlowe; `-` on anything else needs two numbers.
 - `verbatim-print` shows its value as written, with no markup read from it;
   `link-goto` is a link to a passage; a `footer` passage is rendered below
   every passage.
@@ -235,16 +243,28 @@ missed paragraphs run together in the author's chapter 2; this one finds them
   `runtime.test.ts: (passage:) is the passage being visited, also inside a header, a displayed passage or a clicked link`,
   `runtime.test.ts: (passage:) with a name gives that passage, and a name the story does not have fails loudly`
 
+#### Scenario: counting visits
+- **WHEN** a passage reads `visits` on its first visit, on a later one, after re-rendering from its saved state, or through a passage that is not counted
+- **THEN** it reads 1, then the number of visits, the same number again, and an error naming the visited passage
+- *Verifies:* `runtime.test.ts: a passage counts its visits, this one included, and keeps the count in the state`,
+  `runtime.test.ts: rendering again from the state before the passage gives the same count, as resume and undo do`,
+  `runtime.test.ts: passages that never read visits are not counted`,
+  `runtime.test.ts: visits read through a displayed passage, for a passage not counted, is an error and not a wrong number`,
+  `runtime.test.ts: a (link:) hook reads the visits of the passage it is on`
+
 #### Scenario: printing as written, and starting over
-- **WHEN** a passage prints with `verbatim-print`, or a clicked link runs `(restart:)`
-- **THEN** the text is shown with no markup read from it, and the caller is told to start the story over
-- *Verifies:* `runtime.test.ts: verbatim-print shows a string as written, where print would read _word as a temp variable`,
+- **WHEN** a passage takes items out of an array, prints with `verbatim-print`, or a clicked link runs `(restart:)`
+- **THEN** the items are gone, the text is shown with no markup read from it, and the caller is told to start the story over
+- *Verifies:* `runtime.test.ts: an array minus an array drops every item it lists, as Harlowe does`,
+  `runtime.test.ts: verbatim-print shows a string as written, where print would read _word as a temp variable`,
   `runtime.test.ts: restart inside a clicked link asks for the story to start over, and anywhere else is refused`,
   `explore.test.ts: a (restart:) leads back to the first passage with the state of a fresh start`
 
 #### Scenario: comparing with real Harlowe
 - **WHEN** a page's state is handed to Harlowe
-- **THEN** every value is written as the Harlowe literal that sets it back
+- **THEN** every value is written as the Harlowe literal that sets it back,
+  and a page on a passage already visited is skipped and counted, since Harlowe
+  cannot start on one
 - *Verifies:* `parity.test.ts: every story value becomes the Harlowe literal that sets it back`
 
 ### Requirement: Below the Game Over threshold, every link leads to the Game Over passage
@@ -330,7 +350,9 @@ report unreachable passages, dead ends, every reachable end code with its
 shortest click path, and runtime errors. A story whose state grows without
 bound SHALL be cut off at a state limit and say so. Across chapters, it SHALL
 list the end codes of one chapter that the next treats like a wrong code — the
-kind of contract break no single chapter's test can see.
+kind of contract break no single chapter's test can see. Visit counts above 3
+SHALL be one state to the explorer, so a passage that counts its visits and
+can be returned to forever is still explored a finite number of times.
 
 #### Scenario: a full exploration
 - **WHEN** a chapter is explored
@@ -341,7 +363,8 @@ kind of contract break no single chapter's test can see.
 #### Scenario: unbounded state
 - **WHEN** the state keeps growing
 - **THEN** exploration stops at the limit and reports itself truncated
-- *Verifies:* `explore.test.ts: a story whose state grows forever is cut off and says so`
+- *Verifies:* `explore.test.ts: a story whose state grows forever is cut off and says so`,
+  `explore.test.ts: a passage that counts its visits is explored a bounded number of times, each count told apart`
 
 ### Requirement: One gate runs before a deploy, and the live site is checked after it
 

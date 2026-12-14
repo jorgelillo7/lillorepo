@@ -1,7 +1,8 @@
 /** Plays every path through a chapter and reports what a reader can and cannot reach. */
 
 import type { Carry } from "../contract.ts";
-import { Runtime, destinationOf, type Action, type GameOverRule, type Rendered, type Vars } from "./runtime.ts";
+import { Runtime, VISITS, destinationOf, type Action, type GameOverRule, type Rendered, type Vars } from "./runtime.ts";
+import { isDataMap } from "./values.ts";
 import type { Story } from "./source.ts";
 import { toText } from "./values.ts";
 
@@ -40,8 +41,24 @@ export interface ExploreReport {
   errors: Record<string, string>;
 }
 
+/**
+ * Visit counts past this one are one state to the explorer, so a passage the reader can return to
+ * forever is explored a finite number of times; a story telling visits 1 to 4 apart is still told apart.
+ */
+export const VISITS_EXPLORED = 3;
+
 function stable(vars: Vars): string {
-  return JSON.stringify(Object.keys(vars).sort().map((k) => [k, vars[k]]));
+  return JSON.stringify(
+    Object.keys(vars)
+      .sort()
+      .map((k) => [k, k === VISITS ? capped(vars[k]) : vars[k]]),
+  );
+}
+
+function capped(counts: Vars[string]): Vars[string] {
+  if (!isDataMap(counts)) return counts;
+  const entries = Object.fromEntries(Object.entries(counts.entries).map(([k, n]) => [k, typeof n === "number" ? Math.min(n, VISITS_EXPLORED) : n]));
+  return { kind: "datamap", entries };
 }
 
 function clone(vars: Vars): Vars {

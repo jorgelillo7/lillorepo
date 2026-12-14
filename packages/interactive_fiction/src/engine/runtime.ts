@@ -24,6 +24,7 @@ import {
   searchPattern,
   split,
   subarray,
+  subtract,
   toText,
   type DataMap,
   type Value,
@@ -99,6 +100,23 @@ class Restart {}
 
 const MAX_GOTOS = 100;
 
+/**
+ * The state key holding visit counts, a datamap of passage name → visits. No story
+ * variable can have this name, and it travels with the state through saves and undo.
+ */
+export const VISITS = "#visits";
+
+/** A passage whose own text names the `visits` keyword (or its alias `visit`). */
+const READS_VISITS = /(?<![\w$_'])visits?\b/;
+
+/** How often `name` has been visited in `vars`, the visit being rendered included. */
+export function visitsOf(vars: Vars, name: string): number {
+  const counts = vars[VISITS];
+  if (!counts || !isDataMap(counts)) return 0;
+  const n = counts.entries[name];
+  return typeof n === "number" ? n : 0;
+}
+
 const VOID_ELEMENTS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 
 /**
@@ -170,11 +188,16 @@ export class Runtime {
   /** Called with every passage shown through `(display:)`. */
   onDisplay?: (name: string) => void;
   private readonly gameOver?: GameOverRule;
+  /** Passages whose visits are counted: only those whose text reads `visits`, so other states stay alike. */
+  private readonly counted = new Set<string>();
 
   constructor(story: Story, options: RuntimeOptions = {}) {
     this.story = story;
     this.gameOver = options.gameOver;
-    for (const p of story.passages) this.byName.set(p.name, p);
+    for (const p of story.passages) {
+      this.byName.set(p.name, p);
+      if (READS_VISITS.test(p.text)) this.counted.add(p.name);
+    }
     this.passageMaps = [...story.passages].sort((a, b) => naturalCompare(a.name, b.name)).map(passageMap);
   }
 
@@ -221,6 +244,7 @@ export class Runtime {
     let target = name;
     for (let hops = 0; hops < MAX_GOTOS; hops++) {
       const p = this.passage(target);
+      this.countVisit(vars, target);
       const ctx = this.ctx(vars, target);
       // Header, passage and footer are one scope, as in Harlowe.
       const around = (tag: string) =>
@@ -242,6 +266,14 @@ export class Runtime {
       }
     }
     throw new StoryError(`More than ${MAX_GOTOS} (goto:) in a row from "${name}".`);
+  }
+
+  /** One more visit to `name` in `vars`, when its visits are counted. */
+  private countVisit(vars: Vars, name: string): void {
+    if (!this.counted.has(name)) return;
+    const counts = vars[VISITS];
+    const entries = counts && isDataMap(counts) ? counts.entries : {};
+    vars[VISITS] = { kind: "datamap", entries: { ...entries, [name]: visitsOf(vars, name) + 1 } };
   }
 
   /** The Game Over passage, when the rule holds for `vars` as `passage` left them. */
@@ -520,6 +552,12 @@ export class Runtime {
         return { kind: "hook", src: e.src };
       case "ident":
         if (e.name === "whitespace") return { kind: "datatype", name: e.name };
+        if (e.name === "visits" || e.name === "visit") {
+          if (!this.counted.has(ctx.passage)) {
+            throw new StoryError(`\`${e.name}\` is read while "${ctx.passage}" is visited, whose own text does not name it: the reader counts visits only to passages that do.`);
+          }
+          return visitsOf(ctx.vars, ctx.passage);
+        }
         throw new StoryError(`Unknown word "${e.name}".`);
       case "not":
         return !bool(this.eval(e.e, ctx), "not");
@@ -567,7 +605,7 @@ export class Runtime {
       case "+":
         return add(l, r);
       case "-":
-        return num(l, "-") - num(r, "-");
+        return subtract(l, r);
       case "*":
         return num(l, "*") * num(r, "*");
       case "/":

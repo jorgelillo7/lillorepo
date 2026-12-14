@@ -79,3 +79,11 @@ test("a code of the previous chapter that the next treats like a wrong one is na
   expect(rejectedCodes(fixture("02.twee"), carry, ["KEY", "LOST"])).toEqual([]);
   expect(rejectedCodes(fixture("02.twee"), carry, ["KEY", "GHOST"])).toEqual(["GHOST"]);
 });
+
+test("a passage that counts its visits is explored a bounded number of times, each count told apart", () => {
+  const back = parseTwee(":: Start\n(print: visits)[[Room]]\n\n:: Room\n[[Start]]");
+  const report = explore(back, { maxStates: 1000 });
+  expect(report.truncated).toBe(false);
+  expect(report.errors).toEqual({});
+  expect(report.states).toBeLessThan(20);
+});

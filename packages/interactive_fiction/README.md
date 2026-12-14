@@ -394,7 +394,12 @@ the build with the passage name, so nothing renders silently wrong.
   _total via …, ...`, `dm-names`, `dm-values`.
 - **The story itself:** `passages` (alone or `passages: where its tags
   contains …`), `passage` (the one being visited, or one by name) — datamaps
-  of `name`, `source` and `tags`.
+  of `name`, `source` and `tags`. `visits` (`visit`): how often the passage being
+  visited has been, this visit included. Only passages whose own text names it
+  are counted, so a fragment reading it for a passage that does not is an error;
+  the count is kept in the saved state, so resuming and undoing never add one.
+  The explorer tells counts 1 to 4 apart and treats more as 4, and parity skips
+  pages on a passage already visited, since Harlowe always starts on a fresh one.
 - **Links and printing:** `link-goto`, `verbatim-print`, and `restart` inside
   a `(link:)` hook.
 - **Lambdas:** `each _x`, `_x where …`, `where …` with `it` and `its name`,
