@@ -131,7 +131,7 @@ nothing ships without it. It stops at the first step that fails:
 2. **`explore --strict`** — fails when a published chapter has an unreachable
    passage, a runtime error, an exploration cut short, no ending, a page with
    nothing to click and no end code, or rejects a code the previous chapter
-   produces. Drafts are reported and never fail.
+   produces. Drafts are reported and never fail; a draft after the last published chapter is explored only with `STORIES_DRAFTS=1`. Explorations are cached in `node_modules/.cache/` until a chapter, the carry, the Game Over rule or the engine changes.
 3. **parity** — every page against real Harlowe. The engine is the first
    `build/index.html` beside a chapter's sources in the author's clone, or
    `PARITY_HARLOWE`; none is a failure.

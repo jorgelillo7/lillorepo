@@ -7,11 +7,14 @@
  *
  * With `--strict` it exits non-zero when a published chapter has something to fix before it ships
  * (`shipProblems`, or a code of the previous chapter it rejects), or when there is no chapter to
- * check at all. A draft is reported and never fails: it is unfinished by definition. A passage
- * another chapter also has is shared code, listed apart when this chapter does not use it.
+ * check at all. A draft is reported and never fails: it is unfinished by definition, and a draft
+ * after the last published chapter is explored only with STORIES_DRAFTS=1. A passage another
+ * chapter also has is shared code, listed apart when this chapter does not use it. The result is
+ * cached (`explore-cache.ts`).
  */
 
-import { exploreSeries, rejectedCodes, sharedPassages, shipProblems } from "../src/engine/explore.ts";
+import { rejectedIn, sharedPassages, shipProblems } from "../src/engine/explore.ts";
+import { exploreSeriesCached } from "./explore-cache.ts";
 import { loadSeries, seriesIds } from "./series.ts";
 
 function section(title: string, lines: string[]): void {
@@ -29,11 +32,17 @@ for (const id of only ? [only] : seriesIds()) {
   const carry = series.manifest.carry;
   console.log(`\n# ${series.manifest.title}`);
   const gameOver = series.game.gameOver;
-  const reports = exploreSeries(series.stories, carry, undefined, gameOver);
+  const drafts = process.env.STORIES_DRAFTS === "1";
+  const count = Math.max(0, ...series.manifest.chapters.map((c, i) => (drafts || !c.draft ? i + 1 : 0)));
+  const reports = exploreSeriesCached(series.stories, carry, gameOver, count);
   const shared = sharedPassages(series.stories);
   series.manifest.chapters.forEach((entry, i) => {
     const story = series.stories[i];
     const report = reports[i];
+    if (!report) {
+      console.log(`\n## ${entry.id} · ${story.title} (draft, not explored: STORIES_DRAFTS=1 to include it)`);
+      return;
+    }
     const previous = i > 0 ? Object.keys(reports[i - 1].endCodes) : [];
     console.log(`\n## ${entry.id} · ${story.title}${entry.draft ? " (draft)" : ""}`);
     console.log(`  ${report.states} states explored${report.truncated ? " — TRUNCATED, results incomplete" : ""}`);
@@ -54,7 +63,7 @@ for (const id of only ? [only] : seriesIds()) {
       Object.entries(report.errors).map(([p, m]) => `${p}: ${m}`),
     );
 
-    const rejected = carry && previous.length ? rejectedCodes(story, carry, previous, gameOver) : [];
+    const rejected = carry && previous.length ? rejectedIn(report, previous) : [];
     if (!entry.draft) {
       checked++;
       const problems = [...shipProblems(report, shared[i]), ...rejected.map((code) => `code ${code} from the previous chapter is treated like a wrong code`)];

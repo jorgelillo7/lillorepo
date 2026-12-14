@@ -27,8 +27,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chapterFile, LIBRARY_FILE, worldsFile, type ChapterData, type SeriesEntry, type Served } from "../src/contract.ts";
-import { exploreSeries } from "../src/engine/explore.ts";
 import { sleep, withChrome, type Devtools } from "./chrome.ts";
+import { exploreSeriesCached } from "./explore-cache.ts";
 import { serve } from "./serve.ts";
 
 const ROOT = new URL("../", import.meta.url).pathname;
@@ -192,7 +192,7 @@ async function main(): Promise<number> {
           const count = Object.keys(worlds).length;
           const how = !count ? "no rooms to show: played on its pictures and text" : can3d ? "played in 3D" : "this Chrome has no WebGL2: played on the still pictures";
           console.log(`· ${series.id}: ${count} worlds, ${how}`);
-          const reports = exploreSeries(data, series.carry ?? undefined, undefined, series.game.gameOver);
+          const reports = exploreSeriesCached(data, series.carry ?? undefined, series.game.gameOver);
           for (const [i, ch] of series.chapters.entries()) {
             const d = data[i].discoveries;
             const report = reports[i];

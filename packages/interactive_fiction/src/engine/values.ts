@@ -50,7 +50,7 @@ export function dataMap(args: Value[]): DataMap {
   return { kind: "datamap", entries };
 }
 
-function mapKey(k: Value): string {
+export function mapKey(k: Value): string {
   if (typeof k === "string") return k;
   if (typeof k === "number") return String(k);
   throw new StoryError(`A datamap key must be a string or a number, got ${typeName(k)}.`);

@@ -7,7 +7,10 @@ import type { Story } from "./source.ts";
 import { toText } from "./values.ts";
 
 export interface ExploreOptions {
-  /** Values tried for each variable bound to an `(input:)`. */
+  /**
+   * Values tried for each variable bound to an `(input:)`. A variable not listed is tried empty
+   * and with every string the story compares it with (`$v is "0812"`): the answers it accepts.
+   */
   inputs?: Record<string, string[]>;
   /** Variables set right after startup, as the reader does with a carried code. */
   preset?: Vars;
@@ -39,6 +42,8 @@ export interface ExploreReport {
   deadEndPaths: Record<string, string[]>;
   /** Runtime errors, by passage. */
   errors: Record<string, string>;
+  /** With a carried code, how many passages each code tried lets the reader reach. */
+  reachedByCode?: Record<string, number>;
 }
 
 /**
@@ -47,12 +52,43 @@ export interface ExploreReport {
  */
 export const VISITS_EXPLORED = 3;
 
-function stable(vars: Vars): string {
-  return JSON.stringify(
-    Object.keys(vars)
-      .sort()
-      .map((k) => [k, k === VISITS ? capped(vars[k]) : vars[k]]),
-  );
+/** Each value's fingerprint, kept per value: states share their unchanged values, so a big table is hashed once. */
+const fingerprints = new WeakMap<object, string>();
+
+function fingerprint(v: Vars[string]): string {
+  if (typeof v !== "object" || v === null) return JSON.stringify(v);
+  let f = fingerprints.get(v);
+  if (f === undefined) {
+    f = digest(JSON.stringify(v));
+    fingerprints.set(v, f);
+  }
+  return f;
+}
+
+/** A state as a short key: a digest of each variable's name and fingerprint, so a million states fit in memory. */
+function stateKey(passage: string, vars: Vars): string {
+  const parts = Object.keys(vars)
+    .sort()
+    .map((k) => JSON.stringify(k) + "=" + (k === VISITS ? JSON.stringify(capped(vars[k])) : fingerprint(vars[k])));
+  return digest(passage + "\u0000" + parts.join(","));
+}
+
+/** Two 53-bit hashes of `text`. */
+function digest(text: string): string {
+  return hash53(text, 0).toString(36) + ":" + hash53(text, 0x9e3779b9).toString(36);
+}
+
+function hash53(text: string, seed: number): number {
+  let h1 = 0xdeadbeef ^ seed;
+  let h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
 }
 
 function capped(counts: Vars[string]): Vars[string] {
@@ -61,15 +97,33 @@ function capped(counts: Vars[string]): Vars[string] {
   return { kind: "datamap", entries };
 }
 
+/** A state to change without touching `vars`: the runtime never changes a value in place, only which value a variable holds. */
 function clone(vars: Vars): Vars {
-  return structuredClone(vars);
+  return { ...vars };
+}
+
+/** The empty string and every string literal the story compares `$name` with, either way round. */
+export function answersFor(story: Story, name: string): string[] {
+  const found = new Set<string>([""]);
+  const variable = "$" + name;
+  const quoted = /(["'])((?:(?!\1).)*)\1/g;
+  for (const p of story.passages) {
+    for (const m of p.text.matchAll(quoted)) {
+      const before = p.text.slice(0, m.index).trimEnd();
+      const after = p.text.slice(m.index + m[0].length).trimStart();
+      const left = /(\S+)\s+is(?:\s+not)?$/.exec(before);
+      const right = /^is(?:\s+not)?\s+(\$[\w]+)/.exec(after);
+      if (left?.[1] === variable || right?.[1] === variable) found.add(m[2]);
+    }
+  }
+  return [...found];
 }
 
 /** Every combination of input values, as variable assignments. */
-function inputCombos(names: string[], inputs: Record<string, string[]>): Vars[] {
+function inputCombos(names: string[], inputs: (name: string) => string[]): Vars[] {
   let combos: Vars[] = [{}];
   for (const name of [...new Set(names)]) {
-    const values = inputs[name] ?? [""];
+    const values = inputs(name);
     combos = combos.flatMap((c) => values.map((v) => ({ ...c, [name]: v })));
   }
   return combos;
@@ -79,7 +133,7 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
   const rt = new Runtime(story, { gameOver: options.gameOver });
   const displayed = new Set<string>();
   rt.onDisplay = (name) => displayed.add(name);
-  const maxStates = options.maxStates ?? 200_000;
+  const maxStates = options.maxStates ?? 1_500_000;
   const initial = { ...rt.start(), ...(options.preset ?? {}) };
   const seen = new Set<string>();
   const queue: { passage: string; vars: Vars; path: string[] }[] = [];
@@ -90,9 +144,16 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
   const deadEndPaths: Record<string, string[]> = {};
   const errors: Record<string, string> = {};
   let truncated = false;
+  const answers = new Map<string, string[]>();
+  const inputValues = (name: string): string[] => {
+    const given = options.inputs?.[name];
+    if (given) return given;
+    if (!answers.has(name)) answers.set(name, answersFor(story, name));
+    return answers.get(name)!;
+  };
 
   const enqueue = (passage: string, vars: Vars, path: string[]) => {
-    const key = passage + "\u0000" + stable(vars);
+    const key = stateKey(passage, vars);
     if (seen.has(key)) return;
     if (seen.size >= maxStates) {
       truncated = true;
@@ -129,18 +190,20 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
   };
 
   enqueue(story.start, initial, []);
-  while (queue.length) {
-    const { passage, vars, path } = queue.shift()!;
+  for (let head = 0; head < queue.length; head++) {
+    const { passage, vars, path } = queue[head];
+    // Free what has been played; the queue only grows at its end.
+    (queue as unknown[])[head] = undefined;
     options.onVisit?.(passage, clone(vars));
     try {
-      const first = rt.visit(clone(vars), passage);
+      // Rendering is deterministic: one render gives the page and the state every choice starts from.
+      const after = clone(vars);
+      const first = rt.visit(after, passage);
       reached.add(first.passage);
       if (first.actions.length === 0) {
         deadEnds[first.passage] = (deadEnds[first.passage] ?? 0) + 1;
         deadEndPaths[first.passage] ??= path;
         if (options.endVar) {
-          const after = clone(vars);
-          rt.visit(after, passage);
           const code = after[options.endVar];
           if (code !== undefined && toText(code) !== "") {
             const c = toText(code);
@@ -151,14 +214,12 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
         }
         continue;
       }
-      for (const preset of inputCombos(first.inputs, options.inputs ?? {})) {
-        for (let i = 0; i < first.actions.length; i++) {
-          // Re-render on a fresh copy per action: rendering mutates state.
-          const branch = clone(vars);
-          const page = rt.visit(branch, passage);
+      for (const preset of inputCombos(first.inputs, inputValues)) {
+        const typed = Object.values(preset).map((v) => `«${toText(v)}»`);
+        for (const action of first.actions) {
+          const branch = clone(after);
           Object.assign(branch, preset);
-          const typed = Object.values(preset).map((v) => `«${toText(v)}»`);
-          follow(page, branch, page.actions[i], [...path, ...typed]);
+          follow(first, branch, action, [...path, ...typed]);
         }
       }
     } catch (e) {
@@ -219,30 +280,74 @@ export function shipProblems(report: ExploreReport, shared: ReadonlySet<string> 
 
 /** The previous chapter's end codes this chapter treats like a wrong one: an accepted code lets the reader reach more. */
 export function rejectedCodes(story: Story, carry: Carry, previous: string[], gameOver?: GameOverRule): string[] {
-  const reach = (code: string) => explore(story, { endVar: carry.from, inputs: { [carry.to]: [code] }, gameOver }).reached.length;
-  const wrong = reach(WRONG_CODE);
-  return previous.filter((code) => reach(code) <= wrong);
+  return rejectedIn(exploreWithCodes(story, carry, previous, { gameOver }), previous);
+}
+
+/** The codes a report from {@link exploreWithCodes} shows reaching no further than a wrong one. */
+export function rejectedIn(report: ExploreReport, previous: string[]): string[] {
+  const reach = report.reachedByCode ?? {};
+  const wrong = reach[WRONG_CODE] ?? 0;
+  return previous.filter((code) => (reach[code] ?? 0) <= wrong);
+}
+
+/**
+ * A chapter explored once per carried code, plus a wrong one, as one report. One code at a time
+ * keeps memory to the largest single exploration; `maxStates` applies to each.
+ */
+export function exploreWithCodes(story: Story, carry: Carry, previous: string[], options: Omit<ExploreOptions, "inputs" | "endVar"> = {}): ExploreReport {
+  const reports = [...previous, WRONG_CODE].map((code) => ({ code, report: explore(story, { ...options, endVar: carry.from, inputs: { [carry.to]: [code] } }) }));
+  return mergeReports(reports);
+}
+
+function mergeReports(parts: { code: string; report: ExploreReport }[]): ExploreReport {
+  const reachedAll = new Set(parts.flatMap(({ report }) => report.reached));
+  const visited = new Set(parts.flatMap(({ report }) => report.visited));
+  const unreached = [...new Set(parts.flatMap(({ report }) => report.unreached))].filter((n) => !reachedAll.has(n)).sort();
+  const sum = (pick: (r: ExploreReport) => Record<string, number>) => {
+    const out: Record<string, number> = {};
+    for (const { report } of parts) for (const [k, n] of Object.entries(pick(report))) out[k] = (out[k] ?? 0) + n;
+    return out;
+  };
+  const shortest = (pick: (r: ExploreReport) => Record<string, string[]>) => {
+    const out: Record<string, string[]> = {};
+    for (const { report } of parts) for (const [k, p] of Object.entries(pick(report))) if (!out[k] || p.length < out[k].length) out[k] = p;
+    return out;
+  };
+  return {
+    states: parts.reduce((n, { report }) => n + report.states, 0),
+    truncated: parts.some(({ report }) => report.truncated),
+    reached: [...reachedAll].sort(),
+    visited: [...visited].sort(),
+    unreached,
+    deadEnds: sum((r) => r.deadEnds),
+    endCodes: sum((r) => r.endCodes),
+    endPaths: shortest((r) => r.endPaths),
+    deadEndPaths: shortest((r) => r.deadEndPaths),
+    errors: Object.assign({}, ...parts.map(({ report }) => report.errors)),
+    reachedByCode: Object.fromEntries(parts.map(({ code, report }) => [code, report.reached.length])),
+  };
 }
 
 /** A code no chapter produces: how a chapter treats a wrong code is the baseline for an accepted one. */
 export const WRONG_CODE = "NO-ES-UN-CODIGO";
 
 /**
- * Explore a series' chapters in order. A chapter that asks for the previous
- * one's end code is tried with every code that chapter can produce, plus a
- * wrong one. `gameOver` is the series' rule, if it has one.
+ * Explore a series' chapters in order, the first `count` of them (all by default). A chapter that
+ * asks for the previous one's end code is tried with every code that chapter can produce, plus a
+ * wrong one, one code at a time. `gameOver` is the series' rule, if it has one.
  */
 export function exploreSeries(
   stories: Story[],
   carry: Carry | undefined,
   onVisit?: (chapter: number, passage: string, vars: Vars) => void,
   gameOver?: GameOverRule,
+  count = stories.length,
 ): ExploreReport[] {
   const reports: ExploreReport[] = [];
   let previous: string[] = [];
-  for (const [i, story] of stories.entries()) {
-    const inputs = carry && previous.length ? { [carry.to]: [...previous, WRONG_CODE] } : {};
-    const report = explore(story, { endVar: carry?.from, inputs, gameOver, onVisit: onVisit && ((p, v) => onVisit(i, p, v)) });
+  for (const [i, story] of stories.slice(0, count).entries()) {
+    const options = { gameOver, onVisit: onVisit && ((p: string, v: Vars) => onVisit(i, p, v)) };
+    const report = carry && previous.length ? exploreWithCodes(story, carry, previous, options) : explore(story, { ...options, endVar: carry?.from });
     reports.push(report);
     previous = Object.keys(report.endCodes);
   }

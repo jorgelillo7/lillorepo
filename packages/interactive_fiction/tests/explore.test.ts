@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { explore, exploreSeries, rejectedCodes, sharedPassages, shipProblems } from "../src/engine/explore.ts";
+import { WRONG_CODE, answersFor, explore, exploreSeries, exploreWithCodes, rejectedCodes, rejectedIn, sharedPassages, shipProblems } from "../src/engine/explore.ts";
 import { parseTwee } from "../src/engine/source.ts";
 
 const mini = parseTwee(readFileSync(new URL("./fixtures/mini.twee", import.meta.url), "utf8"));
@@ -86,4 +86,21 @@ test("a passage that counts its visits is explored a bounded number of times, ea
   expect(report.truncated).toBe(false);
   expect(report.errors).toEqual({});
   expect(report.states).toBeLessThan(20);
+});
+
+test("a field the story checks against a string is tried empty and with that string, so the path behind it is played", () => {
+  const lock = parseTwee(
+    ':: Start\n(input: bind $combo)(link:"Try")[(if: $combo is "0812")[(go-to:"Open")](else:)[(go-to:"Shut")]]\n\n:: Open\nopen\n\n:: Shut\n[[Start]]\n\n:: Setup [startup]\n(set:$combo to "")',
+  );
+  expect(answersFor(lock, "combo")).toEqual(["", "0812"]);
+  const report = explore(lock);
+  expect(report.unreached).toEqual([]);
+  expect(report.deadEndPaths.Open).toEqual(["«0812»", "Try"]);
+});
+
+test("a chapter explored one carried code at a time reports which codes reach no further than a wrong one", () => {
+  const carry = { from: "code", to: "previous" };
+  const report = exploreWithCodes(fixture("02.twee"), carry, ["KEY", "GHOST"]);
+  expect(Object.keys(report.reachedByCode ?? {}).sort()).toEqual(["GHOST", "KEY", WRONG_CODE].sort());
+  expect(rejectedIn(report, ["KEY", "GHOST"])).toEqual(["GHOST"]);
 });

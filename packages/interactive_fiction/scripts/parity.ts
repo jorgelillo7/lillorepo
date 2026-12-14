@@ -183,6 +183,7 @@ async function compareSeries(series: Series, engine: string): Promise<{ pages: n
       }
     },
     gameOver,
+    process.argv.includes("--drafts") ? undefined : Math.max(0, ...series.manifest.chapters.map((c, i) => (c.draft ? 0 : i + 1))),
   );
 
   const dir = mkdtempSync(join(tmpdir(), "if-parity-"));

@@ -354,6 +354,13 @@ kind of contract break no single chapter's test can see. Visit counts above 3
 SHALL be one state to the explorer, so a passage that counts its visits and
 can be returned to forever is still explored a finite number of times.
 
+A chapter that takes the previous one's code SHALL be explored once per code,
+plus a wrong one, and the results merged, so its memory is that of one
+exploration and the codes it rejects come from the same runs. A text field the
+story compares with a string SHALL be tried empty and with each such string,
+so a path behind a combination is played without the answer being written
+anywhere but the story.
+
 #### Scenario: a full exploration
 - **WHEN** a chapter is explored
 - **THEN** its end codes with their shortest paths, its dead ends and its unreachable passages are reported
@@ -365,6 +372,17 @@ can be returned to forever is still explored a finite number of times.
 - **THEN** exploration stops at the limit and reports itself truncated
 - *Verifies:* `explore.test.ts: a story whose state grows forever is cut off and says so`,
   `explore.test.ts: a passage that counts its visits is explored a bounded number of times, each count told apart`
+
+#### Scenario: a field with an answer
+- **WHEN** a passage binds a field the story compares with a string
+- **THEN** the field is tried empty and with that string, and the path behind the right answer is played
+- *Verifies:* `explore.test.ts: a field the story checks against a string is tried empty and with that string, so the path behind it is played`
+
+#### Scenario: one carried code at a time
+- **WHEN** a chapter takes the previous chapter's code
+- **THEN** it is explored once per code and once with a wrong one, and a code that reaches no further than the wrong one is reported
+- *Verifies:* `explore.test.ts: a chapter explored one carried code at a time reports which codes reach no further than a wrong one`,
+  `explore.test.ts: a code of the previous chapter that the next treats like a wrong one is named`
 
 ### Requirement: One gate runs before a deploy, and the live site is checked after it
 

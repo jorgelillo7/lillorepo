@@ -15,6 +15,7 @@ import {
   isDataMap,
   isHook,
   isIn,
+  mapKey,
   mapNames,
   naturalCompare,
   num,
@@ -496,10 +497,13 @@ export class Runtime {
     const [key, ...rest] = keys;
     if (rest.length === 0) {
       let old: Value | undefined;
-      try {
-        old = property(container, key);
-      } catch {
-        old = undefined;
+      if (isDataMap(container)) old = container.entries[mapKey(key)];
+      else {
+        try {
+          old = property(container, key);
+        } catch {
+          old = undefined;
+        }
       }
       return withProperty(container, key, make(old));
     }
