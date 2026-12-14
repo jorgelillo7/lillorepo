@@ -116,6 +116,26 @@ SHALL value each squad row for his club's game in that round:
   week has no stand-ins and no number moves. How the sources combine is
   described in `packages/biwenger_tools/README.md`, "How a player is valued".
 
+A next match Jornada Perfecta marks `finished` SHALL NOT count as another
+game: his number is kept as the round's. Jornada Perfecta recomputes its
+numbers overnight once a club's game is played (`predict[].updated_at`) but
+keeps naming that game as `nextMatch` until the round closes. On Monday 14/12,
+with Jornada 16 still in play, every player in the squad had `nextMatch` on
+his played J16 game and a number recomputed at 02:12 for J17 — the one the
+Automanager showed — and the lineup threw all of them away for Oráculo alone.
+Nor SHALL such a player count when placing Jornada Perfecta on a round: a
+played game says nothing about which round its numbers are for.
+
+#### Scenario: a round weekend, the club's game already played
+- **WHEN** Jornada Perfecta's `nextMatch` for a player is a game marked
+  `finished` **THEN** his number is kept for the round's game, not replaced
+  by Oráculo's, and he counts for no round in `jp_share`
+- **WHEN** it is a game still to play against another club **THEN** Oráculo's
+  number for the round's game replaces it, as before
+- *Verifies:* `test_a_finished_next_match_means_jps_number_is_for_the_game_after`,
+  `test_a_pending_next_match_for_another_game_still_gives_way_to_oraculo`,
+  `test_finished_next_matches_place_jp_on_no_round`
+
 When some of the round's games are played in another week, or a starter has
 no game in it, the lineup message SHALL say so in one line: how many of the
 eleven play their game later, how many are valued on another game's numbers,
