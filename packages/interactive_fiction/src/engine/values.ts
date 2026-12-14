@@ -50,7 +50,7 @@ export function dataMap(args: Value[]): DataMap {
   return { kind: "datamap", entries };
 }
 
-function mapKey(k: Value): string {
+export function mapKey(k: Value): string {
   if (typeof k === "string") return k;
   if (typeof k === "number") return String(k);
   throw new StoryError(`A datamap key must be a string or a number, got ${typeName(k)}.`);
@@ -228,6 +228,12 @@ export function add(a: Value, b: Value): Value {
   if (typeof a === "number" && typeof b === "number") return a + b;
   if (typeof a === "string" && typeof b === "string") return a + b;
   throw new StoryError(`Cannot add ${typeName(a)} and ${typeName(b)}.`);
+}
+
+/** Numbers subtract; an array minus an array drops every item equal to one of the second's, as in Harlowe. */
+export function subtract(a: Value, b: Value): Value {
+  if (Array.isArray(a) && Array.isArray(b)) return a.filter((x) => !b.some((y) => equals(x, y)));
+  return num(a, "-") - num(b, "-");
 }
 
 export function num(v: Value, op: string): number {

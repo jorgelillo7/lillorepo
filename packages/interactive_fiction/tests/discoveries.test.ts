@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { achievements, discoveriesOf, summarize } from "../src/engine/discoveries.ts";
+import { achievements, discoveriesOf, ownEnding, summarize } from "../src/engine/discoveries.ts";
 import type { ExploreReport } from "../src/engine/explore.ts";
 
 const report = (endCodes: Record<string, number>, deadEnds: Record<string, number>): ExploreReport => ({
@@ -42,4 +42,17 @@ test("achievements come from finishing, finding every ending and seeing every pa
     ["02:explored", false],
     ["series:done", false],
   ]);
+});
+
+test("a code that extends the one it was entered with stands for the chapter's own first word", () => {
+  expect(ownEnding("HELP_UNARMED_4_SNOW", "HELP")).toBe("UNARMED");
+  expect(ownEnding("MY-WAY_PAST_2_FOG", "MY-WAY")).toBe("PAST");
+  expect(ownEnding("HELP", undefined)).toBe("HELP");
+  expect(ownEnding("HELPFUL", "HELP")).toBe("HELPFUL");
+  expect(ownEnding("OTHER_X", "HELP")).toBe("OTHER_X");
+});
+
+test("a chapter entered with codes counts its own endings, not every code", () => {
+  const r = { ...report({ HELP_UNARMED_4_SNOW: 1, SPEED_UNARMED_3_WIND: 1, HELP_PAST_2_FOG: 1 }, { End: 3 }), ownEndings: { UNARMED: 2, PAST: 1 } };
+  expect(discoveriesOf(r).endings).toEqual(["PAST", "UNARMED"]);
 });

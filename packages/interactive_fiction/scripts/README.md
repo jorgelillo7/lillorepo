@@ -15,6 +15,7 @@ The 3D world tools (`generate`, `fit`, `view`, `fetch` and our own generator) ar
 | `verify.ts` | The one gate before anything ships: build, `explore --strict`, parity against Harlowe and a played run to every ending | `npm run verify`; CI; `npm run deploy` runs it first |
 | `build-stories.ts` | Validates every series under `stories/` and writes what the reader loads to `public/stories/` | `npm run stories` |
 | `explore.ts` | Plays every path of every chapter and prints a report for the author | `npm run explore` |
+| `explore-cache.ts` | The exploration as the build, `play` and `explore` read it, cached in `node_modules/.cache/` until a chapter, the carry, the Game Over rule or the engine changes | imported by `build-stories.ts`, `play.ts`, `explore.ts` |
 | `parity.ts` | Compares the reader with real Harlowe, passage by passage | `npm run parity` |
 | `play.ts` | Plays every built chapter to its endings in headless Chrome, as a reader would | `npm run play` |
 | `check-live.ts` | Checks the deployed site against the build in `dist/`, read-only | `npm run check:live`; `npm run deploy` runs it last |

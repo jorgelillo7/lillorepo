@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { Runtime, type Action } from "../src/engine/runtime.ts";
+import { Runtime, VISITS, visitsOf, type Action } from "../src/engine/runtime.ts";
 import { parseTwee, type Story } from "../src/engine/source.ts";
 
 const mini = parseTwee(readFileSync(new URL("./fixtures/mini.twee", import.meta.url), "utf8"));
@@ -160,6 +160,10 @@ describe("links and navigation", () => {
 const value = (expr: string, before = "") => show({ Start: `${before}(set:$out to ${expr})` }).vars.out;
 
 describe("numbers, arrays and strings", () => {
+  test("an array minus an array drops every item it lists, as Harlowe does", () => {
+    expect(show({ Start: '(set:$i to (a:"A","B","A","C"))(set:$i to it - (a:"A"))(print:$i)' }).html).toBe("B,C");
+  });
+
   test("min and max take numbers, spread arrays included, and refuse anything else", () => {
     expect(value("(a:(min:3,1,2), (max:1,5), (min:...(a:4,2)), (max:-1,-2))")).toEqual([1, 5, 2, -1]);
     expect(() => value("(min:)")).toThrow(/\(min:\) needs at least one number/);
@@ -356,5 +360,50 @@ describe("commands", () => {
     };
     const rt = new Runtime(s);
     expect(rt.visit(rt.start(), "Start").html).toBe("head|body|foot Start");
+  });
+});
+
+describe("visits", () => {
+  const passages = {
+    Start: "(if: visits is 1)[first](else:)[again (print: visit)] [[Hub]]",
+    Hub: "[[Start]] [[Shows]]",
+    Shows: '(display:"Frag")',
+    Frag: "(print: visits)",
+  };
+
+  test("a passage counts its visits, this one included, and keeps the count in the state", () => {
+    const rt = new Runtime(story(passages));
+    const vars = rt.start();
+    expect(rt.visit(vars, "Start").html).toContain("first");
+    rt.visit(vars, "Hub");
+    expect(rt.visit(vars, "Start").html).toContain("again 2");
+    expect(visitsOf(vars, "Start")).toBe(2);
+  });
+
+  test("rendering again from the state before the passage gives the same count, as resume and undo do", () => {
+    const rt = new Runtime(story(passages));
+    const entry = rt.start();
+    const once = rt.visit(structuredClone(entry), "Start").html;
+    expect(rt.visit(structuredClone(entry), "Start").html).toBe(once);
+    expect(entry[VISITS]).toBeUndefined();
+  });
+
+  test("passages that never read visits are not counted", () => {
+    const rt = new Runtime(story(passages));
+    const vars = rt.start();
+    rt.visit(vars, "Hub");
+    expect(visitsOf(vars, "Hub")).toBe(0);
+  });
+
+  test("visits read through a displayed passage, for a passage not counted, is an error and not a wrong number", () => {
+    const rt = new Runtime(story(passages));
+    expect(() => rt.visit(rt.start(), "Shows")).toThrow(/Shows/);
+  });
+
+  test("a (link:) hook reads the visits of the passage it is on", () => {
+    const rt = new Runtime(story({ Start: '(link:"go")[(print: visits)]' }));
+    const vars = rt.start();
+    const page = rt.visit(vars, "Start");
+    expect(rt.reveal(vars, page.actions[0] as Extract<Action, { kind: "reveal" }>).html).toBe("1");
   });
 });

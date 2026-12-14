@@ -5,6 +5,7 @@
  */
 
 import type { Carry } from "../contract.ts";
+import { ownEnding } from "../engine/discoveries.ts";
 import type { Action, Vars } from "../engine/runtime.ts";
 import { toText } from "../engine/values.ts";
 
@@ -104,6 +105,13 @@ export function outcomeOf(page: { actions: Action[]; inputs: string[] }, vars: V
   const code = raw !== undefined ? toText(raw) : undefined;
   const ended = stuck && (code === undefined || code !== "");
   return { stuck, ended, code: ended && code ? code : undefined };
+}
+
+/** The ending a finished chapter's code stands for: the code without the one it was entered with. */
+export function endingOf(p: Progress, carry: Carry | null): string | undefined {
+  if (!p.code) return undefined;
+  const entered = carry ? p.vars[carry.to] : undefined;
+  return ownEnding(p.code, entered === undefined ? undefined : toText(entered));
 }
 
 /** Mark the progress finished, once, with the code it ended on. */

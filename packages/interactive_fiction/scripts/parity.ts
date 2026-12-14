@@ -18,7 +18,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { exploreSeries } from "../src/engine/explore.ts";
-import { Runtime, type Vars } from "../src/engine/runtime.ts";
+import { Runtime, VISITS, visitsOf, type Vars } from "../src/engine/runtime.ts";
 import type { Story } from "../src/engine/source.ts";
 import type { Value } from "../src/engine/values.ts";
 import { sleep, withChrome, type Devtools } from "./chrome.ts";
@@ -54,6 +54,7 @@ export function harloweLiteral(v: Value): string {
 /** The chapter as Twine story data that starts on `passage` with `vars` already set. */
 function storyData(story: Story, open: string, passage: string, vars: Vars): string {
   const setup = `{${Object.entries(vars)
+    .filter(([k]) => k !== VISITS)
     .map(([k, v]) => `(set:$${k} to ${harloweLiteral(v)})`)
     .join("")}}`;
   const passages = [
@@ -162,6 +163,7 @@ async function compareSeries(series: Series, engine: string): Promise<{ pages: n
   const pages = series.stories.map(() => new Map<string, { passage: string; vars: Vars; html: string }>());
   const gameOver = series.game.gameOver;
   const runtimes = series.stories.map((s) => new Runtime(s, { gameOver }));
+  const revisits = series.stories.map(() => 0);
   exploreSeries(
     series.stories,
     series.manifest.carry,
@@ -169,6 +171,11 @@ async function compareSeries(series: Series, engine: string): Promise<{ pages: n
       if (pages[ch].size >= max) return;
       try {
         const page = runtimes[ch].visit(structuredClone(vars), passage);
+        // Harlowe starts each page on a passage never visited; it cannot be told one was.
+        if (visitsOf(vars, passage) > 0 || visitsOf(vars, page.passage) > 0) {
+          revisits[ch]++;
+          return;
+        }
         const key = `${page.passage}\u0000${page.html}`;
         if (!pages[ch].has(key)) pages[ch].set(key, { passage, vars, html: page.html });
       } catch {
@@ -176,6 +183,7 @@ async function compareSeries(series: Series, engine: string): Promise<{ pages: n
       }
     },
     gameOver,
+    process.argv.includes("--drafts") ? undefined : Math.max(0, ...series.manifest.chapters.map((c, i) => (c.draft ? 0 : i + 1))),
   );
 
   const dir = mkdtempSync(join(tmpdir(), "if-parity-"));
@@ -199,6 +207,7 @@ async function compareSeries(series: Series, engine: string): Promise<{ pages: n
         differences += diffs.length;
         compared += pages[i].size;
         console.log(`${diffs.length ? "✗" : "✓"} ${id}/${entry.id}: ${same} of ${pages[i].size} pages render as in Harlowe`);
+        if (revisits[i]) console.log(`  · ${revisits[i]} states on a passage visited before, not compared: Harlowe cannot start on one.`);
         for (const d of diffs.slice(0, 10)) console.log(d);
         if (diffs.length > 10) console.log(`  … and ${diffs.length - 10} more`);
       }

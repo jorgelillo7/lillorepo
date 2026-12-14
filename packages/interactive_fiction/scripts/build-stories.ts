@@ -20,12 +20,12 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { chapterFile, LIBRARY_FILE, PREVIEW_ROOMS, worldsFile, type ChapterData, type ChapterSummary, type SeriesEntry } from "../src/contract.ts";
 import { discoveriesOf } from "../src/engine/discoveries.ts";
-import { exploreSeries } from "../src/engine/explore.ts";
 import { validateGame, type GameConfig } from "../src/engine/game.ts";
 import { validateScenes, type SceneFile } from "../src/engine/scenes.ts";
 import type { Story } from "../src/engine/source.ts";
 import { validate, variablesSet } from "../src/engine/validate.ts";
 import { validateBible, type ArtBible } from "./art-bible.ts";
+import { exploreSeriesCached } from "./explore-cache.ts";
 import { copyMedia, encodeImages } from "./images.ts";
 import { loadSeries, seriesIds, validateCredits, type Series } from "./series.ts";
 import { publishProblems } from "./source-guard.ts";
@@ -120,9 +120,10 @@ async function buildSeries(id: string): Promise<SeriesEntry> {
   mkdirSync(outDir, { recursive: true });
   const chapters = Object.fromEntries(series.manifest.chapters.map((c, i) => [c.id, series.stories[i]]));
   const scenes = loadScenes(series);
-  // Every chapter is explored, drafts too: a chapter that asks for the previous
-  // one's code must be tried with every code that one can produce.
-  const reports = exploreSeries(series.stories, series.manifest.carry, undefined, series.game.gameOver);
+  // Every chapter up to the last one built is explored, drafts among them too: a chapter
+  // that asks for the previous one's code must be tried with every code that one can produce.
+  const lastBuilt = series.manifest.chapters.map((c, i) => (WITH_DRAFTS || !c.draft ? i + 1 : 0));
+  const reports = exploreSeriesCached(series.stories, series.manifest.carry, series.game.gameOver, Math.max(0, ...lastBuilt));
 
   const published: ChapterSummary[] = [];
   const built: { id: string; draft: boolean; data: ChapterData }[] = [];

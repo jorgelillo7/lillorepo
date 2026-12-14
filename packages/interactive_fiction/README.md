@@ -309,7 +309,7 @@ What it gives the reader:
   effects), and at each chapter's end its code, **"Tu camino"** (endings found
   of all, as ???, choices, places seen), sharing and the next chapter, plus a
   panel of endings and generic achievements. The build explores every chapter
-  to know its endings.
+  it builds to know its endings; a draft after the last one built is left out.
 - **In a chapter**: back to the menu at any time (the game is saved at every
   passage), undo, and restart with a second tap.
 - **Game Over**, when the series names its rule: once the number is below the
@@ -394,7 +394,12 @@ the build with the passage name, so nothing renders silently wrong.
   _total via …, ...`, `dm-names`, `dm-values`.
 - **The story itself:** `passages` (alone or `passages: where its tags
   contains …`), `passage` (the one being visited, or one by name) — datamaps
-  of `name`, `source` and `tags`.
+  of `name`, `source` and `tags`. `visits` (`visit`): how often the passage being
+  visited has been, this visit included. Only passages whose own text names it
+  are counted, so a fragment reading it for a passage that does not is an error;
+  the count is kept in the saved state, so resuming and undoing never add one.
+  The explorer tells counts 1 to 4 apart and treats more as 4, and parity skips
+  pages on a passage already visited, since Harlowe always starts on a fresh one.
 - **Links and printing:** `link-goto`, `verbatim-print`, and `restart` inside
   a `(link:)` hook.
 - **Lambdas:** `each _x`, `_x where …`, `where …` with `it` and `its name`,
@@ -440,7 +445,8 @@ The main files, not every one.
 | `public/manifest.webmanifest`, `public/apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, the favicon in `index.html` | The site on a home screen, and its icon: a storybook with a lit lantern on its pages, every size written by `python3 scripts/generate_web_icons.py interactive-fiction` (repo root) from the Gemini master in `scripts/web_icons/`. The maskable one keeps the whole subject inside the safe zone; the favicon is a `data:` URL so the CSP needs no more |
 | `src/contract.ts` | The shapes of `public/stories/`, shared by the build and the app |
 | `scripts/build-stories.ts` | Validates every series and writes `public/stories/` |
-| `scripts/explore.ts` | Plays every path; the report for the author |
+| `scripts/explore.ts` | Plays every path; the report for the author. A chapter that takes the previous one's code tries every code briefly (accepted or not, and with what state), then plays in full every code up to eight, or past that a sample covering every pair of values the codes carry in; each run is separate, so memory stays at one exploration's. Its endings are each code's own first word (`HELP_UNARMED_4_SNOW` entered with `HELP` is `UNARMED`); a text field the story compares with a string (`$v is "0812"`) is tried empty and with each such string |
+| `scripts/explore-cache.ts` | The exploration as the build and `play` read it, kept in `node_modules/.cache/` under a key of the chapters' text, the carry, the Game Over rule and the engine's source: a chapter that takes minutes is explored again only when one of those changes |
 | `scripts/worlds.ts`, `bake.ts`, `room-geometry.ts` | A series' worlds: the manifest checked, the files checked against their pins and hashed, every hotspot and cut-out cast onto its collider |
 | `worlds.lock.json`, `scripts/worlds-lock.ts` | The worlds this code is built with — each scene's folder in the worlds folder and the sha256 of its files — and the command that refreshes them |
 | `scripts/play.ts` | Plays each chapter's shortest path to every ending in a real Chrome — each choice on its thing in the room, else in the text, codes typed, or found already in their field when the previous chapter ends with them — and fails on a missing choice, an unplaced hotspot, no ending, a console error, or a scene with a world shown as its picture |

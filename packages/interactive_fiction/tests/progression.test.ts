@@ -3,6 +3,7 @@ import {
   MAX_UNDO,
   advance,
   choicesOf,
+  endingOf,
   finish,
   freshStart,
   isStale,
@@ -140,4 +141,11 @@ describe("a save made before the chapter was rewritten", () => {
   test("a new save records the chapter's version", () => {
     expect(freshStart("Start", {}, "v2").story).toBe("v2");
   });
+});
+
+test("a finished chapter's ending is its code without the code it was entered with", () => {
+  const done = { ...freshStart("A", { previous: "HELP" }), code: "HELP_UNARMED_4_SNOW", finished: true };
+  expect(endingOf(done, carry)).toBe("UNARMED");
+  expect(endingOf({ ...done, code: "SPEED" }, null)).toBe("SPEED");
+  expect(endingOf(freshStart("A", {}), carry)).toBeUndefined();
 });

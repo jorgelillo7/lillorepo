@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "vitest";
-import { explore, exploreSeries, rejectedCodes, sharedPassages, shipProblems } from "../src/engine/explore.ts";
+import { describe, expect, test } from "vitest";
+import { WRONG_CODE, answersFor, explore, exploreSeries, exploreWithCodes, rejectedCodes, rejectedIn, sharedPassages, shipProblems } from "../src/engine/explore.ts";
 import { parseTwee } from "../src/engine/source.ts";
 
 const mini = parseTwee(readFileSync(new URL("./fixtures/mini.twee", import.meta.url), "utf8"));
@@ -78,4 +78,59 @@ test("a code of the previous chapter that the next treats like a wrong one is na
   const carry = { from: "code", to: "previous" };
   expect(rejectedCodes(fixture("02.twee"), carry, ["KEY", "LOST"])).toEqual([]);
   expect(rejectedCodes(fixture("02.twee"), carry, ["KEY", "GHOST"])).toEqual(["GHOST"]);
+});
+
+test("a passage that counts its visits is explored a bounded number of times, each count told apart", () => {
+  const back = parseTwee(":: Start\n(print: visits)[[Room]]\n\n:: Room\n[[Start]]");
+  const report = explore(back, { maxStates: 1000 });
+  expect(report.truncated).toBe(false);
+  expect(report.errors).toEqual({});
+  expect(report.states).toBeLessThan(20);
+});
+
+test("a field the story checks against a string is tried empty and with that string, so the path behind it is played", () => {
+  const lock = parseTwee(
+    ':: Start\n(input: bind $combo)(link:"Try")[(if: $combo is "0812")[(go-to:"Open")](else:)[(go-to:"Shut")]]\n\n:: Open\nopen\n\n:: Shut\n[[Start]]\n\n:: Setup [startup]\n(set:$combo to "")',
+  );
+  expect(answersFor(lock, "combo")).toEqual(["", "0812"]);
+  const report = explore(lock);
+  expect(report.unreached).toEqual([]);
+  expect(report.deadEndPaths.Open).toEqual(["«0812»", "Try"]);
+});
+
+test("a chapter explored one carried code at a time reports which codes reach no further than a wrong one", () => {
+  const carry = { from: "code", to: "previous" };
+  const report = exploreWithCodes(fixture("02.twee"), carry, ["KEY", "GHOST"]);
+  expect(Object.keys(report.reachedByCode ?? {}).sort()).toEqual(["GHOST", "KEY", WRONG_CODE].sort());
+  expect(rejectedIn(report, ["KEY", "GHOST"])).toEqual(["GHOST"]);
+});
+
+describe("codes carried into a chapter", () => {
+  // Twelve codes, each carrying in a knife, a mood and a light; only one pair opens a passage.
+  const knives = ["kept", "lost", "used"];
+  const moods = ["calm", "sad"];
+  const lights = ["on", "off"];
+  const combos = knives.flatMap((k) => moods.flatMap((m) => lights.map((l) => [k, m, l])));
+  const codes = combos.map((c) => c.join("-").toUpperCase());
+  const set = combos.map((c, i) => `(if: $previous is "${codes[i]}")[(set:$knife to "${c[0]}")(set:$mood to "${c[1]}")(set:$light to "${c[2]}")]`).join("\n");
+  const story = parseTwee(
+    `:: Start\n(input: bind $previous)(link:"Give")[\n${set}\n(if: $knife is "")[(go-to:"Start")](else:)[(go-to:"Hall")]]\n\n` +
+      `:: Hall\n(if: $knife is "used" and $mood is "sad")[ [[Secret]] ][[Out]]\n\n:: Secret\n[[Out]]\n\n:: Out\n(set:$code to $previous + "_DONE")\n\n` +
+      `:: Setup [startup]\n(set:$previous to "")(set:$knife to "")(set:$mood to "")(set:$light to "")(set:$code to "")`,
+  );
+  const carry = { from: "code", to: "previous" };
+
+  test("past a handful of codes, a sample with every pair of carried-in values is played in full, and still reaches what one pair opens", () => {
+    const report = exploreWithCodes(story, carry, codes);
+    expect(report.sampled!.length).toBeLessThan(codes.length);
+    expect(report.unreached).toEqual([]);
+    expect(rejectedIn(report, codes)).toEqual([]);
+    expect(report.ownEndings).toEqual({ DONE: expect.any(Number) });
+  });
+
+  test("every code can still be played in full", () => {
+    const report = exploreWithCodes(story, carry, codes, { everyCode: true });
+    expect(report.sampled).toBeUndefined();
+    expect(Object.keys(report.endCodes)).toHaveLength(codes.length);
+  });
 });

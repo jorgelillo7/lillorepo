@@ -27,8 +27,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chapterFile, LIBRARY_FILE, worldsFile, type ChapterData, type SeriesEntry, type Served } from "../src/contract.ts";
-import { exploreSeries } from "../src/engine/explore.ts";
 import { sleep, withChrome, type Devtools } from "./chrome.ts";
+import { exploreSeriesCached } from "./explore-cache.ts";
 import { serve } from "./serve.ts";
 
 const ROOT = new URL("../", import.meta.url).pathname;
@@ -192,7 +192,7 @@ async function main(): Promise<number> {
           const count = Object.keys(worlds).length;
           const how = !count ? "no rooms to show: played on its pictures and text" : can3d ? "played in 3D" : "this Chrome has no WebGL2: played on the still pictures";
           console.log(`· ${series.id}: ${count} worlds, ${how}`);
-          const reports = exploreSeries(data, series.carry ?? undefined, undefined, series.game.gameOver);
+          const reports = exploreSeriesCached(data, series.carry ?? undefined, series.game.gameOver);
           for (const [i, ch] of series.chapters.entries()) {
             const d = data[i].discoveries;
             const report = reports[i];
@@ -203,7 +203,7 @@ async function main(): Promise<number> {
               continue;
             }
             for (const [n, ending] of endings.entries()) {
-              const path = d!.kind === "codes" ? report.endPaths[ending] : report.deadEndPaths[ending];
+              const path = d!.kind === "codes" ? (report.ownEndingPaths?.[ending] ?? report.endPaths[ending]) : report.deadEndPaths[ending];
               // The first code a path gives, when the previous chapter ends with it, is carried over instead of typed.
               const first = path?.map((p) => /^«(.*)»$/.exec(p)?.[1]).find((p) => p !== undefined);
               const carried = i > 0 && first !== undefined && first in reports[i - 1].endCodes ? { from: series.chapters[i - 1].id, code: first } : undefined;
