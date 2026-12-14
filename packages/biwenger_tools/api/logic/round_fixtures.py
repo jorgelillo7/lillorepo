@@ -93,9 +93,13 @@ def by_team(round_data: dict | None) -> dict[int, Fixture]:
 
 def jp_is_for(jp_player: dict | None, fixture: Fixture | None) -> bool | None:
     """Whether Jornada Perfecta's next match for the player is `fixture`.
-    `None` when either side is unknown."""
-    rival = ((jp_player or {}).get("nextMatch") or {}).get("rivalTeamIdRemote")
-    if rival is None or fixture is None:
+    `None` when either side is unknown, and when the match it names is
+    already `finished`: Jornada Perfecta recomputes its numbers overnight
+    after a game but names that game until the round closes, so the number
+    is for the club's following game, whichever it is."""
+    next_match = (jp_player or {}).get("nextMatch") or {}
+    rival = next_match.get("rivalTeamIdRemote")
+    if rival is None or fixture is None or next_match.get("status") == "finished":
         return None
     return rival == fixture.opponent_id
 
@@ -108,6 +112,7 @@ def jp_share(round_data: dict | None, jp_players: list) -> float:
         jp_is_for(player, fixtures.get(player.get("teamRemote")))
         for player in jp_players or []
         if (player.get("nextMatch") or {}).get("rivalTeamIdRemote") is not None
+        and (player.get("nextMatch") or {}).get("status") != "finished"
     ]
     return sum(1 for a in answers if a) / len(answers) if answers else 0.0
 

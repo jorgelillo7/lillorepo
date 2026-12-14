@@ -317,3 +317,37 @@ def test_a_starter_with_no_game_in_the_round_is_named_in_the_message():
     assert "1 de los once no tienen partido en ella" in round_fixtures.note(
         rows, rounds
     )
+
+
+def test_a_finished_next_match_means_jps_number_is_for_the_game_after():
+    """Jornada Perfecta recomputes its numbers overnight once a club's game
+    is played but keeps naming that game as `nextMatch` until the round
+    closes. The number is then for the club's following game, the round's."""
+    row = _row(1, team=1, rival=4, rate=640)
+    row["jp_player"]["nextMatch"]["status"] = "finished"
+
+    assert round_fixtures.jp_is_for(row["jp_player"], Fixture(3, True, FRIDAY)) is None
+
+    index = build_oraculo_index(
+        [{"playerName": "Jugador 1", "slug": "j", "predictedPoints": 2.0}]
+    )
+    scale = ProjectionScale(oraculo=(2.0, 8.0), jp=(100.0, 700.0))
+    round_fixtures.annotate([row], OpenRounds(WEEKEND, None), index, scale)
+
+    assert "round_source" not in row
+    assert lineup.projected_sf(row) == 640
+
+
+def test_a_pending_next_match_for_another_game_still_gives_way_to_oraculo():
+    jp = {"teamRemote": 1, "nextMatch": {"rivalTeamIdRemote": 4, "status": "pending"}}
+    assert round_fixtures.jp_is_for(jp, Fixture(3, True, FRIDAY)) is False
+
+
+def test_finished_next_matches_place_jp_on_no_round():
+    """A finished game is no evidence of which round Jornada Perfecta is on."""
+    finished = [
+        {"teamRemote": t, "nextMatch": {"rivalTeamIdRemote": r, "status": "finished"}}
+        for t, r in ((1, 4), (4, 1), (3, 2), (2, 3))
+    ]
+    assert round_fixtures.jp_share(WEEKEND, finished) == 0.0
+    assert round_fixtures.jp_share(WEEKEND, finished + [_jp(1, 3)]) == 1.0

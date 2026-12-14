@@ -127,7 +127,9 @@ eleven locks at its first kick-off, scores every game of it, however late, and
 the prize arrives after the last one. The round after it has its own lineup.
 For the lineup each player is valued for his club's game in the target round:
 
-- Jornada Perfecta's number when it is for that game, blended as usual;
+- Jornada Perfecta's number when it is for that game, blended as usual — and
+  also when the game it names is already played: it recomputes overnight but
+  keeps naming the played game until the round closes;
 - Oráculo's number for that game when Jornada Perfecta's is for another;
 - otherwise his number for another game, marked as a stand-in. When his game
   is months away the stand-in is capped by his season points per game and
