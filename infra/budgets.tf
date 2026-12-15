@@ -32,7 +32,7 @@ locals {
     }
     gemini_android = {
       id           = null
-      display_name = "gemini android (lilloapps-play-publishing): €1 alerta mensual"
+      display_name = "gemini android (play-publishing): €1 alerta mensual"
       projects     = ["projects/945284400792"]
       thresholds   = local.gemini_thresholds
     }
