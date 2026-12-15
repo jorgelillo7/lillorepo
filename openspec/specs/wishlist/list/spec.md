@@ -11,6 +11,17 @@ the browser that claimed it, and whose claimers' names only the owner sees.
 
 ---
 
+### Requirement: The list says it is only a guide
+
+The list page SHALL say, under its title and in sight before any gift, that the gifts
+are a guide for whoever has no idea, that another brand or model works as well, and that
+only a gift of a character should be that character.
+
+#### Scenario: a guest who finds a similar toy
+- **WHEN** a guest opens the list
+- **THEN** the header says the list is only a guide, that brand and model need not match, and that a character's gift should keep the character
+- *Verifies:* `page.test.ts: the list page says the gifts are only a guide`
+
 ### Requirement: A gift is claimed once
 
 Reserving SHALL insert the claim only if the gift has none, in one statement, so two
