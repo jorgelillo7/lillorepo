@@ -23,7 +23,7 @@ another existing resource takes a temporary `import` block, or
 | `cloud_run_iam.tf` | Who may invoke each Cloud Run service and the scraper job |
 | `scheduler.tf` | Daily digest, quarter-hour kick-off tick (07:00–23:45) and weekly scraper triggers (`europe-west1`) |
 | `firestore.tf` | Both `(default)` databases, their weekly backups (Sundays, kept 28 days), `messages` composite indexes, field overrides and the `bids`, `price_snapshots` and `league_snapshots` `expires_at` TTLs |
-| `budgets.tf` | The three €1 monthly alerts on the billing account |
+| `budgets.tf` | The €1 monthly alerts on the billing account: infrastructure (the two system projects), be-water, and one per Gemini project (be-water, historias, Android) that keeps mailing at 5, 10 and 20 € |
 | `monitoring.tf` | The run alarm: an email when the digest is not done by 07:30 or the kick-off tick fails (log match); the address comes from `alert_email` |
 | `ci_plan.tf` | The read-only identity CI plans with: its own WIF pool, `terraform-plan` and its viewer grants |
 
