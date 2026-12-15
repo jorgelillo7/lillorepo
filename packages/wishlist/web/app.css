@@ -142,8 +142,14 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 1.375rem; line-he
 @media (min-width: 48rem) { .hero:not(.left) .star { width: 3.5rem; height: 3.5rem; } }
 .hero:not(.left) .subtitle { margin: 0.125rem 0 0; color: var(--hero-accent); font-family: var(--display); font-weight: 500; font-size: 1.125rem; }
 .hero:not(.left) .how { grid-column: 1 / -1; margin: 0.875rem 0 0; max-width: 40rem; font-size: 1rem; color: var(--hero-ink); }
+.hero:not(.left) .guide {
+  grid-column: 1 / -1; margin: 0.875rem 0 0; max-width: 40rem; padding: 0.75rem 0.875rem;
+  border-left: 0.25rem solid var(--hero-accent); border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.18); color: var(--hero-ink); font-size: 1rem;
+}
+.hero:not(.left) .guide strong { color: var(--hero-accent); }
 .hero:not(.left) .fav-word { font-weight: 700; color: var(--hero-accent); white-space: nowrap; }
-:root[data-theme="cumpleanos"] .hero:not(.left) :is(h1, .subtitle, .how) { text-shadow: 0 1px 3px rgba(40, 10, 50, 0.55); }
+:root[data-theme="cumpleanos"] .hero:not(.left) :is(h1, .subtitle, .how, .guide) { text-shadow: 0 1px 3px rgba(40, 10, 50, 0.55); }
 .star { width: 1.75rem; height: 1.75rem; fill: var(--accent); }
 .hero.left .how { margin: 0.5rem 0 0; max-width: 44rem; color: var(--ink-2); }
 .counts { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
