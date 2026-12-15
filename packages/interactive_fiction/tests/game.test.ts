@@ -74,6 +74,8 @@ describe("game helpers", () => {
   test("stings and documents fire only on the passages configured for them", () => {
     expect(isSting(config, "01", "A")).toBe(true);
     expect(isSting(config, "01", "Diary")).toBe(false);
+    expect(isSting(config, "01", "Hall", ["A"])).toBe(true);
+    expect(isSting(config, "01", "Hall", ["Diary"])).toBe(false);
     expect(documentFor(config, "01", "Diary")?.title).toBe("Diary");
     expect(documentFor(config, "02", "Diary")).toBeUndefined();
   });

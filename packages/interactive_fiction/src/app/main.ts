@@ -533,7 +533,7 @@ async function show(arrived: boolean): Promise<void> {
   renderText(page.html, page.tags, onStage, doc);
   if (arrived) {
     // A sting where the series marks one, else a step unless a door just sounded.
-    if (isSting(series.game, s.chapter.id, page.passage)) sting();
+    if (isSting(series.game, s.chapter.id, page.passage, page.displayed)) sting();
     else if (room === before) step();
   }
   // Under the Game Over rule the room one choice away is that passage's.
