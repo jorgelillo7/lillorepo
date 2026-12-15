@@ -62,23 +62,74 @@ function stateBlock(gift, claim) {
   }
   // The state itself is the sticker on the photo; here go the time and, for the
   // browser that reserved it, what it can do next.
-  if (claim.boughtAt) return [el("span", { class: "when" }, `Comprado el ${when(claim.boughtAt)}`)];
+  if (claim.boughtAt) {
+    const parts = [el("span", { class: "when" }, `Comprado el ${when(claim.boughtAt)}`)];
+    if (claim.mine) {
+      const undo = el("button", { class: "button ghost", type: "button" }, "No lo he comprado");
+      undo.addEventListener("click", async () => {
+        const yes = await ask(gift, {
+          title: "¿Aún no lo has comprado?",
+          text: "Volverá a quedar reservado a tu nombre, sin comprar.",
+          yes: "Sí, aún no lo he comprado",
+        });
+        if (!yes) return;
+        undo.disabled = true;
+        act("/api/unbought", { id: gift.id });
+      });
+      parts.push(undo);
+    }
+    return parts;
+  }
   const parts = [el("span", { class: "when" }, `Reservado el ${when(claim.reservedAt)}`)];
   if (claim.mine) {
     const bought = el("button", { class: "button secondary", type: "button" }, "Ya lo he comprado");
     const release = el("button", { class: "button ghost", type: "button" }, "Ya no lo regalo");
-    bought.addEventListener("click", () => {
+    bought.addEventListener("click", async () => {
+      const yes = await ask(gift, {
+        title: "¿Ya lo has comprado?",
+        text: "Se marcará como comprado y los demás lo verán así.",
+        yes: "Sí, ya lo he comprado",
+      });
+      if (!yes) return;
       bought.disabled = release.disabled = true;
       act("/api/bought", { id: gift.id });
     });
-    release.addEventListener("click", () => {
-      if (!confirm(`¿Dejar libre «${gift.title}» para que lo regale otra persona?`)) return;
+    release.addEventListener("click", async () => {
+      const yes = await ask(gift, {
+        title: "¿Ya no lo regalas?",
+        text: "Quedará libre para que lo regale otra persona.",
+        yes: "Sí, dejarlo libre",
+      });
+      if (!yes) return;
       bought.disabled = release.disabled = true;
       act("/api/release", { id: gift.id });
     });
     parts.push(el("div", { class: "row" }, bought, release));
   }
   return parts;
+}
+
+const confirmDialog = document.getElementById("confirmDialog");
+
+/** Ask before a change, in a big sheet with the gift's photo; resolves true on «yes». */
+function ask(gift, { title, text, yes }) {
+  document.getElementById("confirmTitle").textContent = title;
+  document.getElementById("confirmGift").textContent = gift.title;
+  document.getElementById("confirmPhoto").src = gift.photo;
+  document.getElementById("confirmText").textContent = text;
+  document.getElementById("confirmYes").textContent = yes;
+  confirmDialog.returnValue = "";
+  confirmDialog.showModal();
+  return new Promise((resolve) => {
+    confirmDialog.addEventListener(
+      "close",
+      () => {
+        resolve(confirmDialog.returnValue === "confirm");
+        confirmDialog.returnValue = "";
+      },
+      { once: true },
+    );
+  });
 }
 
 const recipientLabel = (id) => list.recipients?.find((recipient) => recipient.id === id)?.label;

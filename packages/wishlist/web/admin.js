@@ -276,7 +276,11 @@ function render(state) {
           ? button("Marcar comprado", "secondary lead", () =>
               change("/admin/api/bought", { id: gift.id }, `¿Marcar «${gift.title}» como comprado?`),
             )
-          : null;
+          : claim
+            ? button("No está comprado", "ghost lead", () =>
+                change("/admin/api/unbought", { id: gift.id }, `¿Quitar «${gift.title}» de comprados? Vuelve a estar reservado.`),
+              )
+            : null;
       const others = [];
       if (claim) {
         others.push(
