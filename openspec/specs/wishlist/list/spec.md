@@ -126,7 +126,9 @@ public state SHALL carry no names, only whether each claim is the viewer's own.
 `/admin` and its API SHALL ask for the credentials stored as Worker secrets, compared in
 constant time, and stay closed while those are unset. There the owner SHALL see names
 and SHALL be able to release any claim, mark any reserved gift bought, or take a bought
-gift back to reserved. Pages SHALL
+gift back to reserved. The admin page SHALL also show the claims grouped by the name each
+guest typed (case and spaces ignored, no name as «Sin nombre»), each person with what they
+bought and what they only reserved, those who bought more first. Pages SHALL
 be served only by their clean paths, so `admin.html` cannot be fetched around the check.
 Because the browser sends Basic credentials without being asked, every write under
 `/admin` SHALL be refused unless it names this site as its `Origin` and does not
@@ -147,6 +149,11 @@ and the admin page SHALL NOT be cached.
 - **WHEN** the owner takes a bought gift off the bought ones
 - **THEN** it is reserved again by the same claimer; a gift that was not bought gets 409
 - *Verifies:* `worker.test.ts: can take a gift off the bought ones, keeping the reservation`
+
+#### Scenario: who bought what
+- **WHEN** the owner opens «Por persona» on the admin page
+- **THEN** each guest name is a group with its bought gifts, then its reserved ones, newest first, and a claim with no name falls under «Sin nombre»
+- *Verifies:* `people.test.ts: groups by name, ignoring case and spaces, and splits bought from reserved`, `people.test.ts: puts claims with no name under «Sin nombre», newest first, and skips gifts that are gone`, `people.test.ts: whoever bought more comes first`
 
 #### Scenario: forged writes
 - **WHEN** an admin write arrives with the right credentials but no `Origin`, a foreign one, or a cross-site `Sec-Fetch-Site`
