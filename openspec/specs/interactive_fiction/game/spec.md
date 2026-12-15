@@ -35,15 +35,17 @@ Ambience SHALL come from the scene's room, else the passage's tags, else the
 series default, and SHALL crossfade when it changes. Doors, steps, scare
 stings and a heartbeat are synthesized with the Web Audio API — no audio files.
 Nothing SHALL sound before the reader's first tap or key (browsers forbid it);
-a sting SHALL play only on arriving at a passage the config names, never on
-undo or resume; the switch in the corner mutes, and the choice is remembered;
+a sting SHALL play only on arriving at a passage the config names, or at one
+that shows a named passage through `(display:)` (a scare kept in a fragment
+sounds only when the fragment is shown), never on undo or resume; the switch in the corner mutes, and the choice is remembered;
 audio is suspended while the page is hidden.
 
 #### Scenario: picking the ambience and the stings
 - **WHEN** a passage is shown
-- **THEN** its ambience is the room's, the tags', or the default, and a sting fires only where configured
+- **THEN** its ambience is the room's, the tags', or the default, and a sting fires only where configured: on the passage, or on a page that displays it
 - *Verifies:* `game.test.ts: ambience comes from the room, then the passage's tags, then the default`,
-  `game.test.ts: stings and documents fire only on the passages configured for them`
+  `game.test.ts: stings and documents fire only on the passages configured for them`,
+  `runtime.test.ts: a page lists the passages it displays, and not the ones its condition skips`
 
 ### Requirement: Condition and inventory are the author's own
 

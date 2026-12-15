@@ -50,6 +50,8 @@ export interface Rendered {
   actions: Action[];
   /** Variables bound to `(input:)` fields, in page order. */
   inputs: string[];
+  /** Passages shown inside it through `(display:)`, in page order. */
+  displayed: string[];
   /** Set when the Game Over rule holds on this page: the passage every click on it leads to. */
   diverted?: string;
 }
@@ -163,6 +165,7 @@ interface Ctx {
   it?: Value;
   actions: Action[];
   inputs: string[];
+  displayed: string[];
   collapse: boolean;
   depth: number;
   /** The raw HTML element with a `hidden` attribute being written, shared by the whole page. */
@@ -237,7 +240,7 @@ export class Runtime {
   }
 
   private ctx(vars: Vars, passage: string, temps: Vars = {}): Ctx {
-    return { vars, temps: new Scope(temps), passage, actions: [], inputs: [], collapse: false, depth: 0, page: { hidden: null } };
+    return { vars, temps: new Scope(temps), passage, actions: [], inputs: [], displayed: [], collapse: false, depth: 0, page: { hidden: null } };
   }
 
   /** Show `name` with `vars` (mutated in place), following `(goto:)`s. */
@@ -256,7 +259,7 @@ export class Runtime {
       try {
         const html = around("header") + this.renderNodes(this.tree(p.text), ctx) + around("footer");
         const diverted = this.divertedFrom(vars, target);
-        return { passage: target, tags: p.tags, html, actions: ctx.actions, inputs: ctx.inputs, ...(diverted ? { diverted } : {}) };
+        return { passage: target, tags: p.tags, html, actions: ctx.actions, inputs: ctx.inputs, displayed: ctx.displayed, ...(diverted ? { diverted } : {}) };
       } catch (e) {
         if (e instanceof Goto) {
           target = e.target;
@@ -395,6 +398,7 @@ export class Runtime {
         const name = this.text(this.evalArg(node.args, 0, ctx), "display");
         if (ctx.depth > 50) throw new StoryError("(display:) nested too deep.");
         this.onDisplay?.(name);
+        ctx.displayed.push(name);
         // Harlowe collapses whitespace in the markup it reads, not in what a (display:) or (print:) produces.
         return this.renderNodes(this.tree(this.passage(name).text), { ...inside(ctx), collapse: false, depth: ctx.depth + 1 });
       }

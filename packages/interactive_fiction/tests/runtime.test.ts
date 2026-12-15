@@ -27,6 +27,11 @@ describe("markup", () => {
     expect(show({ Start: "a\nb{\n c \n  d\n}" }).html).toBe("a<br>bc d");
   });
 
+  test("a page lists the passages it displays, and not the ones its condition skips", () => {
+    const passages = { Start: '(display:"A")(if: false)[(display:"B")]', A: '(display:"C")', B: "b", C: "c" };
+    expect(show(passages).displayed).toEqual(["A", "C"]);
+  });
+
   test("a collapsed block keeps the line breaks of what it displays or prints, as Harlowe does", () => {
     const html = show({ Start: '{\nx (display:"B") (print:"p1\np2")\ny\n}', B: "b1\nb2" }).html;
     expect(html).toBe("x b1<br>b2 p1<br>p2 y");

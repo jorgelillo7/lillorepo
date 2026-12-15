@@ -75,7 +75,7 @@ export interface GameConfig {
     rooms?: Record<string, Ambience>;
     /** Passage tag → ambience, for passages shown without a scene. */
     tags?: Record<string, Ambience>;
-    /** Passages that open with a scare sting. */
+    /** Passages that open with a scare sting: a page sounds it when it is one of them or displays one. */
     stings?: PassageRef[];
   };
   /** Passages shown as a document (a diary page, a file) over the scene. */
@@ -122,8 +122,9 @@ export function ambienceFor(config: GameConfig, room: string | undefined, tags: 
   return audio.default ?? "silence";
 }
 
-export function isSting(config: GameConfig, chapter: string, passage: string): boolean {
-  return Boolean(config.audio?.stings?.some((s) => s.chapter === chapter && s.passage === passage));
+/** Whether a page opens with a sting: its passage, or one it shows through `(display:)`, is marked. */
+export function isSting(config: GameConfig, chapter: string, passage: string, displayed: readonly string[] = []): boolean {
+  return Boolean(config.audio?.stings?.some((s) => s.chapter === chapter && (s.passage === passage || displayed.includes(s.passage))));
 }
 
 export function documentFor(config: GameConfig, chapter: string, passage: string): { title: string } | undefined {
