@@ -49,10 +49,10 @@ No all-caps labels anywhere, the admin table's headers included.
   occasion's icon, the title, the subtitle and one sentence of instructions. It is kept
   short so the first gifts show on the first screen of a phone.
 - **The filters** are a search field and up to three short rows (Para, Tipo, Estado),
-  each a row of chips that scrolls sideways on a phone instead of stacking; the
-  thin scrollbar stays, and the row fades at an end with more chips beyond it. The
-  recipient row is a solid switch in the accent; kind and state are lighter chips, the
-  state's with their colour dot. A row with one option hides itself.
+  each a row of chips that wraps to a second line when it does not fit, so no chip
+  hides behind a sideways scroll. The recipient row is a solid switch in the accent;
+  kind and state are lighter chips, the state's with their colour dot. A row with one
+  option hides itself.
 - **The grid** is two columns on a phone and an auto-fill of 14rem above 40rem. With one
   recipient the card leaves the recipient's name out.
 - **/admin** uses the same tokens without the banner: a plain header, a toolbar and a
@@ -69,6 +69,10 @@ No all-caps labels anywhere, the admin table's headers included.
 - `theme-color` follows the occasion's `--accent` (`applyTheme` in `list.js`).
 - The page follows the system's light or dark; there is no toggle.
 - Nothing moves on its own; nothing lifts on hover.
+- Text is sized for older readers: body 17 px, nothing under 13 px, chips 44 px tall and
+  buttons 48 px. The page opts into the system's text size (`<meta name="text-scale">`).
+- Marking bought, undoing it and releasing each ask first, in a sheet with the gift's
+  photo and two full-width answers; the safe one («No, volver») has the focus.
 
 ## Looking at it
 

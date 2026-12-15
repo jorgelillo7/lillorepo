@@ -162,7 +162,7 @@ async function reserve(request: Request, env: Env): Promise<Response> {
   return json({ ok: true }, 200, existing ? {} : { "Set-Cookie": cookie });
 }
 
-/** Mark bought or release a claim, only from the browser that made it. */
+/** Mark bought, undo it, or release a claim, only from the browser that made it. */
 async function ownClaim(request: Request, env: Env, sql: string, withTime: boolean): Promise<Response> {
   const gift = await readGift(request, env, false);
   if (gift instanceof Response) return gift;
@@ -225,6 +225,14 @@ async function route(request: Request, env: Env): Promise<Response> {
       true,
     );
   }
+  if (path === "/api/unbought" && post) {
+    return ownClaim(
+      request,
+      env,
+      "UPDATE claims SET bought_at = NULL WHERE gift_id = ? AND token_hash = ? AND bought_at IS NOT NULL",
+      false,
+    );
+  }
   if (path === "/api/release" && post) {
     return ownClaim(
       request,
@@ -270,6 +278,9 @@ async function route(request: Request, env: Env): Promise<Response> {
         "UPDATE claims SET bought_at = ? WHERE gift_id = ? AND bought_at IS NULL",
         true,
       );
+    }
+    if (path === "/admin/api/unbought" && post) {
+      return adminChange(request, env, "UPDATE claims SET bought_at = NULL WHERE gift_id = ? AND bought_at IS NOT NULL", false);
     }
     return notFound();
   }

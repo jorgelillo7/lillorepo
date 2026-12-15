@@ -69,6 +69,18 @@ describe("claims", () => {
     expect((await ana("/api/bought", { id: GIFT })).status).toBe(403);
   });
 
+  test("only the browser that marked a gift bought can undo it, and it is reserved again", async () => {
+    const ana = visitor();
+    await ana("/api/reserve", { id: GIFT });
+    expect((await ana("/api/unbought", { id: GIFT })).status).toBe(403);
+    await ana("/api/bought", { id: GIFT });
+    expect((await visitor()("/api/unbought", { id: GIFT })).status).toBe(403);
+    expect((await ana("/api/unbought", { id: GIFT })).status).toBe(200);
+    expect(await (await ana("/api/state")).json()).toEqual([
+      { id: GIFT, reservedAt: expect.any(String), boughtAt: null, mine: true },
+    ]);
+  });
+
   test("only the browser that reserved a gift can release it, and not once bought", async () => {
     const ana = visitor();
     await ana("/api/reserve", { id: GIFT });
@@ -135,6 +147,18 @@ describe("admin", () => {
     expect((await admin("/admin/api/release", { id: OTHER_GIFT }, auth)).status).toBe(200);
     const after = await (await ana("/api/state")).json();
     expect(after).toEqual([{ id: GIFT, reservedAt: expect.any(String), boughtAt: expect.any(String), mine: true }]);
+  });
+
+  test("can take a gift off the bought ones, keeping the reservation", async () => {
+    const ana = visitor();
+    await ana("/api/reserve", { id: GIFT, name: "Ana" });
+    const admin = visitor();
+    const auth = { Authorization: ADMIN };
+    expect((await admin("/admin/api/unbought", { id: GIFT }, auth)).status).toBe(409);
+    await ana("/api/bought", { id: GIFT });
+    expect((await admin("/admin/api/unbought", { id: GIFT }, auth)).status).toBe(200);
+    const after = await (await ana("/api/state")).json();
+    expect(after).toEqual([{ id: GIFT, reservedAt: expect.any(String), boughtAt: null, mine: true }]);
   });
 });
 
