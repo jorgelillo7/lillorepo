@@ -26,6 +26,7 @@
   <p class="error" id="error" role="alert" hidden></p>
   <p class="toolbar">
     <button class="button primary" type="button" id="addGift">Añadir regalo</button>
+    <button class="button secondary" type="button" id="byPerson">Por persona</button>
     <button class="button secondary" type="button" id="editOccasion">Ocasión</button>
     <button class="button ghost" type="button" id="hideAll">Ocultar todos</button>
     <button class="button ghost" type="button" id="showAll">Mostrar todos</button>
@@ -85,6 +86,16 @@
       <button value="save" class="button primary">Guardar</button>
     </div>
   </form>
+</dialog>
+<dialog id="peopleDialog" class="sheet wide" closedby="any" aria-labelledby="peopleTitle">
+  <div class="sheet-body">
+    <div class="sheet-head">
+      <h2 id="peopleTitle">Por persona</h2>
+      <form method="dialog"><button class="button ghost" autofocus>Cerrar</button></form>
+    </div>
+    <p class="hint">Lo que ha comprado y reservado cada uno, con el nombre que escribió al reservar.</p>
+    <div id="people"></div>
+  </div>
 </dialog>
 <script src="/admin.js" type="module"></script>
 </body>
