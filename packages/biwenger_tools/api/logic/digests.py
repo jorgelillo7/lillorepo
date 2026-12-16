@@ -304,8 +304,8 @@ def _notify_digest_failure(exc: Exception) -> None:
 def run_daily() -> dict:
     """Send my squad + market images, then chain the auto-bid summary.
 
-    Side effects: hits JP, hits Biwenger, sets the lineup, sends 2 PNGs +
-    2 text messages to Telegram (lineup + auto-bid). Top-level errors are surfaced
+    Side effects: hits JP, hits Biwenger, places bids, sells, sets the lineup,
+    sends 2 PNGs + the steps' text messages to Telegram. Top-level errors are surfaced
     to Telegram before propagating so the user never gets silent
     failures like the 22/06–23/06 incidents. Runs once per Madrid day: a
     duplicate delivery returns `already_ran` without touching anything.
@@ -376,7 +376,6 @@ def _run_daily_inner() -> dict:
     )
 
     check_result = _safe_output_check(token, chat_id, built)
-    lineup_result = _safe_run_auto_pick(ctx)
 
     if _auto_bid_pause_active():
         _notify_auto_bid_paused(token, chat_id)
@@ -390,7 +389,12 @@ def _run_daily_inner() -> dict:
     second_bid = None
     if trader_result.get("sold") and not _auto_bid_pause_active():
         second_bid = _safe_run_auto_bid(ctx, quiet_if_idle=True)
+    # After the trader's sales, so no sold player keeps a place in the lineup;
+    # before the offers, which read the saved eleven.
+    lineup_result = _safe_run_auto_pick(ctx)
     offers_result = _safe_run_offers_inbox(ctx, set(trader_result.get("selling") or []))
+    if offers_result.get("auto_accepted"):
+        lineup_result = _safe_run_auto_pick(ctx)
     record_result = _safe_record(ctx)
 
     sent_count = int(team_sent) + int(market_sent)
