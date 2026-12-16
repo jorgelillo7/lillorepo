@@ -82,6 +82,8 @@ MAX_TEXTURE = 4096
 """The widest and tallest texture every phone's WebGL2 takes."""
 COARSE = 4
 """How many times further apart a mesh's rows are where no view reached."""
+SKY = 40.0
+"""Metres to the open sky, and the furthest anything is placed under it."""
 BATCH = 21_845
 """Triangles in one primitive of a mesh: their corners then fit 16-bit indices."""
 
@@ -218,11 +220,12 @@ def agree(
 
 
 def seen(
-    view: View, directions: np.ndarray
+    view: View, directions: np.ndarray, outdoors: bool = False
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """What a view shows along room directions.
 
     Colour (0–1), distance in metres (0 where it has none) and trust (0–1).
+    `outdoors`, what has no depth is the sky, at `SKY` metres.
     """
     if view.depth is None:
         raise ValueError(f"{view.picture.name} has no depth: run depth.py on its view.")
@@ -235,6 +238,9 @@ def seen(
     col = np.clip(np.round(u).astype(int), 0, w - 1)
     forward = (directions @ view.rotation())[..., 2]
     distance = np.where(inside, depth[row, col] / np.where(inside, forward, 1), 0)
+    if outdoors:
+        sky = ~np.isfinite(distance) | (distance <= 0)
+        distance = np.where(inside, np.where(sky, SKY, np.minimum(distance, SKY)), 0)
     trust = np.where(inside & (distance > 0), view.trust(u, v, (w, h)), 0)
     return colour, distance.astype(np.float32), trust.astype(np.float32)
 
@@ -244,6 +250,7 @@ def merge(
     step: float,
     turn: tuple[float, float] | None,
     tilt: tuple[float, float] | None,
+    outdoors: bool = False,
 ) -> tuple[Atlas, Atlas | None]:
     """The views as one atlas, and the atlas of what lies behind their furniture.
 
@@ -269,8 +276,10 @@ def merge(
     left = np.ones(shape, np.float32)
     behind: Atlas | None = None
     for view in views:
-        colour, distance, trust = seen(view, directions)
+        colour, distance, trust = seen(view, directions, outdoors)
         both = (trust > 0.5) & (left < 0.5)
+        sky = outdoors & (distance >= SKY)
+        both &= ~sky
         if both.any():
             before = atlas.distance / np.maximum(1 - left, 1e-6)
             factor = np.median(before[both] / distance[both])
@@ -278,7 +287,9 @@ def merge(
             print(
                 f"  {name}: depth scaled by about {factor:.2f} to agree with the rest"
             )
-            distance = agree(distance, before, both, step)
+            distance = np.where(sky, distance, agree(distance, before, both, step))
+        if outdoors:
+            distance = np.minimum(distance, SKY)
         share = left * trust
         atlas.colour += share[..., None] * colour
         atlas.distance += share * distance
@@ -699,6 +710,7 @@ def build(
     splats: int = 0,
     mesh_step: float = 0.3,
     atlas_step: float = 0.045,
+    outdoors: bool = False,
 ) -> dict:
     """Build the room into `out`; returns its entry for a `worlds.json`."""
     start = time.monotonic()
@@ -712,7 +724,7 @@ def build(
         np.radians(max(scene["pitch"] - reach, -85)),
         np.radians(min(scene["pitch"] + reach, 85)),
     )
-    atlas, behind = merge(views, float(np.radians(atlas_step)), turn, tilt)
+    atlas, behind = merge(views, float(np.radians(atlas_step)), turn, tilt, outdoors)
     painted = np.count_nonzero(atlas.distance)
     rows = np.flatnonzero((atlas.distance > 0).mean(axis=1) > 0.25)
     band = (atlas.lat_top - rows[-1] * atlas.step, atlas.lat_top - rows[0] * atlas.step)
@@ -764,6 +776,7 @@ def main() -> None:
     parser.add_argument("--splats", type=int, default=0)
     parser.add_argument("--mesh-step", type=float, default=0.3)
     parser.add_argument("--atlas-step", type=float, default=0.045)
+    parser.add_argument("--outdoors", action="store_true")
     args = parser.parse_args()
     entry = build(
         json.loads(args.scene.read_text()),
@@ -773,6 +786,7 @@ def main() -> None:
         args.splats,
         args.mesh_step,
         args.atlas_step,
+        args.outdoors,
     )
     if not args.out:
         print(f"  recorded in {folders.record(args.name, entry)}")

@@ -73,6 +73,15 @@ room shares the camera's position.
   the view turned up (`--ceiling`) the unknown part goes as a blur of the
   ceiling around it: from green, Gemini painted a second room there three
   times in three.
+- **Tone.** Gemini gives the known part back a little lighter or darker, and
+  paints the rest to match. The painted part is shifted back by what the known
+  part moved, so no frame shows where the scene's picture ends.
+- **Outdoors.** `--outdoors`, on every run of that room, asks for ground,
+  walls and open sky, and puts what has no depth at a fixed far distance: it
+  is the sky, not a hole to continue. Nothing is placed further than it.
+- **In the dark.** A picture that fades to black at its edges is taken for a
+  picture hung in a bigger room. Its other views need no painting: the edges
+  continued and faded to black, as for `epilogo`.
 - **Merging.** `build.py` merges the views on a grid of angles (the atlas),
   the scene's own picture first, and scales each view's depth to agree with
   the ones before it. The atlas reaches a little past `bounds` and as high
@@ -160,14 +169,15 @@ between rooms.
 | Piece | Licence | Source |
 |---|---|---|
 | MoGe code | MIT (its bundled DINOv2 code: Apache-2.0) | <https://github.com/microsoft/MoGe> |
-| MoGe-2 weights, `Ruicheng/moge-2-vitb-normal` | MIT (the checkpoint's `license` field) | <https://huggingface.co/Ruicheng/moge-2-vitb-normal> |
+| MoGe-2 weights, `microsoft/moge-2-vitb-normal` | CC BY-NC-SA 4.0: non-commercial use only | <https://huggingface.co/microsoft/moge-2-vitb-normal> |
 | Gemini pictures | the Gemini API terms the series' art already runs under | — |
 
-No territory or research-only restriction on either, so a public site run from
-Spain is fine. The fallback, Depth Anything V2 Small, is Apache-2.0
-(<https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf>); its Base
-and Large weights are non-commercial. It was not needed: MoGe-2 ran on the
-8 GB M1.
+The weights moved from `Ruicheng/moge-2-vitb-normal` (MIT, now emptied) to
+Microsoft's organisation under a non-commercial licence. The series' site is
+free and carries no ads, so the rooms are built with them; a site that earns
+money needs the fallback, Depth Anything V2 Small, which is Apache-2.0
+(<https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf>; its Base
+and Large weights are non-commercial) and gives no field of view of its own.
 
 ## What room 207 showed
 
