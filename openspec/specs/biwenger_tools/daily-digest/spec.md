@@ -106,11 +106,15 @@ A failed or empty read SHALL NOT be kept, so the next step gets its own try.
 ### Requirement: Ordered sections, then bidding
 
 `run_daily` SHALL send both images ("Mi equipo", then "Mercado") **before**
-setting the lineup and running auto-bid exactly once, so the chat reads
-squad → market → lineup → bids. It then chains the trading plan
-(`market-trader`), on the rows and rounds already read, and last the offers
-inbox, accept-only, handed the players the trader sells — so the two never sell
-the squad below its minimum between them (`offers-inbox`).
+running auto-bid, so the chat reads squad → market → bids. It then chains the
+trading plan (`market-trader`), on the rows and rounds already read, the lineup,
+and last the offers inbox, accept-only, handed the players the trader sells — so
+the two never sell the squad below its minimum between them (`offers-inbox`).
+
+The lineup SHALL be set after the trader's sales, on the squad they leave: set
+before them, a reserve sold moments later left his place empty on Biwenger until
+the next lineup. It SHALL be set before the offers inbox, which reads the saved
+eleven, and once more when that step accepts an offer alone.
 
 The lineup step SHALL reuse the context the digest already built, so chaining it
 costs no second JP + Biwenger round-trip, and SHALL be switchable off by
@@ -130,8 +134,8 @@ send nothing: its skips are the first summary's, word for word (10/11).
 #### Scenario: happy path ordering
 - **WHEN** credentials are present and both images send
 - **THEN** 2 images go out, then `run_auto_bid` is called once, then the
-  trader, then the offers inbox with the trader's sells; the summary carries
-  each step's result
+  trader, the lineup and the offers inbox with the trader's sells; the summary
+  carries each step's result
 - *Verifies:* `test_run_daily_chains_auto_bid_after_sending_images`,
   `test_run_daily_chains_offers_inbox_after_auto_bid`,
   `test_the_trader_runs_before_the_offers_and_hands_them_its_sells`,
@@ -301,9 +305,14 @@ deadline a round, a single self-gating tick is enough.
 
 #### Scenario: lineup step
 - **WHEN** the digest runs and `DAILY_LINEUP_ENABLED` is on
-- **THEN** the lineup is set from the digest's own context, before auto-bid
+- **THEN** the lineup is set from the digest's own context, after the trader
+- **WHEN** the trader sells a player **THEN** the lineup is picked on a fresh read
+  of the squad, without him
+- **WHEN** the offers step accepts an offer alone **THEN** the lineup is set again
 - **WHEN** it is off **THEN** the step is skipped and reported as `disabled`
-- *Verifies:* operational switch, exercised by the digest's own chain
+- *Verifies:* `test_the_lineup_is_set_after_the_trader_s_sales`,
+  `test_the_lineup_reads_the_squad_again_after_a_sale`,
+  `test_the_lineup_is_set_again_when_an_offer_is_accepted_alone`
 
 ---
 

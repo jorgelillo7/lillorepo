@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="text-scale" content="scale">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <title>Regalos</title>
@@ -23,6 +24,7 @@
     <h1 id="title">Regalos</h1>
     <p class="subtitle" id="subtitle"></p>
     <p class="how">Elige un regalo y pulsa <strong>Lo regalo yo</strong>: así nadie más lo compra. Los que llevan <span class="fav-word">★ Favorito</span> son los que más ilusión les hacen; los demás también les gustan.</p>
+    <p class="guide"><strong>La lista es solo una guía</strong>, por si no sabes qué regalar. No hace falta que sea la misma marca ni el mismo modelo: algo parecido vale igual. Solo si el regalo es de un personaje (Spidey, Toy Story…), mejor que sea ese personaje.</p>
   </header>
   <search class="filters" aria-label="Filtros">
     <div class="filter-level">
@@ -58,6 +60,20 @@
     <div class="actions">
       <button value="cancel" class="button ghost" formnovalidate>Cancelar</button>
       <button value="confirm" class="button primary">Reservar</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="confirmDialog" class="sheet confirm" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+  <form method="dialog">
+    <h2 id="confirmTitle"></h2>
+    <div class="confirm-gift">
+      <img id="confirmPhoto" alt="">
+      <p id="confirmGift"></p>
+    </div>
+    <p class="confirm-text" id="confirmText"></p>
+    <div class="actions stacked">
+      <button value="confirm" class="button primary" id="confirmYes"></button>
+      <button value="cancel" class="button ghost" autofocus>No, volver</button>
     </div>
   </form>
 </dialog>

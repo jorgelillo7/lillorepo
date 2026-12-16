@@ -44,6 +44,12 @@ One entry per document. Runbooks first, then setup, then deep dives.
 | [`technical/ai/claude-code-director-workflow.md`](technical/ai/claude-code-director-workflow.md) | Director-mode workflow notes |
 | [`technical/ai/ralph-wiggum-methodology.md`](technical/ai/ralph-wiggum-methodology.md) | Autonomous-loop methodology notes |
 
+## iOS widgets
+
+| Doc | What's in it |
+|---|---|
+| [`ios-widgets/README.md`](ios-widgets/README.md) | The iPhone widgets made with Claude (Aqua, Eventos Metropolitano, ¿Ya es Navidad?): links, prompts, and how to place, change or add one |
+
 ## External APIs
 
 | Doc | What's in it |

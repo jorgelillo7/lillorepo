@@ -11,6 +11,17 @@ the browser that claimed it, and whose claimers' names only the owner sees.
 
 ---
 
+### Requirement: The list says it is only a guide
+
+The list page SHALL say, under its title and in sight before any gift, that the gifts
+are a guide for whoever has no idea, that another brand or model works as well, and that
+only a gift of a character should be that character.
+
+#### Scenario: a guest who finds a similar toy
+- **WHEN** a guest opens the list
+- **THEN** the header says the list is only a guide, that brand and model need not match, and that a character's gift should keep the character
+- *Verifies:* `page.test.ts: the list page says the gifts are only a guide`
+
 ### Requirement: A gift is claimed once
 
 Reserving SHALL insert the claim only if the gift has none, in one statement, so two
@@ -46,8 +57,10 @@ address (`?buscar=`) like the other filters, so a search can be shared as a link
 
 The Worker SHALL give the claiming browser a random token in an HttpOnly, Secure,
 SameSite=Strict cookie that outlives Safari's 7-day limit on script storage, and keep
-only its hash. Marking bought and releasing SHALL need that token, and a bought gift
-SHALL NOT be released by its claimer.
+only its hash. Marking bought, undoing a purchase and releasing SHALL need that token,
+and a bought gift SHALL NOT be released by its claimer. Undoing a purchase SHALL leave
+the gift reserved by the same browser. The list page SHALL ask for confirmation, in a
+sheet that shows the gift, before marking bought, undoing a purchase or releasing.
 
 #### Scenario: marking bought
 - **WHEN** a browser other than the claimer's marks the gift bought
@@ -58,6 +71,11 @@ SHALL NOT be released by its claimer.
 - **WHEN** someone releases a gift
 - **THEN** only the claimer's browser can, the gift is free again, and a bought gift stays bought
 - *Verifies:* `worker.test.ts: only the browser that reserved a gift can release it, and not once bought`
+
+#### Scenario: undoing a purchase
+- **WHEN** a gift marked bought by mistake is set back
+- **THEN** only the claimer's browser can, and the gift is reserved again with no time of purchase
+- *Verifies:* `worker.test.ts: only the browser that marked a gift bought can undo it, and it is reserved again`
 
 #### Scenario: the cookie
 - **WHEN** a gift is reserved for the first time from a browser
@@ -118,7 +136,10 @@ public state SHALL carry no names, only whether each claim is the viewer's own.
 
 `/admin` and its API SHALL ask for the credentials stored as Worker secrets, compared in
 constant time, and stay closed while those are unset. There the owner SHALL see names
-and SHALL be able to release any claim or mark any reserved gift bought. Pages SHALL
+and SHALL be able to release any claim, mark any reserved gift bought, or take a bought
+gift back to reserved. The admin page SHALL also show the claims grouped by the name each
+guest typed (case and spaces ignored, no name as «Sin nombre»), each person with what they
+bought and what they only reserved, those who bought more first. Pages SHALL
 be served only by their clean paths, so `admin.html` cannot be fetched around the check.
 Because the browser sends Basic credentials without being asked, every write under
 `/admin` SHALL be refused unless it names this site as its `Origin` and does not
@@ -134,6 +155,16 @@ and the admin page SHALL NOT be cached.
 - **WHEN** the owner opens the admin API
 - **THEN** names are shown, and any claim can be marked bought or released
 - *Verifies:* `worker.test.ts: shows the names and can release or mark any claim`
+
+#### Scenario: a purchase marked by mistake
+- **WHEN** the owner takes a bought gift off the bought ones
+- **THEN** it is reserved again by the same claimer; a gift that was not bought gets 409
+- *Verifies:* `worker.test.ts: can take a gift off the bought ones, keeping the reservation`
+
+#### Scenario: who bought what
+- **WHEN** the owner opens «Por persona» on the admin page
+- **THEN** each guest name is a group with its bought gifts, then its reserved ones, newest first, and a claim with no name falls under «Sin nombre»
+- *Verifies:* `people.test.ts: groups by name, ignoring case and spaces, and splits bought from reserved`, `people.test.ts: puts claims with no name under «Sin nombre», newest first, and skips gifts that are gone`, `people.test.ts: whoever bought more comes first`
 
 #### Scenario: forged writes
 - **WHEN** an admin write arrives with the right credentials but no `Origin`, a foreign one, or a cross-site `Sec-Fetch-Site`

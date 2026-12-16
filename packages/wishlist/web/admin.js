@@ -1,4 +1,5 @@
 import { el, when, getJSON, post, postPhoto, plural, showError } from "/common.js";
+import { byPerson } from "/people.js";
 
 const rows = document.getElementById("rows");
 const dialog = document.getElementById("giftDialog");
@@ -221,6 +222,48 @@ document.getElementById("showAll").addEventListener("click", () =>
 );
 document.getElementById("addGift").addEventListener("click", () => openForm(null));
 
+const peopleDialog = document.getElementById("peopleDialog");
+document.getElementById("byPerson").addEventListener("click", () => {
+  renderPeople();
+  peopleDialog.showModal();
+});
+
+function personGift({ gift, claim }, time) {
+  const meta = [gift.for && recipientName(gift.for), when(time)].filter(Boolean).join(" · ");
+  return el(
+    "li",
+    {},
+    el("img", { class: "thumb", src: gift.photo, alt: "" }),
+    el("span", { class: "gift-name" }, gift.title, el("span", { class: "when" }, meta)),
+  );
+}
+
+/** The «Por persona» sheet: each claimer with what they bought, then what they reserved. */
+function renderPeople() {
+  const groups = byPerson(list.gifts, state);
+  document.getElementById("people").replaceChildren(
+    ...(groups.length
+      ? groups.map((group) =>
+          el(
+            "section",
+            { class: "person" },
+            el("h3", {}, group.name),
+            el(
+              "p",
+              { class: "when" },
+              [plural(group.bought.length, "comprado", "comprados"), plural(group.reserved.length, "reservado", "reservados")].join(" · "),
+            ),
+            group.bought.length > 0 && el("h4", {}, "Comprados"),
+            group.bought.length > 0 && el("ul", { class: "person-gifts" }, group.bought.map((x) => personGift(x, x.claim.boughtAt))),
+            group.reserved.length > 0 && el("h4", {}, "Reservados, sin comprar"),
+            group.reserved.length > 0 &&
+              el("ul", { class: "person-gifts" }, group.reserved.map((x) => personGift(x, x.claim.reservedAt))),
+          ),
+        )
+      : [el("p", { class: "empty" }, "Nadie ha reservado nada todavía.")]),
+  );
+}
+
 async function change(path, body, question) {
   if (question && !confirm(question)) return;
   const response = await post(path, body);
@@ -276,7 +319,11 @@ function render(state) {
           ? button("Marcar comprado", "secondary lead", () =>
               change("/admin/api/bought", { id: gift.id }, `¿Marcar «${gift.title}» como comprado?`),
             )
-          : null;
+          : claim
+            ? button("No está comprado", "ghost lead", () =>
+                change("/admin/api/unbought", { id: gift.id }, `¿Quitar «${gift.title}» de comprados? Vuelve a estar reservado.`),
+              )
+            : null;
       const others = [];
       if (claim) {
         others.push(
