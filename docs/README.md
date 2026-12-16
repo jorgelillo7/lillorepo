@@ -48,7 +48,7 @@ One entry per document. Runbooks first, then setup, then deep dives.
 
 | Doc | What's in it |
 |---|---|
-| [`ios-widgets/README.md`](ios-widgets/README.md) | The iPhone widgets made with Claude (Aqua, Eventos Metropolitano): links, prompts, and how to place, change or add one |
+| [`ios-widgets/README.md`](ios-widgets/README.md) | The iPhone widgets made with Claude (Aqua, Eventos Metropolitano, ¿Ya es Navidad?): links, prompts, and how to place, change or add one |
 
 ## External APIs
 

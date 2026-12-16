@@ -15,15 +15,15 @@ How to place or change it: [`README.md`](README.md).
 
 - The stadium picture, the extra line ("Jaleo desde las 19:00") and the list of
   next events in the large size are new.
-- A tap opens the event's web page, as there is no iPhone app to open.
+- A "Ver evento" button opens the event's web page, as there is no iPhone app to
+  open; a tap anywhere else opens the widget in Claude.
 - It cannot send the evening-before reminder: these widgets have no
   notifications.
 
 ## How it turned out
 
 - The feed, the rules for the day it answers and the colours follow the prompt.
-- The small size shows the day and the answer, without the event's title, and
-  has no link of its own.
+- The small size shows the day and the answer, without the event's title.
 - In the list of next events, the number of days goes beside the date, and the
   competition and "día por confirmar" are left out.
 - The large size has room for three of the four rows; the fourth is on the
@@ -91,11 +91,13 @@ FINISH
 - Generous margins, everything on one alignment grid, few text sizes with clear steps between them.
 - Readability comes first: the hero is the largest text, nothing is under 13 pt, contrast is strong and no text is light grey.
 - When the answer changes, the seats and text change with one short, soft animation. No other motion.
-- No buttons, emoji, shadows, gloss or decoration beyond the stadium.
+- No other buttons, and no emoji, shadows, gloss or decoration beyond the stadium.
 - Before the first download: "Metropolitano" and "Buscando eventos…" on green, with all seats unlit.
 
 TAP
-Tapping an event opens its "url". On a quiet day, open https://www.riyadhairmetropolitano.com/
+- One button, a soft pill under the stadium: "Ver evento" opens the event's "url". On a quiet day it says "Ver eventos" and opens https://www.riyadhairmetropolitano.com/
+- Small: the button is a round arrow in the bottom right corner.
+- A tap anywhere else opens the widget in Claude, the rows of "Próximos eventos" included.
 
 CHECK IT WITH THESE DATES
 - 16 Dec 2026, 12:00: Mañana / Día tranquilo / Nada en el estadio / Próximo jaleo en 24 días, green, few seats lit
