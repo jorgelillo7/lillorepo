@@ -618,6 +618,8 @@ export class Runtime {
         return num(l, "*") * num(r, "*");
       case "/":
         return num(l, "/") / num(r, "/");
+      case "%":
+        return num(l, "%") % num(r, "%");
     }
     throw new StoryError(`Unknown operator "${e.op}".`);
   }
@@ -630,6 +632,11 @@ export class Runtime {
         return this.evalList(args, ctx).map(toText).join("");
       case "dm":
         return dataMap(this.evalList(args, ctx));
+      case "num": {
+        const text = this.text(this.evalArg(args, 0, ctx), name);
+        if (Number.isNaN(Number(text))) throw new StoryError(`(num:) cannot turn "${text}" into a number.`);
+        return Number(text);
+      }
       case "uppercase":
         return this.text(this.evalArg(args, 0, ctx), name).toUpperCase();
       case "cond": {

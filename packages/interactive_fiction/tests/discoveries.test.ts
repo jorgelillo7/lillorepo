@@ -44,15 +44,13 @@ test("achievements come from finishing, finding every ending and seeing every pa
   ]);
 });
 
-test("a code that extends the one it was entered with stands for the chapter's own first word", () => {
-  expect(ownEnding("HELP_UNARMED_4_SNOW", "HELP")).toBe("UNARMED");
-  expect(ownEnding("MY-WAY_PAST_2_FOG", "MY-WAY")).toBe("PAST");
-  expect(ownEnding("HELP", undefined)).toBe("HELP");
-  expect(ownEnding("HELPFUL", "HELP")).toBe("HELPFUL");
-  expect(ownEnding("OTHER_X", "HELP")).toBe("OTHER_X");
+test("a code stands for its first word, the rest is state", () => {
+  expect(ownEnding("MARKS_JXXRCKVMDHDMRRH_2_SNOW")).toBe("MARKS");
+  expect(ownEnding("RED-HANDED_JXXRCKVMDHDMRRH_4_FOG")).toBe("RED-HANDED");
+  expect(ownEnding("MY-WAY")).toBe("MY-WAY");
 });
 
 test("a chapter entered with codes counts its own endings, not every code", () => {
-  const r = { ...report({ HELP_UNARMED_4_SNOW: 1, SPEED_UNARMED_3_WIND: 1, HELP_PAST_2_FOG: 1 }, { End: 3 }), ownEndings: { UNARMED: 2, PAST: 1 } };
+  const r = { ...report({ UNARMED_CDH_4_SNOW: 1, UNARMED_CDJ_3_WIND: 1, PAST_CDK_2_FOG: 1 }, { End: 3 }), ownEndings: { UNARMED: 2, PAST: 1 } };
   expect(discoveriesOf(r).endings).toEqual(["PAST", "UNARMED"]);
 });

@@ -68,7 +68,8 @@ function position(key: Value): number | undefined {
 
 /**
  * `container's key`: a datamap's value; an array's item or a string's character by number or
- * position name (`1st`, `2ndlast`, `last`), counted from 1 and negative from the end; or their `length`.
+ * position name (`1st`, `2ndlast`, `last`), counted from 1 and negative from the end; the run from
+ * one position to another (`1stto2ndlast`), an array or a string as `container` is; or their `length`.
  */
 export function property(container: Value, key: Value): Value {
   if (isDataMap(container)) {
@@ -84,6 +85,12 @@ export function property(container: Value, key: Value): Value {
       const v = items[at < 0 ? items.length + at : at - 1];
       if (v === undefined) throw new StoryError(`The ${typeName(container)} has no item ${toText(key)}.`);
       return v;
+    }
+    const ends = typeof key === "string" ? key.split("to").map(position) : [];
+    if (ends.length === 2 && ends[0] !== undefined && ends[1] !== undefined) {
+      for (const end of (key as string).split("to")) property(container, end);
+      const run = subarray(items, ends[0], ends[1]);
+      return typeof container === "string" ? run.join("") : run;
     }
   }
   throw new StoryError(`Cannot read "${toText(key)}" of ${typeName(container)}.`);

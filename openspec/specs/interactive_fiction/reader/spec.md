@@ -79,7 +79,7 @@ The supported macros SHALL be:
 - **changers:** `if`, `unless`, `else`, `else-if`, `for`, `link`, `text-colour`;
 - **commands:** `set`, `display`, `goto` (also `go-to`), `print`, `verbatim-print`, `input`,
   `link-goto`, `restart`;
-- **values:** `a`, `str`, `uppercase`, `cond`, `find`, `dm`, `dm-names`,
+- **values:** `a`, `str`, `num`, `uppercase`, `cond`, `find`, `dm`, `dm-names`,
   `dm-values`, `min`, `max`, `range`, `subarray`, `split`, `joined`,
   `str-replaced`, `folded`, `passages`, `passage`;
 - **keywords:** `it`, `its`, `whitespace`, `visits` (also `visit`).
@@ -134,7 +134,7 @@ previous one) is built from them:
 - `dm-names` and `dm-values` list a datamap in one order: numbers by value,
   then letters whatever their case. `+` on two datamaps gives one where the
   right side wins.
-- `'s 1st`, `'s 2ndlast`, `'s last` and `'s length` read arrays and strings.
+- `'s 1st`, `'s 2ndlast`, `'s last`, `'s 1stto2ndlast` and `'s length` read arrays and strings.
 - `is a` and `is not a` tell a value's type (`datamap`, `array`, `string`,
   `number`, `boolean` and their short names). On a story variable never set they
   answer as for Harlowe's default 0, since that is how a story asks whether a
@@ -177,6 +177,8 @@ missed paragraphs run together in the author's chapter 2; this one finds them
 - **WHEN** a passage uses breaks, collapsed blocks, styles, raw HTML, colours, variables and conditions
 - **THEN** it renders as Harlowe does
 - *Verifies:* `runtime.test.ts: a newline is a line break, but not inside a collapsed block`,
+  `runtime.test.ts: (num:) turns a string into a number, and says so when it cannot`,
+  `runtime.test.ts: % is the remainder, worked out before a sum as * and / are`,
   `runtime.test.ts: asterisks around text are emphasis, and one nothing closes is text`,
   `runtime.test.ts: a backslash at the end or the start of a line joins the two, and any other is text`,
   `runtime.test.ts: a collapsed block keeps the line breaks of what it displays or prints, as Harlowe does`,
@@ -233,6 +235,7 @@ missed paragraphs run together in the author's chapter 2; this one finds them
   `runtime.test.ts: is a tells a value's type, and is not a its opposite`,
   `runtime.test.ts: is a on a story variable never set answers as for Harlowe's 0, where any other read fails`,
   `runtime.test.ts: 1st, 2ndlast, last and length read arrays and strings`,
+  `runtime.test.ts: 1stto2ndlast reads a run of an array or a string`,
   `runtime.test.ts: adding two datamaps gives one map where the right side wins`,
   `runtime.test.ts: a temp variable set in a (for:) hook changes the one outside, and one first set in a hook stays there`,
   `runtime.test.ts: a displayed passage reads and sets its caller's temp variables, and keeps its own`,
@@ -365,9 +368,9 @@ Each run is separate, so memory is that of one exploration. Chained codes
 multiply chapter by chapter; the sample grows with the values carried in, not
 with the number of codes. A run MAY still ask for every code.
 
-A chapter's endings, when its end code extends the one it was entered with,
-SHALL be the chapter's own first word: `HELP_UNARMED_4_SNOW` entered with
-`HELP` is the ending `UNARMED`, the rest is state carried on. The reader SHALL
+A chapter's ending SHALL be the first word of its end code, up to the first
+`_`: `MARKS_JXXRCKVMDHDMRRH_2_SNOW` is the ending `MARKS`, the rest is state
+carried on. The reader SHALL
 record and show that ending, and the played run SHALL play one path to each. A text field the
 story compares with a string SHALL be tried empty and with each such string,
 so a path behind a combination is played without the answer being written
@@ -399,11 +402,11 @@ anywhere but the story.
   `explore.test.ts: every code can still be played in full`
 
 #### Scenario: a chapter's own endings
-- **WHEN** a chapter's end codes extend the code it was entered with
-- **THEN** its endings are each code's own first word, and the reader records that word when the chapter ends
-- *Verifies:* `discoveries.test.ts: a code that extends the one it was entered with stands for the chapter's own first word`,
+- **WHEN** a chapter's end codes carry state after their first word
+- **THEN** its endings are each code's first word, and the reader records that word when the chapter ends
+- *Verifies:* `discoveries.test.ts: a code stands for its first word, the rest is state`,
   `discoveries.test.ts: a chapter entered with codes counts its own endings, not every code`,
-  `progression.test.ts: a finished chapter's ending is its code without the code it was entered with`
+  `progression.test.ts: a finished chapter's ending is its code's first word`
 
 ### Requirement: One gate runs before a deploy, and the live site is checked after it
 

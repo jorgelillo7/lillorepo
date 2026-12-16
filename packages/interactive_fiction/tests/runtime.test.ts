@@ -39,6 +39,15 @@ describe("markup", () => {
     expect(show({ Start: "* one\n* two" }).html).toBe("* one<br>* two");
   });
 
+  test("(num:) turns a string into a number, and says so when it cannot", () => {
+    expect(show({ Start: '(print:(num:"4") * 31 + 1)' }).html).toBe("125");
+    expect(() => show({ Start: '(print:(num:"four"))' })).toThrow("cannot turn");
+  });
+
+  test("% is the remainder, worked out before a sum as * and / are", () => {
+    expect(show({ Start: "(set:$n to 1 + 47 % 13)(print:$n) (print:(3 * 5 % 4) + 1)" }).html).toBe("9 4");
+  });
+
   test("a backslash at the end or the start of a line joins the two, and any other is text", () => {
     expect(show({ Start: "a\\\nb\n\\c\\\n\\d" }).html).toBe("abcd");
     expect(show({ Start: "(if:false)[x]\\\n(else:)[y]\\\n\nz" }).html).toBe("y<br>z");
@@ -265,6 +274,11 @@ describe("lambdas, types and positions", () => {
   test("is a on a story variable never set answers as for Harlowe's 0, where any other read fails", () => {
     expect(show({ Start: "(print:$never is a datamap)(print:$never is not a datamap)(print:$never is a number)" }).html).toBe("falsetruetrue");
     expect(() => show({ Start: "(print:$never is 0)" })).toThrow(/\$never is not set/);
+  });
+
+  test("1stto2ndlast reads a run of an array or a string", () => {
+    expect(value("(a:$s's 1stto2ndlast, $s's 2ndtolast, (a:1,2,3)'s 1stto2nd)", '(set:$s to "abcd")')).toEqual(["abc", "bcd", [1, 2]]);
+    expect(() => value("\"a\"'s 1stto2ndlast")).toThrow(/no item 2ndlast/);
   });
 
   test("1st, 2ndlast, last and length read arrays and strings", () => {

@@ -47,7 +47,7 @@ export interface ExploreReport {
   reachedByCode?: Record<string, number>;
   /** With a carried code, the codes played in full when not all were: the sample. */
   sampled?: string[];
-  /** With a carried code, the end codes without the code they were entered with: the chapter's own endings. */
+  /** With a carried code, the endings its end codes stand for. */
   ownEndings?: Record<string, number>;
   /** The shortest path to each of {@link ownEndings}. */
   ownEndingPaths?: Record<string, string[]>;
@@ -140,7 +140,7 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
   const rt = new Runtime(story, { gameOver: options.gameOver });
   const displayed = new Set<string>();
   rt.onDisplay = (name) => displayed.add(name);
-  const maxStates = options.maxStates ?? 1_500_000;
+  const maxStates = options.maxStates ?? 4_000_000;
   const initial = { ...rt.start(), ...(options.preset ?? {}) };
   const seen = new Set<string>();
   const queue: { passage: string; vars: Vars; path: string[] }[] = [];
@@ -418,8 +418,8 @@ function mergeReports(parts: { code: string; report: ExploreReport }[]): Explore
     endPaths: shortest((r) => r.endPaths),
     deadEndPaths: shortest((r) => r.deadEndPaths),
     errors: Object.assign({}, ...parts.map(({ report }) => report.errors)),
-    ownEndings: sum((r) => r.endCodes, ownEnding),
-    ownEndingPaths: shortest((r) => r.endPaths, ownEnding),
+    ownEndings: sum((r) => r.endCodes, (c) => ownEnding(c)),
+    ownEndingPaths: shortest((r) => r.endPaths, (c) => ownEnding(c)),
   };
 }
 

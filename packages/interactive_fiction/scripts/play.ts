@@ -122,7 +122,10 @@ async function playChapter(c: Devtools, series: SeriesEntry, chapter: string, pa
     if (!(await until(c, SETTLED))) return `after «${step}» the fade to the next room never lifted`;
     const scene = await c.ev<string>(`document.getElementById('stage').dataset.scene`);
     const showing = await c.ev<string>(`document.getElementById('stage').dataset.showing`);
-    if (can3d && worlds[scene] && showing !== "room") return `after «${step}» the scene "${scene}" has a world and was shown as its picture`;
+    if (can3d && worlds[scene] && showing !== "room") {
+      const said = await c.ev<string>(`document.getElementById('notice').textContent`);
+      return `after «${step}» the scene "${scene}" has a world and was shown as its picture${said ? ` («${said}»)` : ""}`;
+    }
     await sleep(60);
     // A hotspot without a place in the room would sit unplaced in a corner, yet still take a click.
     const unplaced = await c.ev<string[]>(`[...document.querySelectorAll('.spot')].filter((s) => !s.style.left).map((s) => s.getAttribute('aria-label'))`);
@@ -173,6 +176,11 @@ async function checkUprightPhone(c: Devtools): Promise<string[]> {
 
 async function main(): Promise<number> {
   const library = readDist<SeriesEntry[]>(LIBRARY_FILE);
+  // Explored before anything is served: reading a long chapter's report would hold up the server a page is loading from.
+  const explored = library.map((series) => {
+    const data = series.chapters.map((ch) => readDist<ChapterData>(chapterFile(series.id, ch.id)));
+    return { series, data, reports: exploreSeriesCached(data, series.carry ?? undefined, series.game.gameOver) };
+  });
   const server = await serve(DIST, WEB_PORT);
   let failures = 0;
   let played = 0;
@@ -186,13 +194,11 @@ async function main(): Promise<number> {
           failures++;
         }
         const can3d = await c.ev<boolean>(`document.documentElement.dataset.webgl2 === 'true'`);
-        for (const series of library) {
-          const data = series.chapters.map((ch) => readDist<ChapterData>(chapterFile(series.id, ch.id)));
+        for (const { series, data, reports } of explored) {
           const { worlds } = readDist<Served>(worldsFile(series.id, ROOMS));
           const count = Object.keys(worlds).length;
           const how = !count ? "no rooms to show: played on its pictures and text" : can3d ? "played in 3D" : "this Chrome has no WebGL2: played on the still pictures";
           console.log(`· ${series.id}: ${count} worlds, ${how}`);
-          const reports = exploreSeriesCached(data, series.carry ?? undefined, series.game.gameOver);
           for (const [i, ch] of series.chapters.entries()) {
             const d = data[i].discoveries;
             const report = reports[i];

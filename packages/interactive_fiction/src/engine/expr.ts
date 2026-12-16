@@ -33,7 +33,7 @@ type Tok =
 
 const LAMBDA_WORDS = ["where", "making", "via"];
 
-const OPS = ["...", "<=", ">=", "(", ")", ",", ":", "<", ">", "+", "-", "*", "/"];
+const OPS = ["...", "<=", ">=", "(", ")", ",", ":", "<", ">", "+", "-", "*", "/", "%"];
 
 /** Whether the `'` at `i` is the `'s` of `$map's key` (right after a value, then a space), not a string. */
 export function isPossessive(src: string, i: number): boolean {
@@ -93,8 +93,8 @@ function tokenize(src: string): Tok[] {
       i += m[0].length;
       continue;
     }
-    // A position name: `1st`, `2nd`, `2ndlast`.
-    m = /^\d+(?:st|nd|rd|th)(?:last)?\b/i.exec(src.slice(i));
+    // A position name, or a run from one to another: `1st`, `2ndlast`, `1stto2ndlast`.
+    m = /^\d+(?:st|nd|rd|th)(?:last)?(?:to(?:\d+(?:st|nd|rd|th)(?:last)?|last))?\b/i.exec(src.slice(i));
     if (m) {
       toks.push({ t: "word", v: m[0].toLowerCase(), raw: m[0].toLowerCase() });
       i += m[0].length;
@@ -298,7 +298,7 @@ class Parser {
 
   private multiplicative(): Expr {
     let l = this.unary();
-    while (this.isOp("*") || this.isOp("/")) {
+    while (this.isOp("*") || this.isOp("/") || this.isOp("%")) {
       const op = (this.peek() as { v: string }).v;
       this.i++;
       l = { k: "bin", op, l, r: this.unary() };

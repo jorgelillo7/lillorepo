@@ -14,16 +14,11 @@ export interface ChapterDiscoveries {
 }
 
 /**
- * The ending a chapter's end code stands for. A code that extends the one it was entered with —
- * that code, a separator, then the chapter's own part — ends where the chapter's own first word
- * does: `HELP_UNARMED_4_SNOW` entered with `HELP` is the ending `UNARMED`; the rest is state carried
- * on, not an ending. Any other code is its own ending.
+ * The ending a chapter's end code stands for: its first word. What follows the first `_` is state
+ * carried on, not an ending: `MARKS_JXXRCKVMDHDMRRH_2_SNOW` is the ending `MARKS`.
  */
-export function ownEnding(code: string, entered: string | undefined): string {
-  if (!entered || code.length <= entered.length + 1 || !code.startsWith(entered)) return code;
-  const sep = code[entered.length];
-  if (/[A-Za-z0-9]/.test(sep)) return code;
-  return code.slice(entered.length + 1).split(sep)[0] || code;
+export function ownEnding(code: string): string {
+  return code.split("_")[0] || code;
 }
 
 export interface Found {
