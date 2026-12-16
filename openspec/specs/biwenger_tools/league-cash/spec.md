@@ -55,6 +55,8 @@ budget *is* the starting Biwenger balance) plus, over the board entries dated at
 |---|---|
 | `transfer`, `market`, `adminTransfer` | `amount` leaves `to` and reaches `from`; either side may be absent (the market, the draft pool) |
 | `clauseIncrement` | `amount` leaves `user` — a negative amount is a refund and adds |
+| `loan` | the fee (`amount`) leaves the borrower (`to`) and reaches the lender (`from`) |
+| `loanReturn` | `refund`, when there is one, leaves the lender (`to`) and reaches the borrower (`from`) |
 | `bonus` | `amount` reaches `user` (admin bonuses, draft-undo refunds, cup prizes) |
 | `roundFinished` | each `results[].bonus` reaches its `user` |
 
@@ -71,6 +73,25 @@ not fail the rebuild.
 - *Verifies:* `test_every_movement_kind_moves_the_right_side`,
   `test_a_manager_with_no_entries_keeps_the_starting_balance`,
   `test_a_round_without_an_id_is_named_not_fatal`
+
+### Requirement: A loan moves its fee, and its return the refund
+
+A `loanReturn` carries no `amount`, only a `refund`. The only one seen is 1 on
+a fee of 1 €, so whether it is euros or a yes/no flag is not known: a refund
+of 1 on any other fee SHALL be booked as 1 € and named on the image among the
+unknown movements. Money the two managers settle outside the loan arrives as a
+`bonus` and is booked as one.
+
+#### Scenario: lent, then returned
+- **WHEN** a player is lent for a fee **THEN** the lender gains it and the
+  borrower loses it, and nothing is named as unknown
+- **WHEN** he returns with a refund equal to the fee **THEN** both end where
+  they started; without a refund the return moves nothing
+- **WHEN** the refund is 1 and the fee was not **THEN** it is named
+- *Verifies:* `test_a_loan_pays_its_fee_to_the_lender`,
+  `test_a_returned_loan_gives_the_refund_back`,
+  `test_a_return_without_a_refund_moves_nothing`,
+  `test_a_refund_that_may_be_a_flag_is_reported`
 
 ### Requirement: A clause refund adds cash
 
@@ -240,8 +261,8 @@ stated on the image rather than left to look like data:
   ever has, `bettingPool` included — and any `transfer` of a kind other than a
   plain one, a `clause` or an `immediateSale` (a sale straight to the market,
   no buyer, booked like any sale) SHALL be named on the image as a reason the
-  figures may be wrong. The league allows loans and exchanges and neither has been
-  seen yet; an exchange would most likely arrive as a new `transfer` kind.
+  figures may be wrong. The league allows exchanges and none has been
+  seen yet; one would most likely arrive as a new `transfer` kind.
   The scraper archives such an entry too, so fixing the rule later can still
   count it.
 
@@ -451,10 +472,12 @@ phone app. `/movimientos` SHALL answer on demand instead, with the board
 entries of the last 24 hours, newest first:
 
 - market buys and sales, immediate sales and admin transfers included;
+- loans and their returns;
 - clausulazos;
 - clause raises.
 
-Each line SHALL name the managers, the player and the amount. Round payouts,
+Each line SHALL name the managers, the player and the amount (a loan's return
+has none). Round payouts,
 bonuses and text posts SHALL NOT be listed. An empty window SHALL say so
 rather than send nothing.
 
@@ -465,11 +488,13 @@ the season.
 - **WHEN** the last 24 hours hold a sale, an immediate sale, a clausulazo, a
   clause raise and a round payout **THEN** the first four are listed, newest
   first, and the payout is not
+- **WHEN** a player is lent or comes back **THEN** it is listed too
 - **WHEN** an entry is older than 24 hours **THEN** it is not listed
 - **WHEN** nothing moved **THEN** the reply says there were no movements
 - **WHEN** the newest page already reaches past the window **THEN** no second
   page is read
 - *Verifies:* `test_movements_list_trades_clauses_and_raises_newest_first`,
+  `test_movements_list_a_loan_and_its_return`,
   `test_movements_leave_out_payouts_and_posts`,
   `test_movements_older_than_a_day_are_not_listed`,
   `test_movements_say_so_when_nothing_moved`,
