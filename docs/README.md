@@ -43,8 +43,12 @@ One entry per document. Runbooks first, then setup, then deep dives.
 | [`technical/ai/claude-code-roadmap.md`](technical/ai/claude-code-roadmap.md) | Claude Code adoption roadmap for this repo |
 | [`technical/ai/claude-code-director-workflow.md`](technical/ai/claude-code-director-workflow.md) | Director-mode workflow notes |
 | [`technical/ai/ralph-wiggum-methodology.md`](technical/ai/ralph-wiggum-methodology.md) | Autonomous-loop methodology notes |
-| [`technical/ai/aqua-widget.md`](technical/ai/aqua-widget.md) | Aqua, a hydration widget for the Claude app on iPhone: the prompt that builds it and what the result can and cannot do |
-| [`technical/ai/hay-jaleo-widget.md`](technical/ai/hay-jaleo-widget.md) | ¿Hay jaleo?, the stadium widget of the Android app for the Claude app on iPhone: the prompt, with its feed, rules and colours |
+
+## iOS widgets
+
+| Doc | What's in it |
+|---|---|
+| [`ios-widgets/README.md`](ios-widgets/README.md) | The iPhone widgets made with Claude (Aqua, Eventos Metropolitano): links, prompts, and how to place, change or add one |
 
 ## External APIs
 

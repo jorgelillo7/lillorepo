@@ -1,7 +1,10 @@
 # Aqua — iPhone hydration widget
 
 The prompt that builds Aqua, a water-tracking widget for the Claude app on
-iPhone, and how the result differs from what it asks for.
+iPhone, and how the result differs from what it asks for. How to place or change
+it: [`README.md`](README.md).
+
+**Artifact:** <https://claude.ai/artifact/1CYwWoLd77wCobrXj123nB> (private to its owner)
 
 ## Prompt
 
@@ -30,5 +33,7 @@ Make the design extremely clean, modern and minimal, with subtle animations and 
   in the code. They are changed by asking Claude.
 - The widget cannot send notifications: it only shows the time of the next
   reminder. For real alerts, use the Clock or Reminders app.
-- To add it to the Home Screen: Add widget → Claude → "Widgets", then Edit
-  widget ("Editar widget") → Aqua.
+- The texts are in English ("Water today", "Goal reached").
+- The small size has one quick-add button, 250 ml; the others have the three,
+  and an undo.
+- The large size adds a bar for each of the last 7 days.
