@@ -23,9 +23,8 @@ How to place or change it: [`README.md`](README.md).
 ## How it turned out
 
 - The feed, the rules for the day it answers and the colours follow the prompt.
-- The small size shows the day and the answer, without the event's title.
-- In the list of next events, the number of days goes beside the date, and the
-  competition and "día por confirmar" are left out.
+- An event of several days leaves the list of next events while it is the answer,
+  so its remaining days are not shown there.
 - The large size has room for three of the four rows; the fourth is on the
   list's second page.
 
@@ -55,15 +54,16 @@ WHICH DAY IT ANSWERS
 4. The widget must change by itself at midnight and when today's event is over, without waiting for a download.
 
 TEXT
-1. Label, small semibold: "Hoy" or "Mañana"
-2. Hero, large bold rounded, up to 2 lines:
+1. Title, at the top, small bold capitals: "Eventos Metropolitano" ("Metropolitano" in small), so a stranger knows what the widget is about
+2. Label, small semibold: "Hoy" or "Mañana"
+3. Hero, large bold rounded, up to 2 lines:
    - fixed event: the kind, plus the time if there is one: "Partido · 21:00", "Concierto"
    - "either" event: "Puede haber partido"
    - no event: "Día tranquilo"
    Kinds: match = Partido, final = Final, concert = Concierto, other = Evento
-3. Detail, regular, up to 2 lines: the short title, or "Nada en el estadio" when there is no event.
+4. Detail, regular, up to 2 lines, medium and larger: the short title, or "Nada en el estadio" when there is no event.
    Short title: drop a leading year, "Atlético de Madrid" becomes "Atlético", " vs " becomes " – ". Then add the competition in brackets, unless the title already contains it. Any competition containing "Champions" is just "Champions".
-4. Extra line, medium and large only:
+5. Extra line, medium and larger:
    - fixed event with a time: "Jaleo desde las 19:00", 2 hours before the start
    - "either" event: "Día por confirmar"
    - no event: "Próximo jaleo en 24 días", counted from today to the first possible day of the next event ("en 1 día" if it is one)
@@ -81,18 +81,21 @@ Dark mode, text #F4F1EA, with the lit seats in the accent:
 - "max": #7A3229 to #632820, accent #F08A7E
 
 SIZES: each one is its own composition
-- Small: text at the top left. The stadium is large and cropped by the bottom right corner, and never sits behind the text.
+- Small: title, label and hero at the top left. The stadium is large and cropped by the bottom right corner, and never sits behind the text.
 - Medium: text on the left, the whole stadium on the right, as tall as the widget allows.
-- Large: the answer and the stadium on top. Below, "Próximos eventos" with the next 4 events after tomorrow, soonest first, one row per event, with no boxes. Leave out an "either" event that tomorrow's answer already shows. Each row has a small mark for its level, half filled for "busy" and full for "max", and two lines:
-  "Sáb 9 o dom 10 ene" / "Partido · Atlético – Racing (LaLiga) · día por confirmar"
-  "Jueves 24 de junio" / "Concierto · Karol G · 4 días"
+- Large: the answer and the stadium on top. Below, "Próximos eventos" with the next 4 events after tomorrow, soonest first, one row per event, with no boxes. Leave out an "either" event that tomorrow's answer already shows. Each row has a small mark for its level, half filled for "busy" and full for "max", and two lines: the date, with the time or the number of days; then the kind and the short title without the competition. Two dates joined by "o" already say it is not fixed:
+  "Sáb 9 o dom 10 ene" / "Partido · Atlético – Racing"
+  "Miércoles 27 de enero · 21:00" / "Partido · Atlético – Fenerbahçe"
+  "Jueves 24 de junio · 4 días" / "Concierto · Karol G"
+- Extra large: the same as large, with more room for the stadium and all four events in view.
+- Lock Screen: a circle with the day and one word ("Tranquilo", "Partido", "¿Partido?"); a rectangle with the day, the answer and the short title; an inline line "Mañana · Día tranquilo".
 
 FINISH
 - Generous margins, everything on one alignment grid, few text sizes with clear steps between them.
 - Readability comes first: the hero is the largest text, nothing is under 13 pt, contrast is strong and no text is light grey.
 - When the answer changes, the seats and text change with one short, soft animation. No other motion.
 - No other buttons, and no emoji, shadows, gloss or decoration beyond the stadium.
-- Before the first download: "Metropolitano" and "Buscando eventos…" on green, with all seats unlit.
+- Before the first download: the title, "Cargando…" and "Buscando eventos…" on green, with all seats unlit.
 
 TAP
 - One button, a soft pill under the stadium: "Ver evento" opens the event's "url". On a quiet day it says "Ver eventos" and opens https://www.riyadhairmetropolitano.com/
