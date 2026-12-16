@@ -387,7 +387,7 @@ A deliberate subset of Harlowe 3, the one the stories use. Anything else fails
 the build with the passage name, so nothing renders silently wrong.
 
 - **Macros:** `set`, `if`, `unless`, `else`, `else-if`, `cond`, `display`,
-  `goto` (`go-to`), `link`, `a`, `for: each _x, ...`, `print`, `str`, `uppercase`,
+  `goto` (`go-to`), `link`, `a`, `for: each _x, ...`, `print`, `str`, `num`, `uppercase`,
   `find: _x where …, ...`, `input: bind $v`, `text-colour`, `dm` (`datamap`).
 - **Numbers, arrays and strings:** `min`, `max`, `range`, `subarray`, `split`,
   `joined`, `str-replaced` (with a string or `whitespace`), `folded: _x making
@@ -408,10 +408,10 @@ the build with the passage name, so nothing renders silently wrong.
   in text), set with `(set: $map's key to …)`; `contains` asks about keys. As
   in Harlowe, a map is copied on assignment, so changing a key changes only
   that variable. A number and the same number as a string are one key here.
-- **Positions:** `'s 1st`, `'s 2ndlast`, `'s last`, `'s length` on arrays and
+- **Positions:** `'s 1st`, `'s 2ndlast`, `'s last`, `'s 1stto2ndlast`, `'s length` on arrays and
   strings.
 - **Operators:** `is`, `is not`, `is in`, `contains`, `and`, `or`, `not`,
-  `< > <= >=`, `+ - * /` (`+` joins strings, arrays and datamaps), `is a` /
+  `< > <= >=`, `+ - * / %` (`+` joins strings, arrays and datamaps), `is a` /
   `is not a` with `datamap`, `array`, `string`, `number`, `boolean`.
 - **Temp variables:** scoped as in Harlowe — a hook or a displayed passage sees
   and sets the ones around it, and the ones it creates end with it.
@@ -452,7 +452,7 @@ The main files, not every one.
 | `public/manifest.webmanifest`, `public/apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, the favicon in `index.html` | The site on a home screen, and its icon: a storybook with a lit lantern on its pages, every size written by `python3 scripts/generate_web_icons.py interactive-fiction` (repo root) from the Gemini master in `scripts/web_icons/`. The maskable one keeps the whole subject inside the safe zone; the favicon is a `data:` URL so the CSP needs no more |
 | `src/contract.ts` | The shapes of `public/stories/`, shared by the build and the app |
 | `scripts/build-stories.ts` | Validates every series and writes `public/stories/` |
-| `scripts/explore.ts` | Plays every path; the report for the author. A chapter that takes the previous one's code tries every code briefly (accepted or not, and with what state), then plays in full every code up to eight, or past that a sample covering every pair of values the codes carry in; each run is separate, so memory stays at one exploration's. Its endings are each code's own first word (`HELP_UNARMED_4_SNOW` entered with `HELP` is `UNARMED`); a text field the story compares with a string (`$v is "0812"`) is tried empty and with each such string |
+| `scripts/explore.ts` | Plays every path; the report for the author. A chapter that takes the previous one's code tries every code briefly (accepted or not, and with what state), then plays in full every code up to eight, or past that a sample covering every pair of values the codes carry in; each run is separate, so memory stays at one exploration's. Its endings are each code's first word (`MARKS_JXXRCKVMDHDMRRH_2_SNOW` is `MARKS`); a text field the story compares with a string (`$v is "0812"`) is tried empty and with each such string |
 | `scripts/explore-cache.ts` | The exploration as the build and `play` read it, kept in `node_modules/.cache/` under a key of the chapters' text, the carry, the Game Over rule and the engine's source: a chapter that takes minutes is explored again only when one of those changes |
 | `scripts/worlds.ts`, `bake.ts`, `room-geometry.ts` | A series' worlds: the manifest checked, the files checked against their pins and hashed, every hotspot and cut-out cast onto its collider |
 | `worlds.lock.json`, `scripts/worlds-lock.ts` | The worlds this code is built with — each scene's folder in the worlds folder and the sha256 of its files — and the command that refreshes them |

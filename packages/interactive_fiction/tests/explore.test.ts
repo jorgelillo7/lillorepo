@@ -124,7 +124,7 @@ describe("codes carried into a chapter", () => {
   const set = combos.map((c, i) => `(if: $previous is "${codes[i]}")[(set:$knife to "${c[0]}")(set:$mood to "${c[1]}")(set:$light to "${c[2]}")]`).join("\n");
   const story = parseTwee(
     `:: Start\n(input: bind $previous)(link:"Give")[\n${set}\n(if: $knife is "")[(go-to:"Start")](else:)[(go-to:"Hall")]]\n\n` +
-      `:: Hall\n(if: $knife is "used" and $mood is "sad")[ [[Secret]] ][[Out]]\n\n:: Secret\n[[Out]]\n\n:: Out\n(set:$code to $previous + "_DONE")\n\n` +
+      `:: Hall\n(if: $knife is "used" and $mood is "sad")[ [[Secret]] ][[Out]]\n\n:: Secret\n[[Out]]\n\n:: Out\n(set:$code to "DONE_" + $previous)\n\n` +
       `:: Setup [startup]\n(set:$previous to "")(set:$knife to "")(set:$mood to "")(set:$light to "")(set:$code to "")`,
   );
   const carry = { from: "code", to: "previous" };

@@ -27,6 +27,7 @@ const MACROS: Record<string, { kind: MacroKind; aliases?: string[] }> = {
   // Values compute something.
   a: { kind: "value", aliases: ["array"] },
   str: { kind: "value", aliases: ["string"] },
+  num: { kind: "value", aliases: ["number"] },
   uppercase: { kind: "value" },
   cond: { kind: "value" },
   find: { kind: "value" },

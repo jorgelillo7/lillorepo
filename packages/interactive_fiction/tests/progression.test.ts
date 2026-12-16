@@ -143,9 +143,9 @@ describe("a save made before the chapter was rewritten", () => {
   });
 });
 
-test("a finished chapter's ending is its code without the code it was entered with", () => {
-  const done = { ...freshStart("A", { previous: "HELP" }), code: "HELP_UNARMED_4_SNOW", finished: true };
-  expect(endingOf(done, carry)).toBe("UNARMED");
-  expect(endingOf({ ...done, code: "SPEED" }, null)).toBe("SPEED");
-  expect(endingOf(freshStart("A", {}), carry)).toBeUndefined();
+test("a finished chapter's ending is its code's first word", () => {
+  const done = { ...freshStart("A", { previous: "HELP" }), code: "UNARMED_JXXRCKVMDHDMRRH_4_SNOW", finished: true };
+  expect(endingOf(done)).toBe("UNARMED");
+  expect(endingOf({ ...done, code: "SPEED" })).toBe("SPEED");
+  expect(endingOf(freshStart("A", {}))).toBeUndefined();
 });

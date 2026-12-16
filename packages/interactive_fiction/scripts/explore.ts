@@ -57,13 +57,12 @@ for (const id of only ? [only] : seriesIds()) {
       "Dead ends (nothing to click)",
       Object.entries(report.deadEnds).map(([p, n]) => `${p} (${n} ways in)`),
     );
+    const endings = report.ownEndings ?? report.endCodes;
+    const paths = report.ownEndingPaths ?? report.endPaths;
     section(
-      "End codes, with the shortest way to each",
-      Object.entries(report.endCodes).map(
-        ([c, n]) => `${c} (${n} ways): ${(report.endPaths[c] ?? []).join(" → ")}`,
-      ),
+      `Endings, with the shortest way to each (${Object.keys(report.endCodes).length} end codes)`,
+      Object.entries(endings).map(([e, n]) => `${e} (${n} ways): ${(paths[e] ?? []).join(" → ")}`),
     );
-    if (report.ownEndings) section("Endings (each code's own first word)", Object.entries(report.ownEndings).map(([e, n]) => `${e} (${n} ways)`));
     section(
       "Runtime errors",
       Object.entries(report.errors).map(([p, m]) => `${p}: ${m}`),

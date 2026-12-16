@@ -107,11 +107,9 @@ export function outcomeOf(page: { actions: Action[]; inputs: string[] }, vars: V
   return { stuck, ended, code: ended && code ? code : undefined };
 }
 
-/** The ending a finished chapter's code stands for: the code without the one it was entered with. */
-export function endingOf(p: Progress, carry: Carry | null): string | undefined {
-  if (!p.code) return undefined;
-  const entered = carry ? p.vars[carry.to] : undefined;
-  return ownEnding(p.code, entered === undefined ? undefined : toText(entered));
+/** The ending a finished chapter's code stands for. */
+export function endingOf(p: Progress): string | undefined {
+  return p.code ? ownEnding(p.code) : undefined;
 }
 
 /** Mark the progress finished, once, with the code it ended on. */

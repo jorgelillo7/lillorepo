@@ -518,7 +518,7 @@ async function show(arrived: boolean): Promise<void> {
   if (outcome.ended && s.progress.code) storeCode(series.id, s.chapter.id, s.progress.code);
   recordFound(series.id, s.chapter.id, { passage: page.passage });
   if (outcome.ended) {
-    const ending = s.chapter.data.discoveries?.kind === "codes" ? endingOf(s.progress, series.carry) : page.passage;
+    const ending = s.chapter.data.discoveries?.kind === "codes" ? endingOf(s.progress) : page.passage;
     if (ending) recordFound(series.id, s.chapter.id, { ending });
   }
   store(series.id, s.chapter.id, s.progress);
@@ -637,7 +637,7 @@ $("subs-menu").addEventListener("click", showTitle);
 $("subs-back").addEventListener("click", stepBack);
 $("subs-path").addEventListener("click", () => {
   const s = session;
-  if (s?.chapter.data.discoveries) openPath(s.chapter.data.discoveries, loadFound(series.id)[s.chapter.id] ?? { endings: [], passages: [] }, s.progress, series.carry);
+  if (s?.chapter.data.discoveries) openPath(s.chapter.data.discoveries, loadFound(series.id)[s.chapter.id] ?? { endings: [], passages: [] }, s.progress);
 });
 $("subs-share").addEventListener("click", () => void share());
 
