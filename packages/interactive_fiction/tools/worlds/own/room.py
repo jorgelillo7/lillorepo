@@ -3,7 +3,7 @@
     python3 room.py SCENE [--series NAME] [--things "the bed, the chair"] [--pay]
                     [--accept VIEW ...] [--retry VIEW] [--note TEXT]
                     [--fov-y D] [--pitch D] [--crop X,Y] [--bounds RIGHT,LEFT]
-                    [--max-usd N] [--splats N] [--keep-depth]
+                    [--outdoors] [--max-usd N] [--splats N] [--keep-depth]
 
 Reads the scene from the series linked at `stories/NAME` (its picture, its
 hotspots, and its camera from `3d/worlds.json` when a world was fitted to it
@@ -26,6 +26,8 @@ it again. Nothing is painted without `--pay`: the request is printed instead.
 Each call is about US$0.10 and is logged in the package's cost ledger
 (`ledger.py`); a call that would take what it holds for the room past
 `--max-usd` is refused.
+
+`--outdoors` is for a scene under the open sky: give it on every run of that room.
 
 Depth maps are deleted once the room is built, unless `--keep-depth`: they
 are large and free to compute again.
@@ -144,6 +146,7 @@ def main() -> None:
     parser.add_argument("--pitch", type=float)
     parser.add_argument("--crop", metavar="X,Y")
     parser.add_argument("--bounds", metavar="RIGHT,LEFT")
+    parser.add_argument("--outdoors", action="store_true")
     parser.add_argument("--max-usd", type=float, default=2.0)
     parser.add_argument("--splats", type=int, default=0)
     parser.add_argument("--keep-depth", action="store_true")
@@ -227,6 +230,7 @@ def main() -> None:
                         how["pitch"],
                         how["fov_y"],
                         ceiling=how.get("ceiling", False),
+                        outdoors=args.outdoors,
                         note=note,
                         **paying,
                     )
@@ -244,7 +248,12 @@ def main() -> None:
 
     depth.run(order)
     entry = build.build(
-        scene, args.scene, [View.read(p) for p in order], room, args.splats
+        scene,
+        args.scene,
+        [View.read(p) for p in order],
+        room,
+        args.splats,
+        outdoors=args.outdoors,
     )
     print(f"  recorded in {folders.record(args.scene, entry)}")
     if not args.keep_depth:

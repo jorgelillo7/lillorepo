@@ -1,4 +1,4 @@
-"""Monocular depth for views, with MoGe-2 (MIT code and weights).
+"""Monocular depth for views, with MoGe-2 (MIT code; CC BY-NC-SA 4.0 weights).
 
     python3 depth.py VIEW.json [VIEW.json ...] [--model NAME] [--max-side N] [--force]
 
@@ -21,7 +21,7 @@ import torch
 from moge.model.v2 import MoGeModel
 from view import View
 
-DEFAULT_MODEL = "Ruicheng/moge-2-vitb-normal"
+DEFAULT_MODEL = "microsoft/moge-2-vitb-normal"
 
 
 def estimate(

@@ -3,7 +3,8 @@
 A view that looks elsewhere, or a view without its furniture:
 
     python3 paint.py widen NAME --yaw D --pitch D --fov-y D VIEW.json [VIEW.json ...]
-                           [--size N] [--ceiling] [--note TEXT] [--style FILE] [--pay]
+                           [--size N] [--ceiling] [--outdoors] [--note TEXT]
+                           [--style FILE] [--pay]
     python3 paint.py empty VIEW.json --things "the bed, the chair, the desk"
                            [--note TEXT] [--style FILE] [--pay]
 
@@ -18,7 +19,8 @@ the first view. It reports how far the answer's known part moved from where
 it was sent: a large number means Gemini repainted the view instead of
 finishing it, and the take should be thrown away. `--ceiling` is for a view
 turned up: the unknown part goes as a blur of the ceiling around it, because
-from flat green Gemini paints the room a second time above itself.
+from flat green Gemini paints the room a second time above itself. `--outdoors`
+asks for ground, walls and open sky instead of a room.
 
 `empty` asks for the view's picture with `--things` removed and records it as
 the view's `behind`.
@@ -79,6 +81,34 @@ Keep the finished part EXACTLY as it is, pixel for pixel: \
 same camera, same framing, same objects in the same places. \
 Add NOTHING: no wall, cornice, door, window, lamp, beam or object in the blurred area; \
 it is bare ceiling from edge to edge. No border, no frame, no vignette."""
+
+WIDEN_OUTDOORS = """This picture is an unfinished wide-angle view of a place OUTDOORS, \
+seen from the middle of it. \
+The flat pure green (#00FF00) area is not part of the place: \
+it is the part that has not been painted yet. \
+Finish the picture: replace every green pixel with what the place looks like there, \
+continuing the ground, the walls or fences, the plants along them and the open sky, \
+their cracks, stains, light and perspective seamlessly from the painted part. \
+Keep the painted part EXACTLY as it is, pixel for pixel: \
+same camera, same framing, same objects in the same places. \
+Anything cut by the green edge continues naturally: \
+a wall or a fence goes on straight, at the same height, \
+until it leaves the picture, with no gap, end or opening. \
+The new sky has the same colour, brightness and clouds as the sky already painted. \
+Add NOTHING the painted part does not show: \
+no ceiling, roof, building, door, lamp, person, sign or object. \
+No border, no frame, no vignette, and no green left anywhere."""
+
+SKY = """This picture looks up at the open sky, OUTDOORS. \
+Its lower part is finished. \
+The smooth, blurred, featureless area in its upper part is unfinished: \
+it is the same sky, directly overhead. \
+Repaint only that blurred area as the natural continuation \
+of the sky already painted: the same clouds, colour and brightness. \
+Keep the finished part EXACTLY as it is, pixel for pixel: \
+same camera, same framing, same objects in the same places. \
+Add NOTHING: no ceiling, roof, wall, tree, wire, bird, sun or moon; \
+it is bare sky from edge to edge. No border, no frame, no vignette."""
 
 EMPTY = """Edit the attached picture: remove {things}, \
 and everything on or under them, shadows included. \
@@ -219,6 +249,24 @@ def blurred(laid: np.ndarray, known: np.ndarray) -> np.ndarray:
     return np.where(known[..., None] > 0, laid, soft).astype(np.uint8)
 
 
+def toned(answer: np.ndarray, laid: np.ndarray, known: np.ndarray) -> np.ndarray:
+    """The answer, its tone shifted near the known part to meet it without a step.
+
+    Gemini gives the known part back a little lighter or darker and carries that
+    into what it paints. The shift is measured on the known part, and fades out
+    away from it.
+    """
+    small = (256, 256)
+    weight = cv2.resize(known, small, interpolation=cv2.INTER_AREA)
+    off = (laid.astype(np.float32) - answer) * known[..., None]
+    off = cv2.resize(off, small, interpolation=cv2.INTER_AREA)
+    sigma = small[0] / 16
+    near = cv2.GaussianBlur(weight, (0, 0), sigma)[..., None]
+    shift = cv2.GaussianBlur(off, (0, 0), sigma) / (near + 0.03)
+    shift = cv2.resize(shift, answer.shape[1::-1], interpolation=cv2.INTER_CUBIC)
+    return np.clip(answer + shift, 0, 255)
+
+
 def review_sheet(path: Path, sent: np.ndarray, painted: np.ndarray) -> None:
     """What was sent beside what came back, small: one look shows what Gemini added."""
     side = 1024
@@ -239,6 +287,7 @@ def widen(
     *,
     size: int = 2048,
     ceiling: bool = False,
+    outdoors: bool = False,
     note: str = "",
     style: str = "",
     pay: bool = False,
@@ -251,7 +300,8 @@ def widen(
     Writes NAME.png and NAME.json beside the first source, NAME-sent.png (what
     Gemini was given) and NAME-review.jpg (that beside the result). With
     `ceiling`, for a view turned up, the unknown part is sent as a blur of the
-    ceiling around it and not as green.
+    ceiling around it and not as green. `outdoors` asks for a place under the
+    open sky instead of a room.
     """
     views = [View.read(p) for p in sources]
     folder = sources[0].parent
@@ -262,7 +312,11 @@ def widen(
     if ceiling:
         sent = blurred(laid, known)
     save(folder / f"{name}-sent.png", sent)
-    prompt = "\n\n".join(filter(None, [CEILING if ceiling else WIDEN, note, style]))
+    if outdoors:
+        request = SKY if ceiling else WIDEN_OUTDOORS
+    else:
+        request = CEILING if ceiling else WIDEN
+    prompt = "\n\n".join(filter(None, [request, note, style]))
     print(
         f"{name}: {known.mean():.0%} known, {MODEL},"
         f" about US${ledger.picture_usd(MODEL):.2f}\n\n{prompt}\n"
@@ -288,7 +342,7 @@ def widen(
     print(f"  the known part moved {shift:.1f} px and differs by {difference:.1f}/255")
     inner = cv2.erode(known, np.ones((2 * FEATHER + 1, 2 * FEATHER + 1), np.uint8))
     keep = cv2.GaussianBlur(inner, (0, 0), FEATHER / 2)[..., None]
-    painted = (keep * laid + (1 - keep) * answer).astype(np.uint8)
+    painted = (keep * laid + (1 - keep) * toned(answer, laid, known)).astype(np.uint8)
     save(target.picture, painted)
     review_sheet(folder / f"{name}-review.jpg", sent, painted)
     target.write()
@@ -377,6 +431,7 @@ def main() -> None:
             command.add_argument("--fov-y", type=float, required=True)
             command.add_argument("--size", type=int, default=2048)
             command.add_argument("--ceiling", action="store_true")
+            command.add_argument("--outdoors", action="store_true")
         else:
             command.add_argument("view", type=Path)
             command.add_argument("--things", required=True)
@@ -398,6 +453,7 @@ def main() -> None:
             args.fov_y,
             size=args.size,
             ceiling=args.ceiling,
+            outdoors=args.outdoors,
             **common,
         )
     else:
