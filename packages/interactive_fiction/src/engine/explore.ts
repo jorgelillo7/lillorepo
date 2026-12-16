@@ -272,12 +272,17 @@ export function sharedPassages(stories: Story[]): Set<string>[] {
  * error, a passage nobody can reach, no ending at all, or — in a chapter that ends with codes — a
  * page with nothing to click and no code, which a reader sees as a path not written yet. A passage
  * in `shared` may go unreached: it is another chapter's code too, and this one need not use it.
+ * So may one in `expected`, the chapter's own list; one listed there that is reached, or that the
+ * chapter does not have, is a problem, so the list cannot go stale.
  */
-export function shipProblems(report: ExploreReport, shared: ReadonlySet<string> = new Set()): string[] {
+export function shipProblems(report: ExploreReport, shared: ReadonlySet<string> = new Set(), expected: readonly string[] = []): string[] {
   const problems: string[] = [];
   if (report.truncated) problems.push(`exploration stopped at ${report.states} states: the results are incomplete`);
   for (const [passage, message] of Object.entries(report.errors)) problems.push(`runtime error in [${passage}]: ${message}`);
-  for (const passage of report.unreached) if (!shared.has(passage)) problems.push(`[${passage}] is unreachable`);
+  for (const passage of report.unreached) if (!shared.has(passage) && !expected.includes(passage)) problems.push(`[${passage}] is unreachable`);
+  for (const passage of expected) {
+    if (!report.unreached.includes(passage)) problems.push(`[${passage}] is listed as unreached, but it is reached or the chapter does not have it`);
+  }
   const ends = Object.values(report.deadEnds).reduce((a, b) => a + b, 0);
   if (!ends) problems.push("no path reaches an ending");
   const coded = Object.values(report.endCodes).reduce((a, b) => a + b, 0);

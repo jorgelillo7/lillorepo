@@ -57,6 +57,15 @@ test("a passage another chapter also has is shared code: a chapter that does not
   expect(sharedPassages([one])).toEqual([new Set()]);
 });
 
+test("a passage listed as unreached may stay so, and the list may not go stale", () => {
+  const report = explore(parseTwee(":: Start\nEnd.\n\n:: Later\nnot yet\n\n:: Orphan\nnobody comes here"));
+  expect(shipProblems(report, new Set(), ["Later"])).toEqual(["[Orphan] is unreachable"]);
+  expect(shipProblems(report, new Set(), ["Later", "Orphan", "Start", "Gone"])).toEqual([
+    "[Start] is listed as unreached, but it is reached or the chapter does not have it",
+    "[Gone] is listed as unreached, but it is reached or the chapter does not have it",
+  ]);
+});
+
 test("an unreachable passage, a runtime error, a cut-off exploration and an ending without a code each stop a chapter shipping", () => {
   const problems = shipProblems(explore(mini, { endVar: "code", inputs: { name: ["Ana"] } }));
   expect(problems).toEqual(["[Orphan] is unreachable"]);

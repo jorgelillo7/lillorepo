@@ -48,9 +48,9 @@ Next session starts here; the story-specific detail is in the local plan (`.clau
 
 | | What is missing | Waiting on |
 |---|---|---|
-| 🔨 | **Chapter 3's rooms**: approved by the author (15 Dec); each is grown with our generator (`tools/worlds/own/room.py`) as the chapter's scenes are made | Us · [#873](https://github.com/jorgelillo7/lillorepo/pull/873), pictures in the Drive worlds folder, `chapter3-art/` |
+| 👤 | Chapter 3's empty rooms, painted for the author's approval: the rooms are built, so merge the prompts and manifest as a record, or close it | You · [#873](https://github.com/jorgelillo7/lillorepo/pull/873) |
 | 👤 | **Our room generator**: the verdict on room 207 on a phone, published as `?rooms=preview` | You and the author · [what it showed](packages/interactive_fiction/tools/worlds/own/README.md#what-room-207-showed) |
-| 🔨 | Chapter 3 into the reader: its `web/` setup is on the author's `integration` (AlbertoMercado/project-silent-hill#14); the reader runs and explores it whole (#950). Game Over is never reached in chapter 3 by design (canon M-05: sanity carries into chapter 4). Before the draft flag comes off: its scenes and art. The code format for chapter 4 (a summary of state rather than a growing chain of decision words) is the author's to decide | Us: scenes; the author: code format |
+| 👤 | Publish chapter 3: its draft flag comes off on the author's `master`, then `npm run deploy`. The code format for chapter 4 is the author's to decide | The author |
 | 🚧 | A library page listing every series (today the root opens the first one; a second series is reachable only by its link) | A second series · the "Historias" mark on the cover is where its door goes |
 | 🚧 | Phones held upright: the game is landscape-only; the title screen shows upright, and past it a screen asks to turn (and mentions the rotation lock) | A portrait layout, if readers ask |
 | 🚧 | A custom domain and a save export code, then the Android app (a Trusted Web Activity of the site; Google Play US$25 once, content rating for horror) | Your decision: the domain costs money, and saves live per origin, so it comes before any promotion |

@@ -49,7 +49,9 @@ for (const id of only ? [only] : seriesIds()) {
     if (report.sampled) {
       console.log(`  Played in full with ${report.sampled.length} of ${previous.length} codes, a sample with every pair of values they carry in: ${report.sampled.join(", ")}`);
     }
-    section("Unreachable passages", report.unreached.filter((p) => !shared[i].has(p)));
+    const expected = series.settings[i].unreached ?? [];
+    section("Unreachable passages", report.unreached.filter((p) => !shared[i].has(p) && !expected.includes(p)));
+    section("Not reached by exploring, on purpose (chapter-settings.json)", report.unreached.filter((p) => expected.includes(p)));
     section("Shared with another chapter and not used in this one", report.unreached.filter((p) => shared[i].has(p)));
     section(
       "Dead ends (nothing to click)",
@@ -70,7 +72,7 @@ for (const id of only ? [only] : seriesIds()) {
     const rejected = carry && previous.length ? rejectedIn(report, previous) : [];
     if (!entry.draft) {
       checked++;
-      const problems = [...shipProblems(report, shared[i]), ...rejected.map((code) => `code ${code} from the previous chapter is treated like a wrong code`)];
+      const problems = [...shipProblems(report, shared[i], expected), ...rejected.map((code) => `code ${code} from the previous chapter is treated like a wrong code`)];
       failures.push(...problems.map((p) => `${id}/${entry.id}: ${p}`));
     }
     if (carry && previous.length) {
