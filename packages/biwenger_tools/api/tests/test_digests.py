@@ -764,6 +764,74 @@ def test_auto_bid_runs_again_with_the_money_the_trader_raised():
     assert "auto_bid_after_sales" in result
 
 
+def _order_of_the_squad_steps(offers_result):
+    """Run the digest with a sale and return the order its steps ran in."""
+    stack, _, mock_auto_bid, mock_offers = _digest_env()
+    order = []
+    mock_auto_bid.side_effect = lambda *a, **k: order.append("bid") or {}
+    mock_offers.side_effect = lambda *a, **k: order.append("offers") or offers_result
+    try:
+        from packages.biwenger_tools.api.logic import digests
+
+        with (
+            patch(
+                _patches("trader_run.run"),
+                side_effect=lambda *a, **k: order.append("trader") or {"sold": [7]},
+            ),
+            patch(
+                _patches("actions.run_auto_pick_lineup"),
+                side_effect=lambda **k: order.append("lineup") or {"applied": True},
+            ),
+        ):
+            digests.run_daily()
+    finally:
+        stack.close()
+    return order
+
+
+def test_the_lineup_is_set_after_the_trader_s_sales():
+    """Set before them, a sold reserve left his place empty on Biwenger."""
+    order = _order_of_the_squad_steps({"sent": 0, "offers": 0})
+
+    assert order == ["bid", "trader", "bid", "lineup", "offers"]
+
+
+def test_the_lineup_is_set_again_when_an_offer_is_accepted_alone():
+    order = _order_of_the_squad_steps({"sent": 1, "offers": 1, "auto_accepted": [5]})
+
+    assert order == ["bid", "trader", "bid", "lineup", "offers", "lineup"]
+
+
+def test_the_lineup_reads_the_squad_again_after_a_sale():
+    """The digest's session keeps the squad it read; a sale must drop it."""
+    stack, _, _, _ = _digest_env()
+    seen = []
+
+    def _sell(ctx, *a, **k):
+        ctx.biwenger.decide_offer(1, "accepted")
+        return {"sold": [7]}
+
+    def _pick(ctx, **k):
+        seen.append(ctx.biwenger.get_manager_squad("x/{manager_id}", 1))
+        return {"applied": True}
+
+    try:
+        from packages.biwenger_tools.api.logic import digests
+
+        biwenger = digests.build_context.return_value.biwenger
+        biwenger.get_manager_squad.side_effect = [[{"id": 7}, {"id": 8}], [{"id": 8}]]
+        with (
+            patch(_patches("build_squad_rows"), return_value=[]),
+            patch(_patches("trader_run.run"), side_effect=_sell),
+            patch(_patches("actions.run_auto_pick_lineup"), side_effect=_pick),
+        ):
+            digests.run_daily()
+    finally:
+        stack.close()
+
+    assert seen == [[{"id": 8}]]
+
+
 def test_no_sale_means_no_second_auto_bid_pass():
     stack, _, mock_auto_bid, _ = _digest_env()
     try:

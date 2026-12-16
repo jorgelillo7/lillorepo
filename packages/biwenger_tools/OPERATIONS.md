@@ -303,7 +303,7 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
     | `POST` | `/offers/inbox` · `/offers/decide` | Score the received offers — bot's `/ofertas` — and accept or reject one |
     | `GET`/`POST` | `/draft/managers` · `/register` · `/state` · `/pick` · `/pick/confirm` · `/undo` · `/export` | The annual draft, driven from the group (see "Annual draft") |
     | `POST` | `/periodico/portada` | Publish a front page sent to the bot (see "League front pages") |
-    | `POST` | `/digests/daily` | Cron (Scheduler only) — squad + market images, lineup, auto-bid, clause-protection alert, offers scored ACEPTAR |
+    | `POST` | `/digests/daily` | Cron (Scheduler only) — squad + market images, auto-bid, clause-protection alert, trader, lineup, offers scored ACEPTAR |
     | `POST` | `/league/compare` | Every squad ranked by value and projection — bot's `/comparar`, owner's chat only |
     | `POST` | `/league/top` | Every squad's best five — bot's `/top`, owner's chat only |
     | `POST`/`GET` | `/public/*` (`league/cash`, `movements`, `teams`, `managers`, `top`, `check`, `members`) | The allowlisted mates' command set and its allowlist — see "Public league info" |

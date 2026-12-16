@@ -22,7 +22,7 @@ OIDC ID token; the bot's and the Scheduler's service accounts both have
 | `POST` | `/lineups/auto-pick` | Pick + apply lineup (was `/alinear`) |
 | `POST` | `/lineups/kickoff` | Scheduler tick: the same pick 30 min before the round's first kick-off, nothing otherwise |
 | `GET`  | `/budget/recommendations[?top=N]` | Top-N affordable clausulazo targets per position |
-| `POST` | `/digests/daily` | Cron only — squad, market, lineup, auto-bid, trader, offers |
+| `POST` | `/digests/daily` | Cron only — squad, market, auto-bid, trader, lineup, offers |
 | `POST` | `/market/auto-bid` | Tiered auto-bid on the daily market — chained into `/digests/daily`; also the bot's `/pujar` |
 | `POST` | `/scraper/trigger` | Queue a scraper job execution — bot's `/scrapper` |
 | `POST` | `/emergency/clausulazo/preview`, `/emergency/clausulazo/execute` | Emergency clausulazo: plan, then buy on confirmation |
