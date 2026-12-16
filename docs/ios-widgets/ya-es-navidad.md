@@ -17,9 +17,8 @@ How to place or change it: [`README.md`](README.md).
   size or with the control.
 - The large size has room for four of the eight dates; the rest are on the
   list's second page. The extra large size shows all eight.
-- On Christmas Day the published widget always says "Próxima en 365 días": the
-  number was fixed in the prompt that made it. The prompt below asks for it to be
-  counted. The rest of its count, and the Android app's, handle leap years.
+- Leap years are right in the widget and in the Android app: on 25 December 2027
+  the widget says "Próxima en 366 días".
 
 ## Prompt
 
@@ -27,7 +26,7 @@ How to place or change it: [`README.md`](README.md).
 Build a premium iPhone Home Screen widget called "¿Ya es Navidad?": a countdown to Christmas (25 December), in the style of my Android app "¿Ya es Navidad?". All widget text is in Spanish, exactly as written below.
 
 THE IDEA
-A flat, round Christmas bauble in berry red with a small gold cap and a hook. It fills from the bottom as Christmas gets closer: empty on 26 December, full on Christmas Day. The fill is the share of the year passed since last Christmas. No gloss, no shine, no snow texture behind the text.
+A flat, round Christmas bauble in berry red with a small gold cap and a hook. It fills from the bottom as Christmas gets closer: almost empty on 26 December, full on Christmas Day. The fill is the share of the days passed from last Christmas to the next one. No gloss, no shine, no snow texture behind the text.
 
 THE COUNT (same logic as the app)
 - "Noches": calendar days from today to 25 December.
@@ -40,7 +39,7 @@ THE COUNT (same logic as the app)
 TEXT
 - Label, semibold, accent colour: "Hasta Navidad" (on Christmas Day: "25 de diciembre")
 - Hero, large bold rounded: "9 días" / "10 noches" / "9 horas" / "¡Feliz Navidad!"
-- Line: the weekday and date of Christmas: "Viernes, 25 dic". On Christmas Day: "Próxima en 365 días", with the number counted from the calendar, never fixed: it is 366 when a 29 February falls before the next Christmas (25 December 2027).
+- Line: the weekday and date of Christmas: "Viernes, 25 dic". On Christmas Day: "Próxima en N días", N counted with the calendar to the next 25 December: 365, or 366 when a 29 February falls in between.
 
 COLOUR (from the app's theme)
 Light, a snowy morning: vertical gradient #FFF7F0 → #FBF1EE → #EAF1F6. Text #2B1418, secondary #6B4F55, accent text #A3122B, selected button #B5162F with white text.
@@ -49,14 +48,22 @@ Bauble: berry #E63946 into #9B1B30, gold cap #FFC857, the empty part in the text
 
 SIZES
 - Small: the number very large with the bauble beside it, and under it "Días hasta Navidad" (or noches/horas). No switch.
-- Medium: label, hero, date line and the Días | Noches switch on the left; the bauble on the right.
+- Medium: label, hero, date line and the Días | Noches switch on the left; the bauble on the right. No switch on Christmas Day.
 - Large: the medium layout on top. Below, "Fechas de las fiestas": one row per date with name, short date and days left ("hoy", "mañana", "en 7 días"), soonest first, each moving to its next year once passed:
   Inmaculada 8 dic, Lotería 22 dic, Nochebuena 24 dic, Navidad 25 dic, Inocentes 28 dic, Nochevieja 31 dic, Año Nuevo 1 ene, Reyes 6 ene.
-- Lock Screen: a round gauge with the nights left, a rectangle with "Hasta Navidad" and the count, and an inline line "Navidad: 10 noches".
-- Control (Control Center / Action button): switches between days and nights.
+- Extra large: the same as large, with all eight dates in view.
+- Lock Screen: a ring with the nights left; a rectangle with "Hasta Navidad", the count and a progress bar; an inline line "Navidad: 10 noches".
+- Control (Control Center / Action button): "Ver noches" or "Ver días", with the current count; it switches between the two.
 
 FINISH
 - Changes by itself at midnight, and every hour on Christmas Eve. No internet needed.
 - Generous margins, one alignment grid, few text sizes, strong contrast.
 - Subtle animation when the number changes and when the bauble fills. No emoji, shadows or gloss.
+
+CHECK IT WITH THESE DATES
+- 16 Dec 2026: 8 días / 9 noches / Viernes, 25 dic
+- 24 Dec 2026, 15:20: 9 horas / 1 noche
+- 25 Dec 2026: ¡Feliz Navidad! / Próxima en 365 días, bauble full
+- 26 Dec 2026: 363 días / 364 noches / Sábado, 25 dic, bauble almost empty
+- 25 Dec 2027: ¡Feliz Navidad! / Próxima en 366 días
 ```
