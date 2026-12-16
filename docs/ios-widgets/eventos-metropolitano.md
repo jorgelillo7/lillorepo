@@ -1,4 +1,4 @@
-# ¿Hay jaleo? — iPhone stadium widget
+# Eventos Metropolitano — iPhone stadium widget
 
 The prompt that builds an iPhone widget for the Claude app with the answer of
 the Android app «¿Hay jaleo? Metropolitano»: is there an event at the stadium
@@ -7,18 +7,32 @@ today or tomorrow? The app and its own widget live in
 the rules, texts and colours below come from there, and the feed is published by
 [`jorgelillo7.github.io`](https://github.com/jorgelillo7/jorgelillo7.github.io).
 
-The prompt has not been run yet. What differs from the Android widget:
+How to place or change it: [`README.md`](README.md).
+
+**Artifact:** <https://claude.ai/artifact/46dYa1nM5PV4vW8Zm3EgFj> (private to its owner)
+
+## Against the Android widget
 
 - The stadium picture, the extra line ("Jaleo desde las 19:00") and the list of
-  next days in the large size are new.
+  next events in the large size are new.
 - A tap opens the event's web page, as there is no iPhone app to open.
 - It cannot send the evening-before reminder: these widgets have no
   notifications.
 
+## How it turned out
+
+- The feed, the rules for the day it answers and the colours follow the prompt.
+- The small size shows the day and the answer, without the event's title, and
+  has no link of its own.
+- In the list of next events, the number of days goes beside the date, and the
+  competition and "día por confirmar" are left out.
+- The large size has room for three of the four rows; the fourth is on the
+  list's second page.
+
 ## Prompt
 
 ```text
-Build a premium, beautiful iPhone Home Screen widget called "¿Hay jaleo?". It tells the neighbours of the Riyadh Air Metropolitano stadium in Madrid, many aged 50 to 70, whether there is an event there today or tomorrow. It must feel like a first-party Apple widget: one bold idea, perfect spacing, and an answer you can read in one second. All widget text is in Spanish, exactly as written below.
+Build a premium, beautiful iPhone Home Screen widget called "Eventos Metropolitano". It tells the neighbours of the Riyadh Air Metropolitano stadium in Madrid, many aged 50 to 70, whether there is an event there today or tomorrow. It must feel like a first-party Apple widget: one bold idea, perfect spacing, and an answer you can read in one second. All widget text is in Spanish, exactly as written below.
 
 THE IDEA
 A stadium seen from above, drawn as concentric oval rings of small seats around an empty pitch. The seats light up with the answer:
@@ -69,7 +83,7 @@ Dark mode, text #F4F1EA, with the lit seats in the accent:
 SIZES: each one is its own composition
 - Small: text at the top left. The stadium is large and cropped by the bottom right corner, and never sits behind the text.
 - Medium: text on the left, the whole stadium on the right, as tall as the widget allows.
-- Large: the answer and the stadium on top. Below, "Próximos días con jaleo" with the next 3 events after tomorrow, soonest first, one row per event, with no boxes. Leave out an "either" event that tomorrow's answer already shows. Each row has a small mark for its level, half filled for "busy" and full for "max", and two lines:
+- Large: the answer and the stadium on top. Below, "Próximos eventos" with the next 4 events after tomorrow, soonest first, one row per event, with no boxes. Leave out an "either" event that tomorrow's answer already shows. Each row has a small mark for its level, half filled for "busy" and full for "max", and two lines:
   "Sáb 9 o dom 10 ene" / "Partido · Atlético – Racing (LaLiga) · día por confirmar"
   "Jueves 24 de junio" / "Concierto · Karol G · 4 días"
 
@@ -78,7 +92,7 @@ FINISH
 - Readability comes first: the hero is the largest text, nothing is under 13 pt, contrast is strong and no text is light grey.
 - When the answer changes, the seats and text change with one short, soft animation. No other motion.
 - No buttons, emoji, shadows, gloss or decoration beyond the stadium.
-- Before the first download: "¿Hay jaleo?" and "Buscando eventos…" on green, with all seats unlit.
+- Before the first download: "Metropolitano" and "Buscando eventos…" on green, with all seats unlit.
 
 TAP
 Tapping an event opens its "url". On a quiet day, open https://www.riyadhairmetropolitano.com/
