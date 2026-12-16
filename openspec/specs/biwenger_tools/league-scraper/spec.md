@@ -202,7 +202,7 @@ would have counted the clause forever.
 
 The scraper SHALL read the board back to the season start and store every
 money entry (`transfer`, `market`, `adminTransfer`, `clauseIncrement`, `bonus`,
-`roundFinished`, `seasonStarted`, and any other type whose content carries an
+`roundFinished`, `seasonStarted`, `loan`, `loanReturn`, and any other type whose content carries an
 `amount`) raw in `board_archive/{season}/entries`, keyed by `board_entry_key`,
 dropping entries older than the latest `seasonStarted` the read returned or
 than 1 July of the season's first year, whichever is later. It SHALL write only

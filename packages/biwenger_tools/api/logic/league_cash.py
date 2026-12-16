@@ -113,6 +113,7 @@ def rebuild(entries: list[dict], starting_balance: int) -> CashBook:
     moves: dict[int, int] = {}
     rounds: dict[int, dict] = {}
     unknown: set[str] = set()
+    loan_fees: dict[Any, int] = {}
 
     def add(user, amount) -> None:
         uid = _user_id(user)
@@ -128,6 +129,22 @@ def rebuild(entries: list[dict], starting_balance: int) -> CashBook:
                 add(move.get("from"), move.get("amount"))
                 if kind == "transfer" and move.get("type") not in _SEEN_TRANSFER_KINDS:
                     unknown.add(f"transfer:{move.get('type')}")
+        elif kind == "loan":
+            for move in content or []:
+                fee = int(move.get("amount") or 0)
+                add(move.get("to"), -fee)
+                add(move.get("from"), fee)
+                loan_fees[move.get("player")] = fee
+        elif kind == "loanReturn":
+            # The player goes back `from` the borrower, who gets the refund.
+            for move in content or []:
+                refund = int(move.get("refund") or 0)
+                add(move.get("to"), -refund)
+                add(move.get("from"), refund)
+                if refund == 1 and loan_fees.get(move.get("player")) != 1:
+                    # Only a refund of 1 on a fee of 1 has been seen: on any
+                    # other fee it could be a yes/no flag instead of euros.
+                    unknown.add("loanReturn:refund")
         elif kind == "clauseIncrement":
             # A negative amount is the 75 % refund of a lowered clause.
             for move in content or []:
@@ -311,7 +328,9 @@ def exposure_rows(rows: list[dict], rivals: list[dict]) -> list[dict]:
 
 
 MOVEMENTS_WINDOW_S = 24 * 3600
-_MOVEMENT_TYPES = frozenset({"transfer", "market", "adminTransfer", "clauseIncrement"})
+_MOVEMENT_TYPES = frozenset(
+    {"transfer", "market", "adminTransfer", "clauseIncrement", "loan", "loanReturn"}
+)
 
 
 def _who(user) -> str:
@@ -334,6 +353,10 @@ def _movement_line(kind: str, move: dict, players: dict) -> str | None:
             f"🔒 {_who(move.get('user'))} blinda a {player} · +{amount}"
             f" (cláusula {_eur(int(move.get('releaseClause') or 0))})"
         )
+    if kind == "loan":
+        return f"🔁 {_who(seller)} cede a {player} a {_who(buyer)} · {amount}"
+    if kind == "loanReturn":
+        return f"↩️ {player} vuelve de su cesión en {_who(seller)} a {_who(buyer)}"
     if move.get("type") == "clause":
         return f"🎯 {_who(buyer)} clausula a {player} de {_who(seller)} · {amount}"
     if move.get("type") == "immediateSale":
@@ -352,7 +375,7 @@ def _movement_line(kind: str, move: dict, players: dict) -> str | None:
 
 def movements(entries: list[dict], now: float, players: dict) -> list[dict]:
     """Board movements of the last `MOVEMENTS_WINDOW_S`, newest first:
-    `{date, line}`. Trades, clausulazos and clause raises only."""
+    `{date, line}`. Trades, loans, clausulazos and clause raises only."""
     since = now - MOVEMENTS_WINDOW_S
     out = []
     for entry in entries:
