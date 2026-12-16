@@ -72,6 +72,8 @@ MONEY_ENTRY_TYPES = frozenset(
         "bonus",
         "roundFinished",
         "seasonStarted",
+        "loan",
+        "loanReturn",
     }
 )
 _ITEM_FIELDS = ("type", "player", "amount", "releaseClause", "reason")

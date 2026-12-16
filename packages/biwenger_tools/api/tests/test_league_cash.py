@@ -103,6 +103,54 @@ def test_a_negative_clause_increment_is_a_refund():
     assert book.cash[ME] == START - 500_000
 
 
+# --- Requirement: a loan moves its fee, and its return the refund -----------
+
+
+def _loan(fee, date, kind="loan", refund=None):
+    """A loan of player 10 from ME to RIVAL, or his return."""
+    sides = {"from": _user(ME), "to": _user(RIVAL), "amount": fee}
+    if kind == "loanReturn":
+        sides = {"from": _user(RIVAL), "to": _user(ME)}
+    move = {"player": 10, **sides, "rounds": 1}
+    return _entry(kind, [move if refund is None else {**move, "refund": refund}], date)
+
+
+def test_a_loan_pays_its_fee_to_the_lender():
+    book = _rebuild(_season_started(), _loan(300_000, SEASON_START + 1))
+    assert book.cash == {ME: START + 300_000, RIVAL: START - 300_000}
+    assert book.unknown_types == frozenset()
+
+
+def test_a_returned_loan_gives_the_refund_back():
+    t = SEASON_START
+    book = _rebuild(
+        _season_started(),
+        _loan(1, t + 1, refund=1),
+        _loan(None, t + 2, kind="loanReturn", refund=1),
+    )
+    assert book.cash == {ME: START, RIVAL: START}
+    assert book.unknown_types == frozenset()
+
+
+def test_a_return_without_a_refund_moves_nothing():
+    t = SEASON_START
+    book = _rebuild(
+        _season_started(), _loan(300_000, t + 1), _loan(None, t + 2, kind="loanReturn")
+    )
+    assert book.cash[ME] == START + 300_000
+    assert book.unknown_types == frozenset()
+
+
+def test_a_refund_that_may_be_a_flag_is_reported():
+    t = SEASON_START
+    book = _rebuild(
+        _season_started(),
+        _loan(300_000, t + 1, refund=1),
+        _loan(None, t + 2, kind="loanReturn", refund=1),
+    )
+    assert book.unknown_types == frozenset({"loanReturn:refund"})
+
+
 # --- Requirement: a score correction restates the round --------------------
 
 
@@ -275,14 +323,14 @@ def test_an_unknown_type_with_an_amount_is_reported():
     book = _rebuild(
         _season_started(),
         _entry(
-            "loan",
+            "exchange",
             [{"from": _user(ME), "to": _user(RIVAL), "amount": 1}],
             SEASON_START + 1,
         ),
     )
-    assert book.unknown_types == frozenset({"loan"})
+    assert book.unknown_types == frozenset({"exchange"})
     notes = league_cash.notes(book.unknown_types, rebuilt_mine=1, real_mine=1)
-    assert any("loan" in n and "⚠️" in n for n in notes)
+    assert any("exchange" in n and "⚠️" in n for n in notes)
 
 
 def test_an_unknown_type_without_an_amount_is_ignored():
@@ -509,6 +557,25 @@ def test_movements_leave_out_payouts_and_posts():
 def test_movements_older_than_a_day_are_not_listed():
     items = league_cash.movements(_board(), _NOW, _PLAYERS)
     assert all(m["date"] >= _NOW - league_cash.MOVEMENTS_WINDOW_S for m in items)
+
+
+def test_movements_list_a_loan_and_its_return():
+    lucena, rayo = _who(1, "La Luceneta"), _who(2, "Rayo")
+    board = [
+        {
+            "type": "loanReturn",
+            "date": _NOW - 60,
+            "content": [{"player": 10, "from": rayo, "to": lucena, "refund": 1}],
+        },
+        {
+            "type": "loan",
+            "date": _NOW - 120,
+            "content": [{"player": 10, "from": lucena, "to": rayo, "amount": 300_000}],
+        },
+    ]
+    back, out = [m["line"] for m in league_cash.movements(board, _NOW, _PLAYERS)]
+    assert "Iñigo Vicente vuelve de su cesión en Rayo a La Luceneta" in back
+    assert "La Luceneta cede a Iñigo Vicente a Rayo" in out and "300.000" in out
 
 
 def test_movements_say_so_when_nothing_moved():
