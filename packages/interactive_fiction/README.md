@@ -416,12 +416,19 @@ the build with the passage name, so nothing renders silently wrong.
 - **Temp variables:** scoped as in Harlowe — a hook or a displayed passage sees
   and sets the ones around it, and the ones it creates end with it.
 - **Markup:** `[[label|target]]` (and `->`, `<-`), hooks, `{collapsed}`,
-  `''bold''`, `//italic//`, raw HTML, `$variables` in text.
+  `''bold''`, `//italic//`, `*emphasis*`, `**strong emphasis**`, raw HTML, `$variables` in text. A `\` at the end or
+  the start of a line joins it to the next.
 - **Tags:** `startup` runs once, `header` renders above every passage and
   `footer` below; the rest are passed to the author's CSS as
   `<tw-passage tags="…">`.
 - **Shared code:** a passage that two chapters of a series both have is not
   reported as unreachable in the one that does not use it.
+- **Passages not reached on purpose:** `"unreached": ["Game Over"]` in a
+  chapter's [`chapter-settings.json`](chapter-settings.json) entry names the
+  passages exploring does not get to and that are right as they are: a Game
+  Over no path of this chapter leads to, the answer to a kind of wrong code the
+  explorer does not type. Strict exploration accepts those and no others, and
+  fails when one is reached after all or no longer exists.
 
 - **Hidden links:** a link inside an HTML element with the `hidden` attribute
   is written and is not a choice.

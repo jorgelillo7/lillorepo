@@ -69,7 +69,10 @@ function storyData(story: Story, open: string, passage: string, vars: Vars): str
   return `${head}<style role="stylesheet" id="twine-user-stylesheet" type="text/twine-css"></style><script role="script" id="twine-user-script" type="text/twine-javascript"></script>${body}</tw-storydata>`;
 }
 
-/** Visible text with one `\n` per line break; spaces collapsed, lines trimmed. Runs in the page. */
+/**
+ * Visible text with one `\n` per line break; spaces collapsed, lines trimmed, and none kept beside
+ * the edge of a `<div>` or a `<p>`, where a browser draws none. Runs in the page.
+ */
 const NORMALIZE = `(root) => {
   const out = [];
   const walk = (n) => {
@@ -78,10 +81,13 @@ const NORMALIZE = `(root) => {
     const t = n.tagName;
     if (t === "TW-SIDEBAR" || t === "SCRIPT" || t === "STYLE") return;
     if (t === "BR" || t === "TW-CONSECUTIVE-BR") { out.push("\\n"); return; }
+    const box = t === "DIV" || t === "P";
+    if (box) out.push("\\u0001");
     for (const c of n.childNodes) walk(c);
+    if (box) out.push("\\u0001");
   };
   walk(root);
-  return out.join("").replace(/[ \\t\\u00a0\\r]+/g, " ").split("\\n").map((l) => l.trim()).join("\\n").trim();
+  return out.join("").replace(/[ \\t\\u00a0\\r]+/g, " ").replace(/ ?\\u0001 ?/g, "").split("\\n").map((l) => l.trim()).join("\\n").trim();
 }`;
 
 async function harloweText(c: Devtools, file: string, n: number): Promise<string> {

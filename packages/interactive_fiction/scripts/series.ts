@@ -20,7 +20,8 @@ export function settingsFor(series: string, entry: ChapterEntry, file: SettingsF
   const ours = file[series]?.[entry.id] ?? {};
   const start = ours.start ?? entry.start;
   const skip = ours.skip ?? entry.skip;
-  return { ...(start !== undefined ? { start } : {}), ...(skip !== undefined ? { skip } : {}) };
+  const unreached = ours.unreached ?? entry.unreached;
+  return { ...(start !== undefined ? { start } : {}), ...(skip !== undefined ? { skip } : {}), ...(unreached !== undefined ? { unreached } : {}) };
 }
 
 export interface ChapterEntry extends ChapterSettings {
@@ -62,6 +63,8 @@ export interface Series {
   sourceDir: string;
   manifest: SeriesManifest;
   stories: Story[];
+  /** Each chapter's settings, as {@link settingsFor} decides them. */
+  settings: ChapterSettings[];
   /** The series' `game.json`, empty when it has none. */
   game: GameConfig;
 }
@@ -128,17 +131,18 @@ export function loadSeries(id: string): Series {
   const manifest = JSON.parse(readFileSync(join(dir, "series.json"), "utf8")) as SeriesManifest;
   const sourceDir = sourceDirOf(dir, manifest.sourceRoot);
   if (!existsSync(sourceDir)) throw new Error(`${id}: sourceRoot ${sourceDir} not found — clone the author's repository there.`);
-  const settings = existsSync(SETTINGS_FILE) ? (JSON.parse(readFileSync(SETTINGS_FILE, "utf8")) as SettingsFile) : {};
-  const stories = manifest.chapters.map((c) => {
+  const file = existsSync(SETTINGS_FILE) ? (JSON.parse(readFileSync(SETTINGS_FILE, "utf8")) as SettingsFile) : {};
+  const settings = manifest.chapters.map((c) => settingsFor(id, c, file));
+  const stories = manifest.chapters.map((c, i) => {
     try {
-      return withSettings(readChapter(sourceDir, c.source), settingsFor(id, c, settings));
+      return withSettings(readChapter(sourceDir, c.source), settings[i]);
     } catch (e) {
       throw new Error(`${id}/${c.id}: ${(e as Error).message}`);
     }
   });
   const gamePath = join(dir, "game.json");
   const game = existsSync(gamePath) ? (JSON.parse(readFileSync(gamePath, "utf8")) as GameConfig) : {};
-  return { id, dir, sourceDir, manifest, stories, game };
+  return { id, dir, sourceDir, manifest, stories, settings, game };
 }
 
 /** Problems in a series' credits: every entry needs a name and a role, and every link an https URL. */

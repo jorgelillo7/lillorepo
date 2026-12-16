@@ -1,6 +1,16 @@
 {
   "samantha": {
     "01": { "start": "Inicio", "skip": ["Aviso de contenido"] },
-    "02": { "start": "Inicio", "skip": ["Aviso de contenido"] }
+    "02": { "start": "Inicio", "skip": ["Aviso de contenido"] },
+    "03": {
+      "unreached": [
+        "Game Over",
+        "_frag/juego/desvio",
+        "_frag/juego/reiniciar",
+        "_frag/codigo/reaccion/vacio",
+        "_frag/codigo/reaccion/sobrante",
+        "_frag/codigo/reaccion/desconocido"
+      ]
+    }
   }
 }

@@ -177,6 +177,8 @@ missed paragraphs run together in the author's chapter 2; this one finds them
 - **WHEN** a passage uses breaks, collapsed blocks, styles, raw HTML, colours, variables and conditions
 - **THEN** it renders as Harlowe does
 - *Verifies:* `runtime.test.ts: a newline is a line break, but not inside a collapsed block`,
+  `runtime.test.ts: asterisks around text are emphasis, and one nothing closes is text`,
+  `runtime.test.ts: a backslash at the end or the start of a line joins the two, and any other is text`,
   `runtime.test.ts: a collapsed block keeps the line breaks of what it displays or prints, as Harlowe does`,
   `runtime.test.ts: a bare hook shows its text without the brackets, as Harlowe does`,
   `runtime.test.ts: a lone bracket with no hook to close is plain text`,
@@ -421,7 +423,9 @@ previous chapter treated like a wrong one, and on having no published chapter
 to check; a draft is reported and never fails. A passage another chapter of
 the series also has, name and text alike, is code the author shares between
 chapters: a chapter that does not use it SHALL still ship, and the report lists
-it apart from the unreachable ones. After the upload,
+it apart from the unreachable ones. A chapter's `"unreached"` setting names the
+passages exploring does not reach on purpose: those SHALL not stop it shipping,
+and one listed that is reached, or that the chapter does not have, SHALL. After the upload,
 `npm run check:live` SHALL compare the live site with the build, read-only.
 
 #### Scenario: A chapter ready to ship
@@ -438,6 +442,11 @@ it apart from the unreachable ones. After the upload,
 - **WHEN** a chapter does not reach a passage that another chapter also has, name and text alike
 - **THEN** it is not counted as unreachable, while a passage only this chapter has still is
 - *Verifies:* `explore.test.ts: a passage another chapter also has is shared code: a chapter that does not use it may still ship`
+
+#### Scenario: Passages not reached on purpose
+- **WHEN** a chapter lists a passage as unreached
+- **THEN** it is not a problem while exploring does not reach it, and it is one once it is reached or gone
+- *Verifies:* `explore.test.ts: a passage listed as unreached may stay so, and the list may not go stale`
 
 #### Scenario: A code the next chapter rejects
 - **WHEN** the next chapter treats a code of the previous one like a wrong code

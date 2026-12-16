@@ -32,6 +32,19 @@ describe("markup", () => {
     expect(show(passages).displayed).toEqual(["A", "C"]);
   });
 
+  test("asterisks around text are emphasis, and one nothing closes is text", () => {
+    expect(show({ Start: "*one* and **two**" }).html).toBe("<em>one</em> and <strong>two</strong>");
+    expect(show({ Start: "(if:true)[*in a hook.*]\n>*Quoted*\n*Next*" }).html).toBe("<em>in a hook.</em><br>><em>Quoted</em><br><em>Next</em>");
+    expect(show({ Start: "(if:true)[a *b] c* d" }).html).toBe("a *b c* d");
+    expect(show({ Start: "* one\n* two" }).html).toBe("* one<br>* two");
+  });
+
+  test("a backslash at the end or the start of a line joins the two, and any other is text", () => {
+    expect(show({ Start: "a\\\nb\n\\c\\\n\\d" }).html).toBe("abcd");
+    expect(show({ Start: "(if:false)[x]\\\n(else:)[y]\\\n\nz" }).html).toBe("y<br>z");
+    expect(show({ Start: "a\\b \\ c" }).html).toBe("a\\b \\ c");
+  });
+
   test("a collapsed block keeps the line breaks of what it displays or prints, as Harlowe does", () => {
     const html = show({ Start: '{\nx (display:"B") (print:"p1\np2")\ny\n}', B: "b1\nb2" }).html;
     expect(html).toBe("x b1<br>b2 p1<br>p2 y");

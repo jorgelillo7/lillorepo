@@ -11,9 +11,12 @@ export type Node =
   | { t: "macro"; name: string; args: Expr[]; hook?: Node[] }
   | { t: "hook"; body: Node[] }
   | { t: "collapsed"; body: Node[] }
-  | { t: "style"; tag: "b" | "i"; body: Node[] }
+  | { t: "style"; tag: "b" | "i" | "strong" | "em"; body: Node[] }
   | { t: "html"; s: string }
   | { t: "var"; name: string; temp: boolean; keys?: string[] };
+
+/** A `\` at the end or the start of a line joins it to the next: Harlowe writes neither it nor the line break. */
+const JOINED_LINES = /^(?:\\\n\\?|\n\\)/;
 
 const MACRO_START = /^\(([A-Za-z][\w-]*):/;
 
@@ -122,6 +125,21 @@ class MarkupParser {
         out.push({ t: "style", tag: mark === "''" ? "b" : "i", body });
         continue;
       }
+      const bullet = /^\*+\s/.test(rest) && (this.pos === 0 || this.src[this.pos - 1] === "\n");
+      if (this.at("*") && !bullet) {
+        const open = this.pos;
+        const mark = this.at("**") ? "**" : "*";
+        this.pos += mark.length;
+        const body = this.parse([mark, ...stops]);
+        if (body.length && this.at(mark)) {
+          flush();
+          this.pos += mark.length;
+          out.push({ t: "style", tag: mark === "**" ? "strong" : "em", body });
+          continue;
+        }
+        // Nothing closes it: the asterisk is plain text.
+        this.pos = open;
+      }
       if (this.at("<!--")) {
         const end = this.src.indexOf("-->", this.pos);
         this.pos = end === -1 ? this.src.length : end + 3;
@@ -147,6 +165,11 @@ class MarkupParser {
         flush();
         out.push({ t: "var", name: temp[1], temp: true, ...propertyKeys(temp[2]) });
         this.pos += temp[0].length;
+        continue;
+      }
+      const joined = JOINED_LINES.exec(rest);
+      if (joined) {
+        this.pos += joined[0].length;
         continue;
       }
       if (this.at("\n")) {

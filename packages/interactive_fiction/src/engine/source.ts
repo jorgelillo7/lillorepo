@@ -129,6 +129,8 @@ export interface ChapterSettings {
   start?: string;
   /** Passages left out of the chapter here; one the chapter does not have is no error. */
   skip?: string[];
+  /** Passages exploring does not reach here, on purpose: strict exploration accepts these and no others. */
+  unreached?: string[];
 }
 
 /**

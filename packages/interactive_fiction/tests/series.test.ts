@@ -64,6 +64,7 @@ describe("a chapter's settings", () => {
   test("a chapter the package sets nothing for keeps the settings of its series file, or none", () => {
     expect(settingsFor("tale", { id: "02", source: "b.twee", skip: ["Other"] }, ours)).toEqual({ skip: ["Other"] });
     expect(settingsFor("tale", { id: "02", source: "b.twee" }, ours)).toEqual({});
+    expect(settingsFor("tale", { id: "02", source: "b.twee", unreached: ["Later"] }, ours)).toEqual({ unreached: ["Later"] });
     expect(settingsFor("another", { id: "01", source: "a.twee" }, ours)).toEqual({});
   });
 });
