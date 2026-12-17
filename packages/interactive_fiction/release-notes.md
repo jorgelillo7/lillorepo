@@ -2,6 +2,13 @@
 
 What changed in the reader, newest first. The stories have their own history, in their author's repository. 📖
 
+### **Chapter 3, The Escape (17 December 2026)**
+
+* **🏫 Chapter 3 is out**: the escape through the hall, the library, the consulting room and the courtyard, each scene in its 3D room.
+* **🚪 Every exit stays in the room**: in the hall, the main door and every other way out can be touched in the room itself, and none is left hidden in the text.
+* **📄 Documents read as written**: the diary, the file and the notes keep their paragraphs.
+* **🖼️ Marta whole behind the desk**: on floor 1 of chapter 2, the nurse is no longer cut off.
+
 ### **Upright, and Game Over on Time (5 December 2026)**
 
 * **📱 A link opens on the cover**: opened from a chat with the phone upright, the title screen shows whole; the request to turn the phone comes once the game starts, and says that a phone which will not turn has its rotation lock on.

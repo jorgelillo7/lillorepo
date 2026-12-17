@@ -4,3 +4,4 @@ dist/
 public/stories/
 deploy/node_modules/
 .wrangler/
+scripts/webkit/page
