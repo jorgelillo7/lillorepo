@@ -48,7 +48,6 @@ Where a chapter stands: `npm run chapter`; the order of work is the package's [`
 
 | | What is missing | Waiting on |
 |---|---|---|
-| 👤 | Chapter 3's empty rooms, painted for the author's approval: the rooms are built, so merge the prompts and manifest as a record, or close it | You · [#873](https://github.com/jorgelillo7/lillorepo/pull/873) |
 | 👤 | **Our room generator**: the verdict on room 207 on a phone, published as `?rooms=preview` | You and the author · [what it showed](packages/interactive_fiction/tools/worlds/own/README.md#what-room-207-showed) |
 | 🚧 | Chapter 4's gate tries every end code of chapter 3, over 12,000: time it with `npm run chapter -- <series> 04 --quick` when the first draft arrives, and reduce it if it is too long | The author's first draft |
 | 🚧 | A library page listing every series (today the root opens the first one; a second series is reachable only by its link) | A second series · the "Historias" mark on the cover is where its door goes |
