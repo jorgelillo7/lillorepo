@@ -157,6 +157,9 @@ nothing ships without it. It stops at the first step that fails:
    each choice on its thing in the room, else in the text. On this Mac Chrome
    has the GPU, and a scene with a world that came up as its picture is a
    failure — the fallback must not hide a broken room.
+   If Chrome will not start (it has hung in the kernel on a Mac up for
+   days), `CHROME_PATH=$PWD/scripts/webkit/webkit.mjs` runs the same play,
+   and the whole `npm run deploy`, in WebKit; a reboot brings Chrome back.
 
 CI runs the same gate on the fixture series in `tests/fixtures/stories/`
 (`STORIES_DIR` points the scripts there), with `--no-parity`: the repository

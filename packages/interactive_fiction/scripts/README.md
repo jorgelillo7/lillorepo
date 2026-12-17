@@ -20,6 +20,7 @@ The 3D world tools (`generate`, `fit`, `view`, `fetch` and our own generator) ar
 | `parity.ts` | Compares the reader with real Harlowe, passage by passage | `npm run parity` |
 | `play.ts` | Plays every built chapter to its endings in headless Chrome, as a reader would | `npm run play` |
 | `check-live.ts` | Checks the deployed site against the build in `dist/`, read-only | `npm run check:live`; `npm run deploy` runs it last |
+| `webkit/webkit.mjs` | Stands in for headless Chrome with WebKit (macOS), for when Chrome will not start: `CHROME_PATH` points at it, and `play`, `verify` and `deploy` run unchanged. `page.swift` is its window, compiled on first use | by hand, through `CHROME_PATH` |
 | `serve.ts` | Serves a built site as the host will, headers included | `npm run preview` |
 | `share-pages.ts` | Writes each series' share page with its link preview | `npm run build` |
 | `worlds-lock.ts` | Pins the worlds this code is meant for: rewrites `worlds.lock.json` from the worlds folder | `npm run worlds:lock` |
