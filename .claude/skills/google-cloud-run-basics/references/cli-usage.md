@@ -12,7 +12,7 @@ worker pools, and instances.
 -   [Cloud Run Jobs](#cloud-run-jobs) (L158)
 -   [Cloud Run Worker Pools](#cloud-run-worker-pools) (L183)
 -   [Cloud Run Instances and Compose](#cloud-run-instances-and-compose) (L228)
--   [Configuration, Logs, Proxy and Teardown](#configuration-logs-proxy-and-teardown) (L271)
+-   [Configuration, Logs, Proxy and Teardown](#configuration-logs-proxy-and-teardown) (L278)
 
 ## Basic Syntax
 
@@ -153,7 +153,7 @@ gcloud run deploy my-service \
     `--container=NAME` (subsequent flags apply to that container) and use
     `--depends-on=CONTAINER` for startup ordering (configure a startup probe on
     the dependency container). See
-    [Deploy multiple containers](https://docs.cloud.google.com/run/docs/configuring/services/containers.md.txt).
+    [Deploy multiple containers](https://docs.cloud.google.com/run/docs/configuring/services/containers.md).
 
 ## Cloud Run Jobs
 
@@ -229,8 +229,15 @@ gcloud run deploy my-service \
 
 -   **Cloud Run instances:** Create and manage standalone, long-lived singleton
     containers with `gcloud beta run instances` (`create`, `ssh`, `stop`,
-    `start`, `restart`, `list`, `delete`). See
-    [Create a Cloud Run instance](https://docs.cloud.google.com/run/docs/quickstarts/instances/create-instance.md.txt).
+    `start`, `restart`, `list`, `delete`). As of December 2026, Cloud Run
+    instances are available in supported Cloud Run regions except
+    `europe-west1`, `us-central1`, and `us-east1` (examples below use
+    `europe-west4`). The local filesystem is writable but ephemeral and does
+    not survive stops or restarts, so mount a Cloud Storage bucket
+    (`--add-volume=name=data,type=cloud-storage,bucket=MY_BUCKET` paired with
+    `--add-volume-mount=volume=data,mount-path=/mnt/data`) or NFS volume for
+    files that must persist. See
+    [Create a Cloud Run instance](https://docs.cloud.google.com/run/docs/quickstarts/instances/create-instance.md).
 
     ```bash
     # On-demand Linux box with SSH access (disable default HTTPS URL)
@@ -238,15 +245,15 @@ gcloud run deploy my-service \
         --image=ubuntu:24.04 \
         --command=sleep --args=infinity \
         --no-default-url \
-        --region=europe-west1 \
+        --region=europe-west4 \
         --quiet
-    gcloud beta run instances ssh my-box --region=europe-west1
+    gcloud beta run instances ssh my-box --region=europe-west4
 
     # Singleton web server with an HTTPS endpoint
     gcloud beta run instances create my-singleton \
         --image=us-docker.pkg.dev/cloudrun/container/hello:latest \
         --port=8080 \
-        --region=europe-west1 \
+        --region=europe-west4 \
         --no-invoker-iam-check \
         --quiet
     ```
@@ -266,7 +273,7 @@ gcloud run deploy my-service \
     gcloud run compose up compose.yaml --region europe-west1 --quiet
     ```
 
-    See [Deploy with Cloud Run Compose](https://docs.cloud.google.com/run/docs/deploy-run-compose.md.txt).
+    See [Deploy with Cloud Run Compose](https://docs.cloud.google.com/run/docs/deploy-run-compose.md).
 
 ## Configuration, Logs, Proxy and Teardown
 
@@ -295,5 +302,5 @@ gcloud run deploy my-service \
     gcloud run services delete my-service --region europe-west1 --quiet
     gcloud run jobs delete my-job --region europe-west1 --quiet
     gcloud run worker-pools delete my-workerpool --region europe-west1 --quiet
-    gcloud beta run instances delete my-box --region europe-west1 --quiet
+    gcloud beta run instances delete my-box --region europe-west4 --quiet
     ```

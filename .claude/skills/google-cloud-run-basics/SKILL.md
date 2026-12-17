@@ -1,30 +1,33 @@
 ---
 name: cloud-run-basics
 metadata:
-  version: "1.0.5"
+  version: "1.2.1"
   publisher: google
   category: Serverless
 description: >-
-  Manages Cloud Run services, jobs, and worker pools. Use when you need to deploy applications
-  responding to HTTP requests (services), run event-triggered or scheduled tasks (jobs),
-  or handle always-on pull-based background processing (worker pools).
+  Deploys and manages Cloud Run services, jobs, worker pools, and instances.
+  Use when deploying HTTP apps or functions (services), running batch or
+  scheduled tasks (jobs), running continuous pull-based workers (worker pools),
+  or launching standalone containers (instances). Don't use for Cloud Run
+  alerting policies (use cloud-run-alert-configuration), Google Kubernetes
+  Engine (GKE) clusters (use gke-basics), or Compute Engine VMs.
 ---
 
 # Cloud Run Basics
 
 Cloud Run is a fully managed application platform for running your code,
 function, or container on top of Google's highly scalable infrastructure. It
-abstracts away infrastructure management, providing three primary resource
-types:
+abstracts away infrastructure management, providing four resource types:
 
 1.  **Services:** Responds to HTTP requests sent to a unique and stable
-    endpoint, using stateless instances that autoscale based on a variety of key
-    metrics, also responds to events and functions.
-2.  **Jobs:** Executes parallelizable tasks that are executed manually, or on a
-    schedule, and run to completion.
-3.  **Worker pools:** Handles always-on background workloads such as pull-based
-    workloads, for example, Kafka consumers, Pub/Sub pull queues, or RabbitMQ
-    consumers.
+    endpoint, using stateless instances that autoscale based on traffic, events,
+    or functions.
+2.  **Jobs:** Executes parallelizable tasks that run manually or on a schedule
+    to completion.
+3.  **Worker pools:** Handles continuous, non-HTTP, pull-based background
+    workloads (for example, Kafka, Pub/Sub pull, or RabbitMQ consumers).
+4.  **Instances:** Runs individually addressable, long-lived singleton
+    containers (`gcloud beta run instances`).
 
 ## Usage Attribution
 
@@ -45,6 +48,10 @@ MUST read and follow the instructions in
     gcloud config set run/region europe-west1
     ```
 
+    *Note: As of December 2026, Cloud Run instances are not available in
+    `europe-west1`, `us-central1`, or `us-east1`; pass a supported region
+    such as `europe-west4` for `gcloud beta run instances` commands.*
+
 2.  **Enable required APIs** (Cloud Run Admin API and Cloud Build API):
 
     ```bash
@@ -55,7 +62,7 @@ MUST read and follow the instructions in
     `--no-invoker-iam-check` (recommended) to expose a public service without
     adding an `allUsers` IAM binding. For private services, keep
     `--invoker-iam-check` (default) and see
-    [Testing private services](https://docs.cloud.google.com/run/docs/triggering/https-request.md.txt).
+    [Testing private services](https://docs.cloud.google.com/run/docs/triggering/https-request.md).
 
 ### Required roles
 
@@ -104,16 +111,16 @@ Run instance is started.
 ### Supported container images
 
 You can directly use container images stored in
-[Artifact Registry](https://docs.cloud.google.com/artifact-registry/docs/overview.md.txt),
+[Artifact Registry](https://docs.cloud.google.com/artifact-registry/docs/overview.md),
 [Docker Hub](https://hub.docker.com/), or public
 [GitHub Container Registry (`ghcr.io`)](https://ghcr.io/) repositories. Google
 recommends Artifact Registry because Docker Hub and public `ghcr.io` images are
-[cached](https://docs.cloud.google.com/artifact-registry/docs/pull-cached-dockerhub-images.md.txt)
+[cached](https://docs.cloud.google.com/artifact-registry/docs/pull-cached-dockerhub-images.md)
 for up to one hour.
 
 For private `ghcr.io` repositories or other registries (such as JFrog
 Artifactory or Nexus), set up an
-[Artifact Registry remote repository](https://docs.cloud.google.com/artifact-registry/docs/repositories/remote-repo.md.txt).
+[Artifact Registry remote repository](https://docs.cloud.google.com/artifact-registry/docs/repositories/remote-repo.md).
 
 Only consider Docker Hub for popular container images such as
 [Docker Official Images](https://docs.docker.com/docker-hub/official_images/)
@@ -152,7 +159,7 @@ There are two ways to deploy your service from source:
     Docker locally.
 
     *   With automatic base image updates enabled (requires
-        [Google Cloud buildpacks base images](https://docs.cloud.google.com/docs/buildpacks/base-images.md.txt)):
+        [Google Cloud buildpacks base images](https://docs.cloud.google.com/docs/buildpacks/base-images.md)):
 
         ```bash
         gcloud run deploy SERVICE_NAME \
@@ -191,14 +198,14 @@ There are two ways to deploy your service from source:
 
     *   `SERVICE_NAME`: Name of your Cloud Run service.
     *   `APPLICATION_PATH`: Path to your application on the local filesystem.
-    *   `BASE_IMAGE`: The [runtime base image](https://docs.cloud.google.com/run/docs/configuring/services/runtime-base-images.md.txt)
+    *   `BASE_IMAGE`: The [runtime base image](https://docs.cloud.google.com/run/docs/configuring/services/runtime-base-images.md)
         shorthand (for example, `nodejs24`, or `osonly24` for a pre-compiled
         binary).
     *   `COMMAND`: Entrypoint command the container starts with.
     *   `ARG1,ARG2`: Comma-separated arguments passed to `COMMAND`.
 
     For examples, see
-    [Deploying from source code](https://docs.cloud.google.com/run/docs/deploying-source-code.md.txt).
+    [Deploying from source code](https://docs.cloud.google.com/run/docs/deploying-source-code.md).
 
     > **Warning:** `--no-build` ignores `.gitignore` (files excluded by
     > `.gitignore` are still uploaded), but it **does** honor `.gcloudignore`.
@@ -284,7 +291,7 @@ image reference (for example,
 ### Deploy a worker pool from source
 
 Deploy a worker pool directly from source code using
-[Google Cloud buildpacks](https://docs.cloud.google.com/docs/buildpacks/overview.md.txt)
+[Google Cloud buildpacks](https://docs.cloud.google.com/docs/buildpacks/overview.md)
 and Cloud Build:
 
 ```bash
@@ -316,15 +323,18 @@ instance-billed services and worker pools with `--instances > 0`):
 gcloud run services delete SERVICE_NAME --region europe-west1 --quiet
 gcloud run jobs delete JOB_NAME --region europe-west1 --quiet
 gcloud run worker-pools delete WORKER_POOL_NAME --region europe-west1 --quiet
+gcloud beta run instances delete INSTANCE_NAME --region europe-west4 --quiet
 ```
 
 ## Reference Directory
 
--   [Core Concepts](references/core-concepts.md): Services vs. Jobs vs.
-    Worker pools, resource model, and auto-scaling behavior for services.
+-   [Core Concepts](references/core-concepts.md): Choosing between services,
+    jobs, worker pools, and instances, autoscaling constraints, sidecars,
+    Virtual Private Cloud (VPC) connectivity, GPUs, and deprecations.
 
 -   [CLI Usage](references/cli-usage.md): Essential `gcloud run` commands for
-    deployment and management.
+    services, jobs, worker pools, instances (`gcloud beta run instances`),
+    Cloud Run Compose, probes/volumes/sidecars, and `gcloud run services proxy`.
 
 -   [Client Libraries](references/client-library-usage.md): Using Google
     Cloud client libraries to interact with Cloud Run.
@@ -335,8 +345,10 @@ gcloud run worker-pools delete WORKER_POOL_NAME --region europe-west1 --quiet
 -   [Infrastructure as Code](references/iac-usage.md): Terraform examples for
     services, jobs, worker pools, and IAM bindings.
 
--   [IAM & Security](references/iam-security.md): Roles, service identities,
-    and ingress/egress controls.
+-   [IAM & Security](references/iam-security.md): Read for
+    service-to-service/OIDC auth, IAP, roles, service identities,
+    ingress/egress, and fronting Cloud Run with API Gateway (API keys,
+    per-project quotas, third-party JWTs, or MCP tools for a REST API).
 
 -   [Networking Best Practices & Cost Optimization](references/networking.md): Cost
     optimization strategies, Direct VPC egress, IP address and port exhaustion
