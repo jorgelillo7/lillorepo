@@ -304,6 +304,24 @@ export class Runtime {
     }
   }
 
+  /**
+   * The same actions, in order, with each `(link:)` whose hook would go to another passage from
+   * `vars` given as a link there: what a scene needs to place it. `vars` is left as it was, and
+   * the hook still has to be run, with `reveal`, when the choice is made.
+   */
+  asLinks(vars: Vars, actions: Action[]): Action[] {
+    return actions.map((action) => {
+      if (action.kind === "link") return action;
+      try {
+        const { goto } = this.reveal({ ...vars }, action);
+        return goto === undefined ? action : { kind: "link", label: action.label, target: goto };
+      } catch {
+        // A hook that fails says so when it is clicked.
+        return action;
+      }
+    });
+  }
+
   // --- rendering -----------------------------------------------------------
 
   private renderNodes(nodes: Node[], ctx: Ctx): string {

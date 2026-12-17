@@ -19,13 +19,15 @@ whose descriptions are quoted from the story.
 ### Requirement: Only what the passage offers can be touched
 
 A hotspot SHALL appear only when some of its targets are links the passage
-offers in this render. Touching it SHALL list the choices it holds — one, or
+offers in this render; a `(link:)` whose hook goes to a passage counts as a
+link there, its destination worked out from the state on the page and its hook
+run only when it is chosen. Touching it SHALL list the choices it holds — one, or
 several at once: the three exits of one door, the answers given to one
 character — so every choice tied to something visible is played from the room
 and none is left in the text only because two of them share an object. A
 hotspot MAY instead name a `view`, another scene of the file: it SHALL appear
 only when that view holds a choice the passage offers, and SHALL offer those
-choices. Links with no hotspot, and `(link:)` reveals, SHALL stay available as
+choices. Links with no hotspot, and `(link:)` hooks that stay on the page, SHALL stay available as
 links in the text. Without this, a thing placed in the room would bypass the
 story's own conditions. A choice the room holds is not repeated in the text;
 where the scene is shown as its still picture, no hotspot is shown and every
@@ -36,6 +38,11 @@ choice is in the text.
 - **THEN** the hotspot for it disappears too
 - *Verifies:* `scenes.test.ts: only what the passage offers is clickable: a gated link hides its hotspot`,
   `scenes.test.ts: a hotspot whose passage offers one of its targets leads straight there`
+
+#### Scenario: a hook that goes to a passage
+- **WHEN** a passage lists its exits as `(link:)` hooks with a computed `(goto:)`
+- **THEN** each is held by the hotspot of the passage it goes to, and the state is untouched until one is chosen
+- *Verifies:* `scenes.test.ts: a (link:) whose hook goes to a passage is held by the hotspot of that passage, wherever it is computed`
 
 #### Scenario: several ways through one object
 - **WHEN** the passage offers several of one hotspot's targets

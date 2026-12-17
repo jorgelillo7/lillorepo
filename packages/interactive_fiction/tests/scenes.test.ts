@@ -33,6 +33,31 @@ describe("hotspots", () => {
     expect(later.shown.map((h) => h.hotspot.label)).toEqual(["Key"]);
   });
 
+  test("a (link:) whose hook goes to a passage is held by the hotspot of that passage, wherever it is computed", () => {
+    const story = parseTwee(`:: StoryData
+{"ifid":"00000000-0000-4000-8000-000000000000","format":"Harlowe","format-version":"3.3.9","start":"Hub"}
+
+:: Hub
+(set: $seen to 0)(for: each _row, (dm: "to", "Door", "text", "Leave"), (dm: "to", "Key", "text", "Take it"))[(link: _row's text)[(set: $seen to it + 1)(goto: _row's to)]]
+(link: "Listen")[Nothing.]
+
+:: Door
+Out.
+
+:: Key
+Yours.
+`);
+    const rt = new Runtime(story);
+    const vars = rt.start();
+    const page = rt.visit(vars, "Hub");
+    const { shown, rest } = hotspotsFor(scenes.scenes.hall, rt.asLinks(vars, page.actions));
+    expect(shown.map((h) => [h.hotspot.label, h.actions])).toEqual([["Key", [1]], ["Door", [0]]]);
+    // One that stays on the page is read in the text, and looking where a hook leads runs nothing.
+    expect(rest).toEqual([2]);
+    expect(vars.seen).toBe(0);
+    expect(page.actions.every((a) => a.kind === "reveal")).toBe(true);
+  });
+
   test("actions without a hotspot stay available as buttons", () => {
     const rt = new Runtime(mini);
     const vars = rt.start();
