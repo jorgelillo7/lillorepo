@@ -44,13 +44,13 @@ in `STATUS.md` — neither belongs here.
 
 ## interactive_fiction
 
-Next session starts here; the story-specific detail is in the local plan (`.claude/plans/interactive-fiction.md`, gitignored).
+Where a chapter stands: `npm run chapter`; the order of work is the package's [`chapter` skill](packages/interactive_fiction/.claude/skills/chapter/SKILL.md).
 
 | | What is missing | Waiting on |
 |---|---|---|
 | 👤 | Chapter 3's empty rooms, painted for the author's approval: the rooms are built, so merge the prompts and manifest as a record, or close it | You · [#873](https://github.com/jorgelillo7/lillorepo/pull/873) |
 | 👤 | **Our room generator**: the verdict on room 207 on a phone, published as `?rooms=preview` | You and the author · [what it showed](packages/interactive_fiction/tools/worlds/own/README.md#what-room-207-showed) |
-| 👤 | Publish chapter 3: its draft flag comes off on the author's `master`, then `npm run deploy`. The code format for chapter 4 is the author's to decide | The author |
+| 🚧 | Chapter 4's gate tries every end code of chapter 3, over 12,000: time it with `npm run chapter -- <series> 04 --quick` when the first draft arrives, and reduce it if it is too long | The author's first draft |
 | 🚧 | A library page listing every series (today the root opens the first one; a second series is reachable only by its link) | A second series · the "Historias" mark on the cover is where its door goes |
 | 🚧 | Phones held upright: the game is landscape-only; the title screen shows upright, and past it a screen asks to turn (and mentions the rotation lock) | A portrait layout, if readers ask |
 | 🚧 | A custom domain and a save export code, then the Android app (a Trusted Web Activity of the site; Google Play US$25 once, content rating for horror) | Your decision: the domain costs money, and saves live per origin, so it comes before any promotion |

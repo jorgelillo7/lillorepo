@@ -117,6 +117,21 @@ settings are `FORMATS` in `scripts/images.ts`.
 
 ## Updating a chapter
 
+The order for a new chapter, and who decides at each step, is the
+[`chapter` skill](.claude/skills/chapter/SKILL.md). Where a chapter stands:
+
+```bash
+npm run chapter -- <series> [NN] [--ref <branch>]   # seconds; any branch of the author's, his clone untouched
+npm run chapter -- <series> NN --ref <branch> --quick   # plus a short play and the first pages against Harlowe
+npm run chapter -- <series> NN --ref <branch> --gate    # the whole gate on that branch, the chapter taken as final
+```
+
+A draft passes the gate below whatever is wrong with it, so check it with
+`--gate` before its flag comes off. Afterwards `dist/` holds that version:
+`npm run build` puts the published one back.
+
+To publish what is on the author's published branch:
+
 ```bash
 git -C ~/Projects/<his repo> pull
 npm run verify                       # build, explore --strict, parity, every ending played
@@ -127,7 +142,9 @@ npm run deploy                       # verify again on the published sources, up
 `npm run verify` is the one gate, and `npm run deploy` runs it itself, so
 nothing ships without it. It stops at the first step that fails:
 
-1. **build** — the site as it will be uploaded, drafts left out.
+1. **build** — the site as it will be uploaded, drafts left out. Everything that
+   can be checked by reading is checked first and listed whole, before the
+   minutes of exploring.
 2. **`explore --strict`** — fails when a published chapter has an unreachable
    passage, a runtime error, an exploration cut short, no ending, a page with
    nothing to click and no end code, or rejects a code the previous chapter

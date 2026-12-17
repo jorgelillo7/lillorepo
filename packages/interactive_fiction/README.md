@@ -482,6 +482,7 @@ npm run build          # stories (no drafts) + typecheck + dist/
 npm run build:drafts   # the same, drafts included — never upload this one publicly
 npm run preview        # serve dist/ on 127.0.0.1:4173, with the response headers of public/_headers
 npm run deploy:login   # once: log wrangler in to Cloudflare
+npm run chapter -- <series> [NN] [--ref <branch>] [--quick | --gate]   # where a chapter stands and who moves next, from any branch of the author's
 npm run verify         # the gate before a deploy: build, explore --strict, parity, every ending played
 npm run deploy         # verify (sources must be the author's published branch), upload to Cloudflare, check the live site
 npm run check:live     # the live site against dist/: chapters, versions, headers, page files, share pages (read-only)

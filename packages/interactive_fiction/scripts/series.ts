@@ -1,10 +1,12 @@
 /** Reads a series folder under stories/: its manifest and every chapter, parsed. */
 
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, existsSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import type { Carry, Credit } from "../src/contract.ts";
 import type { GameConfig } from "../src/engine/game.ts";
+import type { SceneFile } from "../src/engine/scenes.ts";
 import { parseStory, parseTwee, withSettings, type ChapterSettings, type Story } from "../src/engine/source.ts";
 
 /** `chapter-settings.json`: series → chapter id → what the reader sets for that chapter. */
@@ -125,10 +127,23 @@ function readChapter(sourceDir: string, source: string | string[]): Story {
   return parseTwee(joinSources(paths.flatMap((p) => filesUnder(sourceDir, p))));
 }
 
-export function loadSeries(id: string): Series {
+/**
+ * The chapters STORIES_FINAL names (ids, comma separated) as if the author had published them, so a
+ * draft can be put through the whole gate before its flag comes off. Never for a public deploy.
+ */
+export function asFinal(chapters: ChapterEntry[], env: Record<string, string | undefined> = process.env): ChapterEntry[] {
+  const final = new Set((env.STORIES_FINAL ?? "").split(",").filter(Boolean));
+  if (!final.size) return chapters;
+  if (env.STORIES_PUBLISH === "1") throw new Error("STORIES_FINAL is for checking a draft, not for a public deploy.");
+  return chapters.map((c) => (final.has(c.id) ? { ...c, draft: false } : c));
+}
+
+/** The series `id`, from the stories folder or from `folder`, a copy of its folder somewhere else. */
+export function loadSeries(id: string, folder = join(STORIES_DIR, id)): Series {
   // The real path: a series folder may be a link into the author's clone, and its `..` must mean his repository.
-  const dir = realpathSync(join(STORIES_DIR, id));
+  const dir = realpathSync(folder);
   const manifest = JSON.parse(readFileSync(join(dir, "series.json"), "utf8")) as SeriesManifest;
+  manifest.chapters = asFinal(manifest.chapters);
   const sourceDir = sourceDirOf(dir, manifest.sourceRoot);
   if (!existsSync(sourceDir)) throw new Error(`${id}: sourceRoot ${sourceDir} not found — clone the author's repository there.`);
   const file = existsSync(SETTINGS_FILE) ? (JSON.parse(readFileSync(SETTINGS_FILE, "utf8")) as SettingsFile) : {};
@@ -143,6 +158,31 @@ export function loadSeries(id: string): Series {
   const gamePath = join(dir, "game.json");
   const game = existsSync(gamePath) ? (JSON.parse(readFileSync(gamePath, "utf8")) as GameConfig) : {};
   return { id, dir, sourceDir, manifest, stories, settings, game };
+}
+
+/** Relative asset paths in passages and CSS point into the series folder once served. */
+function rebase(text: string, prefix: string): string {
+  return text
+    .replace(/(src|href)="(?!https?:|data:|\/|#)([^"]+)"/g, `$1="${prefix}$2"`)
+    .replace(/url\((['"]?)(?!https?:|data:|\/)([^)'"]+)\1\)/g, `url($1${prefix}$2$1)`);
+}
+
+/** A chapter as the site serves it, its media under the series' own path. */
+export function servedStory(series: string, story: Story): Story {
+  const prefix = `stories/${series}/`;
+  return { ...story, stylesheet: rebase(story.stylesheet, prefix), passages: story.passages.map((p) => ({ ...p, text: rebase(p.text, prefix) })) };
+}
+
+/** A chapter's scenes as the site serves them. */
+export function servedScenes(series: string, file: SceneFile): SceneFile {
+  return { ...file, scenes: Object.fromEntries(Object.entries(file.scenes).map(([k, s]) => [k, { ...s, image: `stories/${series}/${s.image}` }])) };
+}
+
+/** A short digest of the passages: equal versions mean a save made on one fits the other. */
+export function storyVersion(story: Story): string {
+  const hash = createHash("sha256");
+  for (const p of story.passages) hash.update(`${p.name}\u0000${p.text}\u0000`);
+  return hash.digest("hex").slice(0, 12);
 }
 
 /** Problems in a series' credits: every entry needs a name and a role, and every link an https URL. */

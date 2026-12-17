@@ -7,6 +7,9 @@
  * widths (scripts/images.ts); the library lists them for the reader. A series'
  * 3D rooms are checked, baked and written beside its chapters (scripts/worlds.ts).
  *
+ * What can be checked by reading (scripts/series-checks.ts) is checked first, for every chapter, and
+ * stops the build there: exploring a long chapter takes minutes.
+ *
  * Chapters marked `draft` are left out unless STORIES_DRAFTS=1: a draft the
  * author has not published must not reach a public upload by accident.
  *
@@ -15,19 +18,14 @@
  * STORIES_ALLOW_UNPUBLISHED=1 asks for a deliberate preview.
  */
 
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chapterFile, LIBRARY_FILE, PREVIEW_ROOMS, worldsFile, type ChapterData, type ChapterSummary, type SeriesEntry } from "../src/contract.ts";
 import { discoveriesOf } from "../src/engine/discoveries.ts";
-import { validateGame, type GameConfig } from "../src/engine/game.ts";
-import { validateScenes, type SceneFile } from "../src/engine/scenes.ts";
-import type { Story } from "../src/engine/source.ts";
-import { validate, variablesSet } from "../src/engine/validate.ts";
-import { validateBible, type ArtBible } from "./art-bible.ts";
 import { exploreSeriesCached } from "./explore-cache.ts";
 import { copyMedia, encodeImages } from "./images.ts";
-import { loadSeries, seriesIds, validateCredits, type Series } from "./series.ts";
+import { checkChapter, checkShared, loadScenes } from "./series-checks.ts";
+import { loadSeries, seriesIds, servedScenes, servedStory, storyVersion, type Series } from "./series.ts";
 import { publishProblems } from "./source-guard.ts";
 import { previewLockKey, publishWorlds, readLock } from "./worlds.ts";
 
@@ -36,73 +34,15 @@ const WITH_DRAFTS = process.env.STORIES_DRAFTS === "1";
 
 let failed = false;
 
-function report(where: string, messages: string[]): void {
-  for (const m of messages) console.log(`✗ ${where} ${m}`);
-  if (messages.length) failed = true;
+function report(problems: string[]): void {
+  for (const p of problems) console.log(`✗ ${p}`);
+  if (problems.length) failed = true;
 }
 
-function readJson<T>(path: string): T {
-  return JSON.parse(readFileSync(path, "utf8")) as T;
-}
-
-/** Relative asset paths in passages and CSS point into the series folder once served. */
-function rebase(text: string, prefix: string): string {
-  return text
-    .replace(/(src|href)="(?!https?:|data:|\/|#)([^"]+)"/g, `$1="${prefix}$2"`)
-    .replace(/url\((['"]?)(?!https?:|data:|\/)([^)'"]+)\1\)/g, `url($1${prefix}$2$1)`);
-}
-
-function rebaseStory(story: Story, prefix: string): Story {
-  return {
-    ...story,
-    stylesheet: rebase(story.stylesheet, prefix),
-    passages: story.passages.map((p) => ({ ...p, text: rebase(p.text, prefix) })),
-  };
-}
-
-/** A short digest of the passages: equal versions mean a save made on one fits the other. */
-function storyVersion(story: Story): string {
-  const hash = createHash("sha256");
-  for (const p of story.passages) hash.update(`${p.name}\u0000${p.text}\u0000`);
-  return hash.digest("hex").slice(0, 12);
-}
-
-/** Every chapter's scene file, parsed once; null for chapters without one. */
-function loadScenes(series: Series): (SceneFile | null)[] {
-  return series.manifest.chapters.map((c) => (c.scenes ? readJson<SceneFile>(join(series.dir, c.scenes)) : null));
-}
-
-function checkChapter(series: Series, i: number, scenes: SceneFile | null): void {
-  const entry = series.manifest.chapters[i];
-  const story = series.stories[i];
-  const where = `${series.id}/${entry.id}`;
-  const issues = validate(story);
-  for (const name of story.scripts ?? []) console.log(`· ${where} [${name}] is story JavaScript: the reader does not run it`);
-  for (const issue of issues.filter((x) => x.level === "warning")) {
-    console.log(`· ${where}${issue.passage ? ` [${issue.passage}]` : ""} ${issue.message}`);
-  }
-  report(
-    where,
-    issues.filter((x) => x.level === "error").map((x) => `${x.passage ? `[${x.passage}] ` : ""}${x.message}`),
-  );
-  if (scenes) {
-    report(`${where} [scenes]`, validateScenes(story, scenes, (path) => existsSync(join(series.dir, path))));
-  }
-}
-
-function checkBible(series: Series, scenes: (SceneFile | null)[], chapters: Record<string, Story>): void {
-  const path = join(series.dir, "art-bible.json");
-  if (!existsSync(path)) return;
-  const images = scenes.flatMap((f) => (f ? Object.values(f.scenes).map((s) => s.image) : []));
-  const exists = (p: string) => existsSync(join(series.dir, p));
-  report(`${series.id} [art bible]`, validateBible(readJson<ArtBible>(path), chapters, images, exists));
-}
-
-function loadGame(series: Series, chapters: Record<string, Story>): GameConfig {
-  const game = structuredClone(series.game);
-  const setAnywhere = new Set(series.stories.flatMap((st) => [...variablesSet(st)]));
-  report(`${series.id} [game]`, validateGame(game, chapters, setAnywhere, (p) => existsSync(join(series.dir, p))));
-  return game;
+function stopIfFailed(): void {
+  if (!failed) return;
+  console.error("Validation failed: fix the errors above.");
+  process.exit(1);
 }
 
 function copySeriesMedia(series: Series, outDir: string): void {
@@ -113,12 +53,24 @@ function copySeriesMedia(series: Series, outDir: string): void {
   for (const [from, to] of copies) copyMedia(from, join(outDir, to));
 }
 
-async function buildSeries(id: string): Promise<SeriesEntry> {
-  const series = loadSeries(id);
+/** Reads every check on a series that needs no exploring; what is wrong is printed and fails the build. */
+function checkSeries(series: Series): void {
+  const exists = (p: string) => existsSync(join(series.dir, p));
+  const scenes = loadScenes(series);
+  series.manifest.chapters.forEach((entry, i) => {
+    if (entry.draft && !WITH_DRAFTS) return;
+    const { problems, notes } = checkChapter(series, i, scenes[i], exists);
+    for (const n of notes) console.log(`· ${n}`);
+    report(problems);
+  });
+  report(checkShared(series, scenes, exists));
+}
+
+async function buildSeries(series: Series): Promise<SeriesEntry> {
+  const { id } = series;
   const served = `stories/${id}/`;
   const outDir = join(OUT, id);
   mkdirSync(outDir, { recursive: true });
-  const chapters = Object.fromEntries(series.manifest.chapters.map((c, i) => [c.id, series.stories[i]]));
   const scenes = loadScenes(series);
   // Every chapter up to the last one built is explored, drafts among them too: a chapter
   // that asks for the previous one's code must be tried with every code that one can produce.
@@ -132,13 +84,9 @@ async function buildSeries(id: string): Promise<SeriesEntry> {
       console.log(`· ${id}/${entry.id} is a draft — left out (STORIES_DRAFTS=1 to include it)`);
       return;
     }
-    checkChapter(series, i, scenes[i]);
     const own = scenes[i];
-    const sceneFile: SceneFile | null = own && {
-      ...own,
-      scenes: Object.fromEntries(Object.entries(own.scenes).map(([k, s]) => [k, { ...s, image: served + s.image }])),
-    };
-    const story = rebaseStory(series.stories[i], served);
+    const sceneFile = own && servedScenes(id, own);
+    const story = servedStory(id, series.stories[i]);
     const data: ChapterData = {
       ...story,
       version: storyVersion(story),
@@ -151,9 +99,7 @@ async function buildSeries(id: string): Promise<SeriesEntry> {
     published.push({ id: entry.id, title: series.stories[i].title, draft: Boolean(entry.draft), ...(opening ? { cover: opening.image } : {}) });
   });
 
-  checkBible(series, scenes, chapters);
-  report(`${id} [credits]`, validateCredits(series.manifest.credits ?? []));
-  const game = loadGame(series, chapters);
+  const game = structuredClone(series.game);
   if (game.title?.image) game.title.image = served + game.title.image;
   copySeriesMedia(series, outDir);
   const images = await encodeImages(outDir, served);
@@ -161,7 +107,7 @@ async function buildSeries(id: string): Promise<SeriesEntry> {
   const knownScenes = new Set(scenes.flatMap((f) => Object.keys(f?.scenes ?? {})));
   const lock = readLock();
   const rooms = await publishWorlds(series.dir, outDir, served, built, knownScenes, lock[id], lock[previewLockKey(id)]);
-  report(`${id} [worlds]`, rooms.problems);
+  report(rooms.problems.map((m) => `${id} [worlds] ${m}`));
   writeFileSync(join(OUT, worldsFile(id)), JSON.stringify(rooms.served));
   if (rooms.preview) {
     writeFileSync(join(OUT, worldsFile(id, PREVIEW_ROOMS)), JSON.stringify(rooms.preview));
@@ -185,7 +131,7 @@ async function buildSeries(id: string): Promise<SeriesEntry> {
 }
 
 if (process.env.STORIES_PUBLISH === "1") {
-  const problems = publishProblems(seriesIds().map(loadSeries));
+  const problems = publishProblems(seriesIds().map((id) => loadSeries(id)));
   if (problems.length && process.env.STORIES_ALLOW_UNPUBLISHED === "1") {
     for (const p of problems) console.log(`⚠ publishing anyway (STORIES_ALLOW_UNPUBLISHED=1): ${p}`);
   } else if (problems.length) {
@@ -200,10 +146,11 @@ if (process.env.STORIES_PUBLISH === "1") {
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
+const all = seriesIds().map((id) => loadSeries(id));
+// Reading takes seconds and exploring minutes: everything reading finds is listed before any exploring.
+for (const series of all) checkSeries(series);
+stopIfFailed();
 const library: SeriesEntry[] = [];
-for (const id of seriesIds()) library.push(await buildSeries(id));
+for (const series of all) library.push(await buildSeries(series));
 writeFileSync(join(OUT, LIBRARY_FILE), JSON.stringify(library, null, 2));
-if (failed) {
-  console.error("Validation failed: fix the errors above.");
-  process.exit(1);
-}
+stopIfFailed();

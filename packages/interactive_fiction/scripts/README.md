@@ -12,6 +12,7 @@ The 3D world tools (`generate`, `fit`, `view`, `fetch` and our own generator) ar
 
 | Script | What it does | Runs |
 |---|---|---|
+| `chapter.ts` | Where a chapter stands on its way to the site, from any branch of the author's: what is done, broken or left, and who moves next. `--quick` plays it briefly, `--gate` runs the whole gate on it as final | `npm run chapter` |
 | `verify.ts` | The one gate before anything ships: build, `explore --strict`, parity against Harlowe and a played run to every ending | `npm run verify`; CI; `npm run deploy` runs it first |
 | `build-stories.ts` | Validates every series under `stories/` and writes what the reader loads to `public/stories/` | `npm run stories` |
 | `explore.ts` | Plays every path of every chapter and prints a report for the author | `npm run explore` |
@@ -33,6 +34,7 @@ The 3D world tools (`generate`, `fit`, `view`, `fetch` and our own generator) ar
 |---|---|---|
 | `art-bible.ts` | Reads and checks a series' art bible | module |
 | `bake.ts` | Bakes a series' rooms at build: hotspots cast onto each world | module |
+| `chapter-stages.ts` | The stages of a chapter, computed from what `chapter.ts` found | module |
 | `chrome.ts` | Headless Chrome for the scripts that check the reader in a browser | module |
 | `costs-import.ts` | The spend from before the ledger, as ledger rows | module (`npm run costs -- --import`) |
 | `costs-reconcile.ts` | The ledger's Gemini rows against Google's usage meter, per project | module |
@@ -41,5 +43,6 @@ The 3D world tools (`generate`, `fit`, `view`, `fetch` and our own generator) ar
 | `live.ts` | What a deploy must have put online, compared with the build it uploaded | module |
 | `room-geometry.ts` | Where the things of a picture are in the world grown from it | module |
 | `series.ts` | Reads a series folder under `stories/` | module |
+| `series-checks.ts` | Every check of a series that only needs reading it: the build and `chapter.ts` run it first | module |
 | `source-guard.ts` | What a public deploy may publish: the author's default branch, clean and pushed | module |
 | `worlds.ts` | A series' 3D rooms, from its `worlds.json` to what the site serves, checked against the lock | module |

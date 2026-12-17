@@ -6,6 +6,10 @@
  * misses. Fails on any difference.
  *
  *   npm run parity -- [series] [--harlowe <a Twine HTML build>] [--drafts] [--max N]
+ *   npm run parity -- <series> --chapter NN [--code <a code of the previous chapter>] [--max N]
+ *
+ * `--chapter` compares the first pages of that chapter alone, draft or not, entered with one code:
+ * a first look in a minute, not the gate.
  *
  * Any Harlowe 3 build works as the engine (the author's own `build/index.html`):
  * its story is replaced, for each page, by the chapter with a startup passage
@@ -17,7 +21,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { exploreSeries } from "../src/engine/explore.ts";
+import { explore, exploreSeries } from "../src/engine/explore.ts";
 import { Runtime, VISITS, visitsOf, type Vars } from "../src/engine/runtime.ts";
 import type { Story } from "../src/engine/source.ts";
 import type { Value } from "../src/engine/values.ts";
@@ -26,6 +30,8 @@ import { loadSeries, seriesIds, type Series } from "./series.ts";
 
 const CDP_PORT = 9398;
 const SETUP = "__parity_setup";
+/** How far `--chapter` explores: enough for its first pages. */
+const FIRST_STATES = 20_000;
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
@@ -170,27 +176,33 @@ async function compareSeries(series: Series, engine: string): Promise<{ pages: n
   const gameOver = series.game.gameOver;
   const runtimes = series.stories.map((s) => new Runtime(s, { gameOver }));
   const revisits = series.stories.map(() => 0);
-  exploreSeries(
-    series.stories,
-    series.manifest.carry,
-    (ch, passage, vars) => {
-      if (pages[ch].size >= max) return;
-      try {
-        const page = runtimes[ch].visit(structuredClone(vars), passage);
-        // Harlowe starts each page on a passage never visited; it cannot be told one was.
-        if (visitsOf(vars, passage) > 0 || visitsOf(vars, page.passage) > 0) {
-          revisits[ch]++;
-          return;
-        }
-        const key = `${page.passage}\u0000${page.html}`;
-        if (!pages[ch].has(key)) pages[ch].set(key, { passage, vars, html: page.html });
-      } catch {
-        // Runtime errors are the explorer's report, not this one.
+  const only = arg("--chapter");
+  const chapters = series.manifest.chapters;
+  const onVisit = (ch: number, passage: string, vars: Vars): void => {
+    if (pages[ch].size >= max) return;
+    try {
+      const page = runtimes[ch].visit(structuredClone(vars), passage);
+      // Harlowe starts each page on a passage never visited; it cannot be told one was.
+      if (visitsOf(vars, passage) > 0 || visitsOf(vars, page.passage) > 0) {
+        revisits[ch]++;
+        return;
       }
-    },
-    gameOver,
-    process.argv.includes("--drafts") ? undefined : Math.max(0, ...series.manifest.chapters.map((c, i) => (c.draft ? 0 : i + 1))),
-  );
+      const key = `${page.passage}\u0000${page.html}`;
+      if (!pages[ch].has(key)) pages[ch].set(key, { passage, vars, html: page.html });
+    } catch {
+      // Runtime errors are the explorer's report, not this one.
+    }
+  };
+  if (only) {
+    const ch = chapters.findIndex((c) => c.id === only);
+    if (ch === -1) throw new Error(`${id} has no chapter ${only}`);
+    const { carry } = series.manifest;
+    const code = arg("--code");
+    explore(series.stories[ch], { gameOver, maxStates: FIRST_STATES, onVisit: (p, v) => onVisit(ch, p, v), ...(carry && code ? { inputs: { [carry.to]: [code] } } : {}) });
+  } else {
+    const count = process.argv.includes("--drafts") ? undefined : Math.max(0, ...chapters.map((c, i) => (c.draft ? 0 : i + 1)));
+    exploreSeries(series.stories, series.manifest.carry, onVisit, gameOver, count);
+  }
 
   const dir = mkdtempSync(join(tmpdir(), "if-parity-"));
   const file = join(dir, "page.html");
@@ -200,7 +212,7 @@ async function compareSeries(series: Series, engine: string): Promise<{ pages: n
   try {
     await withChrome(CDP_PORT, async (c) => {
       for (const [i, entry] of series.manifest.chapters.entries()) {
-        if (entry.draft && !process.argv.includes("--drafts")) continue;
+        if (only ? entry.id !== only : entry.draft && !process.argv.includes("--drafts")) continue;
         let same = 0;
         const diffs: string[] = [];
         for (const { passage, vars, html } of pages[i].values()) {
