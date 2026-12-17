@@ -15,7 +15,7 @@ import { applyVolume, door, heartbeat, setAmbience, step, sting, unlock } from "
 import { legibleColours } from "./contrast.ts";
 import { announce, armed, arriveAt, fetchJson, reducedMotion, setStoryCss, shortTitle, showStatus, titleLength } from "./dom.ts";
 import { openStatus, statusButton } from "./hud.ts";
-import { segment } from "./pacing.ts";
+import { segment, tidyBreaks } from "./pacing.ts";
 import { chapterLabel, chapterName, make, openAchievements, openChapters, openCredits, openPath, openSettings, openSheet } from "./panels.ts";
 import { picture, upgradeImages } from "./picture.ts";
 import { advance, endingOf, finish, freshStart, isStale, outcomeOf, undo, withCarriedCode, withNewVariables, type Outcome, type Progress } from "./progression.ts";
@@ -444,8 +444,8 @@ function isolateDocuments(segs: HTMLElement[]): HTMLElement[] {
 function renderText(html: string, tags: string[], onStage: Set<number>, doc: { title: string } | undefined): void {
   const passage = document.createElement("tw-passage");
   passage.setAttribute("tags", tags.join(" "));
-  // A blank line between paragraphs becomes a single break: subtitles have no room for gaps.
-  passage.innerHTML = html.replace(/<br>(\s*<br>)+/g, "<br>");
+  passage.innerHTML = html;
+  tidyBreaks(passage, DOCUMENT, !!doc);
   for (const l of passage.querySelectorAll<HTMLElement>("tw-link[data-action]")) {
     if (!onStage.has(Number(l.dataset.action))) continue;
     if (l.nextSibling?.nodeName === "BR") l.nextSibling.remove();
@@ -528,7 +528,8 @@ async function show(arrived: boolean): Promise<void> {
   const doc = documentFor(series.game, s.chapter.id, page.passage);
   const sceneId = s.chapter.scenes.passages[page.passage];
   const before = room;
-  const onStage = await showScene(s.chapter, sceneId, page.actions, page.tags);
+  const choices = s.chapter.rt.asLinks(s.vars, page.actions);
+  const onStage = await showScene(s.chapter, sceneId, choices, page.tags);
   if (session !== s) return;
   renderText(page.html, page.tags, onStage, doc);
   if (arrived) {
@@ -537,7 +538,7 @@ async function show(arrived: boolean): Promise<void> {
     else if (room === before) step();
   }
   // Under the Game Over rule the room one choice away is that passage's.
-  void keepAround(s.chapter, sceneId, page.diverted ? [{ kind: "link", label: "", target: page.diverted }] : page.actions);
+  void keepAround(s.chapter, sceneId, page.diverted ? [{ kind: "link", label: "", target: page.diverted }] : choices);
 }
 
 /** The passage on screen again, as it is: after a setting changed, or the visit fell back to pictures. */

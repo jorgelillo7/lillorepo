@@ -70,13 +70,29 @@ variable, or whose datamap lacks the key, has neither, and nothing fails.
 
 A passage's text SHALL appear as subtitles over the room, one paragraph at a
 time: split at line breaks among the passage's top-level nodes, short lines
-joined to the next (about 300 characters at least), and never inside an
+joined to the next (about 300 characters at least), a line of choices kept
+with what it follows so a list of them is never cut, and never inside an
 element, so the author's own HTML appears whole; a component of the author's
-own (a book page, a wall of writing) gets a subtitle to itself. Space, Enter
+own (a book page, a wall of writing) gets a subtitle to itself. In the
+subtitles a blank line closes up to one break; a page of the author's own and a
+passage read as a document keep their paragraphs and blank lines, and lose only
+the breaks their HTML's own layout adds inside a list or beside a block. Space, Enter
 or "Continuar" shows the next paragraph. The things to touch in the room SHALL
 wait until the text is read, and the text can be put away to look at the room
 and brought back. Every node is moved, in order, never dropped: the text was
 checked word for word against the engine's output, which matches Harlowe's.
+
+#### Scenario: a list of choices
+- **WHEN** a long paragraph is followed by several choices, one per line
+- **THEN** they are all shown together, with that paragraph
+- *Verifies:* `pacing.test.ts: a list of choices stays whole, with the text it follows`
+
+#### Scenario: paragraphs in a document
+- **WHEN** a page of the author's own, or a passage read whole as a document, has paragraphs apart
+- **THEN** they are shown apart, while a list laid out over several lines gets no gaps
+- *Verifies:* `pacing.test.ts: the author's pages keep their paragraphs and blank lines, while the subtitles close their gaps`,
+  `pacing.test.ts: a page laid out as a list gets no breaks between its items`,
+  `pacing.test.ts: a passage read whole as a document keeps its blank lines`
 
 #### Scenario: splitting without losing anything
 - **WHEN** a passage is split into paragraphs
