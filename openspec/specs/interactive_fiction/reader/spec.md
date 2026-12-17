@@ -408,6 +408,37 @@ anywhere but the story.
   `discoveries.test.ts: a chapter entered with codes counts its own endings, not every code`,
   `progression.test.ts: a finished chapter's ending is its code's first word`
 
+### Requirement: One command says where a chapter stands
+
+`npm run chapter` SHALL report, for one chapter read from any branch of the
+author's repository, every stage from text to live site as done, left, broken
+or not run, and name the next one and who moves. It SHALL leave the author's
+clone as it found it. A chapter whose folder is there and is not listed in
+`series.json` SHALL be read as the next draft. It SHALL exit non-zero only when
+something is broken.
+
+#### Scenario: A chapter that is live
+- **WHEN** the site shows the same text and scenes as the branch read
+- **THEN** every stage is done
+- *Verifies:* `chapter-stages.test.ts: a chapter the site already shows has nothing left`
+
+#### Scenario: A chapter that has just arrived
+- **WHEN** only the chapter's folder is in the repository
+- **THEN** it is read with the previous chapter's shared sources, as a draft, and what is missing is listed
+- *Verifies:* `chapter-stages.test.ts: is read from the last chapter's sources with its own number, as a draft`,
+  `chapter-stages.test.ts: a chapter whose folder has just arrived starts with a quick play and is missing everything else`
+
+#### Scenario: Something broken
+- **WHEN** one stage is broken and an earlier one is only left to do
+- **THEN** the broken one is next
+- *Verifies:* `chapter-stages.test.ts: what is broken comes before what is left, whatever its place`
+
+#### Scenario: A gate nobody ran
+- **WHEN** the gate was not run on this version and the site shows another one
+- **THEN** the gate is reported as not run, never as passed
+- *Verifies:* `chapter-stages.test.ts: the gate counts as passed only when it ran or this very version is live`,
+  `chapter-stages.test.ts: a gate passed earlier counts for the same content, and is asked for again after a change`
+
 ### Requirement: One gate runs before a deploy, and the live site is checked after it
 
 `npm run verify` SHALL build the site as it will be uploaded, explore every
@@ -430,6 +461,22 @@ it apart from the unreachable ones. A chapter's `"unreached"` setting names the
 passages exploring does not reach on purpose: those SHALL not stop it shipping,
 and one listed that is reached, or that the chapter does not have, SHALL. After the upload,
 `npm run check:live` SHALL compare the live site with the build, read-only.
+
+The build SHALL run every check that only needs reading the series before it
+explores anything, and SHALL list all it finds. A draft SHALL be checkable as
+final without changing the author's files, and a public deploy SHALL refuse to
+run that way.
+
+#### Scenario: Several things wrong in one chapter
+- **WHEN** a chapter uses syntax the reader lacks and its scene file does not fit it
+- **THEN** every problem is listed at once, without exploring
+- *Verifies:* `series-checks.test.ts: everything wrong in a chapter is listed at once`
+
+#### Scenario: A draft checked as final
+- **WHEN** the gate is run with a draft chapter named as final
+- **THEN** that chapter alone is held to what a published one is, and a public deploy refuses the setting
+- *Verifies:* `chapter-stages.test.ts: only the chapters named lose their draft flag`,
+  `chapter-stages.test.ts: a public deploy refuses it`
 
 #### Scenario: A chapter ready to ship
 - **WHEN** every path of a published chapter ends, with a code where the chapter ends with codes

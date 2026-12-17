@@ -10,6 +10,7 @@
     "build": "npm run stories && tsc --noEmit && vite build && node scripts/share-pages.ts",
     "build:drafts": "STORIES_DRAFTS=1 npm run build",
     "preview": "node scripts/serve.ts",
+    "chapter": "node scripts/chapter.ts",
     "verify": "node scripts/verify.ts",
     "check:live": "node scripts/check-live.ts",
     "deploy": "npm --prefix deploy ci --no-audit --no-fund && STORIES_PUBLISH=1 npm run verify && deploy/node_modules/.bin/wrangler deploy && npm run check:live",
