@@ -43,14 +43,6 @@ Python rules load from `.claude/rules/python.md` when a Python file is opened.
 /platforms      Platform definitions (linux_amd64, etc.)
 ```
 
-## Stack
-
-- **Build:** Bazel (bazelisk)
-- **Language:** Python 3.14
-- **Cloud:** GCP — Cloud Run, Cloud Run Jobs, Secret Manager, Artifact Registry
-- **Other:** Flask, Docker
-- **CI:** GitHub Actions runs `scripts/lint.sh` (Ruff, mypy and the repo's stdlib guards) before tests; tests gate the deploy.
-
 ## Key Commands
 
 Per-package run/deploy commands live in `packages/*/OPERATIONS.md`, repo-wide
@@ -104,13 +96,6 @@ required checks, merge.
 This is enforced, not just policy: `master` has branch protection (required
 status checks `Lint`, `Test`, `Interactive fiction` and `Wishlist` from `ci.yml`, branches up to date with
 `master` before merging, `enforce_admins` on, no force-pushes). A direct push is rejected by GitHub regardless of intent.
-
-```bash
-git checkout -b feat/my-feature
-# ... do work ...
-git push -u origin feat/my-feature
-gh pr create --title "..." --body "..."
-```
 
 Rationale:
 - The CI pipeline on `master` triggers real deploys to Cloud Run — a broken commit ships broken code.
