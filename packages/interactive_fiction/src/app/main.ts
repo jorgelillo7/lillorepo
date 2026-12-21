@@ -9,7 +9,7 @@
 import "./styles/game.css";
 import { chapterFile, LIBRARY_FILE, PREVIEW_ROOMS, worldsFile, type BakedRoom, type ChapterData, type SeriesEntry, type Served } from "../contract.ts";
 import { conditionOf, documentFor, inventoryOf, isSting, titleLook, type Ambience, type ConditionState } from "../engine/game.ts";
-import { Runtime, destinationOf, type Action, type Vars } from "../engine/runtime.ts";
+import { Runtime, destinationOf, remaining, type Action, type Vars } from "../engine/runtime.ts";
 import { hotspotsFor, type Scene, type SceneFile, type ShownHotspot } from "../engine/scenes.ts";
 import { applyVolume, door, heartbeat, setAmbience, step, sting, unlock } from "./audio.ts";
 import { legibleColours } from "./contrast.ts";
@@ -244,7 +244,7 @@ function inspect(s: ShownHotspot, at: Placed["at"], from: HTMLElement): void {
   reopen.hidden = true;
   hint.hidden = true;
   $("prompt-label").textContent = s.hotspot.label;
-  const buttons = s.actions.map((i) => {
+  const buttons = (onSpots.find((o) => o.placed.el === from)?.actions ?? s.actions).map((i) => {
     const b = make("button", {}, session!.actions[i].label) as HTMLButtonElement;
     b.type = "button";
     b.dataset.choice = session!.actions[i].label;
@@ -328,11 +328,32 @@ function showPicture(image: string): void {
   showAs("picture");
 }
 
+/** The things shown in the room, with the choices each holds. */
+let onSpots: { actions: number[]; placed: Placed }[] = [];
+
+/** Take away what the story emptied: the text of those named hooks, and their choices, in the text and in the room. */
+function emptyHooks(names: string[]): void {
+  const reading = segments[shownSegment];
+  for (const name of names) subsText.querySelectorAll(`tw-hook[name="${name}"]`).forEach((h) => h.replaceChildren());
+  segments = segments.filter((s) => s === reading || s.textContent?.trim() || s.querySelector("img, input"));
+  shownSegment = Math.max(0, segments.indexOf(reading));
+  const live = new Set(remaining(session!.actions, names));
+  for (const spot of onSpots) {
+    spot.actions = spot.actions.filter((i) => live.has(session!.actions[i]));
+    spot.placed.el.dataset.choices = JSON.stringify(spot.actions.map((i) => session!.actions[i].label));
+    if (!spot.actions.length) spot.placed.el.remove();
+  }
+  onSpots = onSpots.filter((s) => s.actions.length);
+  if (segments.length) showSegment(shownSegment);
+  void started().then((r) => r?.show(onSpots.map((s) => s.placed)));
+}
+
 async function setScene(c: Chapter, id: string | undefined, actions: Action[]): Promise<Set<number>> {
   const scene = id ? c.scenes.scenes[id] : undefined;
   const world = id ? served.worlds[id] : undefined;
   const all = scene ? hotspotsFor(scene, actions, c.scenes.scenes).shown : [];
   spots.replaceChildren();
+  onSpots = [];
   stage.dataset.scene = id ?? "";
   let showing = showingFor(scene && { world: !!world }, device);
   let placed: LoadedRoom | null = null;
@@ -359,6 +380,7 @@ async function setScene(c: Chapter, id: string | undefined, actions: Action[]): 
     return { el: spotButton(s, at), at };
   });
   spots.append(...buttons.map((b) => b.el));
+  onSpots = hot.map((s, i) => ({ actions: s.actions, placed: buttons[i] }));
   r!.show(buttons);
   return new Set(hot.flatMap((h) => h.actions));
 }
@@ -583,6 +605,7 @@ function act(i: number): void {
   }
   // A hook that left the number below the threshold diverts the page's next click, wherever it is.
   if (r.diverted) s.diverted = r.diverted;
+  if (r.emptied) emptyHooks(r.emptied);
   // The revealed hook's actions join the page's, renumbered after them.
   const offset = s.actions.length;
   s.actions.push(...r.actions);

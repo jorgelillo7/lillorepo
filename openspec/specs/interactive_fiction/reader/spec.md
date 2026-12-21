@@ -76,15 +76,19 @@ validator and runtime all read that list.
 
 The supported macros SHALL be:
 
-- **changers:** `if`, `unless`, `else`, `else-if`, `for`, `link`, `text-colour`;
+- **changers:** `if`, `unless`, `else`, `else-if`, `for`, `link`, `text-colour`,
+  `replace` (only `(replace: ?name)[]`, to empty a named hook);
 - **commands:** `set`, `display`, `goto` (also `go-to`), `print`, `verbatim-print`, `input`,
   `link-goto`, `restart`;
 - **values:** `a`, `str`, `num`, `uppercase`, `cond`, `find`, `dm`, `dm-names`,
   `dm-values`, `min`, `max`, `range`, `subarray`, `split`, `joined`,
-  `str-replaced`, `folded`, `passages`, `passage`;
+  `str-replaced`, `folded`, `count`, `passages`, `passage`;
 - **keywords:** `it`, `its`, `whitespace`, `visits` (also `visit`).
 
 A `(link-goto:)` SHALL count as a link: its target is checked like any other.
+A `(replace:)` with something to put in the hook, or naming a hook the chapter
+does not have, SHALL be an error, and so SHALL be a way to name a hook other
+than `|name>[ ]`.
 
 #### Scenario: unsupported syntax and broken links
 - **WHEN** a chapter uses an unsupported macro, a hookless changer, or links to a missing passage
@@ -95,6 +99,8 @@ A `(link-goto:)` SHALL count as a link: its target is checked like any other.
   `validate.test.ts: a changer with no hook is an error`,
   `validate.test.ts: a link to a missing passage is an error, including links inside strings`,
   `validate.test.ts: a (link-goto:) to a missing passage is an error`,
+  `validate.test.ts: replace may only empty a hook the chapter has`,
+  `validate.test.ts: a link inside a named hook is still checked`,
   `validate.test.ts: the fixture story is clean`
 
 #### Scenario: a typo in a variable
@@ -147,15 +153,23 @@ previous one) is built from them:
   `(passage:)` is the passage being visited — not the header, footer or
   displayed passage that asks.
 - `visits` is how often the passage being visited has been visited, this
-  visit included. Only passages whose own text names it are counted; reading
-  it while visiting a passage that does not SHALL fail, never give a wrong
-  number. The count SHALL live in the state from before the passage rendered,
+  visit included. Only passages that name it, in their own text or in a passage
+  they display by its name, are counted; reading it while visiting any other
+  SHALL fail, never give a wrong number. The count SHALL live in the state from before the passage rendered,
   so resuming or undoing renders the same count and never adds a visit.
+- A hook may have a name, `|name>[ ]`, on its own or after a condition or a
+  colour. `(replace: ?name)[]` SHALL empty every hook of that name already on
+  the page, compared as Harlowe does (case, dashes and underscores aside), and
+  their choices SHALL be gone from the text, from the room and from what the
+  explorer plays, whether it runs as the page renders or in a clicked `(link:)`.
+- `count` tells how many items of an array equal any of the values given, or how
+  often strings appear in a string.
 - An array minus an array drops every item equal to one the second lists, as
   in Harlowe; `-` on anything else needs two numbers.
 - `verbatim-print` shows its value as written, with no markup read from it;
   `link-goto` is a link to a passage; a `footer` passage is rendered below
-  every passage.
+  every passage. Several `startup`, `header` or `footer` passages run in order
+  of name, not of the source.
 - `(restart:)` inside a clicked `(link:)` SHALL tell the caller to start the
   story over with nothing kept of its state; anywhere else it is refused. The
   explorer follows it back to the first passage.
@@ -214,7 +228,8 @@ missed paragraphs run together in the author's chapter 2; this one finds them
   `runtime.test.ts: a header passage is rendered above every passage`,
   `runtime.test.ts: an input is bound to its variable and shows its current value`,
   `runtime.test.ts: link-goto is a link to a passage, with its label or the passage name`,
-  `runtime.test.ts: a footer passage is rendered below every passage`
+  `runtime.test.ts: a footer passage is rendered below every passage`,
+  `runtime.test.ts: several startup, header or footer passages run in order of name, as in Harlowe, not of the source`
 
 #### Scenario: numbers, arrays and strings
 - **WHEN** a passage computes with `min`, `max`, `range`, `subarray`, `split`, `joined`, `str-replaced`, `folded`, `dm-names` or `dm-values`
@@ -226,7 +241,8 @@ missed paragraphs run together in the author's chapter 2; this one finds them
   `runtime.test.ts: joined puts its first string between the others`,
   `runtime.test.ts: str-replaced replaces every match, the first n when given a number, and whitespace one character at a time`,
   `runtime.test.ts: folded starts from its first value and feeds each of the others to the lambda`,
-  `runtime.test.ts: dm-names and dm-values list a map in Harlowe's order, numbers before letters and case ignored`
+  `runtime.test.ts: dm-names and dm-values list a map in Harlowe's order, numbers before letters and case ignored`,
+  `runtime.test.ts: count tells how often values are in an array, or strings in a string`
 
 #### Scenario: lambdas, types, positions and temp variables
 - **WHEN** a passage filters with `where`, asks a value's type, reads a position, adds two datamaps, or sets a temp variable inside a hook or a displayed passage
@@ -252,10 +268,21 @@ missed paragraphs run together in the author's chapter 2; this one finds them
 - **WHEN** a passage reads `visits` on its first visit, on a later one, after re-rendering from its saved state, or through a passage that is not counted
 - **THEN** it reads 1, then the number of visits, the same number again, and an error naming the visited passage
 - *Verifies:* `runtime.test.ts: a passage counts its visits, this one included, and keeps the count in the state`,
+  `runtime.test.ts: a passage that displays by name one reading visits is counted, through any number of displays`,
   `runtime.test.ts: rendering again from the state before the passage gives the same count, as resume and undo do`,
   `runtime.test.ts: passages that never read visits are not counted`,
-  `runtime.test.ts: visits read through a displayed passage, for a passage not counted, is an error and not a wrong number`,
+  `runtime.test.ts: visits read through a passage displayed by a computed name, for a passage not counted, is an error and not a wrong number`,
   `runtime.test.ts: a (link:) hook reads the visits of the passage it is on`
+
+#### Scenario: named hooks
+- **WHEN** a page names its hooks and empties them by name, as it renders or from a clicked link
+- **THEN** their text and choices are gone, what the link shows stays, and a form the reader does not run is refused
+- *Verifies:* `runtime.test.ts: a named hook shows what it holds without its name, also after a condition`,
+  `runtime.test.ts: the forms of a name the reader does not read are refused, not printed`,
+  `runtime.test.ts: replace empties every hook of that name written before it, and takes their choices off the page`,
+  `runtime.test.ts: a clicked hook says which hooks of the page it emptied, and keeps what it shows itself`,
+  `runtime.test.ts: replacing with something, or a hook from inside it, is refused`,
+  `pacing.test.ts: a list of choices stays whole, with the text it follows`
 
 #### Scenario: printing as written, and starting over
 - **WHEN** a passage takes items out of an array, prints with `verbatim-print`, or a clicked link runs `(restart:)`
@@ -352,7 +379,9 @@ all use, so none of them can follow a link the reader would divert.
 
 The explorer SHALL play a chapter breadth-first over (passage, state) and
 report unreachable passages, dead ends, every reachable end code with its
-shortest click path, and runtime errors. A story whose state grows without
+shortest click path, and runtime errors. After a `(link:)` hook that stays on
+the page, the choices left there SHALL be played with the state it left, and a page whose
+choices all run out on it is a dead end without a code. A story whose state grows without
 bound SHALL be cut off at a state limit and say so. Across chapters, it SHALL
 list the end codes of one chapter that the next treats like a wrong code — the
 kind of contract break no single chapter's test can see. Visit counts above 3
@@ -380,7 +409,13 @@ anywhere but the story.
 - **WHEN** a chapter is explored
 - **THEN** its end codes with their shortest paths, its dead ends and its unreachable passages are reported
 - *Verifies:* `explore.test.ts: every path is played: end codes, dead ends and unreachable passages are reported`,
-  `explore.test.ts: a loop between passages terminates once a state repeats`
+  `explore.test.ts: a loop between passages terminates once a state repeats`,
+  `explore.test.ts: after a (link:) hook that stays on the page, the choices left are played with the state it left`,
+  `explore.test.ts: a choice in a hook that another choice emptied is not played`,
+  `explore.test.ts: a choice that only shows more choices leaves the others to be played with them there`,
+  `explore.test.ts: a page whose choices all run out on it is a dead end, without a code`,
+  `explore.test.ts: hooks that stay on a page and never stop changing the state are cut off, and it says so`,
+  `explore.test.ts: the same choice in a hook that can be emptied and out of it are two choices`
 
 #### Scenario: unbounded state
 - **WHEN** the state keeps growing

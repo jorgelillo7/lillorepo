@@ -65,3 +65,13 @@ test("lambdas, type checks and position names validate, and a variable read insi
 test("a datamap key set with 's counts its variable as set", () => {
   expect(errors('(set:$m to (dm:"k", 1))(set:$m\'s k to 2)$m\'s k $x')).toEqual([]);
 });
+
+test("replace may only empty a hook the chapter has", () => {
+  expect(errors("$x|a>[y](replace:?a)[]")).toEqual([]);
+  expect(errors("$x|a>[y](replace:?a)[z]").join()).toMatch(/only to empty/);
+  expect(errors("$x(replace:?b)[]").join()).toMatch(/no hook has that name/);
+});
+
+test("a link inside a named hook is still checked", () => {
+  expect(errors("$x(if:true)|a>[[[Nowhere]]]").join()).toMatch(/Nowhere/);
+});

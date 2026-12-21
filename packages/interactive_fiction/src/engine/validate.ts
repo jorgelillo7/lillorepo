@@ -1,7 +1,7 @@
 /** Static checks run before a story is built: anything the reader cannot run fails loudly here. */
 
 import type { Expr } from "./expr.ts";
-import { kindOf } from "./macros.ts";
+import { REPLACE_ONLY, kindOf } from "./macros.ts";
 import { parseMarkup, type Node } from "./markup.ts";
 import type { Story } from "./source.ts";
 
@@ -17,6 +17,9 @@ interface Scan {
   read: Map<string, string>;
   set: Set<string>;
   targets: { target: string; passage: string }[];
+  /** Hook names given, and those a macro looks for. */
+  hooks: Set<string>;
+  sought: { name: string; passage: string }[];
 }
 
 function walkExpr(e: Expr, scan: Scan): void {
@@ -89,6 +92,11 @@ function walkNodes(nodes: Node[], scan: Scan): void {
       case "macro": {
         if (!kindOf(n.name)) issue(scan, "error", `(${n.name}:) is not supported.`);
         if (kindOf(n.name) === "changer" && !n.hook) issue(scan, "error", `(${n.name}:) has no hook [ ] after it.`);
+        if (n.name === "replace") {
+          const at = n.args[0];
+          if (at?.k !== "hookname" || n.args.length > 1 || n.hook?.length) issue(scan, "error", REPLACE_ONLY);
+          else scan.sought.push({ name: at.name, passage: scan.passage });
+        }
         if (n.name === "goto" || n.name === "display") {
           const a = n.args[0];
           if (a?.k === "lit" && typeof a.v === "string") scan.targets.push({ target: a.v, passage: scan.passage });
@@ -104,6 +112,9 @@ function walkNodes(nodes: Node[], scan: Scan): void {
         break;
       }
       case "hook":
+        if (n.name) scan.hooks.add(n.name);
+        walkNodes(n.body, scan);
+        break;
       case "collapsed":
       case "style":
         walkNodes(n.body, scan);
@@ -121,7 +132,7 @@ function walkSource(src: string, scan: Scan): void {
 }
 
 function scanStory(story: Story): Scan {
-  const scan: Scan = { passage: "", issues: [], read: new Map(), set: new Set(), targets: [] };
+  const scan: Scan = { passage: "", issues: [], read: new Map(), set: new Set(), targets: [], hooks: new Set(), sought: [] };
   for (const p of story.passages) {
     scan.passage = p.name;
     walkSource(p.text, scan);
@@ -148,6 +159,9 @@ export function validate(story: Story): Issue[] {
     if (!names.has(target)) {
       scan.issues.push({ level: "error", passage, message: `Links to "${target}", which does not exist.` });
     }
+  }
+  for (const { name, passage } of scan.sought) {
+    if (!scan.hooks.has(name)) scan.issues.push({ level: "error", passage, message: `(replace:) looks for ?${name}, and no hook has that name.` });
   }
   for (const [name, passage] of scan.read) {
     if (!scan.set.has(name)) {

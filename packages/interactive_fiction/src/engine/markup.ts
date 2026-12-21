@@ -1,6 +1,6 @@
 /** Passage text → syntax tree, for the Harlowe markup the supported subset uses. */
 
-import { isPossessive, parseArgs, type Expr } from "./expr.ts";
+import { hookName, isPossessive, parseArgs, type Expr } from "./expr.ts";
 import { canonical, kindOf } from "./macros.ts";
 import { StoryError } from "./values.ts";
 
@@ -9,7 +9,7 @@ export type Node =
   | { t: "br" }
   | { t: "link"; label: string; target: string }
   | { t: "macro"; name: string; args: Expr[]; hook?: Node[] }
-  | { t: "hook"; body: Node[] }
+  | { t: "hook"; body: Node[]; name?: string }
   | { t: "collapsed"; body: Node[] }
   | { t: "style"; tag: "b" | "i" | "strong" | "em"; body: Node[] }
   | { t: "html"; s: string }
@@ -17,6 +17,15 @@ export type Node =
 
 /** A `\` at the end or the start of a line joins it to the next: Harlowe writes neither it nor the line break. */
 const JOINED_LINES = /^(?:\\\n\\?|\n\\)/;
+
+/** `|name>` right before a hook's `[`: the hook's name. A `[[` there opens a link, not a hook. */
+const NAMED_HOOK = /^\|([\w-]+)>\[(?!\[(?!\[))/;
+
+/** The other ways Harlowe names a hook: hidden until shown, or with the name after it. */
+const OTHER_NAMED_HOOK = /^(?:\|[\w-]+\)\[|\](?:<[\w-]+\||\([\w-]+\|))/;
+
+/** The changers whose hook may have a name. */
+const NAMED_BY = ["if", "unless", "else", "else-if", "text-colour"];
 
 const MACRO_START = /^\(([A-Za-z][\w-]*):/;
 
@@ -102,11 +111,19 @@ class MarkupParser {
         out.push({ t: "collapsed", body });
         continue;
       }
+      if (OTHER_NAMED_HOOK.test(rest)) throw new StoryError(`A hook's name is supported only as |name>[ ]: ${rest.slice(0, 60)}`);
+      const named = NAMED_HOOK.exec(rest);
+      if (named) {
+        flush();
+        out.push(this.namedHook(named[1]));
+        continue;
+      }
       if (this.at("[")) {
         const open = this.pos;
         this.pos++;
         const body = this.parse(["]", ...stops]);
         if (this.at("]")) {
+          if (OTHER_NAMED_HOOK.test(this.src.slice(this.pos))) throw new StoryError(`A hook's name is supported only as |name>[ ]: ${rest.slice(0, 60)}`);
           flush();
           this.pos++;
           out.push({ t: "hook", body });
@@ -184,6 +201,15 @@ class MarkupParser {
     return out;
   }
 
+  /** The hook at `|name>[`, up to its `]`. */
+  private namedHook(name: string): Node {
+    this.pos += name.length + 3;
+    const body = this.parse(["]"]);
+    if (!this.at("]")) throw new StoryError(`Unclosed hook |${name}>`);
+    this.pos++;
+    return { t: "hook", body, name: hookName(name) };
+  }
+
   private macro(name: string, headLength: number): Node {
     const start = this.pos;
     const end = macroEnd(this.src, start);
@@ -202,12 +228,19 @@ class MarkupParser {
     if (kindOf(name) !== "changer") return { t: "macro", name, args };
     const ws = /^\s*/.exec(this.src.slice(this.pos))![0];
     const after = this.pos + ws.length;
+    const named = NAMED_HOOK.exec(this.src.slice(after));
+    if (named) {
+      if (!NAMED_BY.includes(name)) throw new StoryError(`(${name}:) with a named hook is not supported.`);
+      this.pos = after;
+      return { t: "macro", name, args, hook: [this.namedHook(named[1])] };
+    }
     if (this.src[after] !== "[" || (this.src.startsWith("[[", after) && !this.src.startsWith("[[[", after))) {
       return { t: "macro", name, args };
     }
     this.pos = after + 1;
     const hook = this.parse(["]"]);
     if (!this.at("]")) throw new StoryError(`Unclosed hook of (${name}:)`);
+    if (OTHER_NAMED_HOOK.test(this.src.slice(this.pos))) throw new StoryError(`A hook's name is supported only as |name>[ ], at the hook of (${name}:).`);
     this.pos++;
     return { t: "macro", name, args, hook };
   }

@@ -2,6 +2,7 @@
 
 import { valueAt } from "./address.ts";
 import type { Expr } from "./expr.ts";
+import { REPLACE_ONLY } from "./macros.ts";
 import { parseMarkup, parseLink, type Node } from "./markup.ts";
 import type { Passage, Story } from "./source.ts";
 import {
@@ -9,6 +10,7 @@ import {
   StoryError,
   add,
   bool,
+  count,
   dataMap,
   equals,
   isA,
@@ -38,9 +40,13 @@ export type Vars = Record<string, Value>;
  * A clickable thing on the page. `link` navigates; `reveal` runs a `(link:)` hook in place, with
  * the temp variables it could see where it was written and the passage it was shown on.
  */
-export type Action =
+export type Action = (
   | { kind: "link"; label: string; target: string }
-  | { kind: "reveal"; label: string; body: Node[]; temps: Vars; passage: string };
+  | { kind: "reveal"; label: string; body: Node[]; temps: Vars; passage: string }
+) & {
+  /** The named hooks it is written in, when any: emptying one of them takes the choice away. */
+  hooks?: string[];
+};
 
 export interface Rendered {
   /** The passage actually shown, after any `(goto:)`. */
@@ -90,6 +96,13 @@ export interface Revealed {
   restart?: true;
   /** The Game Over passage, when the hook left the number below the threshold: the page's next click leads there. */
   diverted?: string;
+  /** Named hooks the hook emptied: whatever the page held in them, choices included, is gone. */
+  emptied?: string[];
+}
+
+/** The choices of `actions` still on the page once the hooks named in `emptied` are empty. */
+export function remaining(actions: Action[], emptied: string[] = []): Action[] {
+  return actions.filter((a) => !a.hooks?.some((name) => emptied.includes(name)));
 }
 
 class Goto {
@@ -109,7 +122,10 @@ const MAX_GOTOS = 100;
  */
 export const VISITS = "#visits";
 
-/** A passage whose own text names the `visits` keyword (or its alias `visit`). */
+/** The passages a text displays by name. */
+const DISPLAYS = /\(display:\s*(["'])(.*?)\1\s*\)/gi;
+
+/** A text naming the `visits` keyword (or its alias `visit`). */
 const READS_VISITS = /(?<![\w$_'])visits?\b/;
 
 /** How often `name` has been visited in `vars`, the visit being rendered included. */
@@ -169,8 +185,20 @@ interface Ctx {
   collapse: boolean;
   depth: number;
   /** The raw HTML element with a `hidden` attribute being written, shared by the whole page. */
-  page: { hidden: { tag: string; depth: number } | null };
+  page: Page;
+  /** The named hooks being written, outermost first. */
+  hooks: string[];
 }
+
+interface Page {
+  hidden: { tag: string; depth: number } | null;
+  /** The named hooks written so far; the text holds a mark for each until it is done, so a later macro can empty it. */
+  named: { name: string; html: string }[];
+  emptied: Set<string>;
+}
+
+/** Where the named hook `i` goes in the text being written. No story text holds a NUL. */
+const hookMark = (i: number) => `\u0000${i}\u0000`;
 
 /** The same context one hook deeper: temp variables first set inside end with it. */
 function inside(ctx: Ctx, own: Vars = {}): Ctx {
@@ -192,7 +220,7 @@ export class Runtime {
   /** Called with every passage shown through `(display:)`. */
   onDisplay?: (name: string) => void;
   private readonly gameOver?: GameOverRule;
-  /** Passages whose visits are counted: only those whose text reads `visits`, so other states stay alike. */
+  /** Passages whose visits are counted: only those that read `visits`, in their text or in a passage they display by name, so other states stay alike. */
   private readonly counted = new Set<string>();
 
   constructor(story: Story, options: RuntimeOptions = {}) {
@@ -200,9 +228,21 @@ export class Runtime {
     this.gameOver = options.gameOver;
     for (const p of story.passages) {
       this.byName.set(p.name, p);
-      if (READS_VISITS.test(p.text)) this.counted.add(p.name);
     }
+    for (const p of story.passages) if (this.readsVisits(p.name)) this.counted.add(p.name);
     this.passageMaps = [...story.passages].sort((a, b) => naturalCompare(a.name, b.name)).map(passageMap);
+  }
+
+  /** The passages with a special tag, by name, as Harlowe runs them. */
+  private tagged(tag: string): Passage[] {
+    return this.story.passages.filter((p) => p.tags.includes(tag)).sort((a, b) => naturalCompare(a.name, b.name));
+  }
+
+  private readsVisits(name: string, seen = new Set<string>()): boolean {
+    const p = this.byName.get(name);
+    if (!p || seen.has(name)) return false;
+    seen.add(name);
+    return READS_VISITS.test(p.text) || [...p.text.matchAll(DISPLAYS)].some((m) => this.readsVisits(m[2], seen));
   }
 
   passage(name: string): Passage {
@@ -228,7 +268,7 @@ export class Runtime {
   /** Fresh state: every `startup` passage run once, its output discarded. */
   start(): Vars {
     const vars: Vars = {};
-    for (const p of this.story.passages.filter((x) => x.tags.includes("startup"))) {
+    for (const p of this.tagged("startup")) {
       try {
         this.renderNodes(this.tree(p.text), this.ctx(vars, this.story.start));
       } catch (e) {
@@ -239,8 +279,23 @@ export class Runtime {
     return vars;
   }
 
-  private ctx(vars: Vars, passage: string, temps: Vars = {}): Ctx {
-    return { vars, temps: new Scope(temps), passage, actions: [], inputs: [], displayed: [], collapse: false, depth: 0, page: { hidden: null } };
+  private ctx(vars: Vars, passage: string, temps: Vars = {}, hooks: string[] = []): Ctx {
+    const page: Page = { hidden: null, named: [], emptied: new Set() };
+    return { vars, temps: new Scope(temps), passage, actions: [], inputs: [], displayed: [], collapse: false, depth: 0, page, hooks };
+  }
+
+  /** The written text with its named hooks in place, and the choices and fields it still has once some were emptied. */
+  private finish(text: string, ctx: Ctx): Pick<Rendered, "html" | "actions" | "inputs"> {
+    const place = (s: string): string =>
+      s.replace(/\u0000(\d+)\u0000/g, (_, i) => {
+        const hook = ctx.page.named[Number(i)];
+        return `<tw-hook name="${hook.name}">${place(hook.html)}</tw-hook>`;
+      });
+    const html = place(text);
+    if (!ctx.page.emptied.size) return { html, actions: ctx.actions, inputs: ctx.inputs };
+    const actions: Action[] = [];
+    const renumbered = html.replace(/ data-action="(\d+)"/g, (_, i) => ` data-action="${actions.push(ctx.actions[Number(i)]) - 1}"`);
+    return { html: renumbered, actions, inputs: ctx.inputs.filter((name) => html.includes(` data-bind="${name}"`)) };
   }
 
   /** Show `name` with `vars` (mutated in place), following `(goto:)`s. */
@@ -252,14 +307,13 @@ export class Runtime {
       const ctx = this.ctx(vars, target);
       // Header, passage and footer are one scope, as in Harlowe.
       const around = (tag: string) =>
-        this.story.passages
-          .filter((x) => x.tags.includes(tag))
+        this.tagged(tag)
           .map((x) => this.renderNodes(this.tree(x.text), ctx))
           .join("");
       try {
-        const html = around("header") + this.renderNodes(this.tree(p.text), ctx) + around("footer");
+        const page = this.finish(around("header") + this.renderNodes(this.tree(p.text), ctx) + around("footer"), ctx);
         const diverted = this.divertedFrom(vars, target);
-        return { passage: target, tags: p.tags, html, actions: ctx.actions, inputs: ctx.inputs, displayed: ctx.displayed, ...(diverted ? { diverted } : {}) };
+        return { passage: target, tags: p.tags, ...page, displayed: ctx.displayed, ...(diverted ? { diverted } : {}) };
       } catch (e) {
         if (e instanceof Goto) {
           target = e.target;
@@ -292,11 +346,12 @@ export class Runtime {
 
   /** Run a `(link:)` hook that was clicked. */
   reveal(vars: Vars, action: Extract<Action, { kind: "reveal" }>): Revealed {
-    const ctx = this.ctx(vars, action.passage, { ...action.temps });
+    const ctx = this.ctx(vars, action.passage, { ...action.temps }, action.hooks);
     try {
-      const html = this.renderNodes(action.body, ctx);
+      const shown = this.finish(this.renderNodes(action.body, ctx), ctx);
+      const emptied = [...ctx.page.emptied];
       const diverted = this.divertedFrom(vars, action.passage);
-      return { html, actions: ctx.actions, inputs: ctx.inputs, ...(diverted ? { diverted } : {}) };
+      return { ...shown, ...(diverted ? { diverted } : {}), ...(emptied.length ? { emptied } : {}) };
     } catch (e) {
       if (e instanceof Goto) return { html: "", actions: [], inputs: [], goto: e.target };
       if (e instanceof Restart) return { html: "", actions: [], inputs: [], restart: true };
@@ -372,8 +427,11 @@ export class Runtime {
         return this.linkHtml(ctx, { kind: "link", label: node.label, target: node.target });
       case "style":
         return `<${node.tag}>${this.renderNodes(node.body, ctx)}</${node.tag}>`;
-      case "hook":
-        return this.renderNodes(node.body, inside(ctx));
+      case "hook": {
+        if (!node.name) return this.renderNodes(node.body, inside(ctx));
+        const html = this.renderNodes(node.body, { ...inside(ctx), hooks: [...ctx.hooks, node.name] });
+        return hookMark(ctx.page.named.push({ name: node.name, html }) - 1);
+      }
       case "collapsed": {
         const inner = this.renderNodes(node.body, { ...ctx, collapse: true });
         return inner.replace(/ {2,}/g, " ").trim();
@@ -399,12 +457,13 @@ export class Runtime {
   private linkHtml(ctx: Ctx, action: Action): string {
     // A link the page hides is written, as Harlowe writes it, and is not a choice: nobody can click it.
     if (ctx.page.hidden) return `<tw-link>${this.renderLabel(action.label, ctx)}</tw-link>`;
-    const i = ctx.actions.push(action) - 1;
+    const i = ctx.actions.push(ctx.hooks.length ? { ...action, hooks: ctx.hooks } : action) - 1;
     return `<tw-link tabindex="0" role="link" data-action="${i}" data-choice="${escapeHtml(action.label)}">${this.renderLabel(action.label, ctx)}</tw-link>`;
   }
 
   private renderLabel(label: string, ctx: Ctx): string {
-    return this.renderNodes(this.tree(label), this.ctx({}, ctx.passage));
+    const own = this.ctx({}, ctx.passage);
+    return this.finish(this.renderNodes(this.tree(label), own), own).html;
   }
 
   private renderMacro(node: Extract<Node, { t: "macro" }>, ctx: Ctx): string {
@@ -458,6 +517,14 @@ export class Runtime {
           out += this.renderNodes(node.hook, inside(ctx, { [lambda.temp]: item }));
         }
         return out;
+      }
+      case "replace": {
+        const [at] = node.args;
+        if (at?.k !== "hookname" || node.args.length > 1 || node.hook?.length !== 0) throw new StoryError(REPLACE_ONLY);
+        if (ctx.hooks.includes(at.name)) throw new StoryError(`(replace:) cannot empty ?${at.name} from inside it.`);
+        for (const hook of ctx.page.named) if (hook.name === at.name) hook.html = "";
+        ctx.page.emptied.add(at.name);
+        return "";
       }
       case "text-colour": {
         const colour = this.colour(node.args[0], ctx);
@@ -580,7 +647,7 @@ export class Runtime {
         if (e.name === "whitespace") return { kind: "datatype", name: e.name };
         if (e.name === "visits" || e.name === "visit") {
           if (!this.counted.has(ctx.passage)) {
-            throw new StoryError(`\`${e.name}\` is read while "${ctx.passage}" is visited, whose own text does not name it: the reader counts visits only to passages that do.`);
+            throw new StoryError(`\`${e.name}\` is read while "${ctx.passage}" is visited, which does not name it, nor does a passage it displays by name: the reader counts visits only to passages that do.`);
           }
           return visitsOf(ctx.vars, ctx.passage);
         }
@@ -713,6 +780,11 @@ export class Runtime {
         const limit = typeof values[0] === "number" ? (values.shift() as number) : Infinity;
         if (values.length !== 3) throw new StoryError("(str-replaced:) needs what to find, its replacement and the string.");
         return replaced(searchPattern(values[0], name), this.text(values[1], name), this.text(values[2], name), limit);
+      }
+      case "count": {
+        const [container, ...sought] = this.evalList(args, ctx);
+        if (container === undefined || !sought.length) throw new StoryError("(count:) needs an array or a string, then what to count in it.");
+        return count(container, sought);
       }
       case "dm-names":
         return mapNames(this.map(args, name, ctx));

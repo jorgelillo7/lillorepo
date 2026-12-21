@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { Runtime, VISITS, visitsOf, type Action } from "../src/engine/runtime.ts";
+import { Runtime, VISITS, remaining, visitsOf, type Action } from "../src/engine/runtime.ts";
 import { parseTwee, type Story } from "../src/engine/source.ts";
 
 const mini = parseTwee(readFileSync(new URL("./fixtures/mini.twee", import.meta.url), "utf8"));
@@ -393,13 +393,29 @@ describe("commands", () => {
     const rt = new Runtime(s);
     expect(rt.visit(rt.start(), "Start").html).toBe("head|body|foot Start");
   });
+
+  test("several startup, header or footer passages run in order of name, as in Harlowe, not of the source", () => {
+    const s: Story = {
+      ...story({}),
+      passages: [
+        { name: "Start", tags: [], text: "$x" },
+        { name: "Zeta", tags: ["footer", "startup"], text: "(set:$x to it + 1)z" },
+        { name: "Alfa", tags: ["footer", "startup"], text: "(set:$x to 1)a" },
+        { name: "Top", tags: ["header"], text: "t" },
+        { name: "Above", tags: ["header"], text: "A" },
+      ],
+    };
+    const rt = new Runtime(s);
+    expect(rt.visit(rt.start(), "Start").html).toBe("At2az");
+  });
 });
 
 describe("visits", () => {
   const passages = {
     Start: "(if: visits is 1)[first](else:)[again (print: visit)] [[Hub]]",
     Hub: "[[Start]] [[Shows]]",
-    Shows: '(display:"Frag")',
+    Shows: '(display:"Frag") [[Computed]]',
+    Computed: '(display:"Fr" + "ag")',
     Frag: "(print: visits)",
   };
 
@@ -427,9 +443,17 @@ describe("visits", () => {
     expect(visitsOf(vars, "Hub")).toBe(0);
   });
 
-  test("visits read through a displayed passage, for a passage not counted, is an error and not a wrong number", () => {
+  test("a passage that displays by name one reading visits is counted, through any number of displays", () => {
+    const rt = new Runtime(story({ ...passages, Outer: '(display:"Shows")' }));
+    const vars = rt.start();
+    rt.visit(vars, "Shows");
+    expect(rt.visit(vars, "Shows").html).toContain("2");
+    expect(rt.visit(vars, "Outer").html).toContain("1");
+  });
+
+  test("visits read through a passage displayed by a computed name, for a passage not counted, is an error and not a wrong number", () => {
     const rt = new Runtime(story(passages));
-    expect(() => rt.visit(rt.start(), "Shows")).toThrow(/Shows/);
+    expect(() => rt.visit(rt.start(), "Computed")).toThrow(/Computed/);
   });
 
   test("a (link:) hook reads the visits of the passage it is on", () => {
@@ -438,4 +462,47 @@ describe("visits", () => {
     const page = rt.visit(vars, "Start");
     expect(rt.reveal(vars, page.actions[0] as Extract<Action, { kind: "reveal" }>).html).toBe("1");
   });
+});
+
+describe("named hooks", () => {
+  type Reveal = Extract<Action, { kind: "reveal" }>;
+
+  test("a named hook shows what it holds without its name, also after a condition", () => {
+    expect(show({ Start: "|a>[x]" }).html).toBe('<tw-hook name="a">x</tw-hook>');
+    expect(show({ Start: "(if: true)|a>[x](else:)|a>[y]" }).html).toBe('<tw-hook name="a">x</tw-hook>');
+    expect(show({ Start: "(if: false)|a>[x]z" }).html).toBe("z");
+    expect(show({ Start: "a|b [c]" }).html).toBe("a|b c");
+  });
+
+  test("the forms of a name the reader does not read are refused, not printed", () => {
+    for (const text of ["|a)[x]", "[x]<a|", "[x](a|", "(if:true)[x]<a|", '(link:"go")|a>[x]', "|a>[x"]) expect(() => show({ Start: text }), text).toThrow(/hook/);
+  });
+
+  test("replace empties every hook of that name written before it, and takes their choices off the page", () => {
+    const page = show({ Start: "|my-ways>[[[A]]](if:true)|ways>[[[B]]] [[C]] |ways>[[[D]]](replace:?WAYS)[] |ways>[[[E]]]", A: "", B: "", C: "", D: "", E: "" });
+    expect(page.actions.map((a) => a.label)).toEqual(["A", "C", "E"]);
+    expect([...page.html.matchAll(/data-action="(\d+)" data-choice="(\w)"/g)].map((m) => m[1] + m[2])).toEqual(["0A", "1C", "2E"]);
+  });
+
+  test("a clicked hook says which hooks of the page it emptied, and keeps what it shows itself", () => {
+    const page = show({ Start: '|ways>[[[A]]](link:"go")[(replace:?ways)[](link:"on")[(goto:"A")]]', A: "" });
+    const out = page.rt.reveal(page.vars, page.actions[1] as Reveal);
+    expect(out.emptied).toEqual(["ways"]);
+    expect(out.actions.map((a) => a.label)).toEqual(["on"]);
+    expect(remaining(page.actions, out.emptied).map((a) => a.label)).toEqual(["go"]);
+  });
+
+  test("replacing with something, or a hook from inside it, is refused", () => {
+    expect(() => show({ Start: "|a>[x](replace:?a)[y]" })).toThrow(/only to empty/);
+    expect(() => show({ Start: "|a>[x(replace:?a)[]]" })).toThrow(/inside/);
+    const page = show({ Start: '|a>[(link:"go")[(replace:?a)[]]]' });
+    expect(() => page.rt.reveal(page.vars, page.actions[0] as Reveal)).toThrow(/inside/);
+  });
+});
+
+test("count tells how often values are in an array, or strings in a string", () => {
+  expect(show({ Start: '(print:(count:(a:1,2,1,"1"),1)) (print:(count:(a:1,2,1),1,2)) (print:(count:"banana","an"))' }).html).toBe("2 3 2");
+  expect(show({ Start: '(print:(count:(dm-values:(dm:"x","p","y","q","z","p")),"p"))' }).html).toBe("2");
+  expect(() => show({ Start: "(print:(count:(dm:1,2),1))" })).toThrow(/array or a string/);
+  expect(() => show({ Start: "(print:(count:(a:1)))" })).toThrow(/count/);
 });

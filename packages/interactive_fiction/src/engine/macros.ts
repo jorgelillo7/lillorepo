@@ -14,6 +14,7 @@ const MACROS: Record<string, { kind: MacroKind; aliases?: string[] }> = {
   "else-if": { kind: "changer", aliases: ["elseif"] },
   for: { kind: "changer", aliases: ["loop"] },
   link: { kind: "changer" },
+  replace: { kind: "changer" },
   "text-colour": { kind: "changer", aliases: ["text-color", "colour", "color"] },
   // Commands act or print.
   set: { kind: "command" },
@@ -32,6 +33,7 @@ const MACROS: Record<string, { kind: MacroKind; aliases?: string[] }> = {
   cond: { kind: "value" },
   find: { kind: "value" },
   dm: { kind: "value", aliases: ["datamap"] },
+  count: { kind: "value" },
   "dm-names": { kind: "value", aliases: ["data-names", "datanames"] },
   "dm-values": { kind: "value", aliases: ["data-values", "datavalues"] },
   min: { kind: "value" },
@@ -45,6 +47,9 @@ const MACROS: Record<string, { kind: MacroKind; aliases?: string[] }> = {
   passages: { kind: "value" },
   passage: { kind: "value" },
 };
+
+/** What a `(replace:)` may be here. */
+export const REPLACE_ONLY = "(replace:) is supported only to empty a hook: (replace: ?name)[].";
 
 const BY_NAME = new Map<string, string>();
 for (const [name, m] of Object.entries(MACROS)) {

@@ -391,12 +391,18 @@ the build with the passage name, so nothing renders silently wrong.
   `find: _x where …, ...`, `input: bind $v`, `text-colour`, `dm` (`datamap`).
 - **Numbers, arrays and strings:** `min`, `max`, `range`, `subarray`, `split`,
   `joined`, `str-replaced` (with a string or `whitespace`), `folded: _x making
-  _total via …, ...`, `dm-names`, `dm-values`.
+  _total via …, ...`, `dm-names`, `dm-values`, `count`.
+- **Named hooks:** `|name>[ … ]`, on its own or after `if`, `unless`, `else`,
+  `else-if` or `text-colour`, and `(replace: ?name)[]`, which empties every hook
+  of that name on the page and takes its choices away. Replacing with something,
+  emptying a hook from inside it, and the other ways to name a hook
+  (`|name)[ ]`, `[ ]<name|`) are errors.
 - **The story itself:** `passages` (alone or `passages: where its tags
   contains …`), `passage` (the one being visited, or one by name) — datamaps
   of `name`, `source` and `tags`. `visits` (`visit`): how often the passage being
-  visited has been, this visit included. Only passages whose own text names it
-  are counted, so a fragment reading it for a passage that does not is an error;
+  visited has been, this visit included. Only passages that name it, in their own
+  text or in a passage they display by its name, are counted, so a fragment
+  displayed by a computed name and reading it for any other passage is an error;
   the count is kept in the saved state, so resuming and undoing never add one.
   The explorer tells counts 1 to 4 apart and treats more as 4, and parity skips
   pages on a passage already visited, since Harlowe always starts on a fresh one.
@@ -419,7 +425,7 @@ the build with the passage name, so nothing renders silently wrong.
   `''bold''`, `//italic//`, `*emphasis*`, `**strong emphasis**`, raw HTML, `$variables` in text. A `\` at the end or
   the start of a line joins it to the next.
 - **Tags:** `startup` runs once, `header` renders above every passage and
-  `footer` below; the rest are passed to the author's CSS as
+  `footer` below, several of one tag in order of name; the rest are passed to the author's CSS as
   `<tw-passage tags="…">`.
 - **Shared code:** a passage that two chapters of a series both have is not
   reported as unreachable in the one that does not use it.
@@ -433,7 +439,7 @@ the build with the passage name, so nothing renders silently wrong.
 - **Hidden links:** a link inside an HTML element with the `hidden` attribute
   is written and is not a choice.
 
-Not supported: story JavaScript, `(either:)`/`(random:)`, named hooks,
+Not supported: story JavaScript, `(either:)`/`(random:)`,
 `(history:)`, save macros, audio. Add them when a story needs them. A Twee
 passage tagged `script` is left out and named by the build — the author may
 need it for his own Harlowe build — while a `.js` source file or a published

@@ -23,7 +23,7 @@ Type the code of the first chapter.
 
 
 :: Check
-(if:$previous is "KEY")[ [[Walk through the door|Open]] ](else-if:$previous is "LOST")[ [[Knock|Shut]] ](else:)[That is not a code. [[Try again|Start]] ]
+(if:$previous is "KEY")[ [[Walk through the door|Open]] ](else-if:$previous is "LOST")[ [[Knock|Shut]] [[Listen first|Listen]] ](else:)[That is not a code. [[Try again|Start]] ]
 
 
 :: Open
@@ -32,3 +32,14 @@ Type the code of the first chapter.
 
 :: Shut
 (set:$code to "STAY")Nobody answers.
+
+
+:: Listen
+Not a sound.
+(if:$previous is "LOST")|ways>[[[Knock|Shut]]]
+(link:"Wait")[Steps come closer, fast.(replace:?ways)[]
+(link:"Hide")[(goto:"Hidden")]]
+
+
+:: Hidden
+(set:$code to "HID")|gone>[Never read.](replace:?gone)[](print:(count:(a:"left","right","left"),"left")) steps go past.

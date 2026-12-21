@@ -29,7 +29,7 @@ describe("a game saved by the 2D reader, opened by the 3D one", () => {
     const vars = structuredClone(progress.vars);
     const page = rt.visit(vars, progress.passage);
     // The code typed in the 2D reader is still in the state the passage renders from.
-    expect(page.actions.map((a) => a.label)).toEqual(["Knock"]);
+    expect(page.actions.map((a) => a.label)).toEqual(["Knock", "Listen first"]);
     const back = undo(progress)!;
     expect(back.passage).toBe("Start");
     expect(back.vars.previous).toBe("KEY");
