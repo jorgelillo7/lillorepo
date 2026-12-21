@@ -143,3 +143,52 @@ describe("codes carried into a chapter", () => {
     expect(Object.keys(report.endCodes)).toHaveLength(codes.length);
   });
 });
+
+test("after a (link:) hook that stays on the page, the choices left are played with the state it left", () => {
+  const story = parseTwee(
+    ':: Start\n(link:"Talk")[(set:$talked to true)Hello.] (link:"Look")[A wall.] [[Leave|Door]]\n\n:: Door\n(if:$talked)[(set:$code to "FRIEND")](else:)[(set:$code to "ALONE")]\n\n:: Setup [startup]\n(set:$talked to false)(set:$code to "")',
+  );
+  const report = explore(story, { endVar: "code" });
+  expect(report.endPaths).toEqual({ ALONE: ["Leave"], FRIEND: ["Talk", "Leave"] });
+});
+
+test("a choice in a hook that another choice emptied is not played", () => {
+  const story = parseTwee(
+    ':: Start\n|ways>[[[Leave|Door]]](link:"Talk")[(set:$talked to true)(replace:?ways)[](link:"Run")[(goto:"Woods")]]\n\n:: Door\n(if:$talked)[(display:"Never")]\n\n:: Woods\nTrees.\n\n:: Never\nno\n\n:: Setup [startup]\n(set:$talked to false)',
+  );
+  const report = explore(story);
+  expect(report.errors).toEqual({});
+  expect(report.unreached).toEqual(["Never"]);
+  expect(report.deadEndPaths).toEqual({ Door: ["Leave"], Woods: ["Talk", "Run"] });
+});
+
+const SETUP = ':: Setup [startup]\n(set:$x to 0)(set:$code to "")';
+
+test("a choice that only shows more choices leaves the others to be played with them there", () => {
+  const story = parseTwee(
+    `:: Start\n(link:"Look")[(if:$x is 0)[ [[Door]] ]](link:"Take")[(set:$x to 1)]\n\n:: Door\n(if:$x is 1)[(set:$code to "OPEN")](else:)[(set:$code to "SHUT")]\n\n${SETUP}`,
+  );
+  expect(explore(story, { endVar: "code" }).endPaths).toEqual({ SHUT: ["Look", "Door"], OPEN: ["Look", "Take", "Door"] });
+});
+
+test("a page whose choices all run out on it is a dead end, without a code", () => {
+  const emptied = parseTwee(`:: Start\n|w>[ [[Door]] ](link:"Eat")[(replace:?w)[]Gone.]\n\n:: Door\n(set:$code to "OUT")\n\n${SETUP}`);
+  const report = explore(emptied, { endVar: "code" });
+  expect(report.deadEndPaths).toEqual({ Start: ["Eat"], Door: ["Door"] });
+  expect(shipProblems(report).join()).toMatch(/end without a code/);
+  const texts = explore(parseTwee(`:: Start\n(link:"A")[a](link:"B")[b]\n\n${SETUP}`));
+  expect(texts.deadEndPaths).toEqual({ Start: ["A", "B"] });
+});
+
+test("hooks that stay on a page and never stop changing the state are cut off, and it says so", () => {
+  const story = parseTwee(`:: Start\n(display:"Menu")\n\n:: Menu\n(link:"More")[(set:$x to it + 1)(display:"Menu")]\n\n${SETUP}`);
+  expect(explore(story, { maxStates: 100 }).truncated).toBe(true);
+  expect(explore(story).truncated).toBe(true);
+});
+
+test("the same choice in a hook that can be emptied and out of it are two choices", () => {
+  const story = parseTwee(
+    `:: Start\n|m>[(link:"A")[(replace:?k)[]|h>[ [[Go]] ](display:"C")]]|k>[(link:"B")[(replace:?m)[] [[Go]] (display:"C")]]\n\n:: C\n(link:"C")[(set:$x to 1)(replace:?h)[]]\n\n:: Go\n(if:$x is 1)[(set:$code to "LATE")](else:)[(set:$code to "SOON")]\n\n${SETUP}`,
+  );
+  expect(explore(story, { endVar: "code" }).endPaths.LATE).toEqual(["B", "C", "Go"]);
+});

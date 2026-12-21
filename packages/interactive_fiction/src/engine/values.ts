@@ -184,6 +184,16 @@ export function replaced(pattern: string | RegExp, replacement: string, text: st
   return out + rest;
 }
 
+/** `(count:)`: how many of an array's items equal any of `sought`, or how often those strings are in a string. */
+export function count(container: Value, sought: Value[]): number {
+  if (Array.isArray(container)) return sought.reduce<number>((n, x) => n + container.filter((item) => equals(item, x)).length, 0);
+  if (typeof container !== "string") throw new StoryError(`(count:) looks in an array or a string, got ${typeName(container)}.`);
+  return sought.reduce<number>((n, x) => {
+    if (typeof x !== "string" || !x) throw new StoryError("(count:) in a string needs strings that are not empty.");
+    return n + container.split(x).length - 1;
+  }, 0);
+}
+
 /** The string or pattern a `(split:)` or `(str-replaced:)` searches for; `whitespace` is one such character. */
 export function searchPattern(v: Value, macro: string): string | RegExp {
   if (typeof v === "string") return v;

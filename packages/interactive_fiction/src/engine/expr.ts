@@ -10,6 +10,7 @@ export type Expr =
   | { k: "it" }
   | { k: "ident"; name: string }
   | { k: "hook"; src: string }
+  | { k: "hookname"; name: string }
   | { k: "call"; name: string; args: Expr[] }
   | { k: "bin"; op: string; l: Expr; r: Expr }
   | { k: "prop"; obj: Expr; key: Expr }
@@ -29,6 +30,7 @@ type Tok =
   | { t: "temp"; v: string }
   | { t: "word"; v: string; raw: string }
   | { t: "hook"; v: string }
+  | { t: "hookname"; v: string }
   | { t: "op"; v: string };
 
 const LAMBDA_WORDS = ["where", "making", "via"];
@@ -38,6 +40,11 @@ const OPS = ["...", "<=", ">=", "(", ")", ",", ":", "<", ">", "+", "-", "*", "/"
 /** Whether the `'` at `i` is the `'s` of `$map's key` (right after a value, then a space), not a string. */
 export function isPossessive(src: string, i: number): boolean {
   return src[i] === "'" && src[i + 1] === "s" && /[\w)"]/.test(src[i - 1] ?? "") && /\s/.test(src[i + 2] ?? "");
+}
+
+/** A hook's name as Harlowe compares it: case, dashes and underscores make no difference. */
+export function hookName(name: string): string {
+  return name.toLowerCase().replace(/[-_]/g, "");
 }
 
 /** The end of a `[...]` code hook starting at `i` (the index of `[`), bracket-balanced. */
@@ -115,6 +122,12 @@ function tokenize(src: string): Tok[] {
     m = /^_([A-Za-z][\w]*)/.exec(src.slice(i));
     if (m) {
       toks.push({ t: "temp", v: m[1] });
+      i += m[0].length;
+      continue;
+    }
+    m = /^\?([\w-]+)/.exec(src.slice(i));
+    if (m) {
+      toks.push({ t: "hookname", v: hookName(m[1]) });
       i += m[0].length;
       continue;
     }
@@ -363,6 +376,8 @@ class Parser {
         return { k: "temp", name: t.v };
       case "hook":
         return { k: "hook", src: t.v };
+      case "hookname":
+        return { k: "hookname", name: t.v };
       case "word":
         if (t.v === "true") return { k: "lit", v: true };
         if (t.v === "false") return { k: "lit", v: false };

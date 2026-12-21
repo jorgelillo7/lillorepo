@@ -29,6 +29,9 @@ test("a list of choices stays whole, with the text it follows", () => {
   expect(segs).toHaveLength(2);
   expect(segs[0].querySelector("tw-link")).toBeNull();
   expect([...segs[1].querySelectorAll("tw-link")].map((l) => l.textContent)).toEqual(doors);
+  // The same when the story keeps the list in a named hook.
+  const named = segment(passage(`${long("one")}<br>${long("two")}<br><tw-hook name="ways">${doors.map(link).join("")}</tw-hook><br>${long("three")}`));
+  expect([...named[1].querySelectorAll("tw-link")].map((l) => l.textContent)).toEqual(doors);
 });
 
 test("the author's pages keep their paragraphs and blank lines, while the subtitles close their gaps", () => {

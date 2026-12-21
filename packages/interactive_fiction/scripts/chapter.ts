@@ -168,11 +168,12 @@ async function main(into: string): Promise<number> {
     const published = realGit(repo, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
     const wanted = ref ?? published;
     let commit: string;
+    // The author's branch first: the clone may keep an old local one of the same name.
     try {
-      commit = realGit(repo, ["rev-parse", "--verify", "--quiet", `${wanted}^{commit}`]);
+      commit = realGit(repo, ["rev-parse", "--verify", "--quiet", `origin/${wanted}^{commit}`]);
     } catch {
       try {
-        commit = realGit(repo, ["rev-parse", "--verify", "--quiet", `origin/${wanted}^{commit}`]);
+        commit = realGit(repo, ["rev-parse", "--verify", "--quiet", `${wanted}^{commit}`]);
       } catch {
         fail(`no branch or commit "${wanted}" in ${repo}`);
       }

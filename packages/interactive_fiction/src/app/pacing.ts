@@ -39,10 +39,10 @@ export function tidyBreaks(passage: HTMLElement, documents: string, whole = fals
 /** Shorter paragraphs are joined with the next, so the reader is not asked to tap after every line. */
 const MIN_CHARS = 300;
 
-/** A line that holds only choices. */
+/** A line that holds only choices, in a named hook of the story or not. */
 function isChoices(line: Node[]): boolean {
   const own = line.filter((n) => !isBr(n) && !isBlank(n));
-  return own.length > 0 && own.every((n) => n.nodeType === Node.ELEMENT_NODE && (n as Element).tagName === "TW-LINK");
+  return own.length > 0 && own.every((n) => n.nodeType === Node.ELEMENT_NODE && ((n as Element).tagName === "TW-LINK" || ((n as Element).matches("tw-hook[name]") && isChoices([...n.childNodes]))));
 }
 
 /**

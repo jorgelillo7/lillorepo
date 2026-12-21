@@ -1,7 +1,7 @@
 /** Plays every path through a chapter and reports what a reader can and cannot reach. */
 
 import type { Carry } from "../contract.ts";
-import { Runtime, VISITS, destinationOf, type Action, type GameOverRule, type Rendered, type Vars } from "./runtime.ts";
+import { Runtime, VISITS, destinationOf, remaining, type Action, type GameOverRule, type Rendered, type Vars } from "./runtime.ts";
 import { ownEnding } from "./discoveries.ts";
 import { isDataMap } from "./values.ts";
 import type { Story } from "./source.ts";
@@ -59,6 +59,9 @@ export interface ExploreReport {
  */
 export const VISITS_EXPLORED = 3;
 
+/** How many states the hooks that stay on one page may leave before the exploration is cut off. */
+const PAGE_STATES = 5000;
+
 /** Each value's fingerprint, kept per value: states share their unchanged values, so a big table is hashed once. */
 const fingerprints = new WeakMap<object, string>();
 
@@ -96,6 +99,12 @@ function hash53(text: string, seed: number): number {
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+
+/** What tells one choice of a page from another: what it says and does, the temp variables it does it with, and the named hooks it goes with. */
+function choiceKey(action: Action): string {
+  if (action.kind === "link") return JSON.stringify([action.label, action.target, action.hooks]);
+  return JSON.stringify([action.label, fingerprint(action.body as never), Object.entries(action.temps).map(([k, v]) => [k, fingerprint(v)]), action.hooks]);
 }
 
 function capped(counts: Vars[string]): Vars[string] {
@@ -151,6 +160,8 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
   const deadEndPaths: Record<string, string[]> = {};
   const errors: Record<string, string> = {};
   let truncated = false;
+  /** States left by hooks that stay on their page, over the whole story. */
+  let inPage = 0;
   const answers = new Map<string, string[]>();
   const inputValues = (name: string): string[] => {
     const given = options.inputs?.[name];
@@ -170,29 +181,54 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
     queue.push({ passage, vars, path });
   };
 
-  // Follow one action from a rendered page; a `(link:)` that reveals more links recurses.
-  const follow = (page: Pick<Rendered, "diverted">, vars: Vars, action: Action, path: string[]) => {
-    const here = [...path, action.label];
-    const to = destinationOf(page, action);
-    if (to !== undefined || action.kind === "link") {
-      enqueue(to!, vars, here);
-      return;
-    }
-    const out = rt.reveal(vars, action);
-    if (out.restart) {
-      enqueue(story.start, clone(initial), here);
-      return;
-    }
-    if (out.goto) {
-      enqueue(out.goto, vars, here);
-      return;
-    }
-    if (out.actions.length === 0) return;
-    for (let i = 0; i < out.actions.length; i++) {
-      // Replay the reveal on a fresh copy so siblings do not share mutations.
-      const branch = clone(vars);
-      const again = rt.reveal(branch, action);
-      follow(again.diverted ? again : page, branch, again.actions[i], here);
+  /**
+   * Every way off a rendered page, nearest first: each of its choices, and, when a `(link:)` hook
+   * stays on the page, each choice there is once it has run, with the state it left.
+   */
+  const leave = (page: Rendered, vars: Vars, path: string[]) => {
+    const steps = [{ diverted: page.diverted, vars, actions: page.actions, path }];
+    const tried = new Set<string>();
+    for (const step of steps) {
+      // Choices that only show text: they change nothing for the others, so what follows them is not played again.
+      const idle: string[] = [];
+      for (const action of step.actions) {
+        const here = [...step.path, action.label];
+        const branch = clone(step.vars);
+        const to = destinationOf(step, action);
+        if (to !== undefined || action.kind === "link") {
+          enqueue(to!, branch, here);
+          continue;
+        }
+        const out = rt.reveal(branch, action);
+        if (out.restart) {
+          enqueue(story.start, clone(initial), here);
+          continue;
+        }
+        if (out.goto) {
+          enqueue(out.goto, branch, here);
+          continue;
+        }
+        const diverted = out.diverted ?? step.diverted;
+        const same = diverted === step.diverted && Object.keys(branch).every((k) => branch[k] === step.vars[k]);
+        if (same && !out.actions.length && !out.emptied) {
+          idle.push(action.label);
+          continue;
+        }
+        const actions = [...remaining(step.actions.filter((a) => a !== action), out.emptied), ...out.actions];
+        const key = `${diverted}\u0000${actions.map(choiceKey).sort().join("\u0000")}\u0000${stateKey("", branch)}`;
+        if (tried.has(key)) continue;
+        if (tried.size >= PAGE_STATES || inPage >= maxStates) {
+          truncated = true;
+          continue;
+        }
+        tried.add(key);
+        inPage++;
+        steps.push({ diverted, vars: branch, actions, path: here });
+      }
+      if (idle.length === step.actions.length) {
+        deadEnds[page.passage] = (deadEnds[page.passage] ?? 0) + 1;
+        deadEndPaths[page.passage] ??= [...step.path, ...idle];
+      }
     }
   };
 
@@ -223,11 +259,7 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
       }
       for (const preset of inputCombos(first.inputs, inputValues)) {
         const typed = Object.values(preset).map((v) => `«${toText(v)}»`);
-        for (const action of first.actions) {
-          const branch = clone(after);
-          Object.assign(branch, preset);
-          follow(first, branch, action, [...path, ...typed]);
-        }
+        leave(first, { ...after, ...preset }, [...path, ...typed]);
       }
     } catch (e) {
       errors[passage] = (e as Error).message;
