@@ -57,3 +57,9 @@ Where a chapter stands: `npm run chapter`; the order of work is the package's [`
 | 🚧 | A library page listing every series (today the root opens the first one; a second series is reachable only by its link) | A second series · the "Historias" mark on the cover is where its door goes |
 | 🚧 | Phones held upright: the game is landscape-only; the title screen shows upright, and past it a screen asks to turn (and mentions the rotation lock) | A portrait layout, if readers ask |
 | 🚧 | A custom domain and a save export code, then the Android app (a Trusted Web Activity of the site; Google Play US$25 once, content rating for horror) | Your decision: the domain costs money, and saves live per origin, so it comes before any promotion |
+
+## Dependencies
+
+| | What is missing | Waiting on |
+|---|---|---|
+| ⏳ | Pillow past 13.0.0, for CVE-2026-137940 (medium: a crafted TIFF crashes an `ImageMath` division). Not reachable here: nothing uses `ImageMath`, and `be_water` opens only JPEG, PNG and WebP. Bump `requirements_lock.txt` and `docker/Dockerfile.base` together and rebuild the base image | A Pillow release that the [Dependabot alert](https://github.com/jorgelillo7/lillorepo/security/dependabot/59) lists as patched |
