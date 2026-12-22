@@ -239,7 +239,9 @@ one pinned, so the reader and the worlds cannot drift apart unnoticed;
 "The pinned worlds").
 
 Only media files (images, audio) under `scenes/` and `resources/` are
-published; prompts, scripts and originals kept beside them stay local.
+published; prompts, scripts and originals kept beside them stay local. A
+draft's `resources` folder is left out with it. The build stops on a file a
+chapter uses and the site would not have, naming its passage.
 
 ## Game layer
 
