@@ -498,7 +498,8 @@ and one listed that is reached, or that the chapter does not have, SHALL. After 
 `npm run check:live` SHALL compare the live site with the build, read-only.
 
 The build SHALL run every check that only needs reading the series before it
-explores anything, and SHALL list all it finds. A draft SHALL be checkable as
+explores anything, and SHALL list all it finds. A picture or other file a
+chapter's text or styles use, and the site would not have, SHALL be one of them. A draft SHALL be checkable as
 final without changing the author's files, and a public deploy SHALL refuse to
 run that way.
 
@@ -506,6 +507,11 @@ run that way.
 - **WHEN** a chapter uses syntax the reader lacks and its scene file does not fit it
 - **THEN** every problem is listed at once, without exploring
 - *Verifies:* `series-checks.test.ts: everything wrong in a chapter is listed at once`
+
+#### Scenario: A picture that is not there
+- **WHEN** a chapter's text shows a picture that no folder served with the site has
+- **THEN** the build stops and names the passage and the file
+- *Verifies:* `series-checks.test.ts: a picture the text shows and no served folder has is a problem, with its passage`
 
 #### Scenario: A draft checked as final
 - **WHEN** the gate is run with a draft chapter named as final
@@ -559,13 +565,19 @@ run that way.
 Story text, images and scene files SHALL live in a gitignored `stories/`
 folder: the repository is public and the text belongs to its author. A chapter
 marked `draft` SHALL be left out of `npm run build`, so an unpublished chapter
-never reaches a public upload by accident; `build:drafts` and `dev` include it.
+never reaches a public upload by accident, and neither do the pictures of its
+`resources` folder; `build:drafts` and `dev` include both.
 Only media files are published from a series folder.
 
 A series MAY name a `sourceRoot` — the author's own clone, outside this
 repository — and its chapter sources and media are then read there in place,
 so importing a delivery is a `git pull` and his repository stays the copy of
 record.
+
+#### Scenario: A draft's pictures
+- **WHEN** a draft names a `resources` folder
+- **THEN** its own pictures are found when it is checked, and the public build does not serve them
+- *Verifies:* `series-checks.test.ts: a draft's own pictures are found for it, and neither served nor counted for a published chapter`
 
 #### Scenario: A series reads its chapters from the author's clone
 - **WHEN** `series.json` sets `sourceRoot` relative to the series folder, as an

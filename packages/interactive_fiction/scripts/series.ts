@@ -160,11 +160,26 @@ export function loadSeries(id: string, folder = join(STORIES_DIR, id)): Series {
   return { id, dir, sourceDir, manifest, stories, settings, game };
 }
 
+const LINKED = /(src|href)="(?!https?:|data:|\/|#)([^"]+)"/g;
+const IN_CSS = /url\((['"]?)(?!https?:|data:|\/)([^)'"]+)\1\)/g;
+
 /** Relative asset paths in passages and CSS point into the series folder once served. */
 function rebase(text: string, prefix: string): string {
-  return text
-    .replace(/(src|href)="(?!https?:|data:|\/|#)([^"]+)"/g, `$1="${prefix}$2"`)
-    .replace(/url\((['"]?)(?!https?:|data:|\/)([^)'"]+)\1\)/g, `url($1${prefix}$2$1)`);
+  return text.replace(LINKED, `$1="${prefix}$2"`).replace(IN_CSS, `url($1${prefix}$2$1)`);
+}
+
+/** Every relative asset path a chapter uses, with the passage it is in; none for its stylesheet. */
+export function mediaOf(story: Story): { path: string; passage?: string }[] {
+  const paths = (text: string) => [LINKED, IN_CSS].flatMap((form) => [...text.matchAll(form)].map((m) => m[2]));
+  return [
+    ...paths(story.stylesheet).map((path) => ({ path })),
+    ...story.passages.flatMap((p) => paths(p.text).map((path) => ({ path, passage: p.name }))),
+  ];
+}
+
+/** The `resources` folders served with the site: every chapter's, a draft's only `withDrafts`. */
+export function resourceFolders(series: Series, withDrafts: boolean): string[] {
+  return series.manifest.chapters.flatMap((c) => (c.resources && (withDrafts || !c.draft) ? [join(series.sourceDir, c.resources)] : []));
 }
 
 /** A chapter as the site serves it, its media under the series' own path. */

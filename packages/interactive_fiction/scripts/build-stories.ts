@@ -25,7 +25,7 @@ import { discoveriesOf } from "../src/engine/discoveries.ts";
 import { exploreSeriesCached } from "./explore-cache.ts";
 import { copyMedia, encodeImages } from "./images.ts";
 import { checkChapter, checkShared, loadScenes } from "./series-checks.ts";
-import { loadSeries, seriesIds, servedScenes, servedStory, storyVersion, type Series } from "./series.ts";
+import { loadSeries, resourceFolders, seriesIds, servedScenes, servedStory, storyVersion, type Series } from "./series.ts";
 import { publishProblems } from "./source-guard.ts";
 import { previewLockKey, publishWorlds, readLock } from "./worlds.ts";
 
@@ -48,7 +48,7 @@ function stopIfFailed(): void {
 function copySeriesMedia(series: Series, outDir: string): void {
   const copies: [string, string][] = [
     ...["resources", "scenes"].map((f): [string, string] => [join(series.dir, f), f]),
-    ...series.manifest.chapters.flatMap((c): [string, string][] => (c.resources ? [[join(series.sourceDir, c.resources), "resources"]] : [])),
+    ...resourceFolders(series, WITH_DRAFTS).map((from): [string, string] => [from, "resources"]),
   ];
   for (const [from, to] of copies) copyMedia(from, join(outDir, to));
 }
