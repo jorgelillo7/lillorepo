@@ -6,7 +6,7 @@ prompt that made it, its link and what the result can and cannot do.
 
 | Widget | What it shows | Prompt and notes | Artifact |
 |---|---|---|---|
-| Aqua | Water drunk today against a 4,000 ml goal, in a glass that fills | [`aqua.md`](aqua.md) | [open](https://claude.ai/artifact/1CYwWoLd77wCobrXj123nB) |
+| Agua y ayuno | Water drunk today against a 4,000 ml goal, in a siphon that fills, and a 14-hour fast with the time it ends | [`agua-y-ayuno.md`](agua-y-ayuno.md) | [open](https://claude.ai/artifact/1CYwWoLd77wCobrXj123nB) |
 | Eventos Metropolitano | Whether the Metropolitano stadium has an event today or tomorrow | [`eventos-metropolitano.md`](eventos-metropolitano.md) | [open](https://claude.ai/artifact/46dYa1nM5PV4vW8Zm3EgFj) |
 | ¿Ya es Navidad? | Days or nights until Christmas, with a bauble that fills | [`ya-es-navidad.md`](ya-es-navidad.md) | [open](https://claude.ai/artifact/REhspdrkSqm4TxK4piTqk5) |
 
