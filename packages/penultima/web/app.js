@@ -962,7 +962,7 @@ function waitScreen(round) {
 function ticketScreen(round) {
   const lines = order(round);
   const mine = round.picks[state.me];
-  const carries = round.closer === state.me;
+  const carries = (round.closer ?? round.by) === state.me;
   const pay = () => openSheet(paySheet(round.n));
   const serve = (event) => send(event, "serve", { round: round.n });
   return [
