@@ -13,6 +13,7 @@ code they operate:
 | `chucknorris_bot` | [`packages/chucknorris_bot/OPERATIONS.md`](../packages/chucknorris_bot/OPERATIONS.md) |
 | `interactive_fiction` (Node, outside Bazel) | [`packages/interactive_fiction/OPERATIONS.md`](../packages/interactive_fiction/OPERATIONS.md) |
 | `wishlist` (Node, outside Bazel) | [`packages/wishlist/OPERATIONS.md`](../packages/wishlist/OPERATIONS.md) |
+| `penultima` (Node, outside Bazel) | [`packages/penultima/OPERATIONS.md`](../packages/penultima/OPERATIONS.md) |
 
 Every script is indexed beside it: [`scripts/README.md`](../scripts/README.md) for the
 repo-wide ones, and each package's `scripts/README.md` for its own (`lint.sh` fails when

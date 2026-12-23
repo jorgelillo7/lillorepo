@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/github/license/jorgelillo7/lillorepo)](LICENSE)
 ![Python 3.14](https://img.shields.io/badge/python-3.14-3776AB?logo=python&logoColor=white)
 
-Monorepo of personal projects: Python services under Bazel, targeting Google Cloud Platform, plus two Node packages outside Bazel. Hosts **Biwenger Tools** (fantasy-football league analytics), **Be Water** (open catalog of Spanish bottled waters, on its own GCP project), **Chuck Norris Bot** (resurrected 2015 side project, now in the same infra), **Interactive Fiction** (a web reader for Twine stories, served from Cloudflare) and **Wishlist** (a shared gift list for Christmas and birthdays, also on Cloudflare).
+Monorepo of personal projects: Python services under Bazel, targeting Google Cloud Platform, plus three Node packages outside Bazel. Hosts **Biwenger Tools** (fantasy-football league analytics), **Be Water** (open catalog of Spanish bottled waters, on its own GCP project), **Chuck Norris Bot** (resurrected 2015 side project, now in the same infra), **Interactive Fiction** (a web reader for Twine stories, served from Cloudflare), **Wishlist** (a shared gift list for Christmas and birthdays, also on Cloudflare) and **La penúltima** (rounds at a bar ordered from every phone, and the bill split, on Cloudflare too).
 
 > See [`STATUS.md`](STATUS.md) for the living maturity score, the full capability inventory and the multi-product state of the repo.
 
@@ -37,6 +37,7 @@ graph TD
     STO[Author's story repo] -->|npm run deploy| IF[interactive_fiction<br/>Cloudflare static site]
     USR -->|read + play| IF
     USR -->|reserve a gift| WL[wishlist<br/>Cloudflare Worker + D1]
+    USR -->|order a round, split the bill| LP[penultima<br/>Cloudflare Worker + D1]
 ```
 
 ## Packages
@@ -51,6 +52,7 @@ graph TD
 | `be_water/web` | Open catalog of Spanish bottled waters: composition, provenance, similarity recommender, photo adds with Gemini label OCR, community ranking + achievements | Cloud Run Service (own GCP project `be-water-app`) |
 | `interactive_fiction` | Twine/Harlowe interactive stories played in 3D: each scene a room to look around (three.js + Spark), the text as subtitles, autosave, the end code carried between chapters, a validator and a path explorer that test a chapter before it ships. Node + Vite, outside Bazel; story text is not in the repo | Static site on Cloudflare (Workers static assets): `interactive-fiction.jorgelillo.workers.dev` |
 | `wishlist` | Shared gift list: a shop photo per gift, anyone with the link reserves one and marks it bought, no accounts; names only the owner sees. Node, outside Bazel | Cloudflare Worker with D1: `wishlist.jorgelillo.workers.dev` |
+| `penultima` | "La penúltima", rounds at a bar: anyone with a table's link answers "¡Otra ronda!" from their phone, one list comes out for the bar, and the bill is split by what each one drank; no accounts. Node, outside Bazel | Cloudflare Worker with D1: `penultima.jorgelillo.workers.dev` |
 
 ## Repository Structure
 
@@ -75,10 +77,11 @@ Python is built with [Bazel](https://bazel.build/) (bzlmod). All Python dependen
 
 A package that is not Python lives outside Bazel with its own toolchain, its
 own CI job and its own runbook; Bazel would only add a second dependency graph
-for code that shares nothing with `core`. Today that is `interactive_fiction`
-and `wishlist`: npm, a lockfile, a required job each in `ci.yml` (`Interactive fiction`
-and `Wishlist`), and their READMEs ([interactive_fiction](packages/interactive_fiction/README.md),
-[wishlist](packages/wishlist/README.md)) for the commands.
+for code that shares nothing with `core`. Today that is `interactive_fiction`,
+`wishlist` and `penultima`: npm, a lockfile, a job each in `ci.yml` (`Interactive fiction`
+and `Wishlist`, both required, and `Penultima`, not required yet), and their READMEs
+([interactive_fiction](packages/interactive_fiction/README.md),
+[wishlist](packages/wishlist/README.md), [penultima](packages/penultima/README.md)) for the commands.
 
 ```bash
 # Build everything
@@ -104,11 +107,11 @@ for its build/test/deploy commands.
 | Layer | Technology |
 |-------|-----------|
 | Build | Bazel (bzlmod; the version is in `.bazelversion`), rules_python, rules_oci, rules_pkg |
-| Language | Python 3.14; TypeScript on Node for `interactive_fiction` and `wishlist` |
+| Language | Python 3.14; TypeScript on Node for `interactive_fiction`, `wishlist` and `penultima` |
 | Web | Flask + Gunicorn |
 | Cloud | GCP — Cloud Run Services, Cloud Run Jobs, Secret Manager, Artifact Registry, Cloud Scheduler |
 | Storage | Firestore (native, regional `europe-southwest1`), Google Sheets (competiciones) |
-| CI/CD | GitHub Actions deploys the GCP services; `interactive_fiction` and `wishlist` deploy by hand with Wrangler |
+| CI/CD | GitHub Actions deploys the GCP services; `interactive_fiction`, `wishlist` and `penultima` deploy by hand with Wrangler |
 
 ## Core Library
 
@@ -170,7 +173,7 @@ step 7). The rationale is in [`docs/gcp.md`](docs/gcp.md).
 
 ## Deployment
 
-The GCP services deploy from CI on every push to `master`. The two Cloudflare Workers, `interactive_fiction` and `wishlist`, are deployed by hand with Wrangler (`npm run deploy` in the package; see its `OPERATIONS.md`). Per-service `paths-filter` only deploys what changed (`core/`, `tools/`, `docker/`, `MODULE.bazel` or the package itself triggers that service):
+The GCP services deploy from CI on every push to `master`. The three Cloudflare Workers, `interactive_fiction`, `wishlist` and `penultima`, are deployed by hand with Wrangler (`npm run deploy` in the package; see its `OPERATIONS.md`). Per-service `paths-filter` only deploys what changed (`core/`, `tools/`, `docker/`, `MODULE.bazel` or the package itself triggers that service):
 
 1. **Lint** — `scripts/lint.sh`: Ruff (format, lint, imports) and mypy on `core/` and `packages/`, then the repo's stdlib guards (see [`docs/setup/linter.md`](docs/setup/linter.md))
 2. **Test** — runs all test suites in parallel (gated on lint passing)

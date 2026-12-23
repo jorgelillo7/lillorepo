@@ -2,13 +2,13 @@
 
 Bazel monorepo with Python projects targeting Google Cloud — `biwenger_tools`,
 `be_water`, `chucknorris_bot` and `my_photos` (a plan and one script) — over
-one shared `core`. Two packages are not Python: `interactive_fiction` (a static
-site) and `wishlist` (a Worker with D1) are Node, outside Bazel, each with its
-own `npm` workflow (see their READMEs).
+one shared `core`. Three packages are not Python: `interactive_fiction` (a static
+site), `wishlist` and `penultima` (each a Worker with D1) are Node, outside Bazel,
+each with its own `npm` workflow (see their READMEs).
 
 A package that is not Python stays outside Bazel: its own toolchain and
 lockfile, its own job in `ci.yml` registered as a required check, and its own
-runbook. It shares nothing with `core`, so Bazel would add a second dependency
+runbook (`penultima`'s job is not a required check yet: `PENDING.md`). It shares nothing with `core`, so Bazel would add a second dependency
 graph and no caching worth having.
 
 Personal habits that hold in every repo — Spanish in the conversation and
@@ -32,6 +32,7 @@ Python rules load from `.claude/rules/python.md` when a Python file is opened.
   chucknorris_bot/  Telegram joke bot
   interactive_fiction/  Twine story reader (Node + Vite, outside Bazel; Cloudflare static site)
   wishlist/         Shared gift list (Node, outside Bazel; Cloudflare Worker + D1)
+  penultima/        Rounds at a bar, ordered from every phone, and the bill split (Node, outside Bazel; Cloudflare Worker + D1)
   my_photos/        A plan and one inventory script
 /docker         Docker configurations
 /infra          Terraform for the static GCP layer of both projects (see infra/README.md)
@@ -84,7 +85,7 @@ it. Bazel's sandbox has no `.env`.
 
 ## Branch and PR Workflow
 
-The GCP services deploy to production on every push to `master` (see `.github/workflows/deploy.yml`). The two Cloudflare Workers, `interactive_fiction` and `wishlist`, are deployed by hand with Wrangler.
+The GCP services deploy to production on every push to `master` (see `.github/workflows/deploy.yml`). The three Cloudflare Workers, `interactive_fiction`, `wishlist` and `penultima`, are deployed by hand with Wrangler.
 **Always work on a feature branch and open a PR** — never commit directly to master.
 
 **No exceptions.** Every change — docs, comments, CLAUDE.md edits, README
@@ -94,7 +95,7 @@ If it's urgent, the fast path is the same path: branch, PR, wait for the
 required checks, merge.
 
 This is enforced, not just policy: `master` has branch protection (required
-status checks `Lint`, `Test`, `Interactive fiction` and `Wishlist` from `ci.yml`, branches up to date with
+status checks `Lint`, `Test`, `Interactive fiction` and `Wishlist` from `ci.yml` (its `Penultima` job runs on every PR and is not required yet), branches up to date with
 `master` before merging, `enforce_admins` on, no force-pushes). A direct push is rejected by GitHub regardless of intent.
 
 Rationale:
@@ -124,7 +125,7 @@ first for the behaviour map.
 - **`openspec/project.md`** — the repo behaviour map + index of capabilities.
 - **`openspec/specs/{package}/{capability}/spec.md`** — current behaviour,
   grouped by the package it belongs to (`biwenger_tools`, `be_water`,
-  `chucknorris_bot`, `interactive_fiction`, `wishlist`, `core`), stated as `Requirement` (SHALL) + `Scenario`
+  `chucknorris_bot`, `interactive_fiction`, `wishlist`, `penultima`, `core`), stated as `Requirement` (SHALL) + `Scenario`
   (WHEN/THEN) blocks. Each scenario links the test that verifies it.
 - **`openspec/changes/{name}/`** — in-flight proposals (`proposal.md`,
   `design.md`, `tasks.md`, spec deltas); empty between changes.

@@ -1,0 +1,971 @@
+@font-face {
+  font-family: "Lilita One";
+  src: url("/fonts/lilita-one-latin.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --barra: #1a1210;
+  --tabla: #2a1d19;
+  --liston: #3d2b25;
+  --borde: #8b7567;
+  --crema: #fff4e4;
+  --corcho: #cdb9a6;
+  --naranja: #ff9f1c;
+  --oliva: #c5e04a;
+  --vermut: #c1272d;
+  --guinda: #ff7a6b;
+  --cartel: "Lilita One", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --edge: max(1rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --floor: max(1.25rem, env(safe-area-inset-bottom, 0px));
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--barra);
+  scroll-padding-block: 5rem 7rem;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--crema);
+  font: 1.0625rem/1.4 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--cartel);
+  font-weight: 400;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+.button {
+  min-block-size: 3rem;
+  min-inline-size: 3rem;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.6rem 1.2rem;
+  background: var(--liston);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: scale 120ms ease-out, background-color 120ms ease-out;
+}
+
+.button {
+  display: grid;
+  place-items: center;
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+}
+
+button:hover,
+.button:hover {
+  background: #503a32;
+}
+
+button:active,
+.button:active {
+  scale: 0.95;
+}
+
+button[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+:where(a, button, input, summary):focus-visible {
+  outline: 3px solid var(--crema);
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--corcho);
+}
+
+.plain {
+  padding: 2rem;
+  text-align: center;
+}
+
+button.main,
+.button.main {
+  background: var(--naranja);
+  color: var(--barra);
+  font-family: var(--cartel);
+  font-size: 1.35rem;
+  min-block-size: 3.75rem;
+  inline-size: 100%;
+}
+
+button.main:hover,
+.button.main:hover {
+  background: #ffb347;
+}
+
+.wide {
+  inline-size: 100%;
+}
+
+button.link {
+  background: none;
+  color: var(--corcho);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+button.link:hover {
+  background: none;
+  color: var(--crema);
+}
+
+#app {
+  min-block-size: 100svh;
+  display: flex;
+  flex-direction: column;
+  max-inline-size: 32rem;
+  margin-inline: auto;
+}
+
+/* The way in */
+
+.door {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: max(1.5rem, env(safe-area-inset-top)) var(--edge) max(1.5rem, env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+
+main:focus {
+  outline: none;
+}
+
+.door h1 {
+  font-size: clamp(3rem, 17vw, 5.25rem);
+  line-height: 0.92;
+  color: var(--naranja);
+}
+
+.door .line {
+  font-size: 1.2rem;
+}
+
+.cheers {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+
+.cheers .glass {
+  inline-size: 7rem;
+  block-size: 7rem;
+}
+
+.cheers .glass:nth-child(1) {
+  rotate: -14deg;
+  margin-inline-end: -1.4rem;
+}
+
+.cheers .glass:nth-child(2) {
+  z-index: 1;
+  translate: 0 -1rem;
+}
+
+.cheers .glass:nth-child(3) {
+  rotate: 14deg;
+  margin-inline-start: -1.4rem;
+}
+
+/* The drawings have dark lines: on the dark bar they stand on a cream edge, like a sticker. */
+.cheers .glass,
+.sticker {
+  filter: drop-shadow(1.5px 0 0 var(--crema)) drop-shadow(-1.5px 0 0 var(--crema)) drop-shadow(0 1.5px 0 var(--crema))
+    drop-shadow(0 -1.5px 0 var(--crema));
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+}
+
+.field label,
+.label {
+  font-weight: 600;
+}
+
+input {
+  inline-size: 100%;
+  min-block-size: 3.5rem;
+  border: 2px solid var(--borde);
+  border-radius: 1.1rem;
+  padding: 0.5rem 1rem;
+  background: var(--barra);
+  font-size: 1.25rem;
+}
+
+input:focus-visible {
+  outline-offset: 0;
+  border-color: var(--crema);
+}
+
+input::placeholder {
+  color: #a08f80;
+}
+
+form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* The table */
+
+.top {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: max(0.6rem, env(safe-area-inset-top)) var(--edge) 0.6rem;
+  background: var(--barra);
+}
+
+.top h1 {
+  flex: 1 1 6.5rem;
+  min-inline-size: 0;
+  font-size: 1.35rem;
+}
+
+.top h1 small {
+  display: block;
+  font: 0.9rem/1.3 system-ui, sans-serif;
+  color: var(--corcho);
+}
+
+.top button {
+  padding-inline: 1rem;
+}
+
+.top button.owed {
+  background: var(--oliva);
+  color: var(--barra);
+  font-weight: 700;
+}
+
+.top button.owes {
+  background: var(--guinda);
+  color: var(--barra);
+  font-weight: 700;
+}
+
+.table {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.5rem var(--edge) var(--floor);
+}
+
+.card {
+  background: var(--tabla);
+  border-radius: 1.4rem;
+  padding: 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.card h2 {
+  font-size: 1.3rem;
+}
+
+.call-area {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1rem;
+  text-align: center;
+}
+
+button.cap {
+  container-type: inline-size;
+  position: relative;
+  inline-size: min(19rem, 78vw, 48svh);
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--barra);
+}
+
+.cap svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  transition: rotate 500ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.cap:hover svg {
+  rotate: 8deg;
+}
+
+.cap:active svg {
+  rotate: 34deg;
+}
+
+.cap span {
+  position: relative;
+  display: block;
+  rotate: -7deg;
+  font: 400 17cqi/0.9 var(--cartel);
+}
+
+.bell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bell svg {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+  color: var(--naranja);
+}
+
+.steps {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding-inline-start: 1.5rem;
+}
+
+.turn {
+  font-size: 1.1rem;
+}
+
+.turn strong {
+  color: var(--naranja);
+}
+
+.asks h2 {
+  font-size: clamp(2.2rem, 11vw, 3.2rem);
+  color: var(--naranja);
+}
+
+button.same {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  border-radius: 1.6rem;
+  min-block-size: 5.5rem;
+  font-size: 1.7rem;
+  line-height: 1.1;
+  text-align: start;
+}
+
+.same .glass {
+  inline-size: 4rem;
+  block-size: 4rem;
+  flex: none;
+}
+
+.same small {
+  display: block;
+  font: 600 1rem/1.2 system-ui, sans-serif;
+}
+
+.menu {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+button.drink {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.2rem;
+  border-radius: 1.4rem;
+  padding: 0.7rem 0.2rem 0.6rem;
+  color: var(--barra);
+  font: 400 1.15rem/1.1 var(--cartel);
+}
+
+.drink .glass {
+  inline-size: 3.9rem;
+  block-size: 3.9rem;
+  transition: rotate 200ms ease-out;
+}
+
+.drink:hover {
+  filter: brightness(1.08);
+}
+
+.drink:hover .glass {
+  rotate: -8deg;
+}
+
+.drink[aria-pressed="true"] {
+  outline: 4px solid var(--crema);
+  outline-offset: 2px;
+}
+
+button.drink.pass {
+  grid-column-end: span 2;
+  color: var(--crema);
+}
+
+#sheet-title:focus {
+  outline: none;
+}
+
+.faces {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.faces .face {
+  margin-inline: -0.2rem;
+  border: 3px solid var(--barra);
+  inline-size: 3rem;
+  block-size: 3rem;
+}
+
+button.pass {
+  border: 2px solid var(--borde);
+  background: none;
+}
+
+.mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.mine .glass {
+  inline-size: 3.2rem;
+  block-size: 3.2rem;
+  flex: none;
+}
+
+.mine p {
+  flex: 1 1 6rem;
+  min-inline-size: 0;
+  font: 400 1.5rem/1.1 var(--cartel);
+}
+
+.mine small {
+  display: block;
+  font: 1rem/1.3 system-ui, sans-serif;
+  color: var(--corcho);
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.rows > li > button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.who {
+  flex: 1 1 4.5rem;
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-align: start;
+}
+
+button.who {
+  padding: 0.25rem;
+  border-radius: 1.5rem;
+  background: none;
+}
+
+.who > span:last-child {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.who small {
+  display: block;
+  color: var(--corcho);
+}
+
+.rows .glass {
+  inline-size: 2.4rem;
+  block-size: 2.4rem;
+  flex: none;
+}
+
+.rows > li > button.coaster {
+  padding: 0.3rem;
+  block-size: 3rem;
+  display: grid;
+  place-items: center;
+}
+
+.face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: 50%;
+  color: var(--barra);
+  font: 400 1.25rem/1 var(--cartel);
+}
+
+.missing h2 {
+  color: var(--guinda);
+}
+
+.bar {
+  position: sticky;
+  inset-block-end: 0;
+  display: grid;
+  gap: 0.25rem;
+  margin-block: auto calc(var(--floor) * -1);
+  margin-inline: calc(var(--edge) * -1);
+  padding: 0.75rem var(--edge) max(0.75rem, env(safe-area-inset-bottom));
+  background: var(--barra);
+}
+
+/* The list for the bar: a paper ticket, torn at both ends */
+
+.ticket {
+  align-self: center;
+  inline-size: calc(100% - 0.75rem);
+  rotate: -1.2deg;
+  position: relative;
+  margin-block: 0.75rem;
+  padding: 1rem 1.25rem;
+  background: var(--crema);
+  color: var(--barra);
+}
+
+.ticket::before,
+.ticket::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  block-size: 0.6rem;
+}
+
+.ticket::before {
+  inset-block-end: calc(100% - 0.5px);
+  background: conic-gradient(from 135deg at 50% 0, var(--crema) 90deg, #0000 0) 0 0 / 1.2rem 0.6rem repeat-x;
+}
+
+.ticket::after {
+  inset-block-start: calc(100% - 0.5px);
+  background: conic-gradient(from -45deg at 50% 100%, var(--crema) 90deg, #0000 0) 0 0 / 1.2rem 0.6rem repeat-x;
+}
+
+.ticket h2 {
+  font-size: 1.2rem;
+}
+
+.ticket ul {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
+.ticket li {
+  display: grid;
+  grid-template-columns: minmax(2.4rem, auto) 1fr auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  padding-block: 0.45rem;
+  border-block-start: 2px dashed #cbb59f;
+}
+
+.ticket li:first-child {
+  border: 0;
+}
+
+.ticket .count {
+  font: 400 3.4rem/1 var(--cartel);
+}
+
+.ticket .what {
+  font: 400 1.85rem/1.05 var(--cartel);
+  min-inline-size: 0;
+}
+
+.ticket .names {
+  grid-column: 1 / -1;
+  color: #5b4a40;
+}
+
+.ticket .glass {
+  inline-size: 2.8rem;
+  block-size: 2.8rem;
+}
+
+.late {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0.1rem 0.7rem;
+  background: var(--vermut);
+  color: var(--crema);
+  font: 700 0.95rem/1.5 system-ui, sans-serif;
+}
+
+/* Sheets */
+
+.sheet {
+  inline-size: 100%;
+  max-inline-size: 32rem;
+  max-block-size: 90dvh;
+  margin: auto auto 0;
+  border: 0;
+  border-radius: 1.8rem 1.8rem 0 0;
+  padding: 1.25rem var(--edge) var(--floor);
+  background: var(--tabla);
+  color: var(--crema);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet::backdrop {
+  background: rgb(10 5 4 / 0.7);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.sheet h1 {
+  font-size: 1.9rem;
+}
+
+.sheet h2 {
+  font-size: 1.3rem;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.head h1 {
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
+}
+
+button.close {
+  flex: none;
+  padding: 0;
+  font-size: 1.3rem;
+}
+
+/* Which one: the drink's own colour, a tap each */
+
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+button.kind {
+  min-block-size: 3.75rem;
+  border-radius: 1.2rem;
+  padding: 0.5rem;
+  color: var(--barra);
+  font: 400 1.2rem/1.1 var(--cartel);
+}
+
+button.kind:hover {
+  filter: brightness(1.08);
+}
+
+.kind[aria-pressed="true"] {
+  outline: 4px solid var(--crema);
+  outline-offset: 2px;
+}
+
+.write {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.write input {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.write button.main {
+  inline-size: auto;
+}
+
+button.pick-one {
+  max-inline-size: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 1rem;
+}
+
+button.pick-one:has(.face) {
+  padding-inline-start: 0.35rem;
+}
+
+button.pick-one[aria-pressed="true"] {
+  background: var(--naranja);
+  color: var(--barra);
+  font-weight: 700;
+}
+
+.amount {
+  position: relative;
+}
+
+.amount input {
+  font: 400 2.6rem/1 var(--cartel);
+  min-block-size: 4.75rem;
+  padding-inline-end: 3.5rem;
+}
+
+.amount span {
+  position: absolute;
+  inset-inline-end: 1.25rem;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  font: 400 2.2rem/1 var(--cartel);
+  color: var(--corcho);
+}
+
+.balance {
+  font-weight: 700;
+  text-align: end;
+}
+
+.up {
+  color: var(--oliva);
+}
+
+.down {
+  color: var(--guinda);
+}
+
+.rows li.debt {
+  background: var(--barra);
+  border-radius: 1.1rem;
+  padding: 0.6rem 0.6rem 0.6rem 1rem;
+}
+
+.debt .sum {
+  font: 400 1.5rem/1 var(--cartel);
+}
+
+.price label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.price input {
+  inline-size: 6.5rem;
+  min-block-size: 3rem;
+  text-align: end;
+}
+
+.qr {
+  justify-self: center;
+  inline-size: min(100%, 14rem);
+  border-radius: 1.1rem;
+  background: #fff;
+}
+
+/* The shout: every phone floods red when somebody calls a round */
+
+.shout {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1.25rem;
+  padding: 1rem;
+  background: var(--vermut);
+  text-align: center;
+}
+
+.shout[hidden] {
+  display: none;
+}
+
+.shout strong {
+  font: 400 clamp(4rem, 23vw, 8rem)/0.85 var(--cartel);
+  rotate: -7deg;
+}
+
+.shout span {
+  font: 400 1.6rem/1.1 var(--cartel);
+}
+
+.toast {
+  position: fixed;
+  inset-inline: var(--edge);
+  inset-block-start: max(0.75rem, env(safe-area-inset-top));
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  max-inline-size: 30rem;
+  margin: 0 auto;
+  border-radius: 1.1rem;
+  padding: 0.6rem 1rem;
+  background: var(--guinda);
+  color: var(--barra);
+  font-weight: 700;
+}
+
+.toast:empty {
+  display: none;
+}
+
+.toast p {
+  flex: 1 1 10rem;
+}
+
+.toast button {
+  background: var(--barra);
+  color: var(--crema);
+}
+
+/* A phone on its side has no height to spare for bars that stay. */
+@media (max-height: 30rem) {
+  .top,
+  .bar {
+    position: static;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] {
+    animation: rise 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  .shout {
+    animation:
+      flood 420ms cubic-bezier(0.5, 0, 0.2, 1),
+      fade 260ms 1250ms ease-in forwards;
+  }
+
+  .shout strong {
+    animation: land 620ms 120ms cubic-bezier(0.2, 1.7, 0.4, 1) backwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before {
+    transition: none !important;
+  }
+}
+
+@keyframes rise {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@keyframes flood {
+  from {
+    clip-path: circle(0 at 50% 65%);
+  }
+
+  to {
+    clip-path: circle(120vmax at 50% 65%);
+  }
+}
+
+@keyframes fade {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes land {
+  from {
+    scale: 0.3;
+    opacity: 0;
+  }
+}

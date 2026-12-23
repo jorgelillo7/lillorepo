@@ -77,9 +77,10 @@ Infrastructure inventory lives in `INFRA.md`; this is the capability list.
   `chucknorris-bot`, `be-water` (own GCP project).
 - **Jobs** — weekly league-board scraper (be_water's EU list is refreshed by hand).
 - **Outside GCP** — `interactive_fiction`, a story played in 3D rooms, served from
-  Cloudflare, and `wishlist`, a shared gift list on a Cloudflare Worker with
-  D1; both Node, outside Bazel, tested by their own required CI jobs and
-  deployed by hand with Wrangler.
+  Cloudflare, `wishlist`, a shared gift list on a Cloudflare Worker with
+  D1, and `penultima`, rounds at a bar ordered from every phone and the bill
+  split, on another Worker with D1; all Node, outside Bazel, tested by their
+  own CI jobs (required for the first two) and deployed by hand with Wrangler.
 - **Auto-bid engine** — a flat share over the price per tier (+15 / +8 / +6 /
   +5 %, re-measured monthly with `calibrate.py`), a keeper only when he would
   start, at most three starters per club, jitter and Firestore idempotency.

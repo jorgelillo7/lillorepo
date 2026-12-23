@@ -1,0 +1,122 @@
+# penultima — design
+
+A page opened from a WhatsApp link at a bar table, by people holding a glass in the
+other hand, in poor light and with poor coverage. It asks one thing at a time, in type
+that reads at arm's length, and the usual answer is one tap. It should look like the
+bar, not like an expense app: a dark counter, a bottle cap, a paper ticket.
+
+## The signature: the bottle cap
+
+Calling a round is the one thing only this page does, so it gets the one loud object: an
+orange bottle cap as wide as the screen allows, with "¡Otra ronda!" written across it at
+a tilt. The cap is drawn by `capArt()` in `web/icons.js` (21 teeth, a darker copy under
+it as its edge, a highlight) and is a real `<button class="cap">`; it turns a little on
+hover and further when pressed.
+
+## Tokens
+
+All in `web/app.css`, as custom properties on `:root`, named after the bar. The page is
+dark only (`color-scheme: dark`): it is used at night and indoors.
+
+| Token | Value | Role |
+|---|---|---|
+| `--barra` | `#1a1210` | The page, the sticky header and footer, and the ink on every bright surface |
+| `--tabla` | `#2a1d19` | Cards and sheets |
+| `--liston` | `#3d2b25` | Ordinary buttons |
+| `--borde` | `#8b7567` | The edge of a field and of the "pass" button |
+| `--crema` | `#fff4e4` | Text, the ticket's paper, the focus ring |
+| `--corcho` | `#cdb9a6` | Secondary text |
+| `--naranja` | `#ff9f1c` | The cap, the main button, titles that shout |
+| `--oliva` | `#c5e04a` | Money in your favour |
+| `--guinda` | `#ff7a6b` | Money you owe, who is still missing, the warning toast |
+| `--vermut` | `#c1272d` | The shout, and the "¡De última hora!" tag |
+
+Each drink has its own card colour, in `ART` in `web/icons.js`, and each person a face
+colour from `FACES` in `web/app.js`; both always carry `--barra` ink.
+
+Checked: `--crema` is 17:1 on the page and 15:1 on a card; `--corcho` 9.7:1 and 8.6:1;
+ink on `--naranja` 9:1, on `--oliva` 12.4:1, on `--guinda` 7.2:1 and on the drink cards
+6.6:1 or more; `--crema` on `--vermut` 5.4:1; the names on the ticket 7.7:1; the field
+edge 4.3:1 on the page and 3.8:1 on a card.
+
+## Type
+
+- **Lilita One** (one weight, latin subset in `web/fonts/` with its OFL), as `--cartel`:
+  titles, the cap, the main button, drink names, the ticket's counts, amounts. A sign
+  painter's face, fat enough to read across a table.
+- **The system face** for everything else: sentences, names, help lines.
+
+Numbers are tabular everywhere, so amounts line up.
+
+## The drawings
+
+One glass per drink, drawn by hand as SVG paths in a 64 × 64 box with a thick
+`--barra` outline (`drinkIcon()` in `web/icons.js`): the caña with its foam, the
+vermouth with its olive and orange slice, the can, the grapes for a mosto. They are the
+drink buttons, the sticker next to what somebody ordered, and the three glasses over
+the title on the way in. No drink is a picture file, and no emoji stands for one.
+
+## The paper ticket
+
+The list for the bar is the one light surface: cream paper, slightly crooked, with
+zigzag edges above and below (two `conic-gradient` pseudo-elements). Counts are set
+large in Lilita One, one line per drink with its glass, the names underneath, dashed
+rules between lines. It is what gets read aloud at the bar, so it is the most legible
+thing on the page.
+
+## The red shout
+
+When a round is called, every phone with the page open floods `--vermut` red, a
+circle growing from where the cap sits, and "¡Otra ronda!" lands on it at a tilt with who called it; it clears by itself
+and the drinks are under it. A tap clears it sooner. It is hidden
+from assistive technology, which gets the same news through the page's status line.
+Phones that can vibrate do, except the caller's.
+
+## The notification
+
+Whoever asked for it gets the round on a locked phone: "🍻 ¡Otra ronda!" and "La pide
+Ana. ¿Qué quieres?", with the app's icon and, in Android's status bar, a white mug
+(`web/badge-96.png`, a silhouette because Android keeps only the outline). One
+notification at a time: a new round replaces the last, and answering the round takes
+it away. The offer is one quiet button with a bell under the cap, "Avísame de las
+rondas", gone once it is accepted or the phone has said no; turning it off is a link
+in the bill. On an iPhone in Safari the same place holds a link to a sheet with the
+three steps to add the page to the home screen.
+
+## Layout
+
+- **The way in** is centred: three glasses, the name in orange, one field, one button.
+- **A table** is one column, 32rem wide at most: a sticky header (whose table, how many,
+  "Invitar", and the bill button, which shows this phone's balance in olive or cherry),
+  then exactly one of four screens: the cap; the drinks; who is missing; the ticket.
+- **The drinks** are a grid of coloured cards that fills the width; "Lo mismo" sits
+  above it as the main button when there is a latest drink. A drink that comes in
+  kinds opens a sheet of chips in that drink's colour, the usual ones first and a
+  field for any other; a cubata takes two taps, the spirit and what goes with it.
+- **The footer** of the missing and ticket screens is sticky and holds their one main
+  action ("Voy a la barra", "¿Quién paga?"). On a phone held sideways neither it nor
+  the header stays: there is no height to spare.
+- **Sheets** rise from the bottom as a `<dialog>`: the invitation, the bill, who pays,
+  a round to correct, prices. They close by the ✕, by a tap outside and by Esc.
+
+## Behaviour that the design relies on
+
+- The CSP is `style-src 'self'`: no style attribute in the markup. A drink's and a
+  face's colour are set through `element.style`, which that policy allows. Every
+  guest-typed value goes in as a text node.
+- Touch targets are 3rem at least; body text is 17 px and follows the system's text
+  size (`<meta name="text-scale">`). Fields are over 16 px, so iOS does not zoom.
+- Every control answers a press by shrinking a little, and a button waiting for the
+  server dims (`aria-busy`).
+- Motion is the sheet rising, the shout and the cap turning; all of it is off under
+  `prefers-reduced-motion: reduce`.
+- A redraw keeps the focus on the same control (`keepFocus` in `web/app.js`), because
+  the page redraws whenever the table changes.
+- Safe-area insets pad the header, the footer and the sheets, for a phone with a notch
+  or the page opened from the home screen.
+
+## Looking at it
+
+`npm run dev` serves the page on a local D1 at http://localhost:8787. Open a table,
+then the same `/m/…` address in a private window to be a second person, and call a
+round from one to see the shout on the other.

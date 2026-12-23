@@ -1,0 +1,164 @@
+# penultima
+
+"La penúltima": rounds at a bar, from everybody's phone. Somebody says "¡Otra ronda!",
+each one at the table answers what they want, one list comes out to read at the bar,
+and at the end the bill is split by what each one drank. Anyone with the table's link
+is at the table: nothing to install, and nobody needs an account.
+
+Its address is `https://penultima.jorgelillo.workers.dev`: a Cloudflare Worker on the
+free plan that answers only `/api/*`, the page as static assets, and each table's state
+in D1, Cloudflare's SQLite. Node, outside Bazel, like `wishlist`. The page text is in
+Spanish.
+
+## How it works
+
+- **A table is a link**, `/m/<token>`: 128 random bits as 22 characters. D1 keeps only
+  the token's SHA-256, and an address that does not exist answers 404. Opening a table
+  asks for a name and nothing else; the invitation is a QR code drawn on the phone, a
+  WhatsApp link and a button that copies the address.
+- **Sitting down** is typing a name, unique at the table whatever its case and accents,
+  or tapping a name already on the list ("¿Eres …?"), which takes that seat: for a second
+  browser, a new phone or somebody who was added by hand. A name keeps its emoji whole
+  and loses anything that cannot be seen. The Worker remembers the browser with a random
+  id in an HttpOnly cookie (`COOKIE_AGE` in `src/app.ts`), set by the first read of a
+  table, and the table keeps only its SHA-256 next to the person. Those hashes never
+  reach a page. A browser that asks for its seat again, because the answer was lost,
+  keeps the one it has.
+- **A round** starts when anyone presses the bottle cap. Every phone with the page open
+  turns red with "¡Otra ronda!" and shows the drinks (`web/drinks.js`), "Otra cosa" for
+  anything else, and a way to sit the round out. A wine, a soft drink, a water or a
+  coffee asks which one, from the usual answers or typed, a cubata asks for the spirit
+  and what goes with it, and each keeps that name on the list; a beer is just a beer.
+  "Lo mismo" repeats that person's latest real drink. Two people calling at once open
+  one round, because a call names the last round the phone knew.
+- **Anyone orders for anyone.** Whoever has no phone at hand is ordered for from the
+  list of those still missing, and "Alguien sin móvil" adds a person who stays for the
+  following rounds.
+- **The list for the bar.** "Voy a la barra" closes the round and shows a paper ticket:
+  the drinks grouped in the order of the menu, then the others as they were written,
+  with who asked for each. The screen stays lit while it shows, where the phone allows
+  it. An order that arrives after that is kept and marked "¡De última hora!".
+- **Who paid.** "¿Quién paga?" takes a person and, optionally, what the bar charged. A
+  round with no amount counts with the table's approximate prices. Both can be
+  corrected afterwards, any order can be changed, and a round called by mistake is
+  taken back and counts for nothing.
+- **The bill ("La dolorosa")** is split by what each one drank. A drink's price is only
+  a weight: a round is shared in proportion to those prices, and its total is what was
+  typed. Amounts are whole cents, and the cents left over go to the largest
+  remainders, so the parts always add up. The table can change the approximate prices
+  ("Precios a ojo"); an edit sends only the prices that were changed, so two people
+  editing do not undo each other. Nothing about money is stored: `web/money.js` works the balances
+  out again, in the page, from the rounds and the payments.
+- **Getting even.** The bill proposes the payments that leave everybody at zero, at
+  most one fewer than people; "Hecho" records one, only while that debt is still
+  owed, so two people noting the same payment note it once, and it can be undone. The header
+  shows this phone's balance, and between rounds the page says whose turn it is to
+  pay: whoever owes most among those still there. The payments can be sent to the
+  group by WhatsApp.
+- **One row per table.** D1 holds each table as one JSON document with a version
+  (`migrations/0001_tabs.sql`). A write reads the row, applies a pure rule from
+  `src/tab.ts` and updates it only if the version is still the one it read; otherwise
+  it applies the rule again on what the other write left, after a short random wait
+  so phones that clashed do not clash again, up to `ATTEMPTS` times. Each
+  action carries a random id and the table remembers the latest ones, so an action
+  sent twice counts once.
+- **A tap counts once the server has answered.** The button waits with the request; one
+  that did not arrive is kept exactly as it was, offered again ("Reintentar"), and sent
+  again by itself as soon as the server answers. Only the latest one is kept, and only
+  while the page stays open.
+- **News by polling.** The page asks for the state with the version it has, and gets an
+  empty 204 while nothing has changed. How often is `pace` in `web/sync.js`: quickly
+  while a round is open, more slowly the longer nothing changes, never while the page
+  is hidden, and not at all after some hours. Coming back to the page asks at once.
+- **Limits.** `LIMITS` in `src/tab.ts` bounds names, free-text drinks, people, rounds,
+  payments and amounts; a body over `BODY_LIMIT` is refused. A write must come from the
+  site's own page (`Origin` and `Sec-Fetch-Site`). The page loads nothing from another
+  origin, is not indexed, sends no referrer, and puts everything a guest typed on
+  screen as text, never as HTML.
+- **Tables do not last.** A table is deleted `KEPT_DAYS` days after its last change,
+  when somebody next opens a new one. At most `TABS_PER_DAY` tables are opened in any
+  24 hours, for everybody together; after that the page says there is no room for
+  more today.
+- **The free plan** is the budget: what a night costs, and what happens at the limit,
+  is in [OPERATIONS.md](OPERATIONS.md#the-free-plan-budget).
+- **Notifications.** "Avísame de las rondas" asks the phone for permission and gives
+  the table that browser's push address. When a round is called, the Worker sends an
+  empty Web Push, signed with VAPID (`src/push.ts`), to whoever is still there, has
+  not answered and did not call it. The message carries nothing: the service worker
+  (`web/sw.js`) asks the table who is calling and shows "¡Otra ronda!", and a tap on
+  it opens the table. So no name and no table reaches Google, Apple or Mozilla. Only
+  those push services are taken as an address, an address that no longer exists is
+  forgotten, and a page is told whether it is rung, never anybody's address. It works
+  in Android and desktop browsers; an iPhone rings only for the page added to the
+  home screen, and the page explains how.
+- **On an iPhone** the round arrives without vibration, which Safari does not have.
+  Whoever has no notifications learns of a round only with the page open, so the list
+  of those missing offers "Avisar por WhatsApp". The page added to the home screen
+  does not share storage with Safari: there, tapping your own name takes the seat
+  back.
+
+Behaviour and its tests: [`openspec/specs/penultima/`](../../openspec/specs/penultima/).
+Colours, type and drawings: [`DESIGN.md`](DESIGN.md).
+
+## Layout
+
+```text
+penultima/
+├── web/                  # The page: served as static files, never through the Worker
+├── web/app.js            # Every screen and sheet
+├── web/sync.js           # The API calls and `pace`, how often the page asks for news
+├── web/money.js          # Shares, balances, payments, the list for the bar
+├── web/drinks.js         # The drinks and their weights; the Worker imports it too
+├── web/icons.js          # The drawings: a glass per drink, the bottle cap
+├── web/bell.js           # Asking to be notified: permission, the push address, `PUBLIC_KEY`
+├── web/sw.js             # The service worker: shows the round that was called, nothing else
+├── web/qr.js             # The invitation as a QR code, loaded when its sheet opens
+├── web/vendor/           # The QR code generator
+├── web/fonts/            # Lilita One (latin subset) and its OFL licence
+├── web/icon-*.png        # Home-screen icon and favicon (192, 512 px), apple-touch-icon.png,
+│                         #   and badge-96.png, the mug a notification shows
+├── web/_headers          # The page's CSP and security headers
+├── src/app.ts            # Routes, the browser cookie, optimistic writes, the two caps
+├── src/push.ts           # Who to ring for a round, and the signed Web Push
+├── src/tab.ts            # The rules of a table: one pure function per action, `LIMITS`
+├── src/worker.ts         # Only exports the Worker
+├── migrations/           # D1 schema: the one table
+├── scripts/icon.py       # Draws the icons from web/icons.js
+├── tests/                # Vitest; the Worker runs against Node's SQLite
+├── wrangler.toml         # Worker, assets and D1 binding
+└── deploy/               # Pinned wrangler, kept apart from the test install
+```
+
+## Commands
+
+```bash
+npm ci                                   # once
+npm test && npm run typecheck            # what CI runs
+npm run dev                              # local site with a local D1 at http://localhost:8787
+npm run deploy                           # migrations + upload
+npm run icon                             # redraw the icons and the notification badge
+```
+
+Deploying, the first deploy and looking at the stored tables are in
+[OPERATIONS.md](OPERATIONS.md).
+
+## Icon
+
+The icon is the bottle cap with the caña on it, on the red of the shout. It has no
+master image: `npm run icon` (`scripts/icon.py`) builds it from `capPath` and the caña
+in `web/icons.js`, the same drawings the page uses, and writes `web/icon-512.png`,
+`web/icon-192.png` (the manifest's, and the favicon) and `web/apple-touch-icon.png`
+(180, iOS). It also draws `web/badge-96.png`, the white mug a notification shows in
+Android's status bar. It needs Playwright, installed once outside the lock like the repo's other
+browser scripts (`pip3 install playwright && python3 -m playwright install chromium`).
+The repo's `scripts/generate_web_icons.py` is not used here: it cuts icons from
+painted masters, and this one is drawn. A phone keeps the icon it saved, so a new one
+shows only after the shortcut is added again.
+
+## Android
+
+An Android app that wraps this page is planned in the `lillo-android-apps` repo, as
+`apps/penultima`. Its README links here and this one will link to it; the page stays
+the only interface, so iPhones and guests without the app keep using the link.
+
+What changed, release by release: [`release-notes.md`](release-notes.md).
