@@ -192,7 +192,9 @@ each it SHALL keep whose table it is, when it was first seen, how many people ar
 still there, this browser's balance and whether a round is open. The start page SHALL
 show them, with the day as "Hoy", "Ayer" or a date by the calendar, and SHALL ask the
 latest few for their news once when it opens; a table that no longer exists SHALL
-leave the list. Every table SHALL offer a way back to the start page.
+leave the list. A table SHALL be taken off the list on request, after asking when this
+browser owes, is owed or has a round open there, and SHALL go on for everybody else.
+Every table SHALL offer a way back to the start page.
 
 #### Scenario: what is kept of a table
 - **WHEN** a table of three with one gone, where this browser owes half of a 6.00 € round, is summed up, and again when it was already kept

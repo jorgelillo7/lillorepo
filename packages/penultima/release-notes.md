@@ -2,6 +2,10 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.2 - Off the List (23 December 2026)**
+
+* **✕ Hide a table**: each one in «Tus mesas» can be taken off the list. It asks first when there is money or a round pending; the table goes on for the others, and its link brings it back.
+
 ### **v1.1 - Your Tables, and Equal Parts (23 December 2026)**
 
 * **🏠 Tus mesas**: an arrow at the top of every table goes back to the start, where the tables you have sat at are listed with what you owe or are owed, and a mark on the one with a round open.
