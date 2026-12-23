@@ -24,6 +24,10 @@ new_sqlite_classes = ["Live"]
 enabled = true
 invocation_logs = false
 
+# "off" makes every page ask instead of listening, without undoing the sockets (OPERATIONS.md).
+[vars]
+LIVE_SWITCH = "on"
+
 [assets]
 directory = "./web"
 run_worker_first = ["/api/*"]

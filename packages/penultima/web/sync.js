@@ -4,7 +4,9 @@
 
 const SECOND = 1000;
 const TIMEOUT = 8 * SECOND;
-const PING = 30 * SECOND;
+const PING = 20 * SECOND;
+/** An answer to a ping takes a moment; after this the socket is taken for dead. */
+const PONG = 6 * SECOND;
 /** With a socket the page still asks now and then, in case a change was lost on the way. */
 const CHECK = 5 * 60 * SECOND;
 const LONGEST_RETRY = 2 * 60 * SECOND;
@@ -52,12 +54,26 @@ export const glance = (token) => ask(`/api/m/${token}?v=0`);
 export const openTable = (name) => ask("/api/m", { name });
 
 /**
+ * What a page knows after an answer. The table (`shared`, with its version) and who I am in it
+ * (`mine`, with the version that said so) are kept apart, since a socket brings only the first and
+ * an answer can come later than newer news.
+ */
+export function merge(known, answer, personal) {
+  const { me, bell, ...table } = answer;
+  const shared = !known || table.v > known.shared.v ? table : known.shared;
+  const mine = personal && (!known || table.v >= known.mine.v) ? { v: table.v, me, bell } : known.mine;
+  const same = known && shared === known.shared && mine.me === known.mine.me && mine.bell === known.mine.bell;
+  return same ? known : { shared, mine };
+}
+
+/**
  * A socket that keeps itself open: it notices when it has died, which on a phone happens without
  * a word, and tries again, each time later.
  */
-function wire(url, onChange, onOpen) {
+function wire(url, onChange, onOpen, onDown) {
   let socket = null;
   let beat = 0;
+  let limit = 0;
   let again = 0;
   let failures = 0;
   let alive = false;
@@ -67,34 +83,36 @@ function wire(url, onChange, onOpen) {
     if (socket || !("WebSocket" in globalThis)) return;
     const mine = new WebSocket(url);
     socket = mine;
-    let heard = false;
     const dead = () => {
       if (socket !== mine) return;
+      const was = alive;
       close();
       again = setTimeout(open, Math.min(LONGEST_RETRY, 2 ** failures++ * SECOND) * (0.5 + Math.random()));
+      if (was) onDown();
     };
     const pulse = () => {
-      if (!heard) return dead();
-      heard = false;
       mine.send("ping");
-      // The answer takes a moment: what counts is that it has come by the next beat.
+      limit = setTimeout(dead, PONG);
       beat = setTimeout(pulse, PING);
     };
+    let beats = 0;
     mine.onopen = () => {
-      alive = heard = true;
-      failures = 0;
+      alive = true;
       onOpen();
       pulse();
     };
     mine.onmessage = ({ data }) => {
-      heard = true;
-      if (data !== "pong") onChange(JSON.parse(data));
+      clearTimeout(limit);
+      if (data !== "pong") return onChange(JSON.parse(data));
+      // One that opens and dies at once does not count as working, or it would be tried without a rest.
+      if (++beats === 2) failures = 0;
     };
     mine.onclose = mine.onerror = dead;
   }
 
   function close() {
     clearTimeout(beat);
+    clearTimeout(limit);
     clearTimeout(again);
     alive = false;
     const old = socket;
@@ -111,6 +129,7 @@ function wire(url, onChange, onOpen) {
  */
 export function follow(token, onState, onGone, onSignal) {
   const path = `/api/m/${token}`;
+  let known = null;
   let state = null;
   let changed = Date.now();
   let timer = 0;
@@ -120,20 +139,21 @@ export function follow(token, onState, onGone, onSignal) {
   let ended = false;
   let spent = false;
 
-  const take = (next) => {
-    // Answers can arrive out of order: an older one never replaces a newer one.
-    if (next && (!state || next.v > state.v || next.me !== state.me)) {
-      state = next;
-      changed = Date.now();
-      onState(state);
-    }
+  const take = (answer, personal = true) => {
+    const next = answer ? merge(known, answer, personal) : known;
+    if (next === known) return;
+    known = next;
+    state = { ...known.shared, me: known.mine.me, bell: known.mine.bell };
+    changed = Date.now();
+    onState(state);
   };
 
   const socket = wire(
     `${location.origin.replace("http", "ws")}${path}/live`,
     // What everybody gets does not say who I am.
-    (shared) => state && take({ ...shared, me: state.me, bell: state.bell }),
-    // Something may have changed before it opened.
+    (shared) => known && take(shared, false),
+    // Something may have changed before it opened, or since it died.
+    () => poll(),
     () => poll(),
   );
 

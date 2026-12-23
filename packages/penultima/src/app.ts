@@ -99,6 +99,7 @@ const live = (env: Env, key: string) => env.LIVE.get(env.LIVE.idFromName(key));
 
 /** Passes a change on to the open pages. If it cannot, they find out by asking. */
 async function tell(env: Env, key: string, tab: Tab, version: number): Promise<void> {
+  if (env.LIVE_SWITCH === "off") return;
   try {
     await live(env, key).fetch(new Request("https://live/", { method: "POST", body: JSON.stringify(shared(tab, version)) }));
   } catch (error) {
@@ -109,6 +110,7 @@ async function tell(env: Env, key: string, tab: Tab, version: number): Promise<v
 /** Opens the socket of a page of this site at a table that exists. */
 async function listen(request: Request, env: Env, key: string): Promise<Response> {
   if (request.headers.get("Origin") !== new URL(request.url).origin) return refuse("origin", 403);
+  if (env.LIVE_SWITCH === "off") return refuse("off", 503);
   const { results } = await env.DB.prepare("SELECT 1 AS found FROM tabs WHERE token_hash = ? AND expires_at > ?").bind(key, now()).all();
   return results.length ? live(env, key).fetch(request) : refuse("table", 404);
 }
@@ -251,7 +253,7 @@ export async function handle(request: Request, env: Env, later: Later): Promise<
     if (match) {
       const key = await sha256(match[1]);
       if (!match[2] && request.method === "GET") return await read(request, env, key);
-      if (match[2] === "/live" && request.headers.get("Upgrade") === "websocket") return await listen(request, env, key);
+      if (match[2] === "/live" && request.method === "GET" && request.headers.get("Upgrade") === "websocket") return await listen(request, env, key);
       if (match[2] === "/join" && post) return await write(request, env, key, later, join);
       if (match[2] === "/act" && post) return await write(request, env, key, later, action);
     }

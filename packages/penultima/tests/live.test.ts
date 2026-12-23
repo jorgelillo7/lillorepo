@@ -56,10 +56,41 @@ test("only a page of this site listens, only to a table that exists, and not wit
   expect(await listen(token, "https://evil.test")).toBe(403);
   expect(await listen("B".repeat(22), ORIGIN)).toBe(404);
   expect((await ana.send(`/api/m/${token}/live`)).status).toBe(404);
-  const full = new Live({
-    getWebSockets: () => Array.from({ length: SOCKETS }, () => ({ send: () => {}, close: () => {} })),
-    acceptWebSocket: () => {},
-    setWebSocketAutoResponse: () => {},
-  });
-  expect((await full.fetch(new Request("https://live/"))).status).toBe(503);
+});
+
+test("a full table lets go of the pages that went without a word, and of nobody else", async () => {
+  const closed: number[] = [];
+  const table = (ages: number[]) => {
+    const sockets = ages.map((_, i) => ({ send: () => {}, close: () => void closed.push(i) }));
+    return new Live({
+      getWebSockets: () => sockets,
+      acceptWebSocket: () => {},
+      setWebSocketAutoResponse: () => {},
+      getWebSocketAutoResponseTimestamp: (socket) => new Date(Date.now() - ages[sockets.indexOf(socket as (typeof sockets)[0])]),
+    });
+  };
+  const present = Array.from({ length: SOCKETS }, () => 20_000);
+  expect((await table(present).fetch(new Request("https://live/"))).status).toBe(503);
+  expect(closed).toEqual([]);
+  // Node cannot answer 101, so taking the page in shows as its complaint.
+  await table([600_000, ...present.slice(1)]).fetch(new Request("https://live/")).catch(() => {});
+  expect(closed).toEqual([0]);
+});
+
+test("nobody but the Worker makes the pages hear something", async () => {
+  const heard = await world.page(token);
+  const forged = JSON.stringify({ v: 1e9, rounds: [] });
+  for (const headers of [{}, { Upgrade: "websocket" }] as Record<string, string>[]) {
+    const response = await ana.send(`/api/m/${token}/live`, { v: 1e9, rounds: [], forged }, headers);
+    expect(response.status).toBe(404);
+  }
+  expect(heard).toEqual([]);
+});
+
+test("switched off, no page listens and a tap still counts", async () => {
+  const heard = await world.page(token);
+  world.env.LIVE_SWITCH = "off";
+  expect((await ana.send(`/api/m/${token}/live`, undefined, { Upgrade: "websocket", Origin: ORIGIN })).status).toBe(503);
+  expect((await ana.act(token, "call", { after: 0 })).rounds).toHaveLength(1);
+  expect(heard).toEqual([]);
 });

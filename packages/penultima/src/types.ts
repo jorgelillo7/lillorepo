@@ -40,6 +40,8 @@ export interface Statement {
 export interface Env {
   DB: { prepare(sql: string): Statement };
   /** The sockets of each table (src/live.ts), by the hash of its token. */
+  /** "off" leaves every page asking instead of listening: the way back if the sockets misbehave. */
+  LIVE_SWITCH?: string;
   LIVE: { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } };
   /** The private key that signs notifications, as a JWK. Without it nobody is rung. */
   VAPID_KEY?: string;
@@ -59,6 +61,8 @@ export interface LiveContext {
   acceptWebSocket(socket: LiveSocket): void;
   getWebSockets(): LiveSocket[];
   setWebSocketAutoResponse(pair: unknown): void;
+  /** When a page last said "ping". */
+  getWebSocketAutoResponseTimestamp(socket: LiveSocket): Date | null;
 }
 
 /** What the Worker offers to go on working after it has answered. */

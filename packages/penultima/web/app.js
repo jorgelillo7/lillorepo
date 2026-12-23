@@ -1190,8 +1190,8 @@ function pasteForm() {
   );
 }
 
-/** How many tables are asked for their latest news when the start page opens. */
-const FRESH = 5;
+/** How many tables are asked for their news when the start page opens: the first ones, and the ones not asked for longest. */
+const FRESH = 3;
 const PRIVACY = "https://jorgelillo7.github.io/privacy/penultima/";
 
 function renderStart() {
@@ -1227,7 +1227,8 @@ function renderStart() {
       ),
     ),
   );
-  for (const one of tables.slice(0, FRESH)) refresh(one, cards.get(one.token));
+  const stale = [...tables].sort((a, b) => (a.seen ?? 0) - (b.seen ?? 0)).slice(0, FRESH);
+  for (const one of new Set([...tables.slice(0, FRESH), ...stale])) refresh(one, cards.get(one.token));
 }
 
 /** Brings one card up to date, or takes it away if its table no longer exists. */

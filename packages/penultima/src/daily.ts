@@ -4,8 +4,8 @@
 import type { Env } from "./types.ts";
 
 const DAY = 24 * 60 * 60;
-/** So many rows are counted; past it the figures would be the least of the worries. */
-const MOST = 2000;
+/** The latest so many tables are counted: reading more would not fit in the free plan's 10 ms. */
+const MOST = 500;
 
 /** What the count needs of a table: its times, its rounds and the hashes of its browsers. */
 export interface Row {
@@ -36,7 +36,7 @@ export function report(rows: Row[], now: number): string | null {
     `${plural(opened, "mesa nueva", "mesas nuevas")}, ${plural(used.length, "en uso", "en uso")}`,
     `${plural(phones(used).size, "móvil", "móviles")}, ${plural(used.reduce((sum, { rounds }) => sum + rounds, 0), "ronda", "rondas")}`,
     `Mesas por móvil: ${decimal(average)} de media, ${each.length ? Math.max(...each) : 0} el que más`,
-    `Guardadas: ${rows.length}`,
+    `Guardadas: ${rows.length}${rows.length === MOST ? " o más" : ""}`,
   ].join("\n");
 }
 
@@ -61,7 +61,7 @@ export async function daily(env: Env, now: number): Promise<void> {
   const { results } = await env.DB.prepare(
     "SELECT created_at, touched_at, json_array_length(doc, '$.rounds') AS rounds, " +
       "(SELECT json_group_array(seat.value) FROM json_each(doc, '$.people') AS person, json_each(person.value, '$.seats') AS seat) AS seats " +
-      "FROM tabs LIMIT ?",
+      "FROM tabs ORDER BY created_at DESC LIMIT ?",
   )
     .bind(MOST)
     .all<Row>();

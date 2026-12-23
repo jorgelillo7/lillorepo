@@ -20,7 +20,7 @@ function lives() {
     LIVE: {
       idFromName: (name: string) => name,
       get: (id: unknown) =>
-        new Live({ getWebSockets: () => of(id as string), acceptWebSocket: () => {}, setWebSocketAutoResponse: () => {} }),
+        new Live({ getWebSockets: () => of(id as string), acceptWebSocket: () => {}, setWebSocketAutoResponse: () => {}, getWebSocketAutoResponseTimestamp: () => null }),
     },
     async page(token: string, broken = false) {
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
