@@ -29,6 +29,14 @@ export function drinkIcon(id, className = "glass") {
 
 export const drinkColour = (/** @type {string} */ id) => (ART[id] ?? ART.otra)[0];
 
+export function bellIcon() {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = `<path d="M12 2a2 2 0 0 0-2 2v.300A6.500 6.500 0 0 0 5.500 10.500V15L3.500 17.500V19h17v-1.500L18.500 15v-4.500A6.500 6.500 0 0 0 14 4.300V4a2 2 0 0 0-2-2zM9.500 20.500a2.500 2.500 0 0 0 5 0z" fill="currentColor"/>`;
+  return svg;
+}
+
 /** The scalloped edge of a bottle cap in a 200 x 200 box. */
 export function capPath(teeth = 21, outer = 97, inner = 87) {
   const at = (/** @type {number} */ angle, /** @type {number} */ r) => `${(100 + r * Math.cos(angle)).toFixed(1)} ${(100 + r * Math.sin(angle)).toFixed(1)}`;

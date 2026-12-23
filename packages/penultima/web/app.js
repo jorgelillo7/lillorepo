@@ -2,8 +2,9 @@
 // typed reaches the page as text nodes, never as HTML.
 
 import { COUNTS_AS, DRINK, DRINKS, OTHER, OTHERS, PASS, mixed } from "./drinks.js";
-import { capArt, drinkColour, drinkIcon } from "./icons.js";
+import { bellIcon, capArt, drinkColour, drinkIcon } from "./icons.js";
 import { accounts, nextPayer, order, settle, shares, usual } from "./money.js";
+import { allowed, canRing, hushBell, needsHomeScreen, pushAddress, refused, rememberTable } from "./bell.js";
 import { euros, parseEuros } from "./euros.js";
 import { Failed, follow, openTable } from "./sync.js";
 
@@ -70,6 +71,14 @@ const list = (names) => new Intl.ListFormat("es", { type: "conjunction" }).forma
 
 /* ---- Messages ---- */
 
+/** The site's allowance starts again at midnight UTC, said in the phone's own time. */
+function backAt() {
+  const next = new Date();
+  next.setUTCHours(24, 0, 0, 0);
+  const hour = next.toLocaleTimeString("es-ES", { hour: "numeric", minute: "2-digit" });
+  return `${hour.startsWith("1:") ? "la" : "las"} ${hour}`;
+}
+
 const REASONS = {
   offline: "No se ha enviado. ¿Hay cobertura?",
   busy: "Habéis pulsado todos a la vez. Prueba otra vez.",
@@ -80,6 +89,9 @@ const REASONS = {
   rounds: "Más rondas no, que mañana madrugas. Abrid otra mesa.",
   drink: "Escribe qué quieres.",
   cents: "Revisa el importe.",
+  bell: "Este móvil no deja activar los avisos ahora.",
+  address: "Este navegador no sirve para avisarte.",
+  "day-over": `Hoy hemos llegado al tope. Vuelve a funcionar a ${backAt()}.`,
   "too-many-tables": "Hoy ya no caben más mesas nuevas. Prueba mañana.",
 };
 
@@ -100,7 +112,7 @@ function complain(reason, retry = null) {
     ].filter(Boolean),
   );
   clearTimeout(toastTimer);
-  if (!retry && reason !== "offline-news") toastTimer = setTimeout(hush, 8000);
+  if (!retry && !["offline-news", "day-over"].includes(reason)) toastTimer = setTimeout(hush, 8000);
 }
 function hush() {
   clearTimeout(toastTimer);
@@ -361,6 +373,46 @@ const addSheet = (n) => ({
   },
 });
 
+/* ---- Being told of a round ---- */
+
+/** Asks to be rung; `quiet` when the phone had already said yes, at another table. */
+async function ringMe(event, quiet = false) {
+  let where = null;
+  try {
+    where = await pushAddress();
+  } catch {
+    if (!quiet) complain("bell");
+    return;
+  }
+  if (!where) return draw();
+  const action = { id: crypto.randomUUID(), type: "bell", address: where };
+  if (quiet) return table.act(action).catch(() => {});
+  storage.set("bell", true);
+  return run(event?.target, () => table.act(action), () => say("Te avisaremos de cada ronda"));
+}
+
+function stopRinging(event) {
+  storage.set("bell", false);
+  return send(event, "bell", { address: null });
+}
+
+const homeScreenSheet = () => ({
+  title: "Avisos en el iPhone",
+  body: () => [
+    h("p", {}, "El iPhone solo deja avisar a las páginas que están en la pantalla de inicio."),
+    h("ol", { class: "steps" }, h("li", {}, "Abre esta página en Safari y toca Compartir."), h("li", {}, "Elige «Añadir a pantalla de inicio»."), h("li", {}, "Ábrela desde el icono, toca tu nombre en la lista y luego «Avísame de las rondas».")),
+    h("button", { type: "button", class: "main", on: closeSheet }, "Entendido"),
+  ],
+});
+
+/** The offer to be told, only for whoever can be and has not chosen yet. */
+function bellOffer() {
+  if (state.bell || refused()) return null;
+  if (canRing) return h("button", { type: "button", class: "bell", key: "bell", on: ringMe }, bellIcon(), "Avísame de las rondas");
+  if (needsHomeScreen) return h("button", { type: "button", class: "link", key: "bell", on: () => openSheet(homeScreenSheet()) }, "¿Quieres que te avise de las rondas?");
+  return null;
+}
+
 const paySheet = (n, back) => ({
   title: "¿Quién paga?",
   keep: true,
@@ -576,6 +628,7 @@ const billSheet = () => ({
         ),
       ],
       h("button", { type: "button", class: "wide", key: "prices", on: () => openSheet(pricesSheet(billSheet)) }, "Precios a ojo"),
+      state.bell && h("button", { type: "button", class: "link", key: "bell-off", on: stopRinging }, "No me avises de las rondas"),
       h("button", { type: "button", class: "link", key: "leave", on: (event) => send(event, "gone", { person: state.me, gone: !me.gone }) }, me.gone ? "He vuelto" : "Me voy ya: no me esperéis"),
     ];
   },
@@ -633,6 +686,7 @@ function idleScreen(last) {
       turn !== null && h("p", { class: "turn" }, "Le toca pagar a ", h("strong", {}, turn === state.me ? "ti, no te escaquees" : nameOf(turn))),
       callButton(lastNumber()),
       here().length > 1 && h("p", { class: "faces" }, h("span", { class: "visually-hidden" }, `En la mesa: ${list(here().map((person) => person.name))}`), here().map(face)),
+      bellOffer(),
       !last && h("p", {}, "Cuando alguien diga «¡otra ronda!», que lo pulse. A todos les saldrá para pedir."),
     ),
     last && order(last).length > 0 &&
@@ -664,6 +718,7 @@ function askScreen(round) {
 }
 
 function answered() {
+  hushBell();
   changing = false;
   draw();
 }
@@ -871,6 +926,8 @@ function onState(next) {
   draw();
   if (sheet.open && sheetView?.live) drawSheet();
   remember();
+  // The phone already lets this site ring, from another table: this one rings too.
+  if (first && !state.bell && allowed() && storage.get("bell", false)) ringMe(null, true);
 }
 
 /* ---- The way in ---- */
@@ -983,13 +1040,14 @@ function remember() {
 }
 
 function enter(token, then) {
+  rememberTable(token);
   link = `${location.origin}/m/${token}`;
   let lost = false;
   app.replaceChildren(h("main", { class: "door" }, cheers(), h("p", { class: "line", role: "status" }, "Buscando la mesa…")));
-  table = follow(token, onState, gone, (arrived) => {
+  table = follow(token, onState, gone, (arrived, reason) => {
     if (arrived && unsent) resend();
     else if (arrived && lost) hush();
-    if (!arrived && !lost) complain("offline-news");
+    if (!arrived && !lost) complain(reason === "day-over" ? reason : "offline-news");
     lost = !arrived;
   });
   return run(null, () => table.start(), then);

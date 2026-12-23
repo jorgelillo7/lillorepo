@@ -367,6 +367,25 @@ button.cap {
   font: 400 17cqi/0.9 var(--cartel);
 }
 
+.bell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bell svg {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+  color: var(--naranja);
+}
+
+.steps {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding-inline-start: 1.5rem;
+}
+
 .turn {
   font-size: 1.1rem;
 }

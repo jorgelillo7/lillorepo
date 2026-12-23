@@ -2,7 +2,8 @@
 // random token in the address is the only key. A browser is remembered by an HttpOnly cookie.
 
 import { LIMITS, Refused, act, addPerson, clean, newTab, seated, sit } from "./tab.ts";
-import type { Env, Tab } from "./types.ts";
+import { pushAddress, ring, toRing } from "./push.ts";
+import type { Env, Later, Tab } from "./types.ts";
 
 const DAY = 24 * 60 * 60;
 /** A table is deleted this long after its last change. */
@@ -78,6 +79,7 @@ function view(tab: Tab, version: number, seat: string | null) {
   return {
     v: version,
     me: seated(tab, seat)?.id ?? null,
+    bell: seat !== null && tab.bells?.[seat] !== undefined,
     people: tab.people.map(({ id, name, gone }) => ({ id, name, gone })),
     rounds: tab.rounds,
     payments: tab.payments,
@@ -126,6 +128,7 @@ async function write(
   request: Request,
   env: Env,
   key: string,
+  later: Later,
   change: (tab: Tab, body: Record<string, unknown>, seat: string) => void,
 ): Promise<Response> {
   const body = await readBody(request);
@@ -139,6 +142,7 @@ async function write(
     if (!results.length) return refuse("table", 404);
     const { version, doc } = results[0];
     const tab: Tab = JSON.parse(doc);
+    const rounds = tab.rounds.length;
     change(tab, body, seat);
     const after = JSON.stringify(tab);
     if (after === doc) return json(view(tab, version, seat), 200, headers);
@@ -147,11 +151,26 @@ async function write(
     )
       .bind(after, now(), key, version)
       .run();
-    if (meta.changes === 1) return json(view(tab, version + 1, seat), 200, headers);
+    if (meta.changes === 1) {
+      if (tab.rounds.length > rounds) later.waitUntil(callEverybody(env, key, tab, new URL(request.url).origin));
+      return json(view(tab, version + 1, seat), 200, headers);
+    }
     // Phones that clashed wait a different while each, so they do not clash again.
     await new Promise((done) => setTimeout(done, Math.random() * Math.min(MAX_WAIT_MS, 20 * (attempt + 1))));
   }
   return refuse("busy", 503);
+}
+
+/** Rings whoever has to answer the new round, and forgets the addresses that no longer exist. */
+async function callEverybody(env: Env, key: string, tab: Tab, site: string): Promise<void> {
+  const dead = await ring(env, toRing(tab), site, now());
+  for (const address of dead) {
+    const seat = Object.entries(tab.bells ?? {}).find(([, kept]) => kept === address)?.[0];
+    // The hash is hexadecimal, so it is safe inside the path.
+    await env.DB.prepare("UPDATE tabs SET doc = json_remove(doc, '$.bells.' || ?), version = version + 1 WHERE token_hash = ?")
+      .bind(`"${seat}"`, key)
+      .run();
+  }
 }
 
 function join(tab: Tab, body: Record<string, unknown>, seat: string): void {
@@ -168,10 +187,23 @@ function join(tab: Tab, body: Record<string, unknown>, seat: string): void {
 function action(tab: Tab, body: Record<string, unknown>, seat: string): void {
   const me = seated(tab, seat);
   if (!me) throw new Refused("not-seated");
+  if (body.type === "bell") return setBell(tab, seat, body.address);
   act(tab, body, me);
 }
 
-export async function handle(request: Request, env: Env): Promise<Response> {
+/** This browser wants to be told of the rounds, or no longer when there is no address. */
+function setBell(tab: Tab, seat: string, address: unknown): void {
+  // Only browsers that still answer for somebody keep theirs.
+  const bells = Object.fromEntries(Object.entries(tab.bells ?? {}).filter(([hash]) => hash !== seat && seated(tab, hash)));
+  if (address !== null) {
+    const good = pushAddress(address);
+    if (!good) throw new Refused("address");
+    bells[seat] = good;
+  }
+  tab.bells = bells;
+}
+
+export async function handle(request: Request, env: Env, later: Later): Promise<Response> {
   const { pathname } = new URL(request.url);
   const post = request.method === "POST";
   try {
@@ -180,8 +212,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (match) {
       const key = await sha256(match[1]);
       if (!match[2] && request.method === "GET") return await read(request, env, key);
-      if (match[2] === "/join" && post) return await write(request, env, key, join);
-      if (match[2] === "/act" && post) return await write(request, env, key, action);
+      if (match[2] === "/join" && post) return await write(request, env, key, later, join);
+      if (match[2] === "/act" && post) return await write(request, env, key, later, action);
     }
   } catch (error) {
     if (error instanceof Refused) return refuse(error.message, error.message === "name-taken" ? 409 : 400);

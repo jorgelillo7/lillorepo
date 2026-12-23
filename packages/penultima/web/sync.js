@@ -35,6 +35,8 @@ async function ask(path, body) {
   }
   if (response.status === 204) return null;
   const answer = await response.json().catch(() => null);
+  // Cloudflare's own refusal, not the Worker's: the day's free requests are spent.
+  if (response.status === 429 && !answer) throw new Failed("day-over");
   if (!response.ok || !answer) throw new Failed(answer?.error ?? "offline");
   return answer;
 }
@@ -52,6 +54,7 @@ export function follow(token, onState, onGone, onSignal) {
   let timer = 0;
   let asking = false;
   let ended = false;
+  let spent = false;
 
   const take = (next) => {
     // Answers can arrive out of order: an older one never replaces a newer one.
@@ -64,7 +67,7 @@ export function follow(token, onState, onGone, onSignal) {
 
   const plan = () => {
     clearTimeout(timer);
-    const wait = pace(state?.rounds.at(-1)?.state === "open", Date.now() - changed);
+    const wait = spent ? 10 * 60 * SECOND : pace(state?.rounds.at(-1)?.state === "open", Date.now() - changed);
     if (!ended && !document.hidden && wait !== null) timer = setTimeout(poll, wait);
   };
 
@@ -73,12 +76,14 @@ export function follow(token, onState, onGone, onSignal) {
     asking = true;
     try {
       take(await ask(`${path}?v=${state?.v ?? 0}`));
+      spent = false;
       onSignal(true);
     } catch (error) {
+      spent = error.reason === "day-over";
       if (error.reason === "table") {
         ended = true;
         onGone();
-      } else onSignal(false);
+      } else onSignal(false, error.reason);
     } finally {
       asking = false;
       plan();
@@ -91,6 +96,8 @@ export function follow(token, onState, onGone, onSignal) {
     if (state) poll();
   };
   document.addEventListener("visibilitychange", wake);
+  // The service worker says a round was called: no need to wait for the next question.
+  navigator.serviceWorker?.addEventListener("message", () => state && poll());
   window.addEventListener("online", wake);
   window.addEventListener("pageshow", wake);
 

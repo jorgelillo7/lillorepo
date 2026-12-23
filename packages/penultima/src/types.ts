@@ -16,6 +16,8 @@ export interface Tab {
   payments: Payment[];
   /** Approximate prices changed by the table; a drink not here keeps its default. */
   prices: Record<string, number>;
+  /** The push address of each browser, by its hash, that asked to be told of a round. */
+  bells?: Record<string, string>;
   /** The latest actions applied, so one sent twice counts once. */
   done: string[];
   /** The next id for a person or a payment. */
@@ -30,4 +32,11 @@ export interface Statement {
 
 export interface Env {
   DB: { prepare(sql: string): Statement };
+  /** The private key that signs notifications, as a JWK. Without it nobody is rung. */
+  VAPID_KEY?: string;
+}
+
+/** What the Worker offers to go on working after it has answered. */
+export interface Later {
+  waitUntil(work: Promise<unknown>): void;
 }

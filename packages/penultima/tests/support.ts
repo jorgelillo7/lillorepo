@@ -3,6 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import worker from "../src/worker.ts";
 import type { Env, Statement } from "../src/types.ts";
 
+const pending: Promise<unknown>[] = [];
+
 export const ORIGIN = "https://penultima.test";
 const MIGRATIONS = new URL("../migrations/", import.meta.url);
 
@@ -46,7 +48,9 @@ export function phone(env: Env) {
         body: body === undefined ? undefined : JSON.stringify(body),
       }),
       env,
+      { waitUntil: (work) => void pending.push(work) },
     );
+    await Promise.all(pending.splice(0));
     const set = response.headers.get("Set-Cookie");
     if (set) cookie = set.split(";")[0];
     return response;
