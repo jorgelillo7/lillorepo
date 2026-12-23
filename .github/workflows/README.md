@@ -9,8 +9,8 @@ Four workflows. The two that test deliberately do **not** run the same tests.
 | [`deploy-watchdog.yml`](#deploy-watchdogyml) | daily | — (dispatches `deploy.yml` if a push event was lost) |
 | [`infra.yml`](#infrayml--terraform-plan) | pull requests touching `infra/` · Mondays | — (`terraform plan`, read-only) |
 
-No workflow deploys to Cloudflare: the `interactive_fiction` and `wishlist`
-Workers are deployed by hand with Wrangler (see each package's `OPERATIONS.md`).
+No workflow deploys to Cloudflare: the `interactive_fiction`, `wishlist` and
+`penultima` Workers are deployed by hand with Wrangler (see each package's `OPERATIONS.md`).
 
 Scoping is a pull-request optimisation. The branch that deploys keeps verifying
 everything, so nothing reaches production having been tested selectively.
@@ -19,8 +19,9 @@ everything, so nothing reaches production having been tested selectively.
 
 ## `ci.yml` — the pull-request gate
 
-Four parallel jobs, all required by branch protection: `Lint`, `Test`, and one
-per Node package outside Bazel, `Interactive fiction` and `Wishlist`. The Node
+Five parallel jobs: `Lint`, `Test`, and one per Node package outside Bazel,
+`Interactive fiction`, `Wishlist` and `Penultima`. Branch protection requires
+the first four; `Penultima` is not required yet. The Node
 jobs always run and succeed; their steps (`npm ci`, typecheck, `npm test`, and the story verifier for
 `interactive_fiction`) run
 only when the pull request touches the package.
@@ -211,7 +212,7 @@ out of public logs by GitHub's masking). Not a required check.
 ## Branch protection on `master`
 
 Configured via `gh api` (not visible in any repo file): required status checks
-`Lint`, `Test`, `Interactive fiction` and `Wishlist` (from `ci.yml`), `enforce_admins` enabled, force-pushes and
+`Lint`, `Test`, `Interactive fiction` and `Wishlist` (from `ci.yml`; its `Penultima` job is not among them yet), `enforce_admins` enabled, force-pushes and
 branch deletion blocked. A direct push to `master` is rejected by GitHub for
 everyone, admins included — every change goes branch → PR → green checks → merge.
 

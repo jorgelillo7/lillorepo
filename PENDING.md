@@ -55,6 +55,16 @@ Where a chapter stands: `npm run chapter`; the order of work is the package's [`
 | 🚧 | Phones held upright: the game is landscape-only; the title screen shows upright, and past it a screen asks to turn (and mentions the rotation lock) | A portrait layout, if readers ask |
 | 🚧 | A custom domain and a save export code, then the Android app (a Trusted Web Activity of the site; Google Play US$25 once, content rating for horror) | Your decision: the domain costs money, and saves live per origin, so it comes before any promotion |
 
+## penultima
+
+| | What is missing | Waiting on |
+|---|---|---|
+| 👤 | The `Penultima` job in `ci.yml` runs on every PR and is not a required check: add it to `master`'s branch protection, then drop the "not required yet" notes | You · the notes are in `CLAUDE.md`, `README.md`, `STATUS.md`, `.github/workflows/README.md`, `ci.yml`'s header and the `merge-deploy` skill |
+| 👤 | A real table: several phones, iPhone and Android, a whole evening with rounds, late orders, somebody without a phone and the bill at the end | You · [OPERATIONS](packages/penultima/OPERATIONS.md) for the deploy and for reading that night's requests against the free plan |
+| 🔨 | The Android app that wraps the page, `apps/penultima` in `lillo-android-apps`; its README and [this package's](packages/penultima/README.md#android) link to each other | Us · the page is the only interface, the app only opens it |
+| 🔨 | A queue for taps made without coverage: today a tap that does not arrive is offered again by hand ("Reintentar") | Us · `web/sync.js`; every action already carries an id, so a queued one sent twice counts once |
+| ⏳ | Web push for a round called while the page is closed, and WebSockets in place of polling | Only if a real night shows the need: polling fits the free plan, and push on an iPhone needs the page on the home screen |
+
 ## Dependencies
 
 | | What is missing | Waiting on |

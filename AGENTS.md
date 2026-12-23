@@ -98,7 +98,7 @@ Firestore, no Telegram sends, no `--write` flags.
 - A behaviour change without its `openspec/` delta; run `check_specs.py`.
 
 **`security`.** Public surfaces: the Cloud Run services (`api`, `bot` webhook,
-`web`, the `chucknorris_bot` webhook, `be_water/web`), the two Cloudflare Workers (`interactive_fiction`, `wishlist`). Secrets live in Secret Manager, split by the service that reads them (`infra/secrets.tf`); CI authenticates through Workload Identity Federation. A PR from a
+`web`, the `chucknorris_bot` webhook, `be_water/web`), the three Cloudflare Workers (`interactive_fiction`, `wishlist`, `penultima`). Secrets live in Secret Manager, split by the service that reads them (`infra/secrets.tf`); CI authenticates through Workload Identity Federation. A PR from a
 fork must never reach a job that holds either.
 
 **`spec`.** Specs live in `openspec/specs/{package}/{capability}/spec.md`;

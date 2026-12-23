@@ -1,0 +1,172 @@
+# Capability: table
+
+A table of people at a bar, reached by its link alone: whoever has it sits down with a
+name, calls rounds and answers them, and no write from one phone is lost to another.
+
+- **Source:** `packages/penultima/src/app.ts`, `packages/penultima/src/tab.ts`,
+  `packages/penultima/migrations/`, `packages/penultima/web/sync.js`,
+  `packages/penultima/web/app.js`
+- **Verified by:** `packages/penultima/tests/worker.test.ts` (Vitest; the Worker runs
+  against Node's SQLite with the real migration). The page runs in a browser and is not
+  covered by the tests: its screens, the shout, the screen kept lit, and how often it
+  asks for news (`pace` in `web/sync.js`).
+
+---
+
+### Requirement: The link is the only key
+
+A table SHALL be reached only by the random token in its address, 128 bits as 22
+characters, and the database SHALL keep only that token's SHA-256. There SHALL be no
+accounts. An address that names no table SHALL answer 404 to a read and to a write.
+
+#### Scenario: an address nobody was given
+- **WHEN** a browser reads or joins a well-formed address that no table has
+- **THEN** both get 404
+- *Verifies:* `worker.test.ts: a table's address that does not exist answers 404, to read or to write`
+
+### Requirement: A browser sits as one person
+
+Joining SHALL take a name, cleaned of extra spaces and cut to `LIMITS.name` characters,
+and SHALL refuse with 409 a name already at the table, compared without case or
+accents. Joining SHALL also take a person already at the table, and seat the browser as
+that person. The Worker SHALL remember the browser by a random id in an HttpOnly,
+Secure, SameSite=Strict cookie, store only its SHA-256 next to the person, and seat a
+browser as one person at most. A browser with no seat SHALL read the table and change
+nothing. The hashes SHALL NOT be sent to any page.
+
+#### Scenario: who am I
+- **WHEN** two browsers have joined a table and a third reads it
+- **THEN** each of the two is told which person it is, and the third is told it is nobody and sees the names
+- *Verifies:* `worker.test.ts: whoever has the link sits down with a name, and each browser knows who it is`
+
+#### Scenario: the same name, and taking a seat
+- **WHEN** a new browser joins as « ANÁ » at a table that has Ana, then joins as the person Ana
+- **THEN** the name is refused with 409 `name-taken`, and the second join seats it as Ana, with the first browser still Ana too
+- *Verifies:* `worker.test.ts: a name taken is refused, whatever its accents, and taking that seat works`
+
+#### Scenario: a browser that has not sat down
+- **WHEN** a browser with no seat sends an action
+- **THEN** it is refused with `not-seated` and the table is unchanged
+- *Verifies:* `worker.test.ts: a browser that is not at the table changes nothing`
+
+#### Scenario: the browsers stay private
+- **WHEN** a page reads the table
+- **THEN** the answer carries no seat and no hash
+- *Verifies:* `worker.test.ts: the browsers behind a person are never sent to a page`
+
+### Requirement: One round is open at a time
+
+A call SHALL name the last round its phone knew, and SHALL open a round only if that is
+still the last one and it is not open, so several calls made together open one round. A
+round SHALL be voidable; a void round SHALL refuse orders and SHALL count for nothing,
+and the next call SHALL go on from its number.
+
+#### Scenario: two calls at once
+- **WHEN** two people call a round from the same state
+- **THEN** one round is open, and both phones see the same caller
+- *Verifies:* `worker.test.ts: two people calling at once open one round`
+
+#### Scenario: a round called by mistake
+- **WHEN** a round is voided, somebody orders in it, and a new round is called
+- **THEN** the order is refused with `round`, and the new round is open with the next number
+- *Verifies:* `worker.test.ts: a round called by mistake is taken back, and the next one goes on from it`
+
+### Requirement: No write is lost and none counts twice
+
+A table's state SHALL be one document with a version. A write SHALL read it, apply the
+action and store the result only if the version is still the one it read; otherwise it
+SHALL apply the action again on the newer document, up to `ATTEMPTS` times, and then
+answer 503. Every action SHALL carry an id, and an action whose id the table has
+already applied SHALL change nothing.
+
+#### Scenario: two writes that cross
+- **WHEN** one person's order lands while another's is between its read and its write
+- **THEN** the round holds both orders
+- *Verifies:* `worker.test.ts: a write made while another lands is applied on top of it, not over it`
+
+#### Scenario: a tap sent twice
+- **WHEN** the same action is sent twice with the same id
+- **THEN** it is applied once and the version does not move the second time
+- *Verifies:* `worker.test.ts: the same action sent twice counts once`
+
+### Requirement: Anyone orders, for themselves or for another
+
+An order SHALL be one of the drinks of `web/drinks.js`, a pass, or free text of up to
+`LIMITS.drink` characters that counts as one of `COUNTS_AS` when the bill is split. A
+drink that has kinds SHALL keep the name it was ordered by, cleaned and cut to the same
+length; any other drink SHALL drop a name sent with it. Any
+seated person SHALL be able to order for any person at the table and to add a person by
+name. An order for a round that is closed and not yet paid SHALL be kept and marked
+late, unless it is a pass.
+
+#### Scenario: a late order
+- **WHEN** somebody orders after the round was closed
+- **THEN** the order is in the round, marked late
+- *Verifies:* `worker.test.ts: an order that arrives with the round closed is kept and marked late`
+
+#### Scenario: somebody without a phone
+- **WHEN** a person adds «Abuela» and orders « Tinto de  verano » for her
+- **THEN** she is at the table and her order is «Tinto de verano», counting as a refresco
+- *Verifies:* `worker.test.ts: anyone orders for somebody without a phone`
+
+#### Scenario: which soft drink
+- **WHEN** a refresco is ordered as «Fanta limón» and a caña is ordered with a name
+- **THEN** the refresco keeps «Fanta limón» and nothing else, and the caña has no name
+- *Verifies:* `worker.test.ts: a soft drink keeps which one it is; a beer takes no name`
+
+### Requirement: Who paid can be said and corrected
+
+Paying SHALL record who paid a round and, optionally, its amount in whole cents, and
+SHALL close the round. Paying again SHALL replace both, and no amount SHALL leave the
+round on the table's approximate prices.
+
+#### Scenario: the wrong payer
+- **WHEN** a round is paid by one person with an amount, then by another with none
+- **THEN** the round is closed, paid by the second, with no amount
+- *Verifies:* `worker.test.ts: who paid and how much can be corrected afterwards`
+
+### Requirement: Only this site's page writes, and only sane values
+
+A write SHALL be refused with 403 unless its `Origin` is the site's own and
+`Sec-Fetch-Site`, when sent, is `same-origin`. A body over `BODY_LIMIT` SHALL be refused
+with 413. An unknown action, drink, person or round, an amount that is not a whole
+number of cents from 1 to `LIMITS.cents`, an empty name, a payment from a person to
+themselves and a price for something that is not a drink SHALL be refused and SHALL
+leave the table as it was.
+
+#### Scenario: a write from elsewhere
+- **WHEN** a write arrives with another site's origin, with `Sec-Fetch-Site: cross-site`, or with no origin
+- **THEN** each gets 403 and no round is opened
+- *Verifies:* `worker.test.ts: a write from another site, or one that names none, is refused`
+
+#### Scenario: odd values
+- **WHEN** actions arrive with a drink that does not exist, a blank free text, an unknown round or person, a negative, fractional or text amount, a price for `constructor`, a payment to oneself, an action called `constructor`, an empty name, and a body of 3,000 characters
+- **THEN** each is refused, the last with 413, and the version has not moved
+- *Verifies:* `worker.test.ts: odd values are refused and change nothing`
+
+### Requirement: Asking for news is cheap
+
+A read SHALL take the version the page already has and SHALL answer 204 with no body
+when the table is still at that version.
+
+#### Scenario: nothing new
+- **WHEN** a page reads with the current version
+- **THEN** it gets 204 and an empty body
+- *Verifies:* `worker.test.ts: a page that is up to date gets an empty answer`
+
+### Requirement: Tables expire, and a day has room for only so many
+
+Opening a table SHALL first delete every table whose last change is more than
+`KEPT_DAYS` days old. A new table SHALL be stored only if fewer than `TABS_PER_DAY`
+were created in the last 24 hours, counted for everybody together and in the same
+statement as the insert; otherwise the answer SHALL be 429 `too-many-tables`.
+
+#### Scenario: an old table
+- **WHEN** a table's last change is older than `KEPT_DAYS` days and somebody opens a new table
+- **THEN** the old table's address answers 404
+- *Verifies:* `worker.test.ts: a table is deleted a month after its last change`
+
+#### Scenario: a full day
+- **WHEN** `TABS_PER_DAY` tables exist from the last 24 hours and one more is opened
+- **THEN** it gets 429
+- *Verifies:* `worker.test.ts: a day has room for so many new tables and no more`

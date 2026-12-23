@@ -1,0 +1,102 @@
+# Capability: bill
+
+What a table's rounds cost each person, who owes whom, and the list to read at the bar,
+all worked out from the rounds and the payments every time and never stored.
+
+- **Source:** `packages/penultima/web/money.js`, `packages/penultima/web/drinks.js`,
+  `packages/penultima/web/euros.js`
+- **Verified by:** `packages/penultima/tests/money.test.ts` (Vitest). How the page
+  shows the bill, and reading an amount as typed (`parseEuros`), are not covered by the
+  tests.
+
+---
+
+### Requirement: A round is split by what each one drank
+
+Amounts SHALL be whole cents. A round's total SHALL be the amount typed for it, or the
+sum of its drinks' approximate prices when none was typed, which the bill SHALL mark as
+estimated. The total SHALL be shared among those who ordered a drink in proportion to
+those prices; the cents left over SHALL go one each to the largest remainders, the
+first in the list on a tie, so the parts always add up to the total. Whoever sat the
+round out SHALL pay nothing of it.
+
+#### Scenario: cents that do not divide
+- **WHEN** 10.00 € is split by weights 800, 800 and 250, or 0.01 € among three equal weights
+- **THEN** the parts are 433, 432 and 135 cents, or 1, 0 and 0
+- *Verifies:* `money.test.ts: the parts always add up to the bill, the spare cents to the largest remainders`
+
+#### Scenario: three cañas for 10.00 €
+- **WHEN** one of the three paid
+- **THEN** the other two owe 3.33 € each and the payer is owed 6.66 €
+- *Verifies:* `money.test.ts: equal drinks, a cent left over`
+
+#### Scenario: unequal drinks and a pass
+- **WHEN** a round of two cubatas, a refresco and a caña costs 23.50 €, and a fifth person passed
+- **THEN** each cubata is 8.95 €, the refresco and the caña 2.80 € each, and the fifth owes nothing
+- *Verifies:* `money.test.ts: soft drinks pay less than spirits, and whoever sits it out pays nothing`
+
+### Requirement: Prices are weights, not the bill
+
+The table SHALL be able to change a drink's approximate price. A changed price SHALL
+change how a typed total is shared and SHALL NOT change that total.
+
+#### Scenario: a cubata nine times a refresco
+- **WHEN** a 10.00 € round of a cubata and a refresco is split with prices 9.00 € and 1.00 €
+- **THEN** the refresco owes 1.00 €
+- *Verifies:* `money.test.ts: a price changed by the table weighs the split again, not the bill`
+
+### Requirement: Only closed, paid rounds move money
+
+A round that is open, void or has no payer SHALL change no balance, and neither SHALL a
+paid round in which nobody drank.
+
+#### Scenario: rounds that do not count
+- **WHEN** a table has an open round, a void one, a closed one with no payer, or a paid one where the only answer was a pass
+- **THEN** every balance is zero
+- *Verifies:* `money.test.ts: open, void and unpaid rounds move no money`
+
+### Requirement: The payments leave everybody even
+
+Each person's balance SHALL be what they paid at the bar, less what they drank, plus
+the payments they made to others and less those they received; the balances SHALL
+always add up to zero. The bill SHALL propose payments from whoever owes most to
+whoever is owed most until nobody owes anything, at most one fewer than people. The
+next round SHALL be suggested to whoever owes most among those who have not left.
+
+#### Scenario: a whole afternoon
+- **WHEN** four rounds were paid by three people, one of them with no amount typed, and one person has already paid their part back
+- **THEN** the round with no amount is estimated at 11.00 €, three payments to the one creditor settle the table, and the next round falls to whoever owes most
+- *Verifies:* `money.test.ts: a whole afternoon: a round without its bill, somebody who left, one creditor`
+
+#### Scenario: any table
+- **WHEN** 300 random tables of five people are worked out
+- **THEN** in each the balances add up to zero, the payments proposed are fewer than five, and making them leaves every balance at zero
+- *Verifies:* `money.test.ts: over many random tables the balances add up to zero and the payments leave all even`
+
+### Requirement: The list for the bar is grouped
+
+The list of a round SHALL count each drink once with how many were asked, in the order
+of the menu and named in the singular or the plural, then the free-text orders, grouped
+by what was written whatever its case. A drink ordered by a name SHALL be listed by
+that name, in its drink's place on the menu, and SHALL cost what its drink costs. A pass SHALL NOT appear. A line SHALL say that
+it is late when any of its orders is.
+
+#### Scenario: a round of five
+- **WHEN** the orders are a vermú, two cañas, a pass and a late «Tinto de verano»
+- **THEN** the list is 2 Cañas, 1 Vermú, 1 Tinto de verano, the last marked late
+- *Verifies:* `money.test.ts: the list groups the drinks and keeps the others by what was written`
+
+#### Scenario: soft drinks and spirits by name
+- **WHEN** the orders are two refrescos as «Coca-Cola» and «coca-cola», a plain refresco and a cubata as «Gin-tonic»
+- **THEN** the list is 2 Coca-Cola, 1 Refresco, 1 Gin-tonic, the round is estimated at three refrescos and a cubata, and the cubata's usual is «Gin-tonic»
+- *Verifies:* `money.test.ts: soft drinks and spirits are listed by their name, and cost what their kind costs`
+
+### Requirement: "The same" is the latest real drink
+
+A person's usual SHALL be the drink of their latest order that was not a pass, in any
+round that is not void, however many rounds ago; a person who never ordered has none.
+
+#### Scenario: two rounds sat out
+- **WHEN** a person ordered a vermú, then passed, then did not answer
+- **THEN** their usual is the vermú, and somebody who never ordered has none
+- *Verifies:* `money.test.ts: the usual is the latest real drink, however many rounds were sat out`

@@ -17,7 +17,7 @@ updates:
       actions:
         patterns: ["*"]
 
-  # The two Node packages sit outside Bazel, each with its own lockfile and a
+  # The Node packages sit outside Bazel, each with its own lockfile and a
   # separate deploy/ toolchain (Wrangler). Minor and patch bumps arrive as one
   # PR per directory; majors stay individual so they get read.
   - package-ecosystem: "npm"
@@ -26,6 +26,8 @@ updates:
       - "/packages/interactive_fiction/deploy"
       - "/packages/wishlist"
       - "/packages/wishlist/deploy"
+      - "/packages/penultima"
+      - "/packages/penultima/deploy"
     schedule:
       interval: "weekly"
     groups:
