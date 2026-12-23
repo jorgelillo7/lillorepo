@@ -6,6 +6,15 @@ compatibility_date = "2026-10-30"
 workers_dev = true
 preview_urls = false
 
+# One small object per table that holds the open pages' sockets and keeps no data (src/live.ts).
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "Live"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Live"]
+
 # Only what the code writes: a line per request would be most of the log.
 [observability.logs]
 enabled = true

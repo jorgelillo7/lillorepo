@@ -5,6 +5,7 @@ What changed for whoever sits at a table, newest first. 🍻
 ### **v1.4 - A Table With a Name (24 December 2026)**
 
 * **🏷️ Name the table**: tap its title and call it «Vermú del 31». Optional, for everybody to see.
+* **⚡ Live**: a round, an order or a payment shows on every phone at once, instead of some seconds later. Where the connection does not hold, the page goes on asking as before.
 * **📋 «Tus mesas» in order**: today's and the ones with money or a round pending come first, and none of these drops off the list; the settled ones wait folded below.
 
 ### **v1.3 - Less Is More (23 December 2026)**

@@ -12,7 +12,7 @@ test("the page's policy takes scripts, styles and requests from this site only",
     "default-src": "'none'",
     "script-src": "'self'",
     "style-src": "'self'",
-    "connect-src": "'self'",
+    "connect-src": "'self' wss://penultima.jorgelillo.workers.dev",
     "frame-ancestors": "'none'",
   });
   expect(policy).not.toMatch(/unsafe|https?:|\*/);

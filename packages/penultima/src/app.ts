@@ -74,13 +74,11 @@ async function readBody(request: Request): Promise<Record<string, unknown> | Res
   return refuse("json", 400);
 }
 
-/** The state as a page sees it: without the browsers behind each person. */
-function view(tab: Tab, version: number, seat: string | null) {
+/** The state as every page sees it: without the browsers behind each person. */
+function shared(tab: Tab, version: number) {
   return {
     v: version,
     name: tab.name ?? null,
-    me: seated(tab, seat)?.id ?? null,
-    bell: seat !== null && tab.bells?.[seat] !== undefined,
     people: tab.people.map(({ id, name, gone }) => ({ id, name, gone })),
     rounds: tab.rounds,
     payments: tab.payments,
@@ -89,6 +87,29 @@ function view(tab: Tab, version: number, seat: string | null) {
     atEnd: tab.atEnd === true,
     bills: tab.bills ?? [],
   };
+}
+
+/** The same for one browser, which also learns who it is there and whether it is rung. */
+function view(tab: Tab, version: number, seat: string | null) {
+  return { ...shared(tab, version), me: seated(tab, seat)?.id ?? null, bell: seat !== null && tab.bells?.[seat] !== undefined };
+}
+
+const live = (env: Env, key: string) => env.LIVE.get(env.LIVE.idFromName(key));
+
+/** Passes a change on to the open pages. If it cannot, they find out by asking. */
+async function tell(env: Env, key: string, tab: Tab, version: number): Promise<void> {
+  try {
+    await live(env, key).fetch(new Request("https://live/", { method: "POST", body: JSON.stringify(shared(tab, version)) }));
+  } catch (error) {
+    console.warn("live not told", error instanceof Error ? error.message : "");
+  }
+}
+
+/** Opens the socket of a page of this site at a table that exists. */
+async function listen(request: Request, env: Env, key: string): Promise<Response> {
+  if (request.headers.get("Origin") !== new URL(request.url).origin) return refuse("origin", 403);
+  const { results } = await env.DB.prepare("SELECT 1 AS found FROM tabs WHERE token_hash = ?").bind(key).all();
+  return results.length ? live(env, key).fetch(request) : refuse("table", 404);
 }
 
 async function create(request: Request, env: Env): Promise<Response> {
@@ -156,6 +177,7 @@ async function write(
       .bind(after, now(), key, version)
       .run();
     if (meta.changes === 1) {
+      later.waitUntil(tell(env, key, tab, version + 1));
       if (tab.rounds.length > rounds) later.waitUntil(callEverybody(env, key, tab, new URL(request.url).origin));
       return json(view(tab, version + 1, seat), 200, headers);
     }
@@ -214,10 +236,11 @@ export async function handle(request: Request, env: Env, later: Later): Promise<
   const post = request.method === "POST";
   try {
     if (pathname === "/api/m" && post) return await create(request, env);
-    const match = pathname.match(/^\/api\/m\/([\w-]{22})(\/join|\/act)?$/);
+    const match = pathname.match(/^\/api\/m\/([\w-]{22})(\/join|\/act|\/live)?$/);
     if (match) {
       const key = await sha256(match[1]);
       if (!match[2] && request.method === "GET") return await read(request, env, key);
+      if (match[2] === "/live" && request.headers.get("Upgrade") === "websocket") return await listen(request, env, key);
       if (match[2] === "/join" && post) return await write(request, env, key, later, join);
       if (match[2] === "/act" && post) return await write(request, env, key, later, action);
     }

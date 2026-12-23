@@ -1,12 +1,41 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { Live } from "../src/live.ts";
+import type { Env, LiveSocket, Statement } from "../src/types.ts";
 import worker from "../src/worker.ts";
-import type { Env, Statement } from "../src/types.ts";
 
 const pending: Promise<unknown>[] = [];
 
 export const ORIGIN = "https://penultima.test";
 const MIGRATIONS = new URL("../migrations/", import.meta.url);
+
+class AutoResponse {}
+Object.assign(globalThis, { WebSocketRequestResponsePair: AutoResponse });
+
+/** The objects that hold each table's sockets. `page` opens one there and gives what it hears. */
+function lives() {
+  const sockets = new Map<string, LiveSocket[]>();
+  const of = (name: string) => sockets.get(name) ?? sockets.set(name, []).get(name)!;
+  return {
+    LIVE: {
+      idFromName: (name: string) => name,
+      get: (id: unknown) =>
+        new Live({ getWebSockets: () => of(id as string), acceptWebSocket: () => {}, setWebSocketAutoResponse: () => {} }),
+    },
+    async page(token: string, broken = false) {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+      const heard: { v: number; rounds: unknown[] }[] = [];
+      of(Buffer.from(digest).toString("hex")).push({
+        send(message) {
+          if (broken) throw new Error("closed");
+          heard.push(JSON.parse(message));
+        },
+        close: () => {},
+      });
+      return heard;
+    },
+  };
+}
 
 /** D1's surface over Node's SQLite, with the real migrations. `before` runs ahead of each write. */
 export function environment() {
@@ -30,7 +59,8 @@ export function environment() {
     };
     return statement;
   };
-  return { env: { DB: { prepare } } as Env, sqlite, hooks };
+  const { LIVE, page } = lives();
+  return { env: { DB: { prepare }, LIVE } as Env, sqlite, hooks, page };
 }
 
 /** A browser: it keeps the cookie the Worker sets, as a real one would. */

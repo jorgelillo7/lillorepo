@@ -39,8 +39,23 @@ export interface Statement {
 
 export interface Env {
   DB: { prepare(sql: string): Statement };
+  /** The sockets of each table (src/live.ts), by the hash of its token. */
+  LIVE: { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } };
   /** The private key that signs notifications, as a JWK. Without it nobody is rung. */
   VAPID_KEY?: string;
+}
+
+/** The part of a Cloudflare WebSocket this code uses. */
+export interface LiveSocket {
+  send(message: string): void;
+  close(code: number): void;
+}
+
+/** The part of a Durable Object's state this code uses. */
+export interface LiveContext {
+  acceptWebSocket(socket: LiveSocket): void;
+  getWebSockets(): LiveSocket[];
+  setWebSocketAutoResponse(pair: unknown): void;
 }
 
 /** What the Worker offers to go on working after it has answered. */
