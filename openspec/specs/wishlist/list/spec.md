@@ -4,7 +4,7 @@ A public gift list where each gift is claimed by one person at most, changed onl
 the browser that claimed it, and whose claimers' names only the owner sees.
 
 - **Source:** `packages/wishlist/src/app.ts`, `packages/wishlist/src/http.ts`,
-  `packages/wishlist/web/`, `packages/wishlist/scripts/build.ts`,
+  `packages/wishlist/web/`, `packages/wishlist/wrangler.toml`, `packages/wishlist/scripts/build.ts`,
   `packages/wishlist/scripts/photo.ts`, `packages/wishlist/src/jpeg.ts`
 - **Verified by:** `packages/wishlist/tests/*.test.ts` (Vitest; the Worker runs
   against Node's SQLite with the real migration)
@@ -140,7 +140,8 @@ and SHALL be able to release any claim, mark any reserved gift bought, or take a
 gift back to reserved. The admin page SHALL also show the claims grouped by the name each
 guest typed (case and spaces ignored, no name as «Sin nombre»), each person with what they
 bought and what they only reserved, those who bought more first. Pages SHALL
-be served only by their clean paths, so `admin.html` cannot be fetched around the check.
+be served only by their clean paths, and the admin page SHALL be served by the Worker
+alone, never as a static file, so no spelling of its path can fetch it around the check.
 Because the browser sends Basic credentials without being asked, every write under
 `/admin` SHALL be refused unless it names this site as its `Origin` and does not
 declare itself cross-site in `Sec-Fetch-Site`. Every response SHALL forbid framing,
@@ -153,7 +154,7 @@ and the admin page SHALL NOT be cached.
 
 #### Scenario: with credentials
 - **WHEN** the owner opens the admin API
-- **THEN** names are shown, and any claim can be marked bought or released
+- **THEN** the admin page comes from the Worker itself, names are shown, and any claim can be marked bought or released
 - *Verifies:* `worker.test.ts: shows the names and can release or mark any claim`
 
 #### Scenario: a purchase marked by mistake
@@ -180,6 +181,41 @@ and the admin page SHALL NOT be cached.
 - **WHEN** a page is requested by its `.html` path or an unknown API path is requested
 - **THEN** the answer is 404, while `/admin.webmanifest` is served without credentials so a home-screen shortcut to `/admin` keeps its name, icon and start page
 - *Verifies:* `worker.test.ts: serves the list and its files, the admin manifest without credentials, and no page by its .html path`
+
+### Requirement: A visit does not run the Worker for the page's files
+
+The list page, its scripts, styles, font, icons and the seed photos SHALL be static
+files, served without running the Worker, so that visits do not spend the free plan's
+daily Worker requests. The Worker SHALL
+answer, before any file is looked up, `/admin` and everything under it, `/api/*`,
+`/photos/u/*` and every `.html` path, and SHALL answer any path that has no file with a
+404 that is not cached. A static file SHALL carry the same headers the Worker puts on
+its own answers.
+
+#### Scenario: the admin page
+- **WHEN** the static files are built
+- **THEN** `admin.html` is not among them, and the list is the only page that is
+- *Verifies:* `static.test.ts: the admin page is never a static file, and the list is the only page that is`
+
+#### Scenario: what the Worker answers first
+- **WHEN** `/admin`, `/admin/…`, `/api/…`, `/photos/u/…` or any `.html` path is requested
+- **THEN** the Worker answers it before any file is looked up
+- *Verifies:* `static.test.ts: the Worker answers the admin, the API, uploaded photos and every .html path before any file`
+
+#### Scenario: the page's files
+- **WHEN** the list page, one of its files or a seed photo is requested
+- **THEN** it is served without the Worker
+- *Verifies:* `static.test.ts: the list page, its files and the seed photos are served without the Worker`
+
+#### Scenario: headers of a static file
+- **WHEN** a static file is served
+- **THEN** it carries `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff` and `Referrer-Policy: same-origin`, as the Worker's answers do
+- *Verifies:* `static.test.ts: a static file carries the headers the Worker puts on its own answers`
+
+#### Scenario: no file
+- **WHEN** a path with no file is requested, a missing photo or another spelling of the admin page among them
+- **THEN** the Worker answers 404 with `no-store`
+- *Verifies:* `worker.test.ts: a path with no file is a 404 that is never cached`
 
 ### Requirement: The list and its photos are safe to publish
 

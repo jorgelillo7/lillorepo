@@ -139,16 +139,6 @@ describe("photos", () => {
     expect(response.body).toBeNull();
   });
 
-  test("seed photos and the font are cached for good; pages and scripts are not", async () => {
-    const cache = async (path: string) =>
-      (await worker.fetch(new Request(ORIGIN + path), env)).headers.get("Cache-Control");
-    expect(await cache("/photos/lobito-book.jpg")).toBe("public, max-age=31536000, immutable");
-    expect(await cache("/fonts/fredoka-latin.woff2")).toBe("public, max-age=31536000, immutable");
-    expect(await cache("/list.js")).toBeNull();
-    expect(await cache("/app.css")).toBeNull();
-    expect(await cache("/")).toBeNull();
-  });
-
   test("the stored bytes carry no EXIF, GPS, IPTC, comment or appended second picture", async () => {
     await addGift();
     const rows = sqlite.prepare("SELECT data, bytes FROM photos").all() as { data: string; bytes: number }[];

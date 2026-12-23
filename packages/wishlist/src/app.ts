@@ -20,6 +20,7 @@ import {
 } from "./gifts.ts";
 import { NO_STORE, SECURITY, fromThisSite, json, notFound, sha256 } from "./http.ts";
 import type { Env } from "./types.ts";
+import adminPage from "../web/admin.html";
 
 export type { Database, Env, Statement } from "./types.ts";
 
@@ -209,8 +210,7 @@ async function adminWrite(
 }
 
 async function route(request: Request, env: Env): Promise<Response> {
-  const url = new URL(request.url);
-  const { pathname: path } = url;
+  const { pathname: path } = new URL(request.url);
   const get = request.method === "GET";
   const post = request.method === "POST";
 
@@ -253,8 +253,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (path === "/admin" || path.startsWith("/admin/")) {
     if (!(await isAdmin(request, env))) return challenge();
     if (path === "/admin" && get) {
-      const page = await env.ASSETS.fetch(new Request(new URL("/admin", url), request));
-      return new Response(page.body, { status: page.status, headers: { ...Object.fromEntries(page.headers), ...NO_STORE } });
+      return new Response(adminPage, { headers: { "Content-Type": "text/html; charset=utf-8", ...NO_STORE } });
     }
     if (path === "/admin/api/state" && get) return adminState(env);
     if (path === "/admin/api/gifts" && get) return adminList(env);
@@ -285,22 +284,15 @@ async function route(request: Request, env: Env): Promise<Response> {
     return notFound();
   }
 
-  // The pages are served by their clean paths only, so admin.html cannot be reached
-  // around the credential check.
+  // A page has no .html path: wrangler.toml sends those here.
   if (path.endsWith(".html")) return notFound();
+  // Only a path with no file gets this far. The miss is answered here because web/_headers
+  // also applies to it, and would let a missing photo be cached for good.
   const asset = await env.ASSETS.fetch(request);
-  if (asset.ok && IMMUTABLE_ASSET.test(path)) {
-    const headers = new Headers(asset.headers);
-    headers.set("Cache-Control", "public, max-age=31536000, immutable");
-    return new Response(asset.body, { status: asset.status, headers });
-  }
-  return asset;
+  return asset.status === 404 ? notFound() : asset;
 }
 
-// The seed photos never change (their list is a one-time migration) and a new font
-// file takes a new name, so both can be kept by the browser for good.
-const IMMUTABLE_ASSET = /^\/(?:photos\/[a-z0-9-]+\.jpg|fonts\/[a-z0-9-]+\.woff2)$/;
-
+/** Answer a request; web/_headers puts the same SECURITY headers on the static files. */
 export async function handle(request: Request, env: Env): Promise<Response> {
   const response = await route(request, env);
   const headers = new Headers(response.headers);

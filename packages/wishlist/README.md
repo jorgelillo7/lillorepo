@@ -5,9 +5,9 @@ later for birthdays: a photo of each gift taken in the shop, and anyone with the
 can say "I'll give this one", then mark it bought. Nobody else can buy the same gift
 by mistake, and nobody needs an account.
 
-Served at `https://wishlist.jorgelillo.workers.dev`: a Cloudflare Worker on the free
-plan with the pages as static assets, and the gifts, their photos and the claims in D1,
-Cloudflare's SQLite. Node, outside Bazel, like `interactive_fiction`. The page text is in Spanish.
+Served at `https://wishlist.jorgelillo.workers.dev`: on Cloudflare's free plan, the list
+page and its files as static assets, a Worker for the API and `/admin`, and the gifts,
+their photos and the claims in D1, Cloudflare's SQLite. Node, outside Bazel, like `interactive_fiction`. The page text is in Spanish.
 
 ## How it works
 
@@ -60,6 +60,25 @@ Cloudflare's SQLite. Node, outside Bazel, like `interactive_fiction`. The page t
   `/photos/u/<id>.jpg` with an immutable cache; a new photo is a new id. The 18 first
   ones are static files in `photos/`, made by `npm run photo`, which does the same
   strip on a Mac.
+- **A visit runs the Worker only for the list itself.** The page, its scripts, styles,
+  font, icons and the 18 seed photos are static files, which Cloudflare serves without
+  the Worker and does not count. `run_worker_first` in `wrangler.toml` names what the
+  Worker answers before any file: `/api/*`, `/admin`, `/admin/*`, `/photos/u/*` and
+  every `.html` path; a path with no file reaches it too. So opening the list spends two
+  of the account's 100,000 daily Worker requests (`/api/list`, `/api/state`), plus one per
+  uploaded photo the device has not kept yet, where it used to spend one per file. When
+  the requests run out the page itself still opens, but without the gifts, which come
+  from the API; nothing on it says why yet.
+- **The admin page is not a static file.** A file in `dist/` is public under every
+  spelling Cloudflare accepts for its path (`/admin%2Ehtml` is read as `/admin.html`),
+  and `run_worker_first` compares the path as sent. So `scripts/build.ts` keeps
+  `web/admin.html` out of `dist/` and the Worker carries it as text, served only at
+  `/admin` after the credentials. Its script, manifest and icons are static and public,
+  as they were: they hold no names and no secret.
+- **Headers in two places.** The Worker puts `SECURITY` (`src/http.ts`) on its answers;
+  `web/_headers` puts the same on the static files, and the immutable cache on the seed
+  photos and the font. A test keeps the two equal. Cloudflare does not apply `_headers`
+  to what the Worker answers.
 - **Volume.** D1's free plan holds 500 MB per database; a photo is ~150-350 KB as text,
   so the limit is around 1,500 photos, and a photo is read from D1 once per device
   because the browser keeps it. A list of dozens per occasion is nowhere near; thousands
@@ -74,10 +93,11 @@ wishlist/
 ├── gifts.json            # The first list, the seed behind migrations/0003 (not the live list)
 ├── photos/               # Its 1280 px JPEGs without metadata, shipped as static assets
 ├── web/                  # The list page, the admin page, styles and scripts
+├── web/_headers          # Headers of the static files: no framing, immutable photos and font
 ├── web/fonts/            # Fredoka (latin subset) and its OFL licence, served by the site
 ├── web/icon-*.png        # Home-screen icon and favicon (180, 192, 512 px), generated: see "Icon"
 ├── web/admin-icon-*.png  # The same gift on green with a golden key, for the /admin shortcut
-├── src/app.ts            # Routes, claims, Basic auth; src/worker.ts only exports it
+├── src/app.ts            # Routes, claims, Basic auth, the admin page; src/worker.ts only exports it
 ├── src/gifts.ts          # The list in D1, and adding, editing, hiding, deleting, photos
 ├── src/jpeg.ts           # EXIF orientation, metadata stripping, the baseline rebuild; the
 │                         #   Worker and scripts/photo.ts share it
@@ -85,12 +105,12 @@ wishlist/
 ├── migrations/           # D1 schema (0001 claims, 0002 gifts, then 0004 category,
 │                         #   0005 featured, 0006 occasion) and the one-time import
 │                         #   of gifts.json (0003)
-├── scripts/build.ts      # Checks the seed and writes dist/ for the Worker
+├── scripts/build.ts      # Checks the seed and writes dist/, the static files (never admin.html)
 ├── scripts/seed.ts       # Generates migrations/0003 from gifts.json
 ├── scripts/photo.ts      # Takes a photo into photos/: resize, upright, no metadata
 ├── scripts/set-admin.sh  # Sets the /admin credentials as Worker secrets
 ├── tests/                # Vitest; the Worker runs against Node's SQLite
-├── wrangler.toml         # Worker, assets and D1 binding
+├── wrangler.toml         # Worker, static files, which paths the Worker answers first, D1 binding
 └── deploy/               # Pinned wrangler, kept apart from the test install
 ```
 
