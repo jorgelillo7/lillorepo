@@ -1,24 +1,34 @@
 # Capability: bill
 
 What a table's rounds cost each person, who owes whom, and the list to read at the bar,
-all worked out from the rounds and the payments every time and never stored.
+all worked out from the rounds and the payments every time and never stored. A round
+is shared in equal parts unless the table chooses to share by drink.
 
 - **Source:** `packages/penultima/web/money.js`, `packages/penultima/web/drinks.js`,
   `packages/penultima/web/euros.js`
-- **Verified by:** `packages/penultima/tests/money.test.ts` (Vitest). How the page
+- **Verified by:** `packages/penultima/tests/money.test.ts` (Vitest; its tables share
+  by drink unless a test says otherwise). How the page
   shows the bill, and reading an amount as typed (`parseEuros`), are not covered by the
   tests.
 
 ---
 
-### Requirement: A round is split by what each one drank
+### Requirement: A round is shared in equal parts, or by what each one drank
 
 Amounts SHALL be whole cents. A round's total SHALL be the amount typed for it, or the
 sum of its drinks' approximate prices when none was typed, which the bill SHALL mark as
-estimated. The total SHALL be shared among those who ordered a drink in proportion to
-those prices; the cents left over SHALL go one each to the largest remainders, the
-first in the list on a tie, so the parts always add up to the total. Whoever sat the
-round out SHALL pay nothing of it.
+estimated. The total SHALL be shared among those who ordered a drink in that round: in
+equal parts, unless the table has chosen to share by drink, and then in proportion to
+those prices. The choice SHALL hold for every round of the table. The cents left over
+SHALL go one each to the largest remainders, the first in the list on a tie, so the
+parts always add up to the total. Whoever sat the round out SHALL pay nothing of it.
+The bill SHALL say of a round whether one of its drinks costs twice another or more,
+so the page can offer to share by drink.
+
+#### Scenario: equal parts
+- **WHEN** a refresco, a doble and a pass make a round of 8.00 € at a table that has not chosen otherwise, and then the same round with no amount typed
+- **THEN** the two who drank owe 4.00 € each, then 3.00 € each of the estimated 6.00 €, and the one who passed nothing; that round is not uneven, and one of a cubata and a refresco is
+- *Verifies:* `money.test.ts: unless the table says otherwise, whoever drinks pays the same and whoever passes nothing`
 
 #### Scenario: cents that do not divide
 - **WHEN** 10.00 € is split by weights 800, 800 and 250, or 0.01 € among three equal weights
@@ -30,18 +40,19 @@ round out SHALL pay nothing of it.
 - **THEN** the other two owe 3.33 € each and the payer is owed 6.66 €
 - *Verifies:* `money.test.ts: equal drinks, a cent left over`
 
-#### Scenario: unequal drinks and a pass
-- **WHEN** a round of two cubatas, a refresco and a caña costs 23.50 €, and a fifth person passed
+#### Scenario: unequal drinks and a pass, by drink
+- **WHEN** the table shares by drink and a round of two cubatas, a refresco and a caña costs 23.50 €, and a fifth person passed
 - **THEN** each cubata is 8.95 €, the refresco and the caña 2.80 € each, and the fifth owes nothing
 - *Verifies:* `money.test.ts: soft drinks pay less than spirits, and whoever sits it out pays nothing`
 
 ### Requirement: Prices are weights, not the bill
 
-The table SHALL be able to change a drink's approximate price. A changed price SHALL
-change how a typed total is shared and SHALL NOT change that total.
+The table SHALL be able to change a drink's approximate price. At a table that shares
+by drink, a changed price SHALL change how a typed total is shared and SHALL NOT
+change that total.
 
 #### Scenario: a cubata nine times a refresco
-- **WHEN** a 10.00 € round of a cubata and a refresco is split with prices 9.00 € and 1.00 €
+- **WHEN** a table that shares by drink splits a 10.00 € round of a cubata and a refresco with prices 9.00 € and 1.00 €
 - **THEN** the refresco owes 1.00 €
 - *Verifies:* `money.test.ts: a price changed by the table weighs the split again, not the bill`
 

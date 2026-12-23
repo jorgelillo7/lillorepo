@@ -16,6 +16,12 @@ Spanish.
   the token's SHA-256, and an address that does not exist answers 404. Opening a table
   asks for a name and nothing else; the invitation is a QR code drawn on the phone, a
   WhatsApp link and a button that copies the address.
+- **"Tus mesas".** Every table has a way back to the start page, which lists the
+  tables this browser has sat at: whose it is, the day, how many are there, and what
+  this phone owes or is owed, or that a round is open. The list is kept in the browser
+  (`web/tables.js`), never on the server; the link is all it takes to come back. When
+  the start page opens, the latest `FRESH` tables are asked for their news, one request
+  each, and one that no longer exists leaves the list.
 - **Sitting down** is typing a name, unique at the table whatever its case and accents,
   or tapping a name already on the list ("¿Eres …?"), which takes that seat: for a second
   browser, a new phone or somebody who was added by hand. A name keeps its emoji whole
@@ -42,12 +48,18 @@ Spanish.
   round with no amount counts with the table's approximate prices. Both can be
   corrected afterwards, any order can be changed, and a round called by mistake is
   taken back and counts for nothing.
-- **The bill ("La dolorosa")** is split by what each one drank. A drink's price is only
-  a weight: a round is shared in proportion to those prices, and its total is what was
-  typed. Amounts are whole cents, and the cents left over go to the largest
-  remainders, so the parts always add up. The table can change the approximate prices
-  ("Precios a ojo"); an edit sends only the prices that were changed, so two people
-  editing do not undo each other. Nothing about money is stored: `web/money.js` works the balances
+- **The bill ("La dolorosa").** A round is shared in equal parts by whoever drinks in
+  it; whoever passes pays nothing of it. The table can choose "Cada uno lo suyo"
+  instead, and then each one pays in proportion to the approximate price of their
+  drink: a price is only a weight, and the round's total is still what was typed. The
+  choice is the table's, made by anyone, and holds for every round, those already
+  paid included. The sheet where the payer is named says how that round is shared
+  and what comes to each one, and offers the switch when one drink costs twice
+  another. Either way the approximate prices stand in for a bill nobody typed. Amounts
+  are whole cents, and the cents left over go to the largest remainders, so the parts
+  always add up. The table can change the approximate prices ("Precios a ojo"); an
+  edit sends only the prices that were changed, so two people editing do not undo
+  each other. Nothing about money is stored: `web/money.js` works the balances
   out again, in the page, from the rounds and the payments.
 - **Getting even.** The bill proposes the payments that leave everybody at zero, at
   most one fewer than people; "Hecho" records one, only while that debt is still
@@ -90,7 +102,8 @@ Spanish.
   those push services are taken as an address, an address that no longer exists is
   forgotten, and a page is told whether it is rung, never anybody's address. It works
   in Android and desktop browsers; an iPhone rings only for the page added to the
-  home screen, and the page explains how.
+  home screen, and the page explains how. Turning them off gives the push address up
+  altogether, so no table rings that phone.
 - **On an iPhone** the round arrives without vibration, which Safari does not have.
   Whoever has no notifications learns of a round only with the page open, so the list
   of those missing offers "Avisar por WhatsApp". The page added to the home screen
@@ -112,6 +125,7 @@ penultima/
 ├── web/icons.js          # The drawings: a glass per drink, the bottle cap
 ├── web/bell.js           # Asking to be notified: permission, the push address, `PUBLIC_KEY`
 ├── web/sw.js             # The service worker: shows the round that was called, nothing else
+├── web/tables.js         # The tables this browser has sat at, for the start page
 ├── web/qr.js             # The invitation as a QR code, loaded when its sheet opens
 ├── web/vendor/           # The QR code generator
 ├── web/fonts/            # Lilita One (latin subset) and its OFL licence

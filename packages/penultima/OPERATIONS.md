@@ -73,12 +73,15 @@ A phone polls only while the page is on screen, at the wait `pace(open, quiet)` 
 A change by anybody restarts the count on every phone that is looking. Coming back to
 the page asks at once and then at least a minute at the short wait (`wake`). The screen
 is kept lit while a round is closed and not yet paid, so the phone showing the list at
-the bar polls all that time. A phone left lit on a table nobody touches spends
+the bar polls all that time. Opening the start page asks once for each of this
+browser's latest tables, `FRESH` in `web/app.js` at most, and never again while it
+stays open. A phone left lit on a table nobody touches spends
 38 + 100 + 150 = 288 requests (5 min at 8 s, 25 min at 15 s, 150 min at 60 s) and then
 stops.
 
 **No real evening has been measured yet.** The figures below come from a model that
-replays invented evenings against these rules; the first real table on the dashboard
+replays invented evenings against these rules, made before the start page listed
+the tables (a handful of requests each time it is opened); the first real table on the dashboard
 should replace them.
 
 | Evening (modelled) | Page on screen | Requests | Such tables in a day's 100,000, leaving 2,000 for the other sites |
