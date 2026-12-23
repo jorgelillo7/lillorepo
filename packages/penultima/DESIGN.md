@@ -105,9 +105,10 @@ three steps to add the page to the home screen.
 - **One phone has the main button.** "Voy a la barra" is the orange button only for
   whoever called the round; "¿Quién paga?", or "Ya está pedida" when the bar charges
   at the end, only for whoever closed it, with the other way of paying under it as a
-  quiet button. Everybody else gets the same action as a link, and their main button
-  is the one that is theirs: "¡Esperad, que yo también quiero!" at the top of the
-  ticket for whoever has not ordered, "¡Otra ronda!" otherwise.
+  quiet button. For everybody else going to the bar is a link, and so is noting the
+  payer, which is not offered at all while the bar charges at the end. Their one main
+  button is "¡Esperad, que yo también quiero!", at the top of the ticket, for
+  whoever has not ordered; whoever has is left with links.
 - **Folded parts** (`fold` in `web/app.js`, a `<details>`) keep what most people do not
   need one tap away: who has ordered and who is missing, for those who did not call
   the round, and the detail of the bill. A part somebody opened stays open through
@@ -119,8 +120,8 @@ three steps to add the page to the home screen.
   phone.
 - **La dolorosa** starts with this phone: the buttons for what is still to be noted
   down ("¿Quién pagó la ronda 2?", "Ya tenemos la cuenta"), then "Estás en paz" or
-  its own debts, each with its "Hecho"; more than three people owing it are one
-  total with the list folded. Then how the bill is shared, as one option that says
+  its own debts, each with its "Hecho"; over `MANY` people owing it are one total
+  with the list folded. Then how the bill is shared, as one option that says
   the way in use, and "Ver el detalle" for everything else.
 - **How the bill is shared** is two large options, "A partes iguales" and "Cada uno lo
   suyo", each with one line saying what it means, the chosen one pressed. It is

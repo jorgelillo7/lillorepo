@@ -2,7 +2,7 @@
 
 "La penúltima": rounds at a bar, from everybody's phone. Somebody says "¡Otra ronda!",
 each one at the table answers what they want, one list comes out to read at the bar,
-and at the end the bill is split by what each one drank. Anyone with the table's link
+and at the end the bill says who owes what to whom. Anyone with the table's link
 is at the table: nothing to install, and nobody needs an account.
 
 Its address is `https://penultima.jorgelillo.workers.dev`: a Cloudflare Worker on the
@@ -45,9 +45,10 @@ Spanish.
   following rounds. "Se ha ido", in the sheet that orders for somebody else, takes
   off the next rounds a person who left without saying so.
 - **One phone carries the round.** Whoever called it sees who has ordered and who is
-  missing, takes the round back if it was a mistake, and then it counts for nothing, and has "Voy a la barra" as the
-  main button. Everybody else is done once they have ordered: the same lists are
-  folded, and "Voy yo a la barra" is a link for when somebody else goes.
+  missing and has "Voy a la barra" as the main button. Everybody else is done once
+  they have ordered: the same lists are folded, and "Voy yo a la barra" is a link for
+  when somebody else goes. A round called by mistake is taken back, by its caller on
+  the spot or by anyone from the sheet that corrects a round, and counts for nothing.
 - **The list for the bar.** Going to the bar closes the round and shows a paper ticket:
   the drinks grouped in the order of the menu, then the others as they were written,
   with who asked for each. The round keeps who closed it (`closer`), the first if two
