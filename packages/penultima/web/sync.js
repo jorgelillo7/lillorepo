@@ -160,8 +160,10 @@ export function follow(token, onState, onGone, onSignal) {
   const plan = () => {
     clearTimeout(timer);
     if (ended || document.hidden) return;
-    const wait = spent ? 10 * 60 * SECOND : socket.alive() ? CHECK : pace(state?.rounds.at(-1)?.state === "open", Date.now() - changed);
-    if (wait !== null) timer = setTimeout(poll, wait);
+    const rest = pace(state?.rounds.at(-1)?.state === "open", Date.now() - changed);
+    // Nothing for hours: a page left on screen lets go until somebody comes back to it.
+    if (rest === null) return socket.close();
+    timer = setTimeout(poll, spent ? 10 * 60 * SECOND : socket.alive() ? CHECK : rest);
   };
 
   async function poll() {

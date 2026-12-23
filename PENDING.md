@@ -75,7 +75,6 @@ Where a chapter stands: `npm run chapter`; the order of work is the package's [`
 
 | | What is missing | Waiting on |
 |---|---|---|
-| 👤 | Deploy the static files (`npm run deploy`; no migration) and check the live site: the admin page under every spelling of its path, the headers, and that a visit no longer counts one Worker request per file. The production edge's reading of odd paths could only be tried on a local Worker | You · [OPERATIONS § After a deploy](packages/wishlist/OPERATIONS.md#after-a-deploy), with the way back |
 | 🔨 | The list page opens empty, with no message, when the account's daily requests are spent: `web/list.js` awaits `/api/list` with nothing to catch a refusal. Say that the list is back at 00:00 UTC, as `penultima` does | Us · `packages/wishlist/web/list.js`; the refusal is a 429 on the free plan ([penultima's OPERATIONS](packages/penultima/OPERATIONS.md#the-free-plan-budget)) |
 
 ## Dependencies
