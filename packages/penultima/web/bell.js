@@ -23,8 +23,24 @@ export async function pushAddress() {
   if ((await Notification.requestPermission()) !== "granted") return null;
   await navigator.serviceWorker.register("/sw.js");
   const { pushManager } = await navigator.serviceWorker.ready;
-  const subscription = (await pushManager.getSubscription()) ?? (await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes() }));
-  return subscription.endpoint;
+  const kept = await pushManager.getSubscription();
+  if (kept && madeWithThisKey(kept)) return kept.endpoint;
+  await kept?.unsubscribe();
+  return (await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes() })).endpoint;
+}
+
+/** One made with a key since replaced would never ring. */
+function madeWithThisKey(subscription) {
+  const theirs = subscription.options?.applicationServerKey;
+  if (!theirs) return true;
+  const ours = keyBytes();
+  return new Uint8Array(theirs).every((byte, i) => byte === ours[i]);
+}
+
+/** Stops the notifications of every table: the address itself is given up. */
+export async function forgetAddress() {
+  const registration = await navigator.serviceWorker.getRegistration();
+  await (await registration?.pushManager.getSubscription())?.unsubscribe();
 }
 
 /** Takes the notification away once the round has been answered. */

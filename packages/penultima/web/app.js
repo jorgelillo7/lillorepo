@@ -4,7 +4,7 @@
 import { COUNTS_AS, DRINK, DRINKS, OTHER, OTHERS, PASS, mixed } from "./drinks.js";
 import { bellIcon, capArt, drinkColour, drinkIcon } from "./icons.js";
 import { accounts, nextPayer, order, settle, shares, usual } from "./money.js";
-import { allowed, canRing, hushBell, needsHomeScreen, pushAddress, refused, rememberTable } from "./bell.js";
+import { allowed, canRing, forgetAddress, hushBell, needsHomeScreen, pushAddress, refused, rememberTable } from "./bell.js";
 import { euros, parseEuros } from "./euros.js";
 import { Failed, follow, openTable } from "./sync.js";
 
@@ -25,6 +25,7 @@ let link = "";
 let changing = false;
 let sheetView = null;
 let lastRound = null;
+let seatedBefore = false;
 
 /** An element with its properties and children; strings become text. */
 function h(tag, props = {}, ...children) {
@@ -393,6 +394,7 @@ async function ringMe(event, quiet = false) {
 
 function stopRinging(event) {
   storage.set("bell", false);
+  forgetAddress().catch(() => {});
   return send(event, "bell", { address: null });
 }
 
@@ -926,8 +928,12 @@ function onState(next) {
   draw();
   if (sheet.open && sheetView?.live) drawSheet();
   remember();
+  // Only a table one sits at: opening a stranger's link must not decide what a notification shows.
+  const justSat = !seatedBefore;
+  seatedBefore = true;
+  if (justSat) rememberTable(location.pathname.slice(3));
   // The phone already lets this site ring, from another table: this one rings too.
-  if (first && !state.bell && allowed() && storage.get("bell", false)) ringMe(null, true);
+  if (justSat && !state.bell && allowed() && storage.get("bell", false)) ringMe(null, true);
 }
 
 /* ---- The way in ---- */
@@ -1040,7 +1046,6 @@ function remember() {
 }
 
 function enter(token, then) {
-  rememberTable(token);
   link = `${location.origin}/m/${token}`;
   let lost = false;
   app.replaceChildren(h("main", { class: "door" }, cheers(), h("p", { class: "line", role: "status" }, "Buscando la mesa…")));

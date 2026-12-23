@@ -164,13 +164,15 @@ async function write(
 /** Rings whoever has to answer the new round, and forgets the addresses that no longer exist. */
 async function callEverybody(env: Env, key: string, tab: Tab, site: string): Promise<void> {
   const dead = await ring(env, toRing(tab), site, now());
-  for (const address of dead) {
-    const seat = Object.entries(tab.bells ?? {}).find(([, kept]) => kept === address)?.[0];
-    // The hash is hexadecimal, so it is safe inside the path.
-    await env.DB.prepare("UPDATE tabs SET doc = json_remove(doc, '$.bells.' || ?), version = version + 1 WHERE token_hash = ?")
-      .bind(`"${seat}"`, key)
-      .run();
-  }
+  if (!dead.length) return;
+  // Only where the dead address is still the one kept: a browser may have sent a new one since.
+  await env.DB.prepare(
+    "UPDATE tabs SET version = version + 1, doc = json_set(doc, '$.bells', " +
+      "(SELECT json_group_object(key, value) FROM json_each(doc, '$.bells') WHERE value NOT IN (SELECT value FROM json_each(?)))) " +
+      "WHERE token_hash = ?",
+  )
+    .bind(JSON.stringify(dead), key)
+    .run();
 }
 
 function join(tab: Tab, body: Record<string, unknown>, seat: string): void {

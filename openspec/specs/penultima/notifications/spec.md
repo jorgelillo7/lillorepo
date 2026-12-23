@@ -30,6 +30,11 @@ one round. A call that opens no round, and any other action, SHALL ring nobody.
 - **THEN** neither round rings them
 - *Verifies:* `push.test.ts: whoever left or no longer wants it is not rung`
 
+#### Scenario: one phone answering for two people
+- **WHEN** two browsers of the table gave the same push address and a round is called
+- **THEN** that address is rung once
+- *Verifies:* `push.test.ts: a phone is rung once a round, whoever it answers for`
+
 ### Requirement: The message says nothing
 
 The push SHALL carry no body, so nothing about the table reaches a push service; the
@@ -42,6 +47,11 @@ Without the secret nobody SHALL be rung.
 - **WHEN** a round rings a phone
 - **THEN** the request has no body, and its token names the push service and the site and verifies against the key pair's public half, which is sent with it
 - *Verifies:* `push.test.ts: the notification is empty and signed for its push service`
+
+#### Scenario: a secret that is not a key
+- **WHEN** `VAPID_KEY` holds anything but a P-256 private key and a round is called
+- **THEN** the round opens, nobody is rung and the log does not repeat the secret
+- *Verifies:* `push.test.ts: a signing key that is not one rings nobody, and does not stop the round or reach the log`
 
 ### Requirement: Only a push service is an address
 
