@@ -1,15 +1,16 @@
 // The API of a table. Anyone with its link is at the table: there are no accounts, and the
 // random token in the address is the only key. A browser is remembered by an HttpOnly cookie.
 
-import { LIMITS, Refused, act, addPerson, clean, newTab, seated, sit } from "./tab.ts";
+import { telegram } from "./daily.ts";
+import { KEPT_DAYS, LIMITS, Refused, act, addPerson, clean, newTab, seated, sit, unsettled } from "./tab.ts";
 import { pushAddress, ring, toRing } from "./push.ts";
 import type { Env, Later, Tab } from "./types.ts";
 
 const DAY = 24 * 60 * 60;
-/** A table is deleted this long after its last change. */
-export const KEPT_DAYS = 30;
 /** New tables a day, for everybody: it keeps an ordinary day well inside the free plan. */
-export const TABS_PER_DAY = 30;
+export const TABS_PER_DAY = 60;
+/** With this many the owner is told, while there is still room. */
+export const MANY_TABS = 30;
 const BODY_LIMIT = 2048;
 /** Two queries each, under the free plan's 50 queries a request. */
 const ATTEMPTS = 20;
@@ -74,12 +75,11 @@ async function readBody(request: Request): Promise<Record<string, unknown> | Res
   return refuse("json", 400);
 }
 
-/** The state as a page sees it: without the browsers behind each person. */
-function view(tab: Tab, version: number, seat: string | null) {
+/** The state as every page sees it: without the browsers behind each person. */
+function shared(tab: Tab, version: number) {
   return {
     v: version,
-    me: seated(tab, seat)?.id ?? null,
-    bell: seat !== null && tab.bells?.[seat] !== undefined,
+    name: tab.name ?? null,
     people: tab.people.map(({ id, name, gone }) => ({ id, name, gone })),
     rounds: tab.rounds,
     payments: tab.payments,
@@ -90,31 +90,66 @@ function view(tab: Tab, version: number, seat: string | null) {
   };
 }
 
-async function create(request: Request, env: Env): Promise<Response> {
+/** The same for one browser, which also learns who it is there and whether it is rung. */
+function view(tab: Tab, version: number, seat: string | null) {
+  return { ...shared(tab, version), me: seated(tab, seat)?.id ?? null, bell: seat !== null && tab.bells?.[seat] !== undefined };
+}
+
+const live = (env: Env, key: string) => env.LIVE.get(env.LIVE.idFromName(key));
+
+/** Passes a change on to the open pages. If it cannot, they find out by asking. */
+async function tell(env: Env, key: string, tab: Tab, version: number): Promise<void> {
+  if (env.LIVE_SWITCH === "off") return;
+  try {
+    await live(env, key).fetch(new Request("https://live/", { method: "POST", body: JSON.stringify(shared(tab, version)) }));
+  } catch (error) {
+    console.warn("live not told", error instanceof Error ? error.message : "");
+  }
+}
+
+/** Opens the socket of a page of this site at a table that exists. */
+async function listen(request: Request, env: Env, key: string): Promise<Response> {
+  if (request.headers.get("Origin") !== new URL(request.url).origin) return refuse("origin", 403);
+  if (env.LIVE_SWITCH === "off") return refuse("off", 503);
+  const { results } = await env.DB.prepare("SELECT 1 AS found FROM tabs WHERE token_hash = ? AND expires_at > ?").bind(key, now()).all();
+  return results.length ? live(env, key).fetch(request) : refuse("table", 404);
+}
+
+const expiry = (tab: Tab, time: number) => time + (unsettled(tab) ? KEPT_DAYS.pending : KEPT_DAYS.even) * DAY;
+
+/** Tells the owner when the day's tables reach a number worth knowing. */
+async function warn(env: Env, time: number): Promise<void> {
+  const { results } = await env.DB.prepare("SELECT COUNT(*) AS opened FROM tabs WHERE created_at > ?").bind(time - DAY).all<{ opened: number }>();
+  const { opened } = results[0];
+  if (opened === MANY_TABS) await telegram(env, `🍻 La penúltima: ${opened} mesas nuevas en 24 horas. Caben ${TABS_PER_DAY}.`);
+  if (opened === TABS_PER_DAY) await telegram(env, `🚨 La penúltima: ${opened} mesas nuevas en 24 horas. No caben más hasta que pasen unas horas.`);
+}
+
+async function create(request: Request, env: Env, later: Later): Promise<Response> {
   const body = await readBody(request);
   if (body instanceof Response) return body;
   const { id, headers } = browser(request);
   const tab = newTab();
   sit(tab, addPerson(tab, body.name), await sha256(id));
   const time = now();
-  await env.DB.prepare("DELETE FROM tabs WHERE touched_at < ?").bind(time - KEPT_DAYS * DAY).run();
   const token = newToken();
   const { meta } = await env.DB.prepare(
-    "INSERT INTO tabs (token_hash, version, doc, created_at, touched_at) " +
-      "SELECT ?, 1, ?, ?, ? WHERE (SELECT COUNT(*) FROM tabs WHERE created_at > ?) < ?",
+    "INSERT INTO tabs (token_hash, version, doc, created_at, touched_at, expires_at) " +
+      "SELECT ?, 1, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM tabs WHERE created_at > ?) < ?",
   )
-    .bind(await sha256(token), JSON.stringify(tab), time, time, time - DAY, TABS_PER_DAY)
+    .bind(await sha256(token), JSON.stringify(tab), time, time, expiry(tab, time), time - DAY, TABS_PER_DAY)
     .run();
   if (meta.changes === 0) return refuse("too-many-tables", 429);
+  later.waitUntil(warn(env, time));
   return json({ token, ...view(tab, 1, await sha256(id)) }, 201, headers);
 }
 
 async function read(request: Request, env: Env, key: string): Promise<Response> {
   const known = Number(new URL(request.url).searchParams.get("v") ?? 0);
   const { results } = await env.DB.prepare(
-    "SELECT version, CASE WHEN version = ? THEN NULL ELSE doc END AS doc FROM tabs WHERE token_hash = ?",
+    "SELECT version, CASE WHEN version = ? THEN NULL ELSE doc END AS doc FROM tabs WHERE token_hash = ? AND expires_at > ?",
   )
-    .bind(known, key)
+    .bind(known, key, now())
     .all<{ version: number; doc: string | null }>();
   if (!results.length) return refuse("table", 404);
   const { version, doc } = results[0];
@@ -139,8 +174,8 @@ async function write(
   const { id, headers } = browser(request);
   const seat = await sha256(id);
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const { results } = await env.DB.prepare("SELECT version, doc FROM tabs WHERE token_hash = ?")
-      .bind(key)
+    const { results } = await env.DB.prepare("SELECT version, doc FROM tabs WHERE token_hash = ? AND expires_at > ?")
+      .bind(key, now())
       .all<{ version: number; doc: string }>();
     if (!results.length) return refuse("table", 404);
     const { version, doc } = results[0];
@@ -150,11 +185,12 @@ async function write(
     const after = JSON.stringify(tab);
     if (after === doc) return json(view(tab, version, seat), 200, headers);
     const { meta } = await env.DB.prepare(
-      "UPDATE tabs SET doc = ?, version = version + 1, touched_at = ? WHERE token_hash = ? AND version = ?",
+      "UPDATE tabs SET doc = ?, version = version + 1, touched_at = ?, expires_at = ? WHERE token_hash = ? AND version = ?",
     )
-      .bind(after, now(), key, version)
+      .bind(after, now(), expiry(tab, now()), key, version)
       .run();
     if (meta.changes === 1) {
+      later.waitUntil(tell(env, key, tab, version + 1));
       if (tab.rounds.length > rounds) later.waitUntil(callEverybody(env, key, tab, new URL(request.url).origin));
       return json(view(tab, version + 1, seat), 200, headers);
     }
@@ -212,11 +248,12 @@ export async function handle(request: Request, env: Env, later: Later): Promise<
   const { pathname } = new URL(request.url);
   const post = request.method === "POST";
   try {
-    if (pathname === "/api/m" && post) return await create(request, env);
-    const match = pathname.match(/^\/api\/m\/([\w-]{22})(\/join|\/act)?$/);
+    if (pathname === "/api/m" && post) return await create(request, env, later);
+    const match = pathname.match(/^\/api\/m\/([\w-]{22})(\/join|\/act|\/live)?$/);
     if (match) {
       const key = await sha256(match[1]);
       if (!match[2] && request.method === "GET") return await read(request, env, key);
+      if (match[2] === "/live" && request.method === "GET" && request.headers.get("Upgrade") === "websocket") return await listen(request, env, key);
       if (match[2] === "/join" && post) return await write(request, env, key, later, join);
       if (match[2] === "/act" && post) return await write(request, env, key, later, action);
     }

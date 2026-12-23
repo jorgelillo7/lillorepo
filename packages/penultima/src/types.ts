@@ -11,6 +11,8 @@ export interface Person {
 }
 
 export interface Tab {
+  /** What the table calls itself; without it, it is whoever opened it. */
+  name?: string;
   people: Person[];
   rounds: Round[];
   payments: Payment[];
@@ -37,8 +39,30 @@ export interface Statement {
 
 export interface Env {
   DB: { prepare(sql: string): Statement };
+  /** "off" leaves every page asking instead of listening: the way back if the sockets misbehave. */
+  LIVE_SWITCH?: string;
+  /** The sockets of each table (src/live.ts), by the hash of its token. */
+  LIVE: { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } };
   /** The private key that signs notifications, as a JWK. Without it nobody is rung. */
   VAPID_KEY?: string;
+  /** The bot and the chat that get the day's figures. Without them nothing is sent. */
+  TELEGRAM_TOKEN?: string;
+  TELEGRAM_CHAT?: string;
+}
+
+/** The part of a Cloudflare WebSocket this code uses. */
+export interface LiveSocket {
+  send(message: string): void;
+  close(code: number): void;
+}
+
+/** The part of a Durable Object's state this code uses. */
+export interface LiveContext {
+  acceptWebSocket(socket: LiveSocket): void;
+  getWebSockets(): LiveSocket[];
+  setWebSocketAutoResponse(pair: unknown): void;
+  /** When a page last said "ping". */
+  getWebSocketAutoResponseTimestamp(socket: LiveSocket): Date | null;
 }
 
 /** What the Worker offers to go on working after it has answered. */

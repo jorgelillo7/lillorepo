@@ -1,10 +1,17 @@
-// Talks to the API of one table. A tap counts only once the server has answered, and the page
-// asks for news often only while a round is open, so a long day stays inside the free plan.
+// Talks to the API of one table. A tap counts only once the server has answered. Changes made by
+// others arrive on a socket; while there is none, the page asks for them, often only while
+// something is going on, so a long day without sockets stays inside the free plan too.
 
 const SECOND = 1000;
 const TIMEOUT = 8 * SECOND;
+const PING = 20 * SECOND;
+/** An answer to a ping takes a moment; after this the socket is taken for dead. */
+const PONG = 6 * SECOND;
+/** With a socket the page still asks now and then, in case a change was lost on the way. */
+const CHECK = 5 * 60 * SECOND;
+const LONGEST_RETRY = 2 * 60 * SECOND;
 
-/** How long to wait before asking again, by what is going on and how long nothing has changed. */
+/** Without a socket: how long to wait before asking again, by what is going on and for how long nothing has changed. */
 export function pace(open, quiet) {
   if (quiet > 3 * 60 * 60 * SECOND) return null;
   if (quiet > 30 * 60 * SECOND) return 60 * SECOND;
@@ -47,35 +54,123 @@ export const glance = (token) => ask(`/api/m/${token}?v=0`);
 export const openTable = (name) => ask("/api/m", { name });
 
 /**
+ * What a page knows after an answer. The table (`shared`, with its version) and who I am in it
+ * (`mine`, with the version that said so) are kept apart, since a socket brings only the first and
+ * an answer can come later than newer news.
+ */
+export function merge(known, answer, personal) {
+  const { me, bell, ...table } = answer;
+  const shared = !known || table.v > known.shared.v ? table : known.shared;
+  const mine = personal && (!known || table.v >= known.mine.v) ? { v: table.v, me, bell } : known.mine;
+  const same = known && shared === known.shared && mine.me === known.mine.me && mine.bell === known.mine.bell;
+  return same ? known : { shared, mine };
+}
+
+/**
+ * A socket that keeps itself open: it notices when it has died, which on a phone happens without
+ * a word, and tries again, each time later.
+ */
+function wire(url, onChange, onOpen, onDown) {
+  let socket = null;
+  let beat = 0;
+  let limit = 0;
+  let again = 0;
+  let failures = 0;
+  let alive = false;
+
+  function open() {
+    clearTimeout(again);
+    if (socket || !("WebSocket" in globalThis)) return;
+    const mine = new WebSocket(url);
+    socket = mine;
+    const dead = () => {
+      if (socket !== mine) return;
+      const was = alive;
+      close();
+      again = setTimeout(open, Math.min(LONGEST_RETRY, 2 ** failures++ * SECOND) * (0.5 + Math.random()));
+      if (was) onDown();
+    };
+    const pulse = () => {
+      mine.send("ping");
+      limit = setTimeout(dead, PONG);
+      beat = setTimeout(pulse, PING);
+    };
+    let beats = 0;
+    mine.onopen = () => {
+      alive = true;
+      onOpen();
+      pulse();
+    };
+    mine.onmessage = ({ data }) => {
+      clearTimeout(limit);
+      if (data !== "pong") return onChange(JSON.parse(data));
+      // One that opens and dies at once does not count as working, or it would be tried without a rest.
+      if (++beats === 2) failures = 0;
+    };
+    mine.onclose = mine.onerror = dead;
+  }
+
+  function close() {
+    clearTimeout(beat);
+    clearTimeout(limit);
+    clearTimeout(again);
+    alive = false;
+    const old = socket;
+    socket = null;
+    old?.close();
+  }
+
+  return { open, close, alive: () => alive };
+}
+
+/**
  * Follows a table. `onState` gets every new state, `onGone` runs if the table is deleted and
  * `onSignal` says whether the last request arrived.
  */
 export function follow(token, onState, onGone, onSignal) {
   const path = `/api/m/${token}`;
+  let known = null;
   let state = null;
   let changed = Date.now();
   let timer = 0;
   let asking = false;
+  /** Asked for while another question was on its way, which may have been answered too soon. */
+  let askAgain = false;
   let ended = false;
   let spent = false;
 
-  const take = (next) => {
-    // Answers can arrive out of order: an older one never replaces a newer one.
-    if (next && (!state || next.v > state.v || next.me !== state.me)) {
-      state = next;
-      changed = Date.now();
-      onState(state);
-    }
+  const take = (answer, personal = true) => {
+    const next = answer ? merge(known, answer, personal) : known;
+    if (next === known) return;
+    known = next;
+    state = { ...known.shared, me: known.mine.me, bell: known.mine.bell };
+    changed = Date.now();
+    onState(state);
   };
+
+  const socket = wire(
+    `${location.origin.replace("http", "ws")}${path}/live`,
+    // What everybody gets does not say who I am.
+    (shared) => known && take(shared, false),
+    // Something may have changed before it opened, or since it died.
+    () => poll(),
+    () => poll(),
+  );
 
   const plan = () => {
     clearTimeout(timer);
-    const wait = spent ? 10 * 60 * SECOND : pace(state?.rounds.at(-1)?.state === "open", Date.now() - changed);
-    if (!ended && !document.hidden && wait !== null) timer = setTimeout(poll, wait);
+    if (ended || document.hidden) return;
+    const rest = pace(state?.rounds.at(-1)?.state === "open", Date.now() - changed);
+    // Nothing for hours: a page left on screen lets go until somebody comes back to it.
+    if (rest === null) return socket.close();
+    timer = setTimeout(poll, spent ? 10 * 60 * SECOND : socket.alive() ? CHECK : rest);
   };
 
   async function poll() {
-    if (asking) return;
+    if (asking) {
+      askAgain = true;
+      return;
+    }
     asking = true;
     try {
       take(await ask(`${path}?v=${state?.v ?? 0}`));
@@ -85,18 +180,30 @@ export function follow(token, onState, onGone, onSignal) {
       spent = error.reason === "day-over";
       if (error.reason === "table") {
         ended = true;
+        socket.close();
         onGone();
       } else onSignal(false, error.reason);
     } finally {
       asking = false;
-      plan();
+      if (askAgain && !ended) {
+        askAgain = false;
+        poll();
+      } else plan();
     }
   }
 
-  const wake = () => {
-    if (document.hidden) return clearTimeout(timer);
+  const wake = (event) => {
+    if (document.hidden) {
+      socket.close();
+      return clearTimeout(timer);
+    }
     changed = Math.max(changed, Date.now() - 4 * 60 * SECOND);
-    if (state) poll();
+    if (state && !ended) {
+      // A socket from before the network changed looks open and hears nothing.
+      if (event.type === "online") socket.close();
+      socket.open();
+      poll();
+    }
   };
   document.addEventListener("visibilitychange", wake);
   // The service worker says a round was called: no need to wait for the next question.
@@ -117,6 +224,7 @@ export function follow(token, onState, onGone, onSignal) {
     async start() {
       const first = await ask(`${path}?v=0`);
       take(first);
+      if (!document.hidden) socket.open();
       plan();
     },
     join: (body) => post("/join", body),

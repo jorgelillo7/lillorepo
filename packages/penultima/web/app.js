@@ -7,7 +7,7 @@ import { accounts, billShares, order, owing, settle, shares, usual } from "./mon
 import { allowed, canRing, forgetAddress, hushBell, needsHomeScreen, pushAddress, refused, rememberTable } from "./bell.js";
 import { euros, parseEuros } from "./euros.js";
 import { Failed, follow, glance, openTable } from "./sync.js";
-import { dayOf, keep, summary } from "./tables.js";
+import { dayOf, keep, sorted, summary, titleOf } from "./tables.js";
 
 const app = document.getElementById("app");
 const sheet = document.getElementById("sheet");
@@ -64,7 +64,7 @@ const storage = {
 /* ---- What is known about the table ---- */
 
 const nameOf = (id) => state.people.find((person) => person.id === id)?.name ?? "";
-const host = () => state.people[0]?.name ?? "";
+const title = () => titleOf(state.name, state.people[0]?.name ?? "");
 const here = () => state.people.filter((person) => !person.gone);
 const liveRounds = () => state.rounds.filter((round) => round.state !== "void");
 const current = () => liveRounds().at(-1);
@@ -99,7 +99,7 @@ const REASONS = {
   bell: "Este móvil no deja activar los avisos ahora.",
   address: "Este navegador no sirve para avisarte.",
   "day-over": `Hoy hemos llegado al tope. Vuelve a funcionar a ${backAt()}.`,
-  "too-many-tables": "Hoy ya no caben más mesas nuevas. Prueba mañana.",
+  "too-many-tables": "Hoy ya no caben más mesas nuevas. Si alguien del grupo ya tiene una, entra con su enlace.",
 };
 
 /** What did not reach the server, to be sent again by hand or as soon as it answers. */
@@ -782,6 +782,29 @@ function shareButton(transfers) {
   return h("a", { class: "button", href: whatsApp(text), target: "_blank", rel: "noreferrer" }, "Enviar las cuentas por WhatsApp");
 }
 
+const nameSheet = () => ({
+  title: "¿Cómo se llama la mesa?",
+  keep: true,
+  body() {
+    const input = h("input", { id: "tab-name", maxlength: 30, autocomplete: "off", enterkeyhint: "done", placeholder: "Vermú del 31" });
+    input.value = state.name ?? "";
+    return [
+      h("p", {}, "Para reconocerla luego en «Tus mesas». La verá todo el mundo."),
+      h(
+        "form",
+        {
+          on(event) {
+            event.preventDefault();
+            send(event, "name", { name: input.value }, closeSheet);
+          },
+        },
+        h("div", { class: "field" }, h("label", { for: "tab-name" }, "Nombre"), input),
+        h("button", { class: "main" }, "Guardar"),
+      ),
+    ];
+  },
+});
+
 /* ---- The table ---- */
 
 function header() {
@@ -791,7 +814,7 @@ function header() {
     "header",
     { class: "top" },
     h("a", { class: "button back", href: "/", key: "home", "aria-label": "Tus mesas" }, backIcon()),
-    h("h1", {}, `La mesa de ${host()}`, h("small", {}, count === 1 ? "De momento, tú" : `Sois ${count}`)),
+    h("h1", {}, h("button", { type: "button", class: "title", key: "name", "aria-description": "Cambiar el nombre de la mesa", on: () => openSheet(nameSheet()) }, h("span", { class: "called" }, title()), h("small", {}, count === 1 ? "De momento, tú" : `Sois ${count}`))),
     h("button", { type: "button", key: "invite", on: () => openSheet(inviteSheet()) }, "Invitar"),
     h(
       "button",
@@ -1023,7 +1046,7 @@ function keepFocus(parent, children) {
 let shown = "";
 
 function draw() {
-  document.title = `La mesa de ${host()} · La penúltima`;
+  document.title = `${title()} · La penúltima`;
   keepFocus(app, [header(), h("main", { class: "table", tabindex: "-1" }, ...screen())]);
   const round = current();
   const now = `${round?.n}-${round?.state}-${atTheBar()}-${Boolean(round?.picks[state.me])}-${changing}`;
@@ -1110,7 +1133,8 @@ function nameForm(label, submit) {
 
 /** One of my tables on the start page. */
 function tableCard(one) {
-  const { token, host: whose, since, people, balance = 0, open } = one;
+  const { token, since, people, balance = 0, open } = one;
+  const called = titleOf(one.name, one.host);
   const facts = [since && dayOf(since, Date.now()), people && (people === 1 ? "1 persona" : `${people} personas`)].filter(Boolean).join(" · ");
   return h(
     "li",
@@ -1118,12 +1142,12 @@ function tableCard(one) {
     h(
       "a",
       { class: "mesa", href: `/m/${token}` },
-      h("span", { class: "who" }, h("span", {}, h("strong", {}, `La mesa de ${whose}`), h("small", {}, facts))),
+      h("span", { class: "who" }, h("span", {}, h("strong", {}, called), h("small", {}, facts))),
       open
         ? h("span", { class: "late" }, "¡Otra ronda!")
         : people && h("span", { class: `balance ${balance > 0 ? "up" : balance < 0 ? "down" : "muted"}` }, balance > 0 ? `Te deben ${euros(balance)}` : balance < 0 ? `Debes ${euros(-balance)}` : "En paz"),
     ),
-    h("button", { type: "button", class: "close", key: `hide-${token}`, "aria-label": `Quitar de la lista la mesa de ${whose}`, on: () => openSheet(hideSheet(one)) }, "✕"),
+    h("button", { type: "button", class: "close", key: `hide-${token}`, "aria-label": `Quitar de la lista: ${called}`, on: () => openSheet(hideSheet(one)) }, "✕"),
   );
 }
 
@@ -1135,8 +1159,8 @@ function hideTable(token) {
   app.querySelector("main").focus({ preventScroll: true });
 }
 
-const hideSheet = ({ token, host: whose, balance = 0, open }) => ({
-  title: `¿Quitar la mesa de ${whose}?`,
+const hideSheet = ({ token, name, host, balance = 0, open }) => ({
+  title: `¿Quitar «${titleOf(name, host)}»?`,
   body: () => [
     balance !== 0 && h("p", { class: "down" }, balance > 0 ? `Todavía te deben ${euros(balance)}.` : `Todavía debes ${euros(-balance)}.`),
     open && h("p", { class: "down" }, "Hay una ronda en marcha."),
@@ -1166,13 +1190,15 @@ function pasteForm() {
   );
 }
 
-/** How many tables are asked for their latest news when the start page opens. */
-const FRESH = 5;
+/** How many tables are asked for their news when the start page opens: the first ones, and the ones not asked for longest. */
+const FRESH = 3;
 const PRIVACY = "https://jorgelillo7.github.io/privacy/penultima/";
 
 function renderStart() {
   const tables = storage.get("tables", []);
-  const cards = h("ul", { class: "rows" }, tables.map(tableCard));
+  const cards = new Map(tables.map((one) => [one.token, tableCard(one)]));
+  const rows = (list) => h("ul", { class: "rows" }, list.map(({ token }) => cards.get(token)));
+  const { current: now, settled } = sorted(tables, Date.now());
   app.replaceChildren(
     h(
       "main",
@@ -1180,7 +1206,7 @@ function renderStart() {
       cheers(),
       h("h1", {}, "La penúltima"),
       tables.length > 0
-        ? h("section", { class: "stack", "aria-labelledby": "mine" }, h("h2", { id: "mine" }, "Tus mesas"), cards, h("h2", {}, "¿Otra mesa?"))
+        ? h("section", { class: "stack", "aria-labelledby": "mine" }, h("h2", { id: "mine" }, "Tus mesas"), now.length > 0 && rows(now), settled.length > 0 && fold("settled", `En paz: ${settled.length}`, rows(settled)), h("h2", {}, "¿Otra mesa?"))
         : h("p", { class: "line" }, "Cada uno pide desde su móvil. Tú solo lees la lista en la barra, y al final salen las cuentas."),
       nameForm("Abrir mesa", (button, name) =>
         run(
@@ -1196,12 +1222,13 @@ function renderStart() {
       h(
         "p",
         { class: "muted" },
-        "Sin cuentas ni instalar nada. Cada mesa se borra sola a los 30 días. ",
+        "Sin cuentas ni instalar nada. Cada mesa se borra sola: a los 14 días si estáis en paz, a los 90 si alguien debe. ",
         h("a", { href: PRIVACY, target: "_blank", rel: "noopener" }, "Política de privacidad"),
       ),
     ),
   );
-  tables.slice(0, FRESH).forEach((one, i) => refresh(one, cards.children[i]));
+  const stale = [...tables].sort((a, b) => (a.seen ?? 0) - (b.seen ?? 0)).slice(0, FRESH);
+  for (const one of new Set([...tables.slice(0, FRESH), ...stale])) refresh(one, cards.get(one.token));
 }
 
 /** Brings one card up to date, or takes it away if its table no longer exists. */
@@ -1226,7 +1253,7 @@ function renderJoin() {
       "main",
       { class: "door" },
       cheers(),
-      h("h1", {}, `La mesa de ${host()}`),
+      h("h1", {}, title()),
       h("p", { class: "line" }, "Ya te están esperando."),
       nameForm("Entrar", (button, name) => run(button, () => table.join({ name }))),
       alreadyHere(),
@@ -1270,7 +1297,7 @@ function alreadyHere() {
 function gone() {
   storage.set("tables", storage.get("tables", []).filter(({ token }) => !location.pathname.endsWith(token)));
   app.replaceChildren(
-    h("main", { class: "door" }, cheers(), h("h1", {}, "Esta mesa ya no está"), h("p", { class: "line" }, "Las mesas se borran solas a los 30 días. ¿Abrimos otra?"), h("a", { class: "button main", href: "/" }, "Abrir mesa")),
+    h("main", { class: "door" }, cheers(), h("h1", {}, "Esta mesa ya no está"), h("p", { class: "line" }, "Las mesas se borran solas cuando pasa un tiempo sin usarlas. ¿Abrimos otra?"), h("a", { class: "button main", href: "/" }, "Abrir mesa")),
   );
 }
 

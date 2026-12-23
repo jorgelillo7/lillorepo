@@ -1,19 +1,22 @@
 # penultima — operations
 
-Nothing is run by hand on a normal night: people open tables, and old tables delete
-themselves. This file is for deploying, for the free plan's budget, and for looking at
-what is stored.
+Nothing is run by hand on a normal night: people open tables, a daily task deletes the
+old ones and sends the owner the day's figures. This file is for deploying, for the
+free plan's budget, for the live connection and its switch, and for looking at what
+is stored.
 
 ## Deploying
 
 `npm run deploy` installs the pinned Wrangler, applies the pending D1 migrations to the
 remote database and uploads the Worker with the page. It is manual, run from `master`
-after a merge; nothing in CI deploys it. There are no secrets and no build step: `web/`
-is uploaded as it is.
+after a merge; nothing in CI deploys it. There is no build step: `web/` is uploaded as
+it is. The secrets (`VAPID_KEY`, `TELEGRAM_TOKEN`, `TELEGRAM_CHAT`) are set once with
+`wrangler secret put` and a deploy keeps them; without any of them the site works,
+and only what that secret is for does not happen.
 
 A deploy does not touch the tables people have open. A change to the shape of the
 stored document (`Tab` in `src/types.ts`) has to read the documents already there:
-tables live for `KEPT_DAYS` days.
+a table lives for up to `KEPT_DAYS.pending` days after its last change.
 
 ## First deploy on a Mac
 
@@ -26,41 +29,133 @@ npm run deploy
 
 Then open the address, open a table, and join it from a second browser.
 
+## First deploy of the live connection
+
+The version that brings the sockets, expiry by state and the daily task changes the
+database and adds a Durable Object, so it is deployed once, in this order:
+
+1. **The privacy page first.** `https://jorgelillo7.github.io/privacy/penultima/`, in
+   the `jorgelillo7.github.io` repo, must say what this version does before it does
+   it: a table is deleted `KEPT_DAYS.even` days after its last change when everybody
+   is even and `KEPT_DAYS.pending` days when somebody still owes, and migration 0002
+   gives every table already stored the longer time.
+2. **The bot's secrets**, if the figures are wanted from the first day
+   ([The day's figures](#the-days-figures)). They can also go in later.
+3. **Note the time**, then `npm run deploy`. D1 Time Travel restores the database to
+   any minute of the last 7 days on the free plan
+   ([Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)):
+   `deploy/node_modules/.bin/wrangler d1 time-travel restore penultima --timestamp=<the time noted, as RFC 3339 or Unix seconds>`.
+   The deploy applies `migrations/0002_expiry.sql` (the `expires_at` column and its
+   index, in place of the index on `touched_at`) and then uploads the Worker with the
+   `Live` class, its migration `v1` and the daily cron.
+4. **Tables opened in the gap.** A table opened by the old Worker after the migration
+   and before the upload has the column's default, a date far away, until its next
+   change. Give those their time:
+
+   ```bash
+   deploy/node_modules/.bin/wrangler d1 execute penultima --remote --command \
+     "UPDATE tabs SET expires_at = touched_at + 90*86400 WHERE expires_at = 4102444800"
+   ```
+
+5. **Two phones**, with the log open in a terminal
+   (`deploy/node_modules/.bin/wrangler tail`, from this folder): both at one table, a
+   round called on one shows on the other at once, not some seconds later; lock one
+   and unlock it, and it catches up; put one in aeroplane mode and back, and it catches
+   up without a reload. The log must not say `live not told`.
+6. **The next 09:00 UTC** brings the day's message on Telegram, if the bot is set up
+   and somebody used the page, or it is a Monday.
+
+### The way back
+
+`wrangler rollback` is not available across this deploy: Cloudflare refuses a rollback
+when "A Durable Object class lifecycle change (via exports or the legacy migrations
+array) has occurred" between the two versions
+([Rollbacks](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/)).
+Deploying the commit before it is not a way back either, and has not been tried:
+that Worker neither exports nor declares `Live`, a class the account now has, and
+its code would delete by `touched_at`, after 30 days, tables that now have 90.
+
+The way back is the switch. Set `LIVE_SWITCH = "off"` in `wrangler.toml` and
+`npm run deploy`: the Worker stops telling the object, `/api/m/<token>/live` answers
+503, and every page asks for news as it did before, at the pace below. The object, its
+class and the database stay as they are, and `"on"` and another deploy bring the
+sockets back. With the switch off read
+[what the cap guarantees](#what-the-cap-does-and-does-not-guarantee): `TABS_PER_DAY`
+is sized for sockets. Not tried on the deployed site: whether the pages that have a
+socket open at that moment lose it. One that kept it would hear nothing and ask only
+every `CHECK` until it is hidden and shown again.
+
 ## The free-plan budget
 
-The site must never cost money. Three free limits apply, all per day and reset at
+The site must never cost money. These free limits apply, all per day and reset at
 00:00 UTC:
 
 | Limit | Free plan | What spends it here |
 |---|---|---|
-| Worker requests | 100,000, for the whole account | Every call to `/api/*`. The page's files do not: `wrangler.toml` sends only `/api/*` to the Worker, and requests to static assets are "free and unlimited" |
+| Worker requests | 100,000, for the whole account | Every call to `/api/*`, a socket being opened included. The page's files do not: `wrangler.toml` sends only `/api/*` to the Worker, and requests to static assets are "free and unlimited" |
+| Durable Object requests | 100,000 | One for each socket opened and one for each change passed on. Incoming socket messages count 20 to 1; the page's only message is its `ping` |
+| Durable Object duration | 13,000 GB-s | The time a table's object is awake, at 128 MB whatever it uses. It is awake while it passes a change on, takes a socket in or is told one has closed, and hibernates after 10 seconds with nothing to do |
 | D1 rows read | 5 million | One per poll, two per action, about 17 when a table is opened |
-| D1 rows written | 100,000 | Two per action (the row and its `touched_at` index entry), three when a table is opened |
+| D1 rows written | 100,000 | Two per action (the row and its index entry), three when a table is opened |
 
-D1 storage is 5 GB in total. The row counts were measured on a local Worker, not on
-the deployed database. Sources: [Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
+D1 storage is 5 GB in total; the Durable Objects store nothing. The row counts were
+measured on a local Worker, on the version before `expires_at` and the count that
+warns the owner, and not again. The daily task is one Cron Trigger of the five a free
+account has, with 10 ms of CPU. Sources:
+[Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
 [static assets billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/),
-[D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/).
+[D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/),
+[Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/),
+[the life of a Durable Object](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/).
 
 **Past a limit, requests are refused; nothing is billed.** The Workers page says the
 free plan has "a daily request limit of 100,000 requests, resetting at midnight UTC" and
 that over it Cloudflare returns "Error 1027"; the static assets page says a free
 account over its limit gets "a 429 (Too Many Requests) response" on the paths that run
-the Worker first; the D1 page says "you will not be able to run queries against D1".
-None of the three describes a charge on the free plan; a charge needs the Workers Paid
+the Worker first; the D1 page says "you will not be able to run queries against D1";
+the Durable Objects page says "If you exceed any one of the free tier limits, further
+operations on your Durable Objects may fail with an error".
+None of them describes a charge on the free plan; a charge needs the Workers Paid
 plan. That the account is on Workers Free is the one thing to confirm by hand, in the
-Cloudflare dashboard's plan page: the whole budget rests on it. Past a limit the page
-still loads, since its files are static, and says "Hoy hemos llegado al tope. Vuelve
-a funcionar a la 1:00", with 00:00 UTC in the phone's own time. It then asks again
-only every ten minutes, and goes on by itself when the answer comes back.
+Cloudflare dashboard's plan page: the whole budget rests on it. Past the Workers limit
+the page still loads, since its files are static, and says "Hoy hemos llegado al tope.
+Vuelve a funcionar a la 1:00", with 00:00 UTC in the phone's own time. It then asks
+again only every ten minutes, and goes on by itself when the answer comes back. Past
+a Durable Objects limit the tables go on: a tap still counts (the Worker logs `live
+not told`), no socket opens, and the pages ask for news instead, which spends Worker
+requests at the pace of the second table below.
 
-### What a table spends
+### What a phone spends with a socket
 
-Requests are the limit that matters: polling is nearly all of the traffic, each poll is
-one request and one row read, and the rows allowance is fifty times the requests one.
+A page on screen holds one socket to its table's object (`wire` in `web/sync.js`) and
+hears each change as the Worker stores it. With the values in `web/sync.js` today:
 
-A phone polls only while the page is on screen, at the wait `pace(open, quiet)` in
-`web/sync.js` gives. With the values there today:
+| What happens | Worker requests | Durable Object requests |
+|---|---|---|
+| The page comes to the screen: it asks, opens the socket and asks again once it is open | 3 | 1 |
+| On screen, whatever goes on at the table: it asks every `CHECK` (5 min) in case a change was lost | 12 an hour | 9 an hour at most: a `ping` every `PING` (20 s), counted 20 to 1 |
+| A tap that changes the table | 1 | 1 |
+| The page is hidden: the socket is closed | 0 | 0 |
+
+The pings are answered by Cloudflare without waking the object
+(`setWebSocketAutoResponse`); its pricing page says they "will not incur additional
+wall-clock time, and so they will not be charged", under duration, and does not say
+whether they count as requests. The table takes the dearer reading. The screen kept
+lit at the bar, while the last round is closed and still on its way (not paid, not
+served, not in a bill), costs 12 requests an hour instead of 450, and 240 after
+five quiet minutes. The periodic check
+does not stop with time as polling does: a page left on screen for a whole day spends
+288 Worker requests.
+
+A table's object takes `SOCKETS` pages at most (`src/live.ts`); the next one is
+answered 503 and asks for news instead. When it is full, pages silent for over
+`SILENT_MS` are let go first.
+
+### What a phone spends without one
+
+Where the socket does not open or does not hold (a network that blocks it, the
+switch off, a Durable Objects limit reached), the page asks for news at the wait
+`pace(open, quiet)` in `web/sync.js` gives, as every page did before the sockets:
 
 | What is going on | Wait | Requests per phone |
 |---|---|---|
@@ -70,64 +165,122 @@ A phone polls only while the page is on screen, at the wait `pace(open, quiet)` 
 | Nothing has changed for 30 min to 3 h | 60 s | 60 an hour |
 | Nothing for over 3 h, or the page is hidden | — | 0 |
 
+
 A change by anybody restarts the count on every phone that is looking. Coming back to
-the page asks at once and then at least a minute at the short wait (`wake`). The screen
-is kept lit while the last round is closed and still on its way (not paid, not
-served, not in a bill), so the phone showing the list at the bar polls all that time. Opening the start page asks once for each of this
-browser's latest tables, `FRESH` in `web/app.js` at most, and never again while it
-stays open. A phone left lit on a table nobody touches spends
-38 + 100 + 150 = 288 requests (5 min at 8 s, 25 min at 15 s, 150 min at 60 s) and then
-stops.
+the page asks at once and then at least a minute at the short wait (`wake`). A phone
+left lit on a table nobody touches spends 38 + 100 + 150 = 288 requests (5 min at
+8 s, 25 min at 15 s, 150 min at 60 s) and then stops. Meanwhile the page goes on
+trying the socket, each time later, up to `LONGEST_RETRY` (2 min): an attempt that
+reaches the Worker is one more request, some 30 an hour at the longest wait. A socket
+that stops answering is noticed within `PING` plus `PONG`, and the page asks at once.
 
-**No real evening has been measured yet.** The figures below come from a model that
-replays invented evenings against these rules, made before the start page listed
-the tables (a handful of requests each time it is opened); the first real table on the dashboard
-should replace them.
+Opening the start page asks once for some of this browser's tables, at most twice
+`FRESH` in `web/app.js`, and never again while it stays open.
 
-| Evening (modelled) | Page on screen | Requests | Such tables in a day's 100,000, leaving 2,000 for the other sites |
-|---|---|---|---|
-| 4 people, 2 h, 3 rounds | 6 % of the time | about 280 | about 350 |
-| 8 people, 4 h, 8 rounds | 12 % | about 2,280 | about 43 |
-| 20 people, 8 h, 15 rounds, three phones lit throughout | 33 % | about 25,500 | under 4 |
+### What an evening spends
+
+**No real evening has been measured yet**, with sockets or without. Without sockets,
+the figures come from a model that replayed invented evenings against `pace`, made
+before the start page listed the tables:
+
+| Evening (modelled, polling only) | Page on screen | Requests |
+|---|---|---|
+| 4 people, 2 h, 3 rounds | 6 % of the time | about 280 |
+| 8 people, 4 h, 8 rounds | 12 % | about 2,280 |
+| 20 people, 8 h, 15 rounds, three phones lit throughout | 33 % | about 25,500 |
 
 The middle row is the typical evening: 8 phones, each on the page while it answers
 and a little after, one or two lit at the bar until the round is paid, and about 112
-actions. Rounds that nobody marks as paid cost more, because the screens that show
-the list stay lit: up to about 1.8 times.
+actions. With sockets the same evening is an estimate from the table above, not a
+model: 112 actions, 12 checks an hour over 8 × 4 h × 12 % = 3.84 phone-hours, which
+is 46, and three requests each time a phone comes to the page. How often that is was
+not modelled; at 20 times a phone, 480.
 
-Writes are small next to that: the typical evening writes about 230 rows, of 100,000.
-Storage too: a table at every limit of `LIMITS` is in the tens of kilobytes. Old
-tables are deleted when a new one is opened, so a site nobody opens tables on keeps
-the ones it has.
+| The typical evening with sockets (estimated) | It spends | Such evenings in a day |
+|---|---|---|
+| Worker requests | about 640 | about 150 in 98,000, leaving 2,000 for the other sites |
+| Durable Object requests | about 310: 112 changes, 160 sockets opened, 35 for the pings | about 320 |
+| Durable Object duration, if every change, every socket opened and every socket closed kept the object awake 10 s on its own | 432 × 10 s × 0.128 GB = about 550 GB-s | about 23 |
+| D1 rows written | about 230 | about 430 |
+
+The duration row is the worst reading, not an expectation: orders come in bursts,
+and the events of one burst share the same seconds awake. It is under
+`TABS_PER_DAY` all the same, and it is also the row nobody can
+work out from the code, so it is **the figure to read on the dashboard after the
+first real evening**: the `Live` object's duration, in GB-s, next to the requests.
 
 ### What the cap does and does not guarantee
 
 `TABS_PER_DAY` in `src/app.ts` bounds how many tables are opened in any 24 hours, for
 everybody together, so a stranger who finds the address cannot open thousands. At the
-value there today, 30, a day of typical evenings is 30 × 2,280 = 68,400 requests, about
-two thirds of the allowance: compare the constant with the last column above before
-changing it.
+value there today, 60, a day of typical evenings is about 60 × 640 = 38,400 Worker
+requests with sockets, under half of the allowance. Without sockets it is
+60 × 2,280 = 136,800, over it: **if the switch is left off, or the day's Durable
+Object duration proves to run out, lower `TABS_PER_DAY`** to what polling holds,
+about 43 such evenings. The owner is told on Telegram when the day reaches
+`MANY_TABS` tables and when it reaches `TABS_PER_DAY`.
 
 It is not a ceiling on requests:
 
-- Four evenings like the big one pass the limit, whatever the cap.
-- A table can seat `LIMITS.people` phones. Thirty lit phones with a round open are
-  30 × 720 = 21,600 requests an hour: the day's allowance in under five hours.
+- Four evenings like the big one, on polling, pass the limit, whatever the cap.
+- A table can seat `LIMITS.people` phones. Without sockets, thirty lit phones with a
+  round open are 30 × 720 = 21,600 requests an hour: the day's allowance in under
+  five hours.
 - Tables opened on earlier days can still be in use: the cap counts new tables.
 - Every hit on `/api/*` is a request, a made-up address included, so a script can spend
   the day in minutes. On the free plan that closes the site until 00:00 UTC and costs
-  nothing.
+  nothing. A socket is opened only for a table that exists and from this site's own
+  page (`Origin`), so a made-up address does not reach the objects.
 - The 100,000 are shared with the account's other Workers. `wishlist` serves its page
   and files without its Worker too, and spends two requests per visit to the list, plus
   its admin. `interactive_fiction` is files only and is not affected.
 
 What holds in every case is the refusal above: the worst day ends with taps that are
-not sent, never with a bill. Redo this when `pace` or `TABS_PER_DAY` changes; the
-test of `pace` pins its order (shorter with a round open, longer with quiet, then
-nothing), not its numbers.
+not sent, never with a bill. Redo this when `pace`, `CHECK`, `PING` or `TABS_PER_DAY`
+changes; the test of `pace` pins its order (shorter with a round open, longer with
+quiet, then nothing), not its numbers.
 
 Usage is on the Cloudflare dashboard: the Worker's metrics for requests, the D1
-database's for rows.
+database's for rows, the Durable Object's for requests and duration.
+
+## The day's figures
+
+Every day at 09:00 UTC (`crons` in `wrangler.toml`) the Worker deletes the tables
+past their time and sends the owner one Telegram message (`src/daily.ts`): tables
+opened and in use in the last 24 hours, phones, rounds, tables per phone and tables
+stored. Only counts leave the site: no name, no drink, no amount. A day nobody used
+the page sends nothing, except on Mondays, so a silent week is never a doubt. Two
+more messages come from opening tables: one when the last 24 hours reach `MANY_TABS`
+new tables, one when they reach `TABS_PER_DAY` and no more fit.
+
+The figures count the latest `MOST` tables (`src/daily.ts`), which keeps the task
+inside the free plan's 10 ms of CPU; with that many the message says "o más". The
+deletion runs first, so a count that ran out of time would lose the message and not
+the clean-up. A phone is a browser's hash at a table, so the same person on two
+browsers counts twice.
+
+The bot, once:
+
+1. In Telegram, talk to `@BotFather`: `/newbot`, a name and a username. It answers
+   with the bot's token. A bot of its own, so its token opens nothing else.
+2. Send the new bot any message from the account that is to get the figures, then
+   read that chat's id, the number in `"chat":{"id":…}`:
+
+   ```bash
+   curl -s "https://api.telegram.org/bot<TOKEN>/getUpdates"
+   ```
+
+3. From `packages/penultima`:
+
+   ```bash
+   deploy/node_modules/.bin/wrangler secret put TELEGRAM_TOKEN   # paste the token
+   deploy/node_modules/.bin/wrangler secret put TELEGRAM_CHAT    # paste the chat id
+   ```
+
+Without both secrets nothing is sent and nothing fails. The token is never in the
+repo and never in the log: a message that does not get there logs `telegram not
+reached` or `telegram refused` with the status, without the address. To stop the
+messages, `wrangler secret delete` either one.
 
 ## Notifications
 
@@ -167,15 +320,18 @@ to allow it again in its own settings.
 
 ```bash
 deploy/node_modules/.bin/wrangler d1 execute penultima --remote --command \
-  "SELECT COUNT(*) AS tables, SUM(LENGTH(doc)) AS bytes, MAX(version) AS busiest FROM tabs"
+  "SELECT COUNT(*) AS tables, SUM(LENGTH(doc)) AS bytes, MAX(version) AS busiest, SUM(expires_at <= unixepoch()) AS overdue FROM tabs"
 ```
 
-A table cannot be found by its address: only the token's hash is stored. To empty the
-site, `DELETE FROM tabs` with the same command; every open page then says the table is
-no longer there.
+`overdue` counts the tables past their time that the daily task has not deleted yet;
+nobody can open them meanwhile. A table cannot be found by its address: only the
+token's hash is stored. To empty the site, `DELETE FROM tabs` with the same command;
+every open page then says the table is no longer there.
 
 ## A day with no room
 
 When the page answers "Hoy ya no caben más mesas nuevas", `TABS_PER_DAY` tables were
-opened in the last 24 hours. Tables already open keep working. Raising the constant
-is a code change and a deploy; read the budget above first.
+opened in the last 24 hours, and the owner has had the message that says so. Tables
+already open keep working, and the page tells whoever is refused to come in by the
+link of somebody who has one. Raising the constant is a code change and a deploy;
+read the budget above first.

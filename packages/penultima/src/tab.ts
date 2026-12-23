@@ -2,10 +2,10 @@
 // Pure, so two actions at once are settled by applying them one after the other.
 
 import { COUNTS_AS, DRINK, OTHER, PASS } from "../web/drinks.js";
-import { owing, settle } from "../web/money.js";
+import { accounts, owing, settle } from "../web/money.js";
 import type { Person, Pick, Round, Tab } from "./types.ts";
 
-export const LIMITS = { name: 20, drink: 32, people: 30, rounds: 60, payments: 200, bills: 20, cents: 200_000, seats: 6 };
+export const LIMITS = { name: 20, tab: 30, drink: 32, people: 30, rounds: 60, payments: 200, bills: 20, cents: 200_000, seats: 6 };
 const REMEMBERED = 60;
 
 export class Refused extends Error {}
@@ -26,6 +26,12 @@ export function clean(value: unknown, limit: number): string {
   }
   return kept.trim();
 }
+
+/** Days without a change before a table is deleted: with everybody even, and with money pending. */
+export const KEPT_DAYS = { even: 14, pending: 90 };
+
+/** Whether somebody still owes, or a round has nobody to say who paid it. */
+export const unsettled = (tab: Tab) => tab.rounds.some(owing) || [...accounts(tab).values()].some(({ balance }) => balance !== 0);
 
 export const newTab = (): Tab => ({ people: [], rounds: [], payments: [], prices: {}, done: [], next: 1 });
 
@@ -155,6 +161,12 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
   },
   unsettle(tab, body) {
     tab.payments = tab.payments.filter((payment) => payment.id !== body.payment);
+  },
+  /** An empty name goes back to "La mesa de…". */
+  name(tab, body) {
+    const name = clean(body.name, LIMITS.tab);
+    if (name) tab.name = name;
+    else delete tab.name;
   },
   /** Holds for every round of the table, those already paid included. */
   split(tab, body) {

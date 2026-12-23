@@ -6,8 +6,9 @@ and at the end the bill says who owes what to whom. Anyone with the table's link
 is at the table: nothing to install, and nobody needs an account.
 
 Its address is `https://penultima.jorgelillo.workers.dev`: a Cloudflare Worker on the
-free plan that answers only `/api/*`, the page as static assets, and each table's state
-in D1, Cloudflare's SQLite. Node, outside Bazel, like `wishlist`. The page text is in
+free plan that answers only `/api/*`, the page as static assets, each table's state
+in D1, Cloudflare's SQLite, and one small Durable Object per table that passes each
+change on to the open pages. Node, outside Bazel, like `wishlist`. The page text is in
 Spanish.
 
 ## How it works
@@ -16,11 +17,19 @@ Spanish.
   the token's SHA-256, and an address that does not exist answers 404. Opening a table
   asks for a name and nothing else; the invitation is a QR code drawn on the phone, a
   WhatsApp link and a button that copies the address.
+- **A table has a name**, if somebody gives it one: a tap on its title asks for it
+  (`name`, up to `LIMITS.tab` characters), anyone at the table can change it and
+  everybody sees it. Without one, or with it emptied, it is "La mesa de" whoever
+  opened it.
 - **"Tus mesas".** Every table has a way back to the start page, which lists the
-  tables this browser has sat at: whose it is, the day, how many are there, and what
-  this phone owes or is owed, or that a round is open. The list is kept in the browser
-  (`web/tables.js`), never on the server; the link is all it takes to come back. When
-  the start page opens, the latest `FRESH` tables are asked for their news, one request
+  tables this browser has sat at: its name, the day, how many are there, and what
+  this phone owes or is owed, or that a round is open. Today's tables and the ones
+  with money or a round pending come first (`sorted`); the settled ones of other days
+  wait folded under "En paz". The list is kept in the browser (`web/tables.js`),
+  never on the server; the link is all it takes to come back. It remembers every
+  table with something pending and the latest `MOST` settled ones (`web/tables.js`). When
+  the start page opens, the first `FRESH` tables and the `FRESH` not asked for longest
+  are asked for their news, one request
   each, and one that no longer exists leaves the list. ✕ takes one off this list only,
   after asking, and says if there is money or a round pending; its link brings it back.
   On a phone's home screen, where a link from a chat opens elsewhere, the start page
@@ -102,19 +111,42 @@ Spanish.
   that did not arrive is kept exactly as it was, offered again ("Reintentar"), and sent
   again by itself as soon as the server answers. Only the latest one is kept, and only
   while the page stays open.
-- **News by polling.** The page asks for the state with the version it has, and gets an
+- **News at once.** A page on screen keeps one WebSocket open to its table
+  (`/api/m/<token>/live`, `wire` in `web/sync.js`). Behind it is one Durable Object
+  per table (`src/live.ts`), which holds the open pages' sockets and nothing else:
+  when a write is stored, the Worker hands it the new state and it passes it on. It
+  keeps no data, hibernates between changes, and takes `SOCKETS` pages at most. What
+  goes to everybody says nothing of any browser; who the page is at the table and
+  whether it is rung come only in the answers to its own requests, and `merge` keeps
+  the two apart so that an answer arriving late never takes back newer news. The
+  socket is only for listening: a tap is still a request, and D1 is still the truth.
+- **And by asking, when the socket is not there.** The page says "ping" every `PING`
+  and takes a socket that does not answer within `PONG` for dead, tries again each
+  time later, and meanwhile asks for the state with the version it has, getting an
   empty 204 while nothing has changed. How often is `pace` in `web/sync.js`: quickly
-  while a round is open, more slowly the longer nothing changes, never while the page
-  is hidden, and not at all after some hours. Coming back to the page asks at once.
-- **Limits.** `LIMITS` in `src/tab.ts` bounds names, free-text drinks, people, rounds,
+  while a round is open, more slowly the longer nothing changes, and not at all after
+  some hours. With a socket it still asks every `CHECK`, in case a change was lost.
+  A hidden page neither listens nor asks; coming back does both at once. If the
+  Durable Object fails, the tap still counts and the pages find out by asking.
+  `LIVE_SWITCH = "off"` in `wrangler.toml` turns the sockets off for everybody
+  ([OPERATIONS.md](OPERATIONS.md#the-way-back)).
+- **Limits.** `LIMITS` in `src/tab.ts` bounds names, the table's name, free-text drinks, people, rounds,
   payments, bills and amounts; a body over `BODY_LIMIT` is refused. A write must come from the
   site's own page (`Origin` and `Sec-Fetch-Site`). The page loads nothing from another
   origin, is not indexed, sends no referrer, and puts everything a guest typed on
   screen as text, never as HTML.
-- **Tables do not last.** A table is deleted `KEPT_DAYS` days after its last change,
-  when somebody next opens a new one. At most `TABS_PER_DAY` tables are opened in any
-  24 hours, for everybody together; after that the page says there is no room for
-  more today.
+- **Tables do not last.** Every change works out again when the table goes
+  (`expires_at`): `KEPT_DAYS.even` days later if everybody is even,
+  `KEPT_DAYS.pending` if somebody still owes or a round has no payer (`unsettled` in
+  `src/tab.ts`). Past that time its address answers 404, and a daily task deletes it.
+  At most `TABS_PER_DAY` tables are opened in any 24 hours, for everybody together;
+  after that the page says there is no room for more today.
+- **The owner's figures.** The same daily task (`src/daily.ts`, a cron in
+  `wrangler.toml`) sends the owner one Telegram message with the day's counts:
+  tables, phones, rounds. No name, drink or amount leaves the site. A day nobody used
+  the page says nothing, except on Mondays. The owner is also told when the day's new
+  tables reach `MANY_TABS` and `TABS_PER_DAY`. Without the bot's two secrets nothing
+  is sent.
 - **The free plan** is the budget: what a night costs, and what happens at the limit,
   is in [OPERATIONS.md](OPERATIONS.md#the-free-plan-budget).
 - **Notifications.** "Avísame de las rondas" asks the phone for permission and gives
@@ -143,13 +175,14 @@ Colours, type and drawings: [`DESIGN.md`](DESIGN.md).
 penultima/
 ├── web/                  # The page: served as static files, never through the Worker
 ├── web/app.js            # Every screen and sheet
-├── web/sync.js           # The API calls and `pace`, how often the page asks for news
+├── web/sync.js           # The API calls, the socket (`wire`, `merge`) and `pace`, how often
+│                         #   the page asks for news without one
 ├── web/money.js          # Shares, balances, payments, the list for the bar
 ├── web/drinks.js         # The drinks and their weights; the Worker imports it too
 ├── web/icons.js          # The drawings: a glass per drink, the bottle cap
 ├── web/bell.js           # Asking to be notified: permission, the push address, `PUBLIC_KEY`
 ├── web/sw.js             # The service worker: shows the round that was called, nothing else
-├── web/tables.js         # The tables this browser has sat at, for the start page
+├── web/tables.js         # The tables this browser has sat at, and their order on the start page
 ├── web/qr.js             # The invitation as a QR code, loaded when its sheet opens
 ├── web/vendor/           # The QR code generator
 ├── web/fonts/            # Lilita One (latin subset) and its OFL licence
@@ -157,13 +190,15 @@ penultima/
 │                         #   and badge-96.png, the mug a notification shows
 ├── web/_headers          # The page's CSP and security headers
 ├── src/app.ts            # Routes, the browser cookie, optimistic writes, the two caps
+├── src/live.ts           # The Durable Object of a table: its open pages' sockets, no data
+├── src/daily.ts          # The daily task: old tables deleted, the owner's figures by Telegram
 ├── src/push.ts           # Who to ring for a round, and the signed Web Push
 ├── src/tab.ts            # The rules of a table: one pure function per action, `LIMITS`
-├── src/worker.ts         # Only exports the Worker
-├── migrations/           # D1 schema: the one table
+├── src/worker.ts         # Only exports the Worker, its daily task and the Durable Object
+├── migrations/           # D1 schema: the one table, and when each row expires
 ├── scripts/icon.py       # Draws the icons from web/icons.js
 ├── tests/                # Vitest; the Worker runs against Node's SQLite
-├── wrangler.toml         # Worker, assets and D1 binding
+├── wrangler.toml         # Worker, assets, D1, the Durable Object, the cron and `LIVE_SWITCH`
 └── deploy/               # Pinned wrangler, kept apart from the test install
 ```
 
@@ -177,8 +212,8 @@ npm run deploy                           # migrations + upload
 npm run icon                             # redraw the icons and the notification badge
 ```
 
-Deploying, the first deploy and looking at the stored tables are in
-[OPERATIONS.md](OPERATIONS.md).
+Deploying, the budget, the switch for the live connection, the Telegram bot and
+looking at the stored tables are in [OPERATIONS.md](OPERATIONS.md).
 
 ## Icon
 

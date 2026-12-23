@@ -7,7 +7,7 @@ name, calls rounds and answers them, and no write from one phone is lost to anot
   `packages/penultima/migrations/`, `packages/penultima/web/sync.js`,
   `packages/penultima/web/app.js`
 - **Verified by:** `packages/penultima/tests/worker.test.ts` (Vitest; the Worker runs
-  against Node's SQLite with the real migration), `tests/sync.test.ts` (`pace`) and
+  against Node's SQLite with the real migrations), `tests/sync.test.ts` (`pace`) and
   `tests/page.test.ts` (the page's files) and `tests/tables.test.ts` (the start page's
   list). The page runs in a browser and is not covered by the tests: its screens, the shout, the
   screen kept lit, and an unsent action sent again when the server answers.
@@ -179,6 +179,23 @@ with `split`. What each way costs each person is the `bill` capability's.
 - **THEN** the table shares in equal parts at first and by drink afterwards, and the word is refused with `split`
 - *Verifies:* `worker.test.ts: a table starts sharing in equal parts, and anyone changes it for everybody`
 
+### Requirement: A table can have a name
+
+Any seated person SHALL be able to name the table with the `name` action: the name is
+cleaned like a person's, cut to `LIMITS.tab` characters and sent to every page. An
+empty name SHALL remove it, and a table without one SHALL be sent `null` and be
+called "La mesa de" whoever opened it.
+
+#### Scenario: named and unnamed
+- **WHEN** a new table is read, somebody other than its opener names it «  Vermú  del 31 », and the opener sends a blank name
+- **THEN** it has no name at first, then «Vermú del 31», then none again
+- *Verifies:* `worker.test.ts: anyone names the table, and an empty name takes it back`
+
+#### Scenario: what a table is called
+- **WHEN** a table has the name «Vermú», and when it has none and Ana opened it
+- **THEN** it is called «Vermú» and «La mesa de Ana», and the start page's record keeps the name
+- *Verifies:* `tables.test.ts: a table is called by its name, or after whoever opened it`
+
 ### Requirement: A payment between two people is noted once
 
 Noting a payment SHALL store it only if the bill still proposes that payment: the same
@@ -211,11 +228,16 @@ that is not a drink SHALL be refused and SHALL leave the table as it was.
 ### Requirement: The start page lists this browser's tables
 
 The page SHALL keep, in the browser only, the tables it has sat at, the latest first
-and each once, and SHALL leave out one not seen for longer than a table is kept. For
-each it SHALL keep whose table it is, when it was first seen, how many people are
+and each once, and SHALL leave out one not seen for longer than the longest a table
+is kept. Of the tables where this browser is even and no round is open it SHALL keep
+only the latest `MOST` (`web/tables.js`); one with money or a round pending SHALL NOT be pushed out by
+newer ones. For
+each it SHALL keep whose table it is, its name if it has one, when it was first seen, how many people are
 still there, this browser's balance and whether a round is open. The start page SHALL
-show them, with the day as "Hoy", "Ayer" or a date by the calendar, and SHALL ask the
-latest few for their news once when it opens; a table that no longer exists SHALL
+show first the tables of today and the ones with something pending, and the settled
+ones of other days apart, with the day as "Hoy", "Ayer" or a date by the calendar, and SHALL ask
+a few for their news once when it opens, the first ones and the ones not asked for
+longest; a table that no longer exists SHALL
 leave the list. A table SHALL be taken off the list on request, after asking and
 saying what this browser owes, is owed or has open there, and SHALL go on for everybody else.
 Every table SHALL offer a way back to the start page.
@@ -226,9 +248,19 @@ Every table SHALL offer a way back to the start page.
 - *Verifies:* `tables.test.ts: the start page says of a table whose it is, how many are there and what I owe`
 
 #### Scenario: the order of the list
-- **WHEN** a table already on the list is visited again, and another was last seen 31 days ago
+- **WHEN** a table already on the list is visited again, and another was last seen 91 days ago
 - **THEN** the visited one goes first and appears once, the old one is gone, and one kept without a date stays
 - *Verifies:* `tables.test.ts: the latest table goes first, once, and the ones long gone are left out`
+
+#### Scenario: forty settled tables and one that is owed
+- **WHEN** a table where this browser is owed 5.00 € is followed on the list by forty newer settled ones, and another table is visited
+- **THEN** the owed one is still on the list, which holds fewer than 25
+- *Verifies:* `tables.test.ts: a table with money or a round pending is not pushed off the list by newer ones`
+
+#### Scenario: what comes first
+- **WHEN** the list holds a table of today, and three of five days ago: one where this browser owes, one with a round open and one settled
+- **THEN** the first three are shown at once, in that order, and the settled one apart
+- *Verifies:* `tables.test.ts: the start page puts first what is of today or has something pending, and the settled ones apart`
 
 #### Scenario: the day, half an hour past midnight
 - **WHEN** a table was first seen now, an hour ago, and three days ago
@@ -238,13 +270,13 @@ Every table SHALL offer a way back to the start page.
 ### Requirement: The page takes nothing from elsewhere
 
 The page's Content-Security-Policy SHALL start from `default-src 'none'` and allow
-scripts, styles and requests from the site itself only, with no inline or remote
-source, and SHALL forbid framing. Every file the page, the manifest and the service
+scripts, styles and requests from the site itself only, plus the site's own address
+as a socket (`wss:`), with no inline or remote source, and SHALL forbid framing. Every file the page, the manifest and the service
 worker name SHALL be among the files served.
 
 #### Scenario: the policy
 - **WHEN** the page's headers are read
-- **THEN** scripts, styles and requests are `'self'`, the default is `'none'`, framing is refused, and no rule names another origin or an unsafe source
+- **THEN** scripts and styles are `'self'`, requests are `'self'` and the site's own `wss:` address, the default is `'none'`, framing is refused, and no rule names an `http` or `https` origin, a wildcard or an unsafe source
 - *Verifies:* `page.test.ts: the page's policy takes scripts, styles and requests from this site only`
 
 #### Scenario: nothing missing
@@ -268,7 +300,8 @@ SHA-256 as Play Console prints it.
 ### Requirement: Asking for news is cheap
 
 A read SHALL take the version the page already has and SHALL answer 204 with no body
-when the table is still at that version. The page SHALL ask only while it is on
+when the table is still at that version. A page without a socket (the `live`
+capability) SHALL ask only while it is on
 screen, most often while a round is open, less often the longer nothing changes, and
 SHALL stop after some hours with no change (`pace` in `web/sync.js`).
 
@@ -284,15 +317,18 @@ SHALL stop after some hours with no change (`pace` in `web/sync.js`).
 
 ### Requirement: Tables expire, and a day has room for only so many
 
-Opening a table SHALL first delete every table whose last change is more than
-`KEPT_DAYS` days old. A new table SHALL be stored only if fewer than `TABS_PER_DAY`
+Every stored change SHALL set when the table expires: `KEPT_DAYS.even` days later
+when nobody owes anything, `KEPT_DAYS.pending` days later when a round has neither
+payer nor bill or somebody's balance is not zero (`unsettled`). A table past that
+time SHALL answer 404 to a read, to a write and to a socket, whether or not it has
+been deleted yet; deleting it is the `daily` capability's. A new table SHALL be stored only if fewer than `TABS_PER_DAY`
 were created in the last 24 hours, counted for everybody together and in the same
 statement as the insert; otherwise the answer SHALL be 429 `too-many-tables`.
 
-#### Scenario: an old table
-- **WHEN** a table's last change is older than `KEPT_DAYS` days and somebody opens a new table
-- **THEN** the old table's address answers 404
-- *Verifies:* `worker.test.ts: a table is deleted a month after its last change`
+#### Scenario: an old table, settled or not
+- **WHEN** a new table is left one day short of `KEPT_DAYS.even`; then has a round closed with nobody paying, and later paid by one person for another, each time left one day short of `KEPT_DAYS.pending`; and then the debt is noted as paid and it is left a day over `KEPT_DAYS.even`
+- **THEN** it answers 200 the first three times and 404 the last, and a write to it is refused with `table`
+- *Verifies:* `worker.test.ts: a table goes two weeks after its last change, or three months if somebody still owes`
 
 #### Scenario: a full day
 - **WHEN** `TABS_PER_DAY` tables exist from the last 24 hours and one more is opened

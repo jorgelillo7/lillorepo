@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { dayOf, keep, summary } from "../web/tables.js";
+import { dayOf, keep, sorted, summary, titleOf } from "../web/tables.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date(2027, 0, 1, 0, 30).getTime();
@@ -24,11 +24,36 @@ test("the start page says of a table whose it is, how many are there and what I 
 test("the latest table goes first, once, and the ones long gone are left out", () => {
   const list = [
     { token: "a", host: "A", seen: NOW - DAY },
-    { token: "old", host: "B", seen: NOW - 31 * DAY },
+    { token: "old", host: "B", seen: NOW - 91 * DAY },
     { token: "t", host: "Ana", seen: NOW - DAY },
     { token: "kept-before", host: "C" },
   ];
   expect(keep(list, summary("t", state, NOW)).map(({ token }) => token)).toEqual(["t", "a", "kept-before"]);
+});
+
+test("a table with money or a round pending is not pushed off the list by newer ones", () => {
+  const owed = { token: "owed", host: "Ana", balance: 500, seen: NOW - 20 * DAY };
+  const settled = Array.from({ length: 40 }, (_, i) => ({ token: `s${i}`, host: "B", balance: 0, seen: NOW - DAY }));
+  const kept = keep([...settled, owed], summary("t", state, NOW));
+  expect(kept.map(({ token }) => token)).toContain("owed");
+  expect(kept.length).toBeLessThan(25);
+});
+
+test("the start page puts first what is of today or has something pending, and the settled ones apart", () => {
+  const old = NOW - 5 * DAY;
+  const list = [
+    { token: "today", host: "A", since: NOW, balance: 0 },
+    { token: "owes", host: "A", since: old, balance: -100 },
+    { token: "open", host: "A", since: old, balance: 0, open: true },
+    { token: "even", host: "A", since: old, balance: 0 },
+  ];
+  const { current, settled } = sorted(list, NOW);
+  expect([current.map(({ token }) => token), settled.map(({ token }) => token)]).toEqual([["today", "owes", "open"], ["even"]]);
+});
+
+test("a table is called by its name, or after whoever opened it", () => {
+  expect([titleOf("Vermú", "Ana"), titleOf(null, "Ana")]).toEqual(["Vermú", "La mesa de Ana"]);
+  expect(summary("t", { ...state, name: "Vermú" }, NOW).name).toBe("Vermú");
 });
 
 test("the day of a table goes by the calendar: past midnight it was yesterday", () => {

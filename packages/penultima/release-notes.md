@@ -2,6 +2,13 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.4 - A Table With a Name (24 December 2026)**
+
+* **🏷️ Name the table**: tap its title and call it «Vermú del 31». Optional, for everybody to see.
+* **⚡ Live**: a round, an order or a payment shows on every phone at once, instead of some seconds later. Where the connection does not hold, the page goes on asking as before.
+* **📋 «Tus mesas» in order**: today's and the ones with money or a round pending come first, and none with money pending drops off the list; the settled ones wait folded below.
+* **🧹 How long a table lasts**: two weeks after its last change if everybody is even, three months if somebody still owes. It was a month for all.
+
 ### **v1.3 - Less Is More (23 December 2026)**
 
 * **🧾 One bill at the end**: when the bar charges everything together, press «Nos lo cobran todo al final» at the first round. Nobody is asked about money again until «Ya tenemos la cuenta»: how much and who paid, shared by the rounds each one drank in. Another bar, another bill.
