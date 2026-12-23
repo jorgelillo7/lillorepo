@@ -2,6 +2,7 @@
 // Pure, so two actions at once are settled by applying them one after the other.
 
 import { COUNTS_AS, DRINK, OTHER, PASS } from "../web/drinks.js";
+import { settle } from "../web/money.js";
 import type { Person, Pick, Round, Tab } from "./types.ts";
 
 export const LIMITS = { name: 20, drink: 32, people: 30, rounds: 60, payments: 200, cents: 200_000, seats: 6 };
@@ -11,10 +12,19 @@ export class Refused extends Error {}
 
 type Body = Record<string, unknown>;
 
+/** Everything invisible but the joiner (U+200D) that holds an emoji of several together. */
+const INVISIBLE = /[\s\p{Cc}\p{Cn}\p{Co}\p{Cs}\u00ad\u061c\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]+/gu;
+const letters = new Intl.Segmenter("es");
+
 /** Spaces collapsed and cut to `limit` characters, never through the middle of an emoji. */
 export function clean(value: unknown, limit: number): string {
   if (typeof value !== "string") return "";
-  return [...value.replace(/[\s\p{C}]+/gu, " ").trim()].slice(0, limit).join("").trim();
+  let kept = "";
+  for (const { segment } of letters.segment(value.slice(0, 500).replace(INVISIBLE, " ").replace(/^[\s\u200d]+|[\s\u200d]+$/g, ""))) {
+    if ([...kept, ...segment].length > limit) break;
+    kept += segment;
+  }
+  return kept.trim();
 }
 
 export const newTab = (): Tab => ({ people: [], rounds: [], payments: [], prices: {}, done: [], next: 1 });
@@ -105,12 +115,14 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
   gone(tab, body) {
     person(tab, body.person).gone = body.gone === true;
   },
+  /** Only a debt that is still there is paid, so two people noting the same payment note it once. */
   settle(tab, body) {
     const from = person(tab, body.from).id;
     const to = person(tab, body.to).id;
-    if (from === to) throw new Refused("person");
+    const cents = amount(body.cents);
+    if (!settle(tab).some((debt) => debt.from === from && debt.to === to && debt.cents === cents)) return;
     if (tab.payments.length >= LIMITS.payments) throw new Refused("payments");
-    tab.payments.push({ id: tab.next++, from, to, cents: amount(body.cents) });
+    tab.payments.push({ id: tab.next++, from, to, cents });
   },
   unsettle(tab, body) {
     tab.payments = tab.payments.filter((payment) => payment.id !== body.payment);

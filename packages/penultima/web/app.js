@@ -12,6 +12,7 @@ const sheet = document.getElementById("sheet");
 const sheetBody = document.getElementById("sheet-body");
 const toast = document.getElementById("toast");
 const said = document.getElementById("said");
+const saidInSheet = document.getElementById("said-sheet");
 const shout = document.getElementById("shout");
 
 const FACES = ["#ffb627", "#5cc8ff", "#ff9fbe", "#c5e04a", "#cbbcff", "#ff8a6b", "#8fe3ff", "#e8b679"];
@@ -82,17 +83,38 @@ const REASONS = {
   "too-many-tables": "Hoy ya no caben más mesas nuevas. Prueba mañana.",
 };
 
-function complain(reason, retry) {
+/** What did not reach the server, to be sent again by hand or as soon as it answers. */
+let unsent = null;
+let toastTimer = 0;
+
+function complain(reason, retry = null) {
+  // An order that was not sent matters more than knowing the network is down.
+  if (reason === "offline-news" && unsent) return;
+  unsent = retry;
   (sheet.open ? sheet : document.body).append(toast);
   toast.replaceChildren(
-    h("p", {}, REASONS[reason] ?? "Algo ha fallado. Prueba otra vez."),
-    retry && h("button", { type: "button", on: () => (hush(), retry()) }, "Reintentar"),
-    h("button", { type: "button", class: "close", "aria-label": "Cerrar aviso", on: hush }, "✕"),
+    ...[
+      h("p", {}, REASONS[reason] ?? "Algo ha fallado. Prueba otra vez."),
+      retry && h("button", { type: "button", on: resend }, "Reintentar"),
+      h("button", { type: "button", class: "close", "aria-label": "Cerrar aviso", on: hush }, "✕"),
+    ].filter(Boolean),
   );
+  clearTimeout(toastTimer);
+  if (!retry && reason !== "offline-news") toastTimer = setTimeout(hush, 8000);
 }
-const hush = () => toast.replaceChildren();
+function hush() {
+  clearTimeout(toastTimer);
+  unsent = null;
+  toast.replaceChildren();
+}
+function resend() {
+  const retry = unsent;
+  hush();
+  retry?.();
+}
+/** Read out by a screen reader, from inside the sheet when one is open: the rest is inert. */
 const say = (text) => {
-  said.textContent = text;
+  (sheet.open ? saidInSheet : said).textContent = text;
 };
 
 /**
@@ -124,8 +146,10 @@ function send(event, type, more = {}, then) {
 
 /* ---- Pieces ---- */
 
+const firstLetter = (name) => ("Segmenter" in Intl ? [...new Intl.Segmenter("es").segment(name)][0].segment : [...name][0]).toLocaleUpperCase("es");
+
 const face = (person) => {
-  const circle = h("span", { class: "face", "aria-hidden": true }, [...person.name][0].toLocaleUpperCase("es"));
+  const circle = h("span", { class: "face", "aria-hidden": true }, firstLetter(person.name));
   circle.style.background = FACES[person.id % FACES.length];
   return circle;
 };
@@ -155,14 +179,23 @@ function drinkMenu(round, person, then) {
 
 /* ---- Sheets ---- */
 
-/** @param {{ title: string, live?: boolean, body: () => (Node | null)[] }} view `live` follows the table */
+/**
+ * `live` follows the table; `keep` stays open when somebody calls a round, for what is being typed.
+ * @param {{ title: string, live?: boolean, keep?: boolean, body: () => (Node | null)[] }} view
+ */
 function openSheet(view) {
   sheetView = view;
   hush();
   drawSheet();
-  if (!sheet.open) sheet.showModal();
+  if (sheet.open) document.getElementById("sheet-title").focus();
+  else {
+    opener = document.activeElement?.dataset.key;
+    sheet.showModal();
+  }
   sheet.scrollTop = 0;
 }
+/** The control that opened the sheet, which may have been drawn again since. */
+let opener;
 
 function drawSheet() {
   keepFocus(sheetBody, [
@@ -180,7 +213,11 @@ const closeSheet = () => sheet.close();
 sheet.addEventListener("close", () => {
   sheetView = null;
   sheetBody.replaceChildren();
+  saidInSheet.textContent = "";
   document.body.append(toast);
+  if (document.activeElement === document.body) {
+    ((opener && app.querySelector(`[data-key="${CSS.escape(opener)}"]`)) ?? app.querySelector("main"))?.focus({ preventScroll: true });
+  }
 });
 if (!("closedBy" in HTMLDialogElement.prototype)) {
   let outside = false;
@@ -291,7 +328,7 @@ const whichSheet = (id, round, person, then) => ({
         h("div", { class: "field" }, h("label", { for: "other" }, "O escríbelo"), h("div", { class: "write" }, input, h("button", { class: "main" }, "Pedir"))),
         id === OTHER && [h("p", { class: "label", id: "like" }, "Cuesta más o menos como…"), h("div", { class: "chips", role: "group", "aria-labelledby": "like" }, likes)],
       ),
-      id !== OTHER && h("button", { type: "button", class: "link", on: (event) => choose(event, {}) }, "Me da igual, el que haya"),
+      id !== OTHER && h("button", { type: "button", class: "link", on: (event) => choose(event, {}) }, "Me da igual"),
     ];
   },
 });
@@ -314,7 +351,7 @@ const addSheet = (n) => ({
         {
           on(event) {
             event.preventDefault();
-            send(event, "add", { name: input.value }, (answer) => openSheet(orderFor(n, answer.people.at(-1).id)));
+            send(event, "add", { name: input.value }, ({ people }) => openSheet(orderFor(n, (people.findLast(({ name }) => name === input.value.trim()) ?? people.at(-1)).id)));
           },
         },
         h("div", { class: "field" }, h("label", { for: "guest" }, "Nombre"), input),
@@ -326,10 +363,11 @@ const addSheet = (n) => ({
 
 const paySheet = (n, back) => ({
   title: "¿Quién paga?",
+  keep: true,
   body() {
     const round = state.rounds.find((one) => one.n === n);
     const { estimate } = shares(state, round);
-    let payer = round.payer ?? state.me;
+    let payer = round.payer ?? nextPayer(state) ?? state.me;
     const people = state.people.map((person) =>
       h(
         "button",
@@ -371,14 +409,16 @@ const paySheet = (n, back) => ({
 
 const pricesSheet = (back) => ({
   title: "Precios a ojo",
+  keep: true,
   body() {
     const inputs = DRINKS.map(({ id, one, cents }) => {
       const input = h("input", { id: `price-${id}`, inputmode: "decimal", autocomplete: "off" });
-      input.value = euros(state.prices[id] ?? cents, false);
+      input.defaultValue = euros(state.prices[id] ?? cents, false);
       return { id, one, input };
     });
     return [
       h("p", {}, "Sirven para repartir: si un cubata cuesta el triple que un refresco, paga el triple. El total es siempre el de la cuenta."),
+      state.payments.length > 0 && h("p", { class: "down" }, "Ojo: cambia también el reparto de las rondas anteriores, y ya hay pagos hechos."),
       h(
         "form",
         {
@@ -386,7 +426,11 @@ const pricesSheet = (back) => ({
             event.preventDefault();
             const prices = Object.fromEntries(inputs.map(({ id, input }) => [id, parseEuros(input.value)]));
             if (Object.values(prices).some((cents) => !cents)) return complain("cents");
-            send(event, "prices", { prices }, () => (back ? openSheet(back()) : closeSheet()));
+            // Only what was changed here, so two people editing do not undo each other.
+            const changed = Object.fromEntries(inputs.filter(({ id, input }) => input.value !== input.defaultValue).map(({ id }) => [id, prices[id]]));
+            const then = () => (back ? openSheet(back()) : closeSheet());
+            if (Object.keys(changed).length === 0) return then();
+            send(event, "prices", { prices: changed }, then);
           },
         },
         h("ul", { class: "rows" }, inputs.map(({ id, one, input }) => h("li", { class: "price" }, h("label", { for: input.id }, drinkIcon(id, "glass sticker"), one), input))),
@@ -615,6 +659,7 @@ function askScreen(round) {
         h("span", {}, h("small", {}, "Lo mismo"), drinkName(favourite)),
       ),
     ...drinkMenu(round, state.me, answered),
+    round.by === state.me && round.state === "open" && cancelButton(round),
   ];
 }
 
@@ -661,7 +706,6 @@ function waitScreen(round) {
               h("span", { class: "who" }, face(person), h("span", {}, person.name)),
               favourite && sameFor(person, favourite, pick(favourite)),
               h("button", { type: "button", key: `for-${person.id}`, "aria-label": `Pedir por ${person.name}`, on: () => openSheet(orderFor(round.n, person.id)) }, "Pedir"),
-              h("button", { type: "button", class: "pass", key: `pass-${person.id}`, "aria-label": `${person.name} la pasa`, on: pick({ d: PASS }) }, "Pasa"),
             );
           }),
         ),
@@ -776,13 +820,20 @@ let shown = "";
 
 function draw() {
   document.title = `La mesa de ${host()} · La penúltima`;
-  keepFocus(app, [header(), h("main", { class: "table" }, ...screen())]);
+  keepFocus(app, [header(), h("main", { class: "table", tabindex: "-1" }, ...screen())]);
   const round = current();
   const now = `${round?.n}-${round?.state}-${round?.payer !== null}-${Boolean(round?.picks[state.me])}-${changing}`;
-  if (now !== shown) window.scrollTo({ top: 0 });
+  if (now !== shown) {
+    window.scrollTo({ top: 0 });
+    if (document.activeElement === document.body) app.querySelector("main").focus({ preventScroll: true });
+  }
   shown = now;
-  keepAwake(current()?.state === "closed" && current().payer === null);
+  keepAwake(atTheBar());
 }
+
+const atTheBar = () => current()?.state === "closed" && current().payer === null;
+// The phone drops the lock when the page is left: it is asked for again on coming back.
+document.addEventListener("visibilitychange", () => !document.hidden && state?.me && keepAwake(atTheBar()));
 
 let lock = null;
 /** The list stays lit while somebody reads it at the bar, where the phone allows it. */
@@ -803,6 +854,7 @@ function announce(round) {
   clearTimeout(announce.timer);
   announce.timer = setTimeout(() => (shout.hidden = true), 1500);
 }
+shout.addEventListener("click", () => (shout.hidden = true));
 
 function onState(next) {
   const first = state === null;
@@ -812,7 +864,7 @@ function onState(next) {
   const isNew = last?.state === "open" && last.n !== lastRound;
   if (last?.n !== lastRound || (last.state === "closed" && last.payer !== null)) changing = false;
   if (isNew) {
-    if (sheet.open) closeSheet();
+    if (sheet.open && !sheetView?.keep) closeSheet();
     if (!first || !last.picks[state.me]) announce(last);
   }
   lastRound = last?.n ?? null;
@@ -868,7 +920,8 @@ function renderStart() {
 }
 
 function renderJoin() {
-  if (app.querySelector(".door")) return;
+  const drawn = document.getElementById("already");
+  if (drawn) return drawn.replaceWith(alreadyHere());
   if (sheet.open) closeSheet();
   app.replaceChildren(
     h(
@@ -876,31 +929,40 @@ function renderJoin() {
       { class: "door" },
       cheers(),
       h("h1", {}, `La mesa de ${host()}`),
-      h("p", { class: "line" }, state.people.length === 1 ? "Ya te están esperando." : `Ya están ${list(state.people.map((person) => person.name))}.`),
+      h("p", { class: "line" }, "Ya te están esperando."),
       nameForm("Entrar", (button, name) => run(button, () => table.join({ name }))),
-      h("p", { class: "label", id: "seats" }, "¿Ya estás en la lista?"),
-      h(
-        "div",
-        { class: "chips", role: "group", "aria-labelledby": "seats" },
-        state.people.map((person) =>
-          h(
-            "button",
-            {
-              type: "button",
-              class: "pick-one",
-              on: () =>
-                openSheet({
-                  title: `¿Eres ${person.name}?`,
-                  body: () => [
-                    h("p", {}, "Entrarás en su sitio, con lo que ya ha pedido."),
-                    h("button", { type: "button", class: "main", on: (event) => run(event.currentTarget, () => table.join({ person: person.id }), closeSheet) }, "Sí, soy yo"),
-                    h("button", { type: "button", class: "wide", on: closeSheet }, "No"),
-                  ],
-                }),
-            },
-            face(person),
-            h("span", {}, person.name),
-          ),
+      alreadyHere(),
+    ),
+  );
+}
+
+/** Who is at the table, for whoever comes back from another browser or phone to their seat. */
+function alreadyHere() {
+  return h(
+    "section",
+    { id: "already", class: "stack" },
+    h("p", { class: "label", id: "seats" }, "¿Ya estás en la lista?"),
+    h(
+      "div",
+      { class: "chips", role: "group", "aria-labelledby": "seats" },
+      state.people.map((person) =>
+        h(
+          "button",
+          {
+            type: "button",
+            class: "pick-one",
+            on: () =>
+              openSheet({
+                title: `¿Eres ${person.name}?`,
+                body: () => [
+                  h("p", {}, "Entrarás en su sitio, con lo que ya ha pedido."),
+                  h("button", { type: "button", class: "main", on: (event) => run(event.currentTarget, () => table.join({ person: person.id }), closeSheet) }, "Sí, soy yo"),
+                  h("button", { type: "button", class: "wide", on: closeSheet }, "No"),
+                ],
+              }),
+          },
+          face(person),
+          h("span", {}, person.name),
         ),
       ),
     ),
@@ -923,8 +985,10 @@ function remember() {
 function enter(token, then) {
   link = `${location.origin}/m/${token}`;
   let lost = false;
+  app.replaceChildren(h("main", { class: "door" }, cheers(), h("p", { class: "line", role: "status" }, "Buscando la mesa…")));
   table = follow(token, onState, gone, (arrived) => {
-    if (arrived && lost) hush();
+    if (arrived && unsent) resend();
+    else if (arrived && lost) hush();
     if (!arrived && !lost) complain("offline-news");
     lost = !arrived;
   });

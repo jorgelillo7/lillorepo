@@ -1,16 +1,18 @@
 // The API of a table. Anyone with its link is at the table: there are no accounts, and the
 // random token in the address is the only key. A browser is remembered by an HttpOnly cookie.
 
-import { LIMITS, Refused, act, addPerson, newTab, seated, sit } from "./tab.ts";
+import { LIMITS, Refused, act, addPerson, clean, newTab, seated, sit } from "./tab.ts";
 import type { Env, Tab } from "./types.ts";
 
 const DAY = 24 * 60 * 60;
 /** A table is deleted this long after its last change. */
 export const KEPT_DAYS = 30;
-/** New tables a day, for everybody: what keeps the site inside the free plan. */
-export const TABS_PER_DAY = 15;
+/** New tables a day, for everybody: it keeps an ordinary day well inside the free plan. */
+export const TABS_PER_DAY = 30;
 const BODY_LIMIT = 2048;
-const ATTEMPTS = 8;
+/** Two queries each, under the free plan's 50 queries a request. */
+const ATTEMPTS = 20;
+const MAX_WAIT_MS = 250;
 const COOKIE = "lp";
 const COOKIE_AGE = 400 * DAY;
 
@@ -112,7 +114,8 @@ async function read(request: Request, env: Env, key: string): Promise<Response> 
   if (!results.length) return refuse("table", 404);
   const { version, doc } = results[0];
   if (doc === null) return new Response(null, { status: 204, headers: HEADERS });
-  return json(view(JSON.parse(doc), version, await sha256(browser(request).id)));
+  const { id, headers } = browser(request);
+  return json(view(JSON.parse(doc), version, await sha256(id)), 200, headers);
 }
 
 /**
@@ -145,12 +148,18 @@ async function write(
       .bind(after, now(), key, version)
       .run();
     if (meta.changes === 1) return json(view(tab, version + 1, seat), 200, headers);
+    // Phones that clashed wait a different while each, so they do not clash again.
+    await new Promise((done) => setTimeout(done, Math.random() * Math.min(MAX_WAIT_MS, 20 * (attempt + 1))));
   }
   return refuse("busy", 503);
 }
 
 function join(tab: Tab, body: Record<string, unknown>, seat: string): void {
-  if (body.person === undefined) return sit(tab, addPerson(tab, body.name), seat);
+  if (body.person === undefined) {
+    // The same browser asking again, because the first answer never reached it.
+    if (seated(tab, seat)?.name === clean(body.name, LIMITS.name)) return;
+    return sit(tab, addPerson(tab, body.name), seat);
+  }
   const person = tab.people.find((one) => one.id === body.person);
   if (!person) throw new Refused("person");
   sit(tab, person, seat);
@@ -180,5 +189,3 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   }
   return refuse("not-found", 404);
 }
-
-export { LIMITS };

@@ -11,7 +11,7 @@ export const DRINKS = [
   { id: "cana", one: "Caña", many: "Cañas", cents: 250 },
   { id: "doble", one: "Doble", many: "Dobles", cents: 350 },
   { id: "vermu", one: "Vermú", many: "Vermús", cents: 300 },
-  { id: "vino", one: "Vino", many: "Vinos", cents: 300 },
+  { id: "vino", one: "Vino", many: "Vinos", cents: 300, kinds: ["Vino tinto", "Vino blanco", "Vino rosado"] },
   {
     id: "refresco",
     one: "Refresco",
@@ -28,8 +28,14 @@ export const DRINKS = [
     kinds: ["Ron", "Ginebra", "Whisky", "Vodka"],
     mixers: ["Coca-Cola", "Coca-Cola Zero", "Tónica", "Limón", "Naranja", "Sprite"],
   },
-  { id: "agua", one: "Agua", many: "Aguas", cents: 200 },
-  { id: "cafe", one: "Café", many: "Cafés", cents: 150 },
+  { id: "agua", one: "Agua", many: "Aguas", cents: 200, kinds: ["Agua sin gas", "Agua con gas"] },
+  {
+    id: "cafe",
+    one: "Café",
+    many: "Cafés",
+    cents: 150,
+    kinds: ["Café solo", "Cortado", "Café con leche", "Café con hielo", "Descafeinado"],
+  },
 ];
 
 /** The name of a spirit with its mixer; only a brand keeps its capital. */

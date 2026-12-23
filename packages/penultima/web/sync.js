@@ -9,7 +9,7 @@ export function pace(open, quiet) {
   if (quiet > 3 * 60 * 60 * SECOND) return null;
   if (quiet > 30 * 60 * SECOND) return 60 * SECOND;
   if (quiet > 5 * 60 * SECOND) return 15 * SECOND;
-  return open ? 3 * SECOND : 5 * SECOND;
+  return open ? 5 * SECOND : 8 * SECOND;
 }
 
 export class Failed extends Error {
@@ -27,7 +27,8 @@ async function ask(path, body) {
       method: body ? "POST" : "GET",
       headers: body ? { "Content-Type": "application/json" } : {},
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(TIMEOUT),
+      // Safari before 16 has no timeout signal: there a request ends when the browser gives up.
+      signal: AbortSignal.timeout?.(TIMEOUT),
     });
   } catch {
     throw new Failed("offline");

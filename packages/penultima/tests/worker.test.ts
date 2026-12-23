@@ -42,6 +42,20 @@ describe("joining", () => {
     expect((await state(ana)).me).toBe(ANA);
   });
 
+  test("asking for a seat again, because the answer was lost, gives the same one", async () => {
+    const caro = phone(world.env);
+    await state(caro);
+    await caro.send(`/api/m/${token}/join`, { name: "Caro" });
+    const again = await caro.send(`/api/m/${token}/join`, { name: "Caro" });
+    expect([again.status, (await again.json()).people.length]).toEqual([200, 3]);
+  });
+
+  test("a name keeps its emoji whole and loses what cannot be seen", async () => {
+    const { people } = await ana.act(token, "add", { name: "\u200b Paca\u202e 👩‍🦰🏳️‍🌈 " });
+    expect(people.at(-1).name).toBe("Paca 👩‍🦰🏳️‍🌈");
+    expect(await ana.act(token, "add", { name: "\u200d\u200b" })).toEqual({ error: "name" });
+  });
+
   test("a browser that is not at the table changes nothing", async () => {
     expect(await phone(world.env).act(token, "call", { after: 0 })).toEqual({ error: "not-seated" });
     expect((await state()).rounds).toEqual([]);
@@ -95,10 +109,33 @@ describe("rounds", () => {
   });
 
   test("the same action sent twice counts once", async () => {
-    await ana.act(token, "settle", { from: BETO, to: ANA, cents: 250 }, "same-action");
-    const { payments, v } = await ana.act(token, "settle", { from: BETO, to: ANA, cents: 250 }, "same-action");
-    expect(payments).toHaveLength(1);
+    await ana.act(token, "add", { name: "Caro" }, "same-action");
+    const { people, v, error } = await ana.act(token, "add", { name: "Caro" }, "same-action");
+    expect([people.length, error]).toEqual([3, undefined]);
     expect((await state()).v).toBe(v);
+  });
+
+  test("a payment noted by two people counts once, and one that nobody owes is not noted", async () => {
+    await ana.act(token, "call", { after: 0 });
+    await ana.act(token, "pick", { round: 1, person: ANA, d: "cana" });
+    await ana.act(token, "pick", { round: 1, person: BETO, d: "cana" });
+    await ana.act(token, "pay", { round: 1, payer: ANA, cents: 500 });
+    await ana.act(token, "settle", { from: BETO, to: ANA, cents: 250 });
+    expect((await beto.act(token, "settle", { from: BETO, to: ANA, cents: 250 })).payments).toHaveLength(1);
+    expect((await beto.act(token, "settle", { from: ANA, to: BETO, cents: 100 })).payments).toHaveLength(1);
+  });
+
+  test("fifteen phones answering in the same instant all get their order in", async () => {
+    await ana.act(token, "call", { after: 0 });
+    const phones = await Promise.all(
+      Array.from({ length: 15 }, async (_, i) => {
+        const one = phone(world.env);
+        return { one, me: (await (await one.send(`/api/m/${token}/join`, { name: `P${i}` })).json()).me };
+      }),
+    );
+    const answers = await Promise.all(phones.map(({ one, me }) => one.act(token, "pick", { round: 1, person: me, d: "cana" })));
+    expect(answers.filter((answer) => answer.error)).toEqual([]);
+    expect(Object.keys((await state()).rounds[0].picks)).toHaveLength(15);
   });
 
   test("a round called by mistake is taken back, and the next one goes on from it", async () => {
@@ -144,7 +181,7 @@ describe("limits", () => {
       ["pay", { round: 1, payer: ANA, cents: 1.5 }],
       ["pay", { round: 1, payer: ANA, cents: "100" }],
       ["prices", { prices: { constructor: 100 } }],
-      ["settle", { from: ANA, to: ANA, cents: 100 }],
+      ["settle", { from: ANA, to: BETO, cents: -100 }],
       ["constructor", {}],
       ["add", { name: "" }],
     ] as const) {
