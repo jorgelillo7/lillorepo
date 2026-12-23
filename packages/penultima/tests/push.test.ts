@@ -81,7 +81,7 @@ test("a page is told whether it is rung, never the address of anybody", async ()
 });
 
 test("only the browsers' own push services are taken as an address", async () => {
-  for (const good of [`${GOOGLE}x`, `${APPLE}x`, "https://updates.push.services.mozilla.com/wpush/v2/x", "https://wns2-db5p.notify.windows.com/w/?token=x"]) {
+  for (const good of [`${GOOGLE}x`, `${APPLE}x`, "https://updates.push.services.mozilla.com/wpush/v2/x", "https://wns2-db5p.notify.windows.com/w/?token=xxx"]) {
     expect(pushAddress(good), good).not.toBeNull();
   }
   for (const bad of ["http://fcm.googleapis.com/x", "https://evil.test/", "https://fcm.googleapis.com.evil.test/", "https://fcm.googleapis.com:8443/", "https://a@fcm.googleapis.com/", "https://evilpush.apple.com/", "https://169.254.169.254/", "", 7, `${GOOGLE}${"x".repeat(1100)}`]) {

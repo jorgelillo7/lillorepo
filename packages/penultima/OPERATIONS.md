@@ -50,8 +50,9 @@ the Worker first; the D1 page says "you will not be able to run queries against 
 None of the three describes a charge on the free plan; a charge needs the Workers Paid
 plan. That the account is on Workers Free is the one thing to confirm by hand, in the
 Cloudflare dashboard's plan page: the whole budget rests on it. Past a limit the page
-still loads, since its files are static, and every tap says it was not sent, until
-00:00 UTC.
+still loads, since its files are static, and says "Hoy hemos llegado al tope. Vuelve
+a funcionar a la 1:00", with 00:00 UTC in the phone's own time. It then asks again
+only every ten minutes, and goes on by itself when the answer comes back.
 
 ### What a table spends
 
@@ -125,6 +126,40 @@ nothing), not its numbers.
 
 Usage is on the Cloudflare dashboard: the Worker's metrics for requests, the D1
 database's for rows.
+
+## Notifications
+
+A round rings the phones that asked for it with Web Push, signed with a VAPID key
+pair. The private half is the Worker secret `VAPID_KEY`, a P-256 key as a JWK; the
+public half is `PUBLIC_KEY` in `web/bell.js`, which each browser hands to its push
+service when it subscribes. Without the secret the site works and nobody is rung.
+
+A new pair, from any folder:
+
+```bash
+node -e 'const {subtle}=crypto;(async()=>{const k=await subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign"]);console.log("VAPID_KEY: ",JSON.stringify(await subtle.exportKey("jwk",k.privateKey)));console.log("PUBLIC_KEY:",Buffer.from(await subtle.exportKey("raw",k.publicKey)).toString("base64url"))})()'
+```
+
+Then, from `packages/penultima`:
+
+```bash
+deploy/node_modules/.bin/wrangler secret put VAPID_KEY   # paste the JWK, the whole {...}
+```
+
+and put the other line's value in `PUBLIC_KEY` in `web/bell.js`, and deploy. The two
+go together: a browser's subscription is tied to the public key it was made with, so
+after replacing the pair the old subscriptions are refused by the push services and
+**everybody has to turn notifications on again**. Replace it only if the private key
+leaks. The private key is never in the repo.
+
+What it spends: a ring is an outgoing request from the Worker, which does not count
+against the day's 100,000, at most `RINGS` for one round (the free plan allows 50
+outgoing requests for each one received). Each phone that is rung then asks the table
+once who is calling: one request per notification shown.
+
+Not tried yet on a real Android phone or iPhone (`PENDING.md`). An iPhone rings only
+for the page added to its home screen, and a phone that refused the permission has
+to allow it again in its own settings.
 
 ## Looking at what is stored
 

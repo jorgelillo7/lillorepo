@@ -81,10 +81,21 @@ Spanish.
   more today.
 - **The free plan** is the budget: what a night costs, and what happens at the limit,
   is in [OPERATIONS.md](OPERATIONS.md#the-free-plan-budget).
+- **Notifications.** "Avísame de las rondas" asks the phone for permission and gives
+  the table that browser's push address. When a round is called, the Worker sends an
+  empty Web Push, signed with VAPID (`src/push.ts`), to whoever is still there, has
+  not answered and did not call it. The message carries nothing: the service worker
+  (`web/sw.js`) asks the table who is calling and shows "¡Otra ronda!", and a tap on
+  it opens the table. So no name and no table reaches Google, Apple or Mozilla. Only
+  those push services are taken as an address, an address that no longer exists is
+  forgotten, and a page is told whether it is rung, never anybody's address. It works
+  in Android and desktop browsers; an iPhone rings only for the page added to the
+  home screen, and the page explains how.
 - **On an iPhone** the round arrives without vibration, which Safari does not have.
-  A round reaches only the phones with the page open, so the list of those missing
-  offers "Avisar por WhatsApp". The page added to the home screen does not share
-  storage with Safari: there, tapping your own name takes the seat back.
+  Whoever has no notifications learns of a round only with the page open, so the list
+  of those missing offers "Avisar por WhatsApp". The page added to the home screen
+  does not share storage with Safari: there, tapping your own name takes the seat
+  back.
 
 Behaviour and its tests: [`openspec/specs/penultima/`](../../openspec/specs/penultima/).
 Colours, type and drawings: [`DESIGN.md`](DESIGN.md).
@@ -99,12 +110,16 @@ penultima/
 ├── web/money.js          # Shares, balances, payments, the list for the bar
 ├── web/drinks.js         # The drinks and their weights; the Worker imports it too
 ├── web/icons.js          # The drawings: a glass per drink, the bottle cap
+├── web/bell.js           # Asking to be notified: permission, the push address, `PUBLIC_KEY`
+├── web/sw.js             # The service worker: shows the round that was called, nothing else
 ├── web/qr.js             # The invitation as a QR code, loaded when its sheet opens
 ├── web/vendor/           # The QR code generator
 ├── web/fonts/            # Lilita One (latin subset) and its OFL licence
-├── web/icon-*.png        # Home-screen icon and favicon (192, 512 px), and apple-touch-icon.png
+├── web/icon-*.png        # Home-screen icon and favicon (192, 512 px), apple-touch-icon.png,
+│                         #   and badge-96.png, the mug a notification shows
 ├── web/_headers          # The page's CSP and security headers
 ├── src/app.ts            # Routes, the browser cookie, optimistic writes, the two caps
+├── src/push.ts           # Who to ring for a round, and the signed Web Push
 ├── src/tab.ts            # The rules of a table: one pure function per action, `LIMITS`
 ├── src/worker.ts         # Only exports the Worker
 ├── migrations/           # D1 schema: the one table
@@ -121,7 +136,7 @@ npm ci                                   # once
 npm test && npm run typecheck            # what CI runs
 npm run dev                              # local site with a local D1 at http://localhost:8787
 npm run deploy                           # migrations + upload
-npm run icon                             # redraw web/icon-*.png and apple-touch-icon.png
+npm run icon                             # redraw the icons and the notification badge
 ```
 
 Deploying, the first deploy and looking at the stored tables are in
@@ -133,7 +148,8 @@ The icon is the bottle cap with the caña on it, on the red of the shout. It has
 master image: `npm run icon` (`scripts/icon.py`) builds it from `capPath` and the caña
 in `web/icons.js`, the same drawings the page uses, and writes `web/icon-512.png`,
 `web/icon-192.png` (the manifest's, and the favicon) and `web/apple-touch-icon.png`
-(180, iOS). It needs Playwright, installed once outside the lock like the repo's other
+(180, iOS). It also draws `web/badge-96.png`, the white mug a notification shows in
+Android's status bar. It needs Playwright, installed once outside the lock like the repo's other
 browser scripts (`pip3 install playwright && python3 -m playwright install chromium`).
 The repo's `scripts/generate_web_icons.py` is not used here: it cuts icons from
 painted masters, and this one is drawn. A phone keeps the icon it saved, so a new one

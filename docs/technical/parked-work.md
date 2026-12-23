@@ -43,6 +43,30 @@ Editor on the project either. The font cache already sits in a writable
 **Trigger:** the next change to how `core` reaches `/app` (the entrypoint or
 the image layers) — do it then, in the same PR.
 
+## Shared code for the Node packages
+
+**Decided: none, for now.** `wishlist` and `penultima` are both Workers with D1, and
+the second repeats about 60 lines of the first: `json()` and its headers, `sha256`,
+the same-site check for writes (`fromThisSite` in `wishlist/src/http.ts`, written
+inline in `penultima/src/app.ts`), and the D1 surface over Node's SQLite that their
+tests run on (`tests/support.ts`). Their `tsconfig.json` and `deploy/package.json` are
+near copies too.
+
+Why not share them:
+
+- The copies have already diverged where it matters: different response headers,
+  `batch` in one harness and write hooks in the other.
+- Each package's CI job runs only when `git diff -- .` inside the package is not empty,
+  so a change to a shared folder would test neither until both filters name it.
+- A file outside the packages has no `node_modules` above it, so shared code could
+  import nothing from npm: only plain TypeScript on the platform's own APIs.
+
+**Trigger:** a third Worker, or a fix to the same-site check that has to be made in
+both. Then extract the `http` helpers (`json`, `sha256`, the same-site check) and the
+D1 test harness into one zero-dependency folder imported by relative path (Wrangler
+and Vitest both bundle it), and add that folder to each job's filter in `ci.yml`.
+`tsconfig.json` and `deploy/` stay per package: Dependabot bumps each lockfile.
+
 ## Still parked
 
 Each of these was reviewed and deliberately left alone.

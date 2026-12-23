@@ -7,8 +7,8 @@ name, calls rounds and answers them, and no write from one phone is lost to anot
   `packages/penultima/migrations/`, `packages/penultima/web/sync.js`,
   `packages/penultima/web/app.js`
 - **Verified by:** `packages/penultima/tests/worker.test.ts` (Vitest; the Worker runs
-  against Node's SQLite with the real migration) and `tests/sync.test.ts` (`pace`). The
-  page runs in a browser and is not covered by the tests: its screens, the shout, the
+  against Node's SQLite with the real migration), `tests/sync.test.ts` (`pace`) and
+  `tests/page.test.ts` (the page's files). The page runs in a browser and is not covered by the tests: its screens, the shout, the
   screen kept lit, and an unsent action sent again when the server answers.
 
 ---
@@ -170,6 +170,23 @@ that is not a drink SHALL be refused and SHALL leave the table as it was.
 - **WHEN** actions arrive with a drink that does not exist, a blank free text, an unknown round or person, a negative, fractional or text amount, a price for `constructor`, a payment of a negative amount, an action called `constructor`, an empty name, and a body of 3,000 characters
 - **THEN** each is refused, the last with 413, and the version has not moved
 - *Verifies:* `worker.test.ts: odd values are refused and change nothing`
+
+### Requirement: The page takes nothing from elsewhere
+
+The page's Content-Security-Policy SHALL start from `default-src 'none'` and allow
+scripts, styles and requests from the site itself only, with no inline or remote
+source, and SHALL forbid framing. Every file the page, the manifest and the service
+worker name SHALL be among the files served.
+
+#### Scenario: the policy
+- **WHEN** the page's headers are read
+- **THEN** scripts, styles and requests are `'self'`, the default is `'none'`, framing is refused, and no rule names another origin or an unsafe source
+- *Verifies:* `page.test.ts: the page's policy takes scripts, styles and requests from this site only`
+
+#### Scenario: nothing missing
+- **WHEN** the page's links, the manifest's icons and the service worker's images are looked up in `web/`
+- **THEN** each exists, the service worker included
+- *Verifies:* `page.test.ts: every file the page, the manifest and the service worker name is served`
 
 ### Requirement: Asking for news is cheap
 

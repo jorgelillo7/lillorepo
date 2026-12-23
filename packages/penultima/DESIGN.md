@@ -72,6 +72,17 @@ and the drinks are under it. A tap clears it sooner. It is hidden
 from assistive technology, which gets the same news through the page's status line.
 Phones that can vibrate do, except the caller's.
 
+## The notification
+
+Whoever asked for it gets the round on a locked phone: "🍻 ¡Otra ronda!" and "La pide
+Ana. ¿Qué quieres?", with the app's icon and, in Android's status bar, a white mug
+(`web/badge-96.png`, a silhouette because Android keeps only the outline). One
+notification at a time: a new round replaces the last, and answering the round takes
+it away. The offer is one quiet button with a bell under the cap, "Avísame de las
+rondas", gone once it is accepted or the phone has said no; turning it off is a link
+in the bill. On an iPhone in Safari the same place holds a link to a sheet with the
+three steps to add the page to the home screen.
+
 ## Layout
 
 - **The way in** is centred: three glasses, the name in orange, one field, one button.

@@ -10,4 +10,5 @@ What changed for whoever sits at a table, newest first. 🍻
 * **📱 For those without a phone**: anyone orders for anyone, and somebody with no phone at all is added by name.
 * **💶 La dolorosa**: say who paid each round and, if you like, how much. The bill is split by what each one drank, a cubata weighing more than a refresco, and the page proposes the payments that leave everybody even.
 * **🔗 A link is the table**: no accounts and nothing to install. Send the link or show its QR code; a table deletes itself a month after its last change.
+* **🔔 Avísame de las rondas**: the phone rings when somebody calls a round, even locked or with the page closed. On Android and on a computer it is one tap; on an iPhone, add the page to the home screen first.
 * **📶 Poor coverage**: an order that did not get through is sent again by itself when the signal is back, and never counts twice.
