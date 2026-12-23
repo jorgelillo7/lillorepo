@@ -27,7 +27,7 @@ Spanish.
   with money or a round pending come first (`sorted`); the settled ones of other days
   wait folded under "En paz". The list is kept in the browser (`web/tables.js`),
   never on the server; the link is all it takes to come back. It remembers every
-  table with something pending and the latest `MOST` settled ones. When
+  table with something pending and the latest `MOST` settled ones (`web/tables.js`). When
   the start page opens, the first `FRESH` tables and the `FRESH` not asked for longest
   are asked for their news, one request
   each, and one that no longer exists leaves the list. ✕ takes one off this list only,

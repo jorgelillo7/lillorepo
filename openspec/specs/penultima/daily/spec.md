@@ -9,7 +9,7 @@ the site.
   `packages/penultima/wrangler.toml` (the cron)
 - **Verified by:** `packages/penultima/tests/daily.test.ts` (Vitest; Telegram is a
   stand-in for `fetch`). Not covered by the tests: the cron's hour, and the cap of
-  `MOST` tables on what is counted.
+  `MOST` tables (`src/daily.ts`) on what is counted.
 
 ---
 

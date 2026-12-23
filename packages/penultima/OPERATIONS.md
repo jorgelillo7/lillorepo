@@ -44,7 +44,7 @@ database and adds a Durable Object, so it is deployed once, in this order:
 3. **Note the time**, then `npm run deploy`. D1 Time Travel restores the database to
    any minute of the last 7 days on the free plan
    ([Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)):
-   `deploy/node_modules/.bin/wrangler d1 time-travel restore penultima --timestamp=<unix seconds>`.
+   `deploy/node_modules/.bin/wrangler d1 time-travel restore penultima --timestamp=<the time noted, as RFC 3339 or Unix seconds>`.
    The deploy applies `migrations/0002_expiry.sql` (the `expires_at` column and its
    index, in place of the index on `touched_at`) and then uploads the Worker with the
    `Live` class, its migration `v1` and the daily cron.
@@ -94,7 +94,7 @@ The site must never cost money. These free limits apply, all per day and reset a
 |---|---|---|
 | Worker requests | 100,000, for the whole account | Every call to `/api/*`, a socket being opened included. The page's files do not: `wrangler.toml` sends only `/api/*` to the Worker, and requests to static assets are "free and unlimited" |
 | Durable Object requests | 100,000 | One for each socket opened and one for each change passed on. Incoming socket messages count 20 to 1; the page's only message is its `ping` |
-| Durable Object duration | 13,000 GB-s | The time a table's object is awake, at 128 MB whatever it uses. It is awake while it passes a change on or takes a socket in, and hibernates after 10 seconds with nothing to do |
+| Durable Object duration | 13,000 GB-s | The time a table's object is awake, at 128 MB whatever it uses. It is awake while it passes a change on, takes a socket in or is told one has closed, and hibernates after 10 seconds with nothing to do |
 | D1 rows read | 5 million | One per poll, two per action, about 17 when a table is opened |
 | D1 rows written | 100,000 | Two per action (the row and its index entry), three when a table is opened |
 
@@ -142,7 +142,8 @@ The pings are answered by Cloudflare without waking the object
 wall-clock time, and so they will not be charged", under duration, and does not say
 whether they count as requests. The table takes the dearer reading. The screen kept
 lit at the bar, while the last round is closed and still on its way (not paid, not
-served, not in a bill), costs 12 requests an hour instead of 720. The periodic check
+served, not in a bill), costs 12 requests an hour instead of 450, and 240 after
+five quiet minutes. The periodic check
 does not stop with time as polling does: a page left on screen for a whole day spends
 288 Worker requests.
 
@@ -199,11 +200,12 @@ not modelled; at 20 times a phone, 480.
 |---|---|---|
 | Worker requests | about 640 | about 150 in 98,000, leaving 2,000 for the other sites |
 | Durable Object requests | about 310: 112 changes, 160 sockets opened, 35 for the pings | about 320 |
-| Durable Object duration, if every change and every socket kept the object awake 10 s on its own | 272 × 10 s × 0.128 GB = about 350 GB-s | about 37 |
+| Durable Object duration, if every change, every socket opened and every socket closed kept the object awake 10 s on its own | 432 × 10 s × 0.128 GB = about 550 GB-s | about 23 |
 | D1 rows written | about 230 | about 430 |
 
-The duration row is a ceiling, not an expectation: orders come in bursts, and the
-events of one burst share the same seconds awake. It is also the row nobody can
+The duration row is the worst reading, not an expectation: orders come in bursts,
+and the events of one burst share the same seconds awake. It is under
+`TABS_PER_DAY` all the same, and it is also the row nobody can
 work out from the code, so it is **the figure to read on the dashboard after the
 first real evening**: the `Live` object's duration, in GB-s, next to the requests.
 

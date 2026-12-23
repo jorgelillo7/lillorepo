@@ -230,7 +230,7 @@ that is not a drink SHALL be refused and SHALL leave the table as it was.
 The page SHALL keep, in the browser only, the tables it has sat at, the latest first
 and each once, and SHALL leave out one not seen for longer than the longest a table
 is kept. Of the tables where this browser is even and no round is open it SHALL keep
-only the latest `MOST`; one with money or a round pending SHALL NOT be pushed out by
+only the latest `MOST` (`web/tables.js`); one with money or a round pending SHALL NOT be pushed out by
 newer ones. For
 each it SHALL keep whose table it is, its name if it has one, when it was first seen, how many people are
 still there, this browser's balance and whether a round is open. The start page SHALL
@@ -270,13 +270,13 @@ Every table SHALL offer a way back to the start page.
 ### Requirement: The page takes nothing from elsewhere
 
 The page's Content-Security-Policy SHALL start from `default-src 'none'` and allow
-scripts, styles and requests from the site itself only, with no inline or remote
-source, and SHALL forbid framing. Every file the page, the manifest and the service
+scripts, styles and requests from the site itself only, plus the site's own address
+as a socket (`wss:`), with no inline or remote source, and SHALL forbid framing. Every file the page, the manifest and the service
 worker name SHALL be among the files served.
 
 #### Scenario: the policy
 - **WHEN** the page's headers are read
-- **THEN** scripts, styles and requests are `'self'`, the default is `'none'`, framing is refused, and no rule names another origin or an unsafe source
+- **THEN** scripts and styles are `'self'`, requests are `'self'` and the site's own `wss:` address, the default is `'none'`, framing is refused, and no rule names an `http` or `https` origin, a wildcard or an unsafe source
 - *Verifies:* `page.test.ts: the page's policy takes scripts, styles and requests from this site only`
 
 #### Scenario: nothing missing
