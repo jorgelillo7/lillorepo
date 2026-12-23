@@ -764,6 +764,48 @@ def test_auto_bid_runs_again_with_the_money_the_trader_raised():
     assert "auto_bid_after_sales" in result
 
 
+def _digest_with_a_held_summary(trader, send_raises=None):
+    """Run the digest with auto-bid holding its summary; `(result, sends)`."""
+    stack, _, _, _ = _digest_env(
+        auto_bid_result={"bid_count": 0, "sent": 0, "held": {"day": "d"}}
+    )
+    try:
+        from packages.biwenger_tools.api.logic import digests
+
+        with (
+            patch(_patches("trader_run.run"), side_effect=trader),
+            patch(
+                _patches("auto_bid.send_held"), return_value=1, side_effect=send_raises
+            ) as send,
+        ):
+            result = digests.run_daily()
+    finally:
+        stack.close()
+    return result, send
+
+
+def test_the_held_auto_bid_summary_goes_out_with_the_trader_s_bids():
+    result, send = _digest_with_a_held_summary(
+        lambda *a, **k: {"bid": [5], "bid_amounts": [3_000_000]}
+    )
+    send.assert_called_once_with({"day": "d"}, {5: 3_000_000})
+    assert result["auto_bid"] == {"bid_count": 0, "sent": 1}
+
+
+def test_a_trader_that_fails_does_not_cost_the_held_summary():
+    result, send = _digest_with_a_held_summary(RuntimeError("down"))
+    send.assert_called_once_with({"day": "d"}, {})
+    assert "error" in result["trader"]
+
+
+def test_a_held_summary_that_cannot_be_sent_never_sinks_the_digest():
+    result, _ = _digest_with_a_held_summary(
+        lambda *a, **k: {}, send_raises=RuntimeError("telegram")
+    )
+    assert result["auto_bid"] == {"bid_count": 0, "sent": 0, "error": "telegram"}
+    assert "offers" in result
+
+
 def _order_of_the_squad_steps(offers_result):
     """Run the digest with a sale and return the order its steps ran in."""
     stack, _, mock_auto_bid, mock_offers = _digest_env()

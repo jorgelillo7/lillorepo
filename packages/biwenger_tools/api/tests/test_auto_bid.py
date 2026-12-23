@@ -262,6 +262,44 @@ def test_a_digest_run_that_bids_nothing_and_misses_no_one_for_cash_is_silent():
         assert text is None
 
 
+def _left_out_for_cash(player_id, name):
+    return {
+        "player_id": player_id,
+        "name": name,
+        "kind": "no_cash",
+        "sf": 450,
+        "tier_label": "T3 +6% (SF 450)",
+        "bid": 3_200_000,
+        "cash": 2_400_000,
+    }
+
+
+def test_the_trader_s_bid_is_named_beside_the_player_cash_left_out():
+    """Auto-bid never bids above the cash and the trader may: without its bid
+    the summary reads as if nobody bid for him."""
+    skipped = [_left_out_for_cash(5, "Casillas"), _left_out_for_cash(6, "Pedri")]
+    report = {
+        "day": "2026-10-05",
+        "skipped": skipped,
+        "total_bid": 0,
+        "remaining_cash": 2_400_000,
+        "brief": True,
+        "trader_bids": {5: 3_000_000, 9: 1_000_000},
+    }
+    placed = [{"name": "Raúl", "bid": 1_100_000, "tier_label": "T3"}]
+    full = auto_bid._format_telegram_text(placed=placed, **report).splitlines()
+    casillas = next(line for line in full if "Casillas" in line)
+    pedri = next(line for line in full if "Pedri" in line)
+    assert casillas.endswith("el mercado automático sí puja: <b>3.000.000 €</b>")
+    assert "mercado automático" not in pedri
+
+    line = auto_bid._format_telegram_text(placed=[], **report)
+    assert (
+        "Por <b>Casillas</b> el mercado automático sí puja: <b>3.000.000 €</b>." in line
+    )
+    assert "Por <b>Pedri</b>" not in line
+
+
 def test_a_digest_run_that_bids_keeps_the_full_summary():
     placed = [{"name": "Copete", "bid": 1_000_000, "tier_label": "T3"}]
     text = auto_bid._format_telegram_text(
@@ -1927,6 +1965,43 @@ def test_a_quiet_run_that_bids_nothing_sends_nothing(run_env):
 
     mock_send.assert_not_called()
     assert result["sent"] == 0
+
+
+def test_a_summary_that_leaves_someone_out_for_cash_can_be_held(run_env):
+    """Held, it is sent once, by `send_held`, with the trader's bid; the bids
+    themselves do not wait."""
+    biwenger, mock_send = run_env(
+        market_players=[_sale(3), _sale(4)],
+        biwenger_players={
+            3: _bw(3, "Pedri", 9_000_000),
+            4: _bw(4, "Gavi", 1_000_000),
+        },
+        jp_players=[_jp_with_sf("Pedri", 500), _jp_with_sf("Gavi", 450)],
+        cash=5_000_000,
+    )
+    result = auto_bid.run_auto_bid(brief=True, hold_no_cash=True)
+
+    mock_send.assert_not_called()
+    assert [b["player_id"] for b in result["bids"]] == [4]
+    assert biwenger.place_market_bid.call_count == 1
+
+    assert auto_bid.send_held(result["held"], {3: 9_270_000}) == 1
+    assert "9.270.000 €" in mock_send.call_args.kwargs["text"]
+    assert mock_send.call_count == 1
+    assert biwenger.place_market_bid.call_count == 1
+
+
+def test_a_summary_with_nobody_left_out_for_cash_is_not_held(run_env):
+    _, mock_send = run_env(
+        market_players=[_sale(4)],
+        biwenger_players={4: _bw(4, "Gavi", 1_000_000)},
+        jp_players=[_jp_with_sf("Gavi", 450)],
+        cash=5_000_000,
+    )
+    result = auto_bid.run_auto_bid(brief=True, hold_no_cash=True)
+
+    mock_send.assert_called_once()
+    assert "held" not in result
 
 
 def test_a_quiet_run_that_bids_still_reports(run_env):

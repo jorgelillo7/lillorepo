@@ -640,6 +640,20 @@ the summary, the error SHALL propagate (route → 500) rather than fail silently
 - *Verifies:* `test_format_telegram_text_html_escapes_user_content`,
   `test_format_telegram_text_no_cash_skip_shows_sf_and_tier`
 
+#### Scenario: the trader bids for a player cash left out
+Auto-bid never bids above the cash and the trader may go below zero away from a
+round (`market-trader`), so in the daily digest the two can disagree on one
+player minutes apart.
+- **WHEN** the digest's first pass leaves someone out for want of cash **THEN**
+  its bids are placed at once and its summary is held until the trader has run
+- **WHEN** the trader bid for one of them **THEN** his line, in the full summary
+  or the one-line one, says so with the amount
+- **WHEN** nobody was left out for cash, or the run is not the digest's **THEN**
+  the summary is sent at once
+- *Verifies:* `test_the_trader_s_bid_is_named_beside_the_player_cash_left_out`,
+  `test_a_summary_that_leaves_someone_out_for_cash_can_be_held`,
+  `test_a_summary_with_nobody_left_out_for_cash_is_not_held`
+
 #### Scenario: missing credentials vs delivery failure
 - **WHEN** the bot token is empty **THEN** no send happens, result still returned
 - **WHEN** the send raises `TelegramDeliveryError` **THEN** it propagates

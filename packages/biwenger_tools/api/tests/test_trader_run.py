@@ -176,6 +176,7 @@ def test_live_sells_the_faller_lists_the_squad_and_bids_on_the_riser(monkeypatch
         player_id=50, amount=2_060_000
     )
     assert result["sold"] == [40] and result["bid"] == [50]
+    assert result["bid_amounts"] == [2_060_000]
     assert "simulación" not in sent[0] and "Vendo" in sent[0]
 
 
