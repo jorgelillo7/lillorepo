@@ -86,7 +86,12 @@ three steps to add the page to the home screen.
 ## Layout
 
 - **The way in** is centred: three glasses, the name in orange, one field, one button.
-- **A table** is one column, 32rem wide at most: a sticky header (whose table, how many,
+  A browser that has sat at tables sees them first, under "Tus mesas": one row each
+  with whose it is, the day and how many, and at the right what this phone owes in
+  cherry, is owed in olive, or the red "¡Otra ronda!" tag while a round is open. The
+  form to open another comes after, under "¿Otra mesa?".
+- **A table** is one column, 32rem wide at most: a sticky header (an arrow back to the
+  start page, whose table, how many,
   "Invitar", and the bill button, which shows this phone's balance in olive or cherry),
   then exactly one of four screens: the cap; the drinks; who is missing; the ticket.
 - **The drinks** are a grid of coloured cards that fills the width; "Lo mismo" sits
@@ -96,6 +101,10 @@ three steps to add the page to the home screen.
 - **The footer** of the missing and ticket screens is sticky and holds their one main
   action ("Voy a la barra", "¿Quién paga?"). On a phone held sideways neither it nor
   the header stays: there is no height to spare.
+- **How the bill is shared** is two large options, "A partes iguales" and "Cada uno lo
+  suyo", each with one line saying what it means, the chosen one pressed. The sheet
+  that names the payer says the result in words under the amount as it is typed
+  ("A partes iguales entre los 3 que beben: 4,00 € cada uno").
 - **Sheets** rise from the bottom as a `<dialog>`: the invitation, the bill, who pays,
   a round to correct, prices. They close by the ✕, by a tap outside and by Esc.
 

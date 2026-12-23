@@ -41,6 +41,9 @@ async function ask(path, body) {
   return answer;
 }
 
+/** A table as it is now, read once. */
+export const glance = (token) => ask(`/api/m/${token}?v=0`);
+
 export const openTable = (name) => ask("/api/m", { name });
 
 /**

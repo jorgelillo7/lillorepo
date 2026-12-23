@@ -14,6 +14,7 @@ const table = (...rounds: Round[]): Tab => ({
   rounds,
   payments: [],
   prices: {},
+  byDrink: true,
 });
 const balances = (tab: Tab) => [...accounts(tab).values()].map(({ balance }) => balance);
 
@@ -32,6 +33,15 @@ describe("splitting", () => {
       { from: BETO, to: ANA, cents: 333 },
       { from: CARO, to: ANA, cents: 333 },
     ]);
+  });
+
+  test("unless the table says otherwise, whoever drinks pays the same and whoever passes nothing", () => {
+    const tab = { ...table(round(1, ANA, 800, { 1: "refresco", 2: "doble", 3: "paso" })), byDrink: false };
+    expect(balances(tab)).toEqual([400, -400, 0, 0, 0]);
+    tab.rounds[0].cents = null;
+    expect(balances(tab)).toEqual([300, -300, 0, 0, 0]);
+    expect(shares(tab, tab.rounds[0]).uneven).toBe(false);
+    expect(shares(tab, round(2, ANA, null, { 1: "cubata", 2: "refresco" })).uneven).toBe(true);
   });
 
   test("soft drinks pay less than spirits, and whoever sits it out pays nothing", () => {

@@ -2,11 +2,12 @@
 // typed reaches the page as text nodes, never as HTML.
 
 import { COUNTS_AS, DRINK, DRINKS, OTHER, OTHERS, PASS, mixed } from "./drinks.js";
-import { bellIcon, capArt, drinkColour, drinkIcon } from "./icons.js";
+import { backIcon, bellIcon, capArt, drinkColour, drinkIcon } from "./icons.js";
 import { accounts, nextPayer, order, settle, shares, usual } from "./money.js";
 import { allowed, canRing, forgetAddress, hushBell, needsHomeScreen, pushAddress, refused, rememberTable } from "./bell.js";
 import { euros, parseEuros } from "./euros.js";
-import { Failed, follow, openTable } from "./sync.js";
+import { Failed, follow, glance, openTable } from "./sync.js";
+import { dayOf, keep, summary } from "./tables.js";
 
 const app = document.getElementById("app");
 const sheet = document.getElementById("sheet");
@@ -415,6 +416,46 @@ function bellOffer() {
   return null;
 }
 
+/* ---- How the bill is shared ---- */
+
+/** In words, how `round` is shared; with `cents`, what comes to each one. */
+function splitText(round, cents) {
+  const { parts, total } = shares(state, cents === undefined ? round : { ...round, cents });
+  const known = cents !== undefined || round.payer !== null;
+  const passing = state.people.filter((person) => round.picks[person.id]?.d === PASS).map((person) => person.name);
+  const others = passing.length === 0 ? "" : passing.length === 1 ? ` ${passing[0]} pasa y no paga.` : ` ${list(passing)} pasan y no pagan.`;
+  if (parts.size === 1) return `Solo bebe ${nameOf([...parts.keys()][0])}.${others}`;
+  if (state.byDrink) {
+    const each = known ? `: ${list([...parts].map(([id, part]) => `${nameOf(id)}, ${euros(part)}`))}` : "";
+    return `Cada uno según lo que bebe${each}.${others}`;
+  }
+  const each = known ? `: ${total % parts.size ? "unos " : ""}${euros(Math.floor(total / parts.size))} cada uno` : "";
+  return `A partes iguales entre los ${parts.size} que beben${each}.${others}`;
+}
+
+const PAID_WARNING = "Ojo: cambia también el reparto de las rondas anteriores, y ya hay pagos hechos.";
+
+const splitSheet = (back) => ({
+  title: "¿Cómo repartimos?",
+  live: true,
+  body() {
+    const option = (byDrink, title, text) =>
+      h(
+        "button",
+        { type: "button", class: "option", key: `split-${byDrink}`, "aria-pressed": String(state.byDrink === byDrink), on: (event) => send(event, "split", { byDrink }) },
+        h("strong", {}, title),
+        h("span", {}, text),
+      );
+    return [
+      option(false, "A partes iguales", "Cada ronda, entre los que beben."),
+      option(true, "Cada uno lo suyo", "El cubata paga más que el refresco."),
+      state.payments.length > 0 && h("p", { class: "down" }, PAID_WARNING),
+      state.byDrink && h("button", { type: "button", class: "wide", key: "prices", on: () => openSheet(pricesSheet(() => splitSheet(back))) }, "Precios a ojo"),
+      h("button", { type: "button", class: "main", key: "split-done", on: () => (back ? openSheet(back()) : closeSheet()) }, "Listo"),
+    ];
+  },
+});
+
 const paySheet = (n, back) => ({
   title: "¿Quién paga?",
   keep: true,
@@ -440,6 +481,21 @@ const paySheet = (n, back) => ({
     );
     const input = h("input", { id: "total", inputmode: "decimal", autocomplete: "off", enterkeyhint: "done", placeholder: euros(estimate, false), "aria-describedby": "total-help" });
     if (round.cents !== null) input.value = euros(round.cents, false);
+    // Drawn apart from the form, which keeps what is being typed.
+    const how = h("div", { class: "how", role: "status" });
+    const explain = () => {
+      const cents = parseEuros(input.value);
+      how.replaceChildren(
+        ...[
+          h("p", {}, splitText(round, Number.isNaN(cents) ? null : cents)),
+          !state.byDrink &&
+            shares(state, round).uneven &&
+            h("button", { type: "button", class: "wide", on: (event) => send(event, "split", { byDrink: true }, explain) }, "Hay copas caras y baratas: que cada uno pague lo suyo"),
+        ].filter(Boolean),
+      );
+    };
+    input.addEventListener("input", explain);
+    explain();
     return [
       h("p", { class: "muted" }, `Ronda ${place(round)}: ${lineText(round)}`),
       h(
@@ -455,6 +511,7 @@ const paySheet = (n, back) => ({
         h("div", { class: "chips", role: "group", "aria-labelledby": "sheet-title" }, people),
         h("div", { class: "field" }, h("label", { for: "total" }, "¿Cuánto ha sido?"), h("div", { class: "amount" }, input, h("span", { "aria-hidden": true }, "€"))),
         h("p", { class: "muted", id: "total-help" }, `Si lo dejas vacío, cuenta como ${euros(estimate)}, a ojo.`),
+        how,
         h("button", { class: "main" }, "Pagado"),
       ),
     ];
@@ -471,8 +528,8 @@ const pricesSheet = (back) => ({
       return { id, one, input };
     });
     return [
-      h("p", {}, "Sirven para repartir: si un cubata cuesta el triple que un refresco, paga el triple. El total es siempre el de la cuenta."),
-      state.payments.length > 0 && h("p", { class: "down" }, "Ojo: cambia también el reparto de las rondas anteriores, y ya hay pagos hechos."),
+      h("p", {}, "Si un cubata cuesta el triple que un refresco, paga el triple. El total es siempre el de la cuenta."),
+      state.payments.length > 0 && h("p", { class: "down" }, PAID_WARNING),
       h(
         "form",
         {
@@ -507,6 +564,7 @@ const roundSheet = (n) => ({
     const back = () => roundSheet(n);
     return [
       h("p", {}, round.payer ? `Pagó ${nameOf(round.payer)}: ${euros(total)}${estimated ? ", a ojo" : ""}.` : "Todavía no se ha apuntado quién paga."),
+      parts.size > 0 && h("p", { class: "muted" }, splitText(round)),
       h("button", { type: "button", class: "main", on: () => openSheet(paySheet(n, back)) }, round.payer ? "Cambiar quién paga" : "¿Quién paga?"),
       h("h2", {}, "¿Quién pidió qué?"),
       h(
@@ -523,7 +581,7 @@ const roundSheet = (n) => ({
               (pick && stickerOf(pick)) ?? face(person),
               h("span", {}, person.name, h("small", {}, pick ? drinkName(pick) : "No pidió")),
             ),
-            parts.has(person.id) && h("span", { class: "muted" }, euros(parts.get(person.id))),
+            pick && h("span", { class: "muted" }, parts.has(person.id) ? euros(parts.get(person.id)) : "No paga"),
             h("span", { class: "muted", "aria-hidden": true }, "✎"),
           );
         }),
@@ -594,7 +652,7 @@ const billSheet = () => ({
             return h(
               "li",
               {},
-              h("span", { class: "who" }, face(person), h("span", {}, person.name, h("small", {}, `Bebe ${euros(drank)} · paga ${euros(paid)}`))),
+              h("span", { class: "who" }, face(person), h("span", {}, person.name, h("small", {}, `Le toca ${euros(drank)} · ha puesto ${euros(paid)}`))),
               h("span", { class: `balance ${balance > 0 ? "up" : balance < 0 ? "down" : "muted"}` }, balance > 0 ? `Le deben ${euros(balance)}` : balance < 0 ? `Debe ${euros(-balance)}` : "En paz"),
             );
           }),
@@ -629,7 +687,7 @@ const billSheet = () => ({
           ),
         ),
       ],
-      h("button", { type: "button", class: "wide", key: "prices", on: () => openSheet(pricesSheet(billSheet)) }, "Precios a ojo"),
+      h("button", { type: "button", class: "wide", key: "split", on: () => openSheet(splitSheet(billSheet)) }, `Reparto: ${state.byDrink ? "cada uno lo suyo" : "a partes iguales"}`),
       state.bell && h("button", { type: "button", class: "link", key: "bell-off", on: stopRinging }, "No me avises de las rondas"),
       h("button", { type: "button", class: "link", key: "leave", on: (event) => send(event, "gone", { person: state.me, gone: !me.gone }) }, me.gone ? "He vuelto" : "Me voy ya: no me esperéis"),
     ];
@@ -649,6 +707,7 @@ function header() {
   return h(
     "header",
     { class: "top" },
+    h("a", { class: "button back", href: "/", key: "home", "aria-label": "Tus mesas" }, backIcon()),
     h("h1", {}, `La mesa de ${host()}`, h("small", {}, count === 1 ? "De momento, tú" : `Sois ${count}`)),
     h("button", { type: "button", key: "invite", on: () => openSheet(inviteSheet()) }, "Invitar"),
     h(
@@ -699,7 +758,7 @@ function idleScreen(last) {
         h("button", { type: "button", key: "fix", on: () => openSheet(roundSheet(last.n)) }, "Ver o corregir"),
       ),
     ...debts(last),
-    !last && h("button", { type: "button", class: "link", key: "prices", on: () => openSheet(pricesSheet()) }, "Poner precios a ojo antes de empezar"),
+    !last && h("button", { type: "button", class: "link", key: "split", on: () => openSheet(splitSheet()) }, "¿Cómo repartimos la cuenta?"),
   ];
 }
 
@@ -957,15 +1016,39 @@ function nameForm(label, submit) {
   );
 }
 
+/** One of my tables on the start page. */
+function tableCard(one) {
+  const { token, host: whose, since, people, balance = 0, open } = one;
+  const facts = [since && dayOf(since, Date.now()), people && (people === 1 ? "1 persona" : `${people} personas`)].filter(Boolean).join(" · ");
+  return h(
+    "li",
+    {},
+    h(
+      "a",
+      { class: "mesa", href: `/m/${token}` },
+      h("span", { class: "who" }, h("span", {}, h("strong", {}, `La mesa de ${whose}`), h("small", {}, facts))),
+      open
+        ? h("span", { class: "late" }, "¡Otra ronda!")
+        : people && h("span", { class: `balance ${balance > 0 ? "up" : balance < 0 ? "down" : "muted"}` }, balance > 0 ? `Te deben ${euros(balance)}` : balance < 0 ? `Debes ${euros(-balance)}` : "En paz"),
+    ),
+  );
+}
+
+/** How many tables are asked for their latest news when the start page opens. */
+const FRESH = 5;
+
 function renderStart() {
   const tables = storage.get("tables", []);
+  const cards = h("ul", { class: "rows" }, tables.map(tableCard));
   app.replaceChildren(
     h(
       "main",
       { class: "door" },
       cheers(),
       h("h1", {}, "La penúltima"),
-      h("p", { class: "line" }, "Cada uno pide desde su móvil. Tú solo lees la lista en la barra, y al final salen las cuentas."),
+      tables.length > 0
+        ? h("section", { class: "stack", "aria-labelledby": "mine" }, h("h2", { id: "mine" }, "Tus mesas"), cards, h("h2", {}, "¿Otra mesa?"))
+        : h("p", { class: "line" }, "Cada uno pide desde su móvil. Tú solo lees la lista en la barra, y al final salen las cuentas."),
       nameForm("Abrir mesa", (button, name) =>
         run(
           button,
@@ -976,10 +1059,23 @@ function renderStart() {
           },
         ),
       ),
-      tables.length > 0 && h("div", { class: "chips" }, tables.map(({ token, host: whose }) => h("a", { class: "button", href: `/m/${token}` }, `Volver a la mesa de ${whose}`))),
       h("p", { class: "muted" }, "Sin cuentas ni instalar nada. Cada mesa se borra sola a los 30 días."),
     ),
   );
+  tables.slice(0, FRESH).forEach((one, i) => refresh(one, cards.children[i]));
+}
+
+/** Brings one card up to date, or takes it away if its table no longer exists. */
+async function refresh(one, card) {
+  let now = null;
+  try {
+    now = summary(one.token, await glance(one.token), Date.now(), one);
+  } catch (error) {
+    if (error.reason !== "table") return;
+  }
+  storage.set("tables", storage.get("tables", []).flatMap((kept) => (kept.token !== one.token ? [kept] : now ? [now] : [])));
+  if (now) card.replaceWith(tableCard(now));
+  else card.remove();
 }
 
 function renderJoin() {
@@ -1041,8 +1137,8 @@ function gone() {
 
 function remember() {
   const token = location.pathname.slice(3);
-  const others = storage.get("tables", []).filter((one) => one.token !== token);
-  storage.set("tables", [{ token, host: host() }, ...others].slice(0, 3));
+  const tables = storage.get("tables", []);
+  storage.set("tables", keep(tables, summary(token, state, Date.now(), tables.find((one) => one.token === token))));
 }
 
 function enter(token, then) {
@@ -1063,3 +1159,5 @@ const address = location.pathname.match(/^\/m\/([\w-]{22})$/);
 if (address) enter(address[1]);
 else renderStart();
 window.addEventListener("popstate", () => location.reload());
+// Coming back to the start page shows it as it was left: its tables are read again.
+window.addEventListener("pageshow", (event) => event.persisted && document.getElementById("mine") && renderStart());

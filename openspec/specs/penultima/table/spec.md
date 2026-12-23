@@ -8,7 +8,8 @@ name, calls rounds and answers them, and no write from one phone is lost to anot
   `packages/penultima/web/app.js`
 - **Verified by:** `packages/penultima/tests/worker.test.ts` (Vitest; the Worker runs
   against Node's SQLite with the real migration), `tests/sync.test.ts` (`pace`) and
-  `tests/page.test.ts` (the page's files). The page runs in a browser and is not covered by the tests: its screens, the shout, the
+  `tests/page.test.ts` (the page's files) and `tests/tables.test.ts` (the start page's
+  list). The page runs in a browser and is not covered by the tests: its screens, the shout, the
   screen kept lit, and an unsent action sent again when the server answers.
 
 ---
@@ -142,6 +143,18 @@ round on the table's approximate prices.
 - **THEN** the round is closed, paid by the second, with no amount
 - *Verifies:* `worker.test.ts: who paid and how much can be corrected afterwards`
 
+### Requirement: The table chooses how its rounds are shared
+
+A table SHALL start sharing each round in equal parts. Any seated person SHALL be able
+to change it to sharing by drink, and back, with the `split` action; the choice SHALL
+be the table's, sent to every page, and anything but true or false SHALL be refused
+with `split`. What each way costs each person is the `bill` capability's.
+
+#### Scenario: one person changes it for all
+- **WHEN** a new table is read, somebody other than its opener chooses to share by drink, and then sends a word in place of the choice
+- **THEN** the table shares in equal parts at first and by drink afterwards, and the word is refused with `split`
+- *Verifies:* `worker.test.ts: a table starts sharing in equal parts, and anyone changes it for everybody`
+
 ### Requirement: A payment between two people is noted once
 
 Noting a payment SHALL store it only if the bill still proposes that payment: the same
@@ -170,6 +183,31 @@ that is not a drink SHALL be refused and SHALL leave the table as it was.
 - **WHEN** actions arrive with a drink that does not exist, a blank free text, an unknown round or person, a negative, fractional or text amount, a price for `constructor`, a payment of a negative amount, an action called `constructor`, an empty name, and a body of 3,000 characters
 - **THEN** each is refused, the last with 413, and the version has not moved
 - *Verifies:* `worker.test.ts: odd values are refused and change nothing`
+
+### Requirement: The start page lists this browser's tables
+
+The page SHALL keep, in the browser only, the tables it has sat at, the latest first
+and each once, and SHALL leave out one not seen for longer than a table is kept. For
+each it SHALL keep whose table it is, when it was first seen, how many people are
+still there, this browser's balance and whether a round is open. The start page SHALL
+show them, with the day as "Hoy", "Ayer" or a date by the calendar, and SHALL ask the
+latest few for their news once when it opens; a table that no longer exists SHALL
+leave the list. Every table SHALL offer a way back to the start page.
+
+#### Scenario: what is kept of a table
+- **WHEN** a table of three with one gone, where this browser owes half of a 6.00 € round, is summed up, and again when it was already kept
+- **THEN** it says whose it is, two people, a balance of minus 3.00 € and no round open, and the second time keeps the day it was first seen
+- *Verifies:* `tables.test.ts: the start page says of a table whose it is, how many are there and what I owe`
+
+#### Scenario: the order of the list
+- **WHEN** a table already on the list is visited again, and another was last seen 31 days ago
+- **THEN** the visited one goes first and appears once, the old one is gone, and one kept without a date stays
+- *Verifies:* `tables.test.ts: the latest table goes first, once, and the ones long gone are left out`
+
+#### Scenario: the day, half an hour past midnight
+- **WHEN** a table was first seen now, an hour ago, and three days ago
+- **THEN** it says "Hoy", "Ayer" and the date
+- *Verifies:* `tables.test.ts: the day of a table goes by the calendar: past midnight it was yesterday`
 
 ### Requirement: The page takes nothing from elsewhere
 
