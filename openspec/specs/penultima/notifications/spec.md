@@ -42,7 +42,7 @@ many people it answers for, and SHALL send at most `RINGS` for one round. A call
 
 ### Requirement: The message says nothing
 
-The push SHALL carry no body, so nothing about the table reaches a push service; the
+The push SHALL carry no Topic header, which Apple refuses, and no body, so nothing about the table reaches a push service; the
 phone SHALL ask the table what was called. It SHALL be signed with VAPID (RFC 8292):
 an ES256 token for that push service's origin, with the site as its subject, made with
 the private key in the `VAPID_KEY` secret and sent with the matching public key.
@@ -53,6 +53,11 @@ round SHALL open all the same, and the secret's text SHALL NOT be logged.
 - **WHEN** a round rings a phone
 - **THEN** the request has no body, and its token names the push service and the site and verifies against the key pair's public half, which is sent with it
 - *Verifies:* `push.test.ts: the notification is empty and signed for its push service`
+
+#### Scenario: a push that is refused
+- **WHEN** a push service refuses a push with a reason
+- **THEN** the log says which service, the status and the reason, and not the address
+- *Verifies:* `push.test.ts: a push refused is logged with its reason, not with the address`
 
 #### Scenario: a secret that is not a key
 - **WHEN** `VAPID_KEY` holds anything but a P-256 private key and a round is called
