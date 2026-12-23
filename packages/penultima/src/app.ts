@@ -78,6 +78,7 @@ async function readBody(request: Request): Promise<Record<string, unknown> | Res
 function view(tab: Tab, version: number, seat: string | null) {
   return {
     v: version,
+    name: tab.name ?? null,
     me: seated(tab, seat)?.id ?? null,
     bell: seat !== null && tab.bells?.[seat] !== undefined,
     people: tab.people.map(({ id, name, gone }) => ({ id, name, gone })),

@@ -145,6 +145,12 @@ describe("rounds", () => {
     expect((await ana.act(token, "call", { after: 1 })).rounds.at(-1)).toMatchObject({ n: 2, state: "open" });
   });
 
+  test("anyone names the table, and an empty name takes it back", async () => {
+    expect((await state()).name).toBeNull();
+    expect((await beto.act(token, "name", { name: "  Vermú  del 31 " })).name).toBe("Vermú del 31");
+    expect((await ana.act(token, "name", { name: " " })).name).toBeNull();
+  });
+
   test("a table starts sharing in equal parts, and anyone changes it for everybody", async () => {
     expect((await state()).byDrink).toBe(false);
     await beto.act(token, "split", { byDrink: true });

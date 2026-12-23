@@ -11,6 +11,8 @@ export interface Person {
 }
 
 export interface Tab {
+  /** What the table calls itself; without it, it is whoever opened it. */
+  name?: string;
   people: Person[];
   rounds: Round[];
   payments: Payment[];

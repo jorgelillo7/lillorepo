@@ -2,6 +2,11 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.4 - A Table With a Name (24 December 2026)**
+
+* **🏷️ Name the table**: tap its title and call it «Vermú del 31». Optional, for everybody to see.
+* **📋 «Tus mesas» in order**: today's and the ones with money or a round pending come first, and none of these drops off the list; the settled ones wait folded below.
+
 ### **v1.3 - Less Is More (23 December 2026)**
 
 * **🧾 One bill at the end**: when the bar charges everything together, press «Nos lo cobran todo al final» at the first round. Nobody is asked about money again until «Ya tenemos la cuenta»: how much and who paid, shared by the rounds each one drank in. Another bar, another bill.
