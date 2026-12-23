@@ -2,15 +2,27 @@
 // wrangler.toml (which paths the Worker answers first), scripts/build.ts (what reaches
 // dist/) and web/_headers (the headers of a static file).
 
-import { readFileSync, readdirSync } from "node:fs";
-import { describe, expect, test } from "vitest";
-import { WORKER_ONLY, isStatic } from "../scripts/build.ts";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, describe, expect, test } from "vitest";
+import { copyStatic } from "../scripts/build.ts";
 import { SECURITY } from "../src/http.ts";
 
 const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
-const web = readdirSync(new URL("../web", import.meta.url), { recursive: true, withFileTypes: true })
-  .filter((entry) => entry.isFile())
-  .map((entry) => `${entry.parentPath}/${entry.name}`.split("/web/")[1]);
+/** Every file under a folder, by its path inside it. */
+const filesIn = (folder: string) =>
+  readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name).slice(folder.length + 1));
+
+const WEB = fileURLToPath(new URL("../web", import.meta.url));
+const built = mkdtempSync(join(tmpdir(), "wishlist-static-"));
+copyStatic(WEB, built);
+/** What the build publishes from web/. */
+const published = filesIn(built);
+afterAll(() => rmSync(built, { recursive: true }));
 
 const workerFirst: string[] = JSON.parse(read("wrangler.toml").match(/^run_worker_first = (\[.*\])$/m)![1]);
 
@@ -35,8 +47,9 @@ const FOR_GOOD = "public, max-age=31536000, immutable";
 
 describe("static files", () => {
   test("the admin page is never a static file, and the list is the only page that is", () => {
-    expect(WORKER_ONLY).toContain("admin.html");
-    expect(web.filter((file) => file.endsWith(".html") && isStatic(file))).toEqual(["index.html"]);
+    expect(filesIn(WEB)).toContain("admin.html");
+    expect(published).not.toContain("admin.html");
+    expect(published.filter((file) => file.endsWith(".html"))).toEqual(["index.html"]);
   });
 
   test("the Worker answers the admin, the API, uploaded photos and every .html path before any file", () => {
@@ -52,7 +65,7 @@ describe("static files", () => {
       "/api/state",
       "/api/reserve",
       "/photos/u/3b241101-e2bb-4255-8caf-4136c566a962.jpg",
-      ...web.filter((file) => file.endsWith(".html")).map((file) => `/${file}`),
+      ...filesIn(WEB).filter((file) => file.endsWith(".html")).map((file) => `/${file}`),
     ];
     expect(paths.filter((path) => !runsWorker(path))).toEqual([]);
     expect(workerFirst).not.toContain("/*");
@@ -61,7 +74,7 @@ describe("static files", () => {
   test("the list page, its files and the seed photos are served without the Worker", () => {
     const files = [
       "/",
-      ...web.filter((file) => isStatic(file) && !file.endsWith(".html") && file !== "_headers").map((file) => `/${file}`),
+      ...published.filter((file) => !file.endsWith(".html") && file !== "_headers").map((file) => `/${file}`),
       ...readdirSync(new URL("../photos", import.meta.url)).map((photo) => `/photos/${photo}`),
     ];
     expect(files).toContain("/list.js");

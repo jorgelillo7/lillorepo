@@ -67,7 +67,8 @@ their photos and the claims in D1, Cloudflare's SQLite. Node, outside Bazel, lik
   every `.html` path; a path with no file reaches it too. So opening the list spends two
   of the account's 100,000 daily Worker requests (`/api/list`, `/api/state`), plus one per
   uploaded photo the device has not kept yet, where it used to spend one per file. When
-  the requests run out the page still opens and says it could not load the list.
+  the requests run out the page itself still opens, but without the gifts, which come
+  from the API; nothing on it says why yet.
 - **The admin page is not a static file.** A file in `dist/` is public under every
   spelling Cloudflare accepts for its path (`/admin%2Ehtml` is read as `/admin.html`),
   and `run_worker_first` compares the path as sent. So `scripts/build.ts` keeps

@@ -186,7 +186,7 @@ and the admin page SHALL NOT be cached.
 
 The list page, its scripts, styles, font, icons and the seed photos SHALL be static
 files, served without running the Worker, so that visits do not spend the free plan's
-daily Worker requests and the page still opens once those are spent. The Worker SHALL
+daily Worker requests. The Worker SHALL
 answer, before any file is looked up, `/admin` and everything under it, `/api/*`,
 `/photos/u/*` and every `.html` path, and SHALL answer any path that has no file with a
 404 that is not cached. A static file SHALL carry the same headers the Worker puts on

@@ -36,8 +36,10 @@ export interface GiftList {
  */
 export const WORKER_ONLY = ["admin.html"];
 
-/** Whether a file of web/, by its path inside it, is published as a static file. */
-export const isStatic = (file: string) => !WORKER_ONLY.includes(file);
+/** Copy web/ into `dist`, leaving out what only the Worker may serve. */
+export function copyStatic(web: string, dist: string): void {
+  cpSync(web, dist, { recursive: true, filter: (source) => !WORKER_ONLY.includes(relative(web, source)) });
+}
 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -74,8 +76,7 @@ function main(): void {
 
   const dist = join(root, "dist");
   if (existsSync(dist)) rmSync(dist, { recursive: true });
-  const web = join(root, "web");
-  cpSync(web, dist, { recursive: true, filter: (source) => isStatic(relative(web, source)) });
+  copyStatic(join(root, "web"), dist);
   mkdirSync(join(dist, "photos"));
   for (const gift of list.gifts) cpSync(join(root, "photos", gift.photo), join(dist, "photos", gift.photo));
   console.log(`dist/: ${list.gifts.length} seed photos`);

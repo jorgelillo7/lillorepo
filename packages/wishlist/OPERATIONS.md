@@ -58,7 +58,7 @@ curl -sI $W/admin | grep -iE '^HTTP|www-authenticate|cache-control'         # 40
 for p in /admin/ /admin/api/state; do curl -s -o /dev/null -w "%{http_code} $p\n" $W$p; done   # 401 each
 for p in /admin.html /index.html /admin%2Ehtml /%61dmin /%61dmin.html //admin //admin.html /ADMIN '/admin;x' /admin%2F; do
   curl -s --path-as-is -o /dev/null -w "%{http_code} %{size_download} $p\n" $W$p
-done   # each 404, or a 3xx to /admin; never 200
+done   # each 404, 401 or a 3xx; never 200 (a 200 here would be the admin page)
 ```
 
 Then open `/admin` in the browser with the password (the gifts and the names show) and
@@ -67,17 +67,21 @@ the list on a phone (the photos show). What tells a static file from a Worker an
 In the Cloudflare dashboard, the Worker's request count should grow by about two per
 visit to the list, no longer by one per file.
 
-If one of these fails, go back to the version before:
+If one of these fails, deploy the commit before again: check it out and `npm run deploy`.
+That is safe as long as no migration was added in between, and it is the sure way back,
+since it uploads the old `wrangler.toml` with the old files.
+
+The quick way is a rollback to the version that was live, whose id is noted before
+deploying:
 
 ```bash
-deploy/node_modules/.bin/wrangler deployments list     # the version id of the deploy before
+deploy/node_modules/.bin/wrangler deployments list     # before `npm run deploy`: note the current version id
 deploy/node_modules/.bin/wrangler rollback <version-id> -m "static files: <what failed>"
 ```
 
-A rollback serves that version again, files and Worker, and does not touch D1 or the
-secrets. The other way, which does not depend on what Cloudflare keeps in a version, is
-`npm run deploy` from the commit before. Either is safe as long as no migration was
-added in between.
+Cloudflare says a version holds the code, the static assets and the bindings, and that
+a rollback leaves D1 alone. It does not say that the list of paths the Worker answers
+first comes back with it, so run the checks above again after a rollback.
 
 ## First deploy on a Mac
 
