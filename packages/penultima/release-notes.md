@@ -4,7 +4,8 @@ What changed for whoever sits at a table, newest first. 🍻
 
 ### **v1.2 - Off the List (23 December 2026)**
 
-* **✕ Hide a table**: each one in «Tus mesas» can be taken off the list. It asks first when there is money or a round pending; the table goes on for the others, and its link brings it back.
+* **✕ Hide a table**: each one in «Tus mesas» can be taken off the list. It asks first, and says if there is money or a round pending; the table goes on for the others, and its link brings it back.
+* **📱 On the iPhone's home screen**: notifications reach it, and a link somebody sent can be pasted on the start page.
 
 ### **v1.1 - Your Tables, and Equal Parts (23 December 2026)**
 

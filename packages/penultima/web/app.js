@@ -91,6 +91,7 @@ const REASONS = {
   rounds: "Más rondas no, que mañana madrugas. Abrid otra mesa.",
   drink: "Escribe qué quieres.",
   cents: "Revisa el importe.",
+  link: "Ese no es el enlace de una mesa.",
   bell: "Este móvil no deja activar los avisos ahora.",
   address: "Este navegador no sirve para avisarte.",
   "day-over": `Hoy hemos llegado al tope. Vuelve a funcionar a ${backAt()}.`,
@@ -1031,7 +1032,7 @@ function tableCard(one) {
         ? h("span", { class: "late" }, "¡Otra ronda!")
         : people && h("span", { class: `balance ${balance > 0 ? "up" : balance < 0 ? "down" : "muted"}` }, balance > 0 ? `Te deben ${euros(balance)}` : balance < 0 ? `Debes ${euros(-balance)}` : "En paz"),
     ),
-    h("button", { type: "button", class: "close", key: `hide-${token}`, "aria-label": `Quitar de la lista la mesa de ${whose}`, on: () => (open || balance ? openSheet(hideSheet(one)) : hideTable(token)) }, "✕"),
+    h("button", { type: "button", class: "close", key: `hide-${token}`, "aria-label": `Quitar de la lista la mesa de ${whose}`, on: () => openSheet(hideSheet(one)) }, "✕"),
   );
 }
 
@@ -1043,15 +1044,36 @@ function hideTable(token) {
   app.querySelector("main").focus({ preventScroll: true });
 }
 
-const hideSheet = ({ token, host: whose, balance = 0 }) => ({
+const hideSheet = ({ token, host: whose, balance = 0, open }) => ({
   title: `¿Quitar la mesa de ${whose}?`,
   body: () => [
-    h("p", {}, balance > 0 ? `Todavía te deben ${euros(balance)}.` : balance < 0 ? `Todavía debes ${euros(-balance)}.` : "Hay una ronda en marcha."),
+    balance !== 0 && h("p", { class: "down" }, balance > 0 ? `Todavía te deben ${euros(balance)}.` : `Todavía debes ${euros(-balance)}.`),
+    open && h("p", { class: "down" }, "Hay una ronda en marcha."),
     h("p", { class: "muted" }, "Solo desaparece de tu lista. Los demás la siguen viendo, y vuelve si abres su enlace."),
     h("button", { type: "button", class: "main", on: closeSheet }, "Dejarla"),
     h("button", { type: "button", class: "wide", on: () => hideTable(token) }, "Quitarla de mi lista"),
   ],
 });
+
+/** Whether this is the page kept on the home screen, where a link from a chat does not open. */
+const onHomeScreen = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+function pasteForm() {
+  const input = h("input", { id: "pasted", inputmode: "url", autocomplete: "off", autocapitalize: "off", enterkeyhint: "go", placeholder: "https://…" });
+  return h(
+    "form",
+    {
+      on(event) {
+        event.preventDefault();
+        const token = input.value.match(/\/m\/([\w-]{22})(?![\w-])/)?.[1];
+        if (token) location.assign(`/m/${token}`);
+        else complain("link");
+      },
+    },
+    h("h2", {}, "¿Te han pasado un enlace?"),
+    h("div", { class: "field" }, h("label", { for: "pasted" }, "Pégalo aquí"), h("div", { class: "write" }, input, h("button", { class: "main" }, "Entrar"))),
+  );
+}
 
 /** How many tables are asked for their latest news when the start page opens. */
 const FRESH = 5;
@@ -1078,6 +1100,7 @@ function renderStart() {
           },
         ),
       ),
+      onHomeScreen() && pasteForm(),
       h("p", { class: "muted" }, "Sin cuentas ni instalar nada. Cada mesa se borra sola a los 30 días."),
     ),
   );

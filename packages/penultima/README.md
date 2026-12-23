@@ -22,7 +22,9 @@ Spanish.
   (`web/tables.js`), never on the server; the link is all it takes to come back. When
   the start page opens, the latest `FRESH` tables are asked for their news, one request
   each, and one that no longer exists leaves the list. ✕ takes one off this list only,
-  asking first when there is money or a round pending; its link brings it back.
+  after asking, and says if there is money or a round pending; its link brings it back.
+  On a phone's home screen, where a link from a chat opens elsewhere, the start page
+  takes a pasted one.
 - **Sitting down** is typing a name, unique at the table whatever its case and accents,
   or tapping a name already on the list ("¿Eres …?"), which takes that seat: for a second
   browser, a new phone or somebody who was added by hand. A name keeps its emoji whole
