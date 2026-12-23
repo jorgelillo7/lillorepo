@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { accounts, nextPayer, order, settle, shares, split, usual, type Pick, type Round, type Tab } from "../web/money.js";
+import { accounts, billShares, order, owing, settle, shares, split, usual, type Pick, type Round, type Tab } from "../web/money.js";
 
 const [ANA, BETO, CARO, DANI, EVA] = [1, 2, 3, 4, 5];
 const NAMES = { 1: "Ana", 2: "Beto", 3: "Caro", 4: "Dani", 5: "Eva" };
@@ -69,7 +69,32 @@ describe("splitting", () => {
       { from: BETO, to: ANA, cents: 363 },
       { from: CARO, to: ANA, cents: 248 },
     ]);
-    expect(nextPayer(tab)).toBe(EVA);
+  });
+
+  test("one bill at the end is shared by how many rounds each one drank in", () => {
+    const tab = {
+      ...table(
+        round(1, null, null, { 1: "cana", 2: "cubata", 3: "cana" }),
+        round(2, null, null, { 1: "cana", 2: "cubata", 3: "paso" }),
+        round(3, CARO, 600, { 1: "cana", 3: "cana" }),
+      ),
+      byDrink: false,
+      bills: [{ id: 9, payer: ANA, cents: 5000 }],
+    };
+    expect(tab.rounds.map(owing)).toEqual([true, true, false]);
+    tab.rounds[0].bill = tab.rounds[1].bill = 9;
+    expect(tab.rounds.map(owing)).toEqual([false, false, false]);
+    // Five drinks at 10.00: Ana two, Beto two, Caro one; and Caro paid the third round.
+    expect(balances(tab)).toEqual([5000 - 2000 - 300, -2000, -1000 + 300, 0, 0]);
+    // By what each one drinks: Ana 500, Beto 1600 and Caro 250 of 2350.
+    tab.byDrink = true;
+    expect([...billShares(tab, tab.rounds.slice(0, 2), 5000).values()]).toEqual([1064, 3404, 532]);
+    expect(balances(tab).reduce((a, b) => a + b, 0)).toBe(0);
+  });
+
+  test("a bill whose rounds end with nobody drinking moves no money", () => {
+    const tab = { ...table({ ...round(1, null, null, { 1: "paso" }), bill: 9 }), bills: [{ id: 9, payer: ANA, cents: 5000 }] };
+    expect(balances(tab)).toEqual([0, 0, 0, 0, 0]);
   });
 
   test("a price changed by the table weighs the split again, not the bill", () => {
@@ -95,6 +120,11 @@ describe("splitting", () => {
           round(n + 1, 1 + dice(5), dice(3) ? 1 + dice(9000) : null, Object.fromEntries([1, 2, 3, 4, 5].filter(() => dice(4)).map((id) => [id, drinks[dice(6)]]))),
         ),
       );
+      expect(balances(tab).reduce((a, b) => a + b, 0)).toBe(0);
+      const unpaid = tab.rounds.filter(() => dice(3) === 0);
+      for (const one of unpaid) [one.payer, one.bill] = [null, 77];
+      if (unpaid.length) tab.bills = [{ id: 77, payer: 1 + dice(5), cents: 1 + dice(30000) }];
+      tab.byDrink = dice(2) === 0;
       expect(balances(tab).reduce((a, b) => a + b, 0)).toBe(0);
       const transfers = settle(tab);
       expect(transfers.length).toBeLessThan(5);

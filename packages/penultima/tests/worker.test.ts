@@ -152,6 +152,36 @@ describe("rounds", () => {
     expect(await beto.act(token, "split", { byDrink: "yes" })).toEqual({ error: "split" });
   });
 
+  test("the bar charges at the end: one bill for the rounds nobody paid, and the next ones wait for another", async () => {
+    const drink = async (round: number) => {
+      await ana.act(token, "call", { after: round - 1 });
+      await ana.act(token, "pick", { round, person: ANA, d: "cana" });
+      await beto.act(token, "pick", { round, person: BETO, d: "cana" });
+      return beto.act(token, "close", { round });
+    };
+    expect((await drink(1)).rounds[0].closer).toBe(BETO);
+    expect((await beto.act(token, "serve", { round: 1 })).atEnd).toBe(true);
+    await drink(2);
+    const billed = await ana.act(token, "bill", { payer: ANA, cents: 2000 });
+    expect(billed.bills).toEqual([{ id: expect.any(Number), payer: ANA, cents: 2000 }]);
+    expect(billed.rounds.map((one: { bill: number }) => one.bill)).toEqual([billed.bills[0].id, billed.bills[0].id]);
+    expect(await ana.act(token, "bill", { payer: ANA, cents: 2000 })).toEqual({ error: "no-rounds" });
+    expect(await ana.act(token, "pay", { round: 1, payer: ANA, cents: 100 })).toEqual({ error: "billed" });
+    expect((await drink(3)).rounds[2].bill).toBeUndefined();
+    const undone = await ana.act(token, "unbill", { bill: billed.bills[0].id });
+    expect([undone.bills, undone.rounds[0].bill]).toEqual([[], undefined]);
+  });
+
+  test("paying the round just served goes back to paying as they go; putting an old one right does not", async () => {
+    await ana.act(token, "call", { after: 0 });
+    await ana.act(token, "pick", { round: 1, person: ANA, d: "cana" });
+    await ana.act(token, "serve", { round: 1 });
+    await ana.act(token, "call", { after: 1 });
+    await ana.act(token, "pick", { round: 2, person: ANA, d: "cana" });
+    expect((await ana.act(token, "pay", { round: 1, payer: ANA, cents: 100 })).atEnd).toBe(true);
+    expect((await ana.act(token, "pay", { round: 2, payer: ANA, cents: 100 })).atEnd).toBe(false);
+  });
+
   test("who paid and how much can be corrected afterwards", async () => {
     await ana.act(token, "call", { after: 0 });
     await ana.act(token, "pay", { round: 1, payer: ANA, cents: 1200 });
@@ -191,6 +221,7 @@ describe("limits", () => {
       ["settle", { from: ANA, to: BETO, cents: -100 }],
       ["constructor", {}],
       ["add", { name: "" }],
+      ["bill", { payer: ANA, cents: 100 }],
     ] as const) {
       expect(await ana.act(token, type, more), type).toHaveProperty("error");
     }

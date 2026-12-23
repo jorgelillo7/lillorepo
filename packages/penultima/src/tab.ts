@@ -2,10 +2,10 @@
 // Pure, so two actions at once are settled by applying them one after the other.
 
 import { COUNTS_AS, DRINK, OTHER, PASS } from "../web/drinks.js";
-import { settle } from "../web/money.js";
+import { owing, settle } from "../web/money.js";
 import type { Person, Pick, Round, Tab } from "./types.ts";
 
-export const LIMITS = { name: 20, drink: 32, people: 30, rounds: 60, payments: 200, cents: 200_000, seats: 6 };
+export const LIMITS = { name: 20, drink: 32, people: 30, rounds: 60, payments: 200, bills: 20, cents: 200_000, seats: 6 };
 const REMEMBERED = 60;
 
 export class Refused extends Error {}
@@ -91,13 +91,23 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
     const one = round(tab, body.round);
     const who = person(tab, body.person);
     const pick = pickOf(body);
-    const late = one.state === "closed" && one.payer === null && pick.d !== PASS;
+    const late = one.state === "closed" && one.payer === null && !one.served && one.bill === undefined && pick.d !== PASS;
     one.picks[who.id] = late ? { ...pick, late } : pick;
     if (one.state === "open") who.gone = false;
   },
-  close(tab, body) {
+  /** The first to close it is the one at the bar. */
+  close(tab, body, me) {
+    const one = round(tab, body.round);
+    if (one.state === "closed") return;
+    one.state = "closed";
+    one.closer = me.id;
+  },
+  /** The round is on the table and its bill comes at the end, like the ones after it. */
+  serve(tab, body) {
     const one = round(tab, body.round);
     one.state = "closed";
+    one.served = true;
+    tab.atEnd = true;
   },
   void(tab, body) {
     round(tab, body.round).state = "void";
@@ -105,9 +115,28 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
   /** Also corrects a round paid before. No `cents` leaves it on the approximate prices. */
   pay(tab, body) {
     const one = round(tab, body.round);
+    if (one.bill !== undefined) throw new Refused("billed");
+    // Paying the round just served, and not an old one put right, is paying as they go.
+    if (one.payer === null && one === tab.rounds.at(-1)) tab.atEnd = false;
     one.payer = person(tab, body.payer).id;
     one.cents = body.cents === null || body.cents === undefined ? null : amount(body.cents);
     one.state = "closed";
+  },
+  /** One bill for every round nobody has paid yet; the ones after it wait for the next. */
+  bill(tab, body) {
+    const payer = person(tab, body.payer).id;
+    const cents = amount(body.cents);
+    const rounds = tab.rounds.filter(owing);
+    if (!rounds.length) throw new Refused("no-rounds");
+    tab.bills ??= [];
+    if (tab.bills.length >= LIMITS.bills) throw new Refused("bills");
+    const id = tab.next++;
+    tab.bills.push({ id, payer, cents });
+    for (const one of rounds) one.bill = id;
+  },
+  unbill(tab, body) {
+    tab.bills = tab.bills?.filter((bill) => bill.id !== body.bill);
+    for (const one of tab.rounds) if (one.bill === body.bill) delete one.bill;
   },
   add(tab, body) {
     addPerson(tab, body.name);

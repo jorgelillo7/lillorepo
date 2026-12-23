@@ -2,6 +2,16 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.3 - Less Is More (23 December 2026)**
+
+* **🧾 One bill at the end**: when the bar charges everything together, press «Nos lo cobran todo al final» at the first round. Nobody is asked about money again until «Ya tenemos la cuenta»: how much and who paid, shared by the rounds each one drank in. Another bar, another bill.
+* **🙋 One phone carries the round**: «Voy a la barra» is big only on the phone that called it. For everybody else, ordering is the end of it.
+* **💶 Paying in three taps**: first how much, then «Pago yo» or somebody else.
+* **⏰ Late for the round**: «¡Esperad, que yo también quiero!» is the first thing on the screen.
+* **😌 La dolorosa starts with you**: what you owe or are owed, and the rest folded under «Ver el detalle». How the bill is shared is chosen there and nowhere else.
+* **👋 Se ha ido**: take somebody who left without a word off the next rounds.
+* Gone: «Le toca pagar a…», which kept pointing at whoever never pays.
+
 ### **v1.2 - Off the List (23 December 2026)**
 
 * **✕ Hide a table**: each one in «Tus mesas» can be taken off the list. It asks first, and says if there is money or a round pending; the table goes on for the others, and its link brings it back.
