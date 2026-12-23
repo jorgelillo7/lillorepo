@@ -1,0 +1,938 @@
+// The page: the way in, and one screen per table that follows the round. Everything a guest
+// typed reaches the page as text nodes, never as HTML.
+
+import { COUNTS_AS, DRINK, DRINKS, OTHER, OTHERS, PASS, mixed } from "./drinks.js";
+import { capArt, drinkColour, drinkIcon } from "./icons.js";
+import { accounts, nextPayer, order, settle, shares, usual } from "./money.js";
+import { euros, parseEuros } from "./euros.js";
+import { Failed, follow, openTable } from "./sync.js";
+
+const app = document.getElementById("app");
+const sheet = document.getElementById("sheet");
+const sheetBody = document.getElementById("sheet-body");
+const toast = document.getElementById("toast");
+const said = document.getElementById("said");
+const shout = document.getElementById("shout");
+
+const FACES = ["#ffb627", "#5cc8ff", "#ff9fbe", "#c5e04a", "#cbbcff", "#ff8a6b", "#8fe3ff", "#e8b679"];
+
+let table = null;
+let state = null;
+let link = "";
+/** Whether I am choosing again although I have already answered. */
+let changing = false;
+let sheetView = null;
+let lastRound = null;
+
+/** An element with its properties and children; strings become text. */
+function h(tag, props = {}, ...children) {
+  const element = document.createElement(tag);
+  for (const [name, value] of Object.entries(props ?? {})) {
+    if (value === undefined || value === false || value === null) continue;
+    if (name === "on") element.addEventListener(tag === "form" ? "submit" : "click", value);
+    else if (name === "class") element.className = value;
+    else if (name === "key") element.dataset.key = value;
+    else element.setAttribute(name, value === true ? "" : value);
+  }
+  element.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+  return element;
+}
+
+const storage = {
+  get(key, otherwise) {
+    try {
+      return JSON.parse(localStorage.getItem(key)) ?? otherwise;
+    } catch {
+      return otherwise;
+    }
+  },
+  set(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // A private window without storage: only the shortcuts are lost.
+    }
+  },
+};
+
+/* ---- What is known about the table ---- */
+
+const nameOf = (id) => state.people.find((person) => person.id === id)?.name ?? "";
+const host = () => state.people[0]?.name ?? "";
+const here = () => state.people.filter((person) => !person.gone);
+const liveRounds = () => state.rounds.filter((round) => round.state !== "void");
+const current = () => liveRounds().at(-1);
+const unpaid = (round) => round.state === "closed" && round.payer === null && order(round).length > 0;
+const drinkName = (pick) => (pick.d === PASS ? "Pasa" : (pick.t ?? DRINK.get(pick.d)?.one ?? "Otra cosa"));
+const lineText = (round) => order(round).map(({ count, name }) => `${count} ${name}`).join(", ");
+const list = (names) => new Intl.ListFormat("es", { type: "conjunction" }).format(names);
+
+/* ---- Messages ---- */
+
+const REASONS = {
+  offline: "No se ha enviado. ¿Hay cobertura?",
+  busy: "Habéis pulsado todos a la vez. Prueba otra vez.",
+  "name-taken": "Ese nombre ya está en la mesa. ¿Eres tú? Búscate en la lista.",
+  name: "Escribe un nombre.",
+  full: "En la mesa ya no cabe nadie más.",
+  round: "Esa ronda se ha anulado.",
+  rounds: "Más rondas no, que mañana madrugas. Abrid otra mesa.",
+  drink: "Escribe qué quieres.",
+  cents: "Revisa el importe.",
+  "too-many-tables": "Hoy ya no caben más mesas nuevas. Prueba mañana.",
+};
+
+function complain(reason, retry) {
+  (sheet.open ? sheet : document.body).append(toast);
+  toast.replaceChildren(
+    h("p", {}, REASONS[reason] ?? "Algo ha fallado. Prueba otra vez."),
+    retry && h("button", { type: "button", on: () => (hush(), retry()) }, "Reintentar"),
+    h("button", { type: "button", class: "close", "aria-label": "Cerrar aviso", on: hush }, "✕"),
+  );
+}
+const hush = () => toast.replaceChildren();
+const say = (text) => {
+  said.textContent = text;
+};
+
+/**
+ * Runs a request behind a button: the button waits with it, and a request that did not arrive
+ * is offered again exactly as it was, so it can never count twice.
+ */
+async function run(button, request, then) {
+  if (button?.getAttribute("aria-busy") === "true") return;
+  button?.setAttribute("aria-busy", "true");
+  try {
+    const answer = await request();
+    hush();
+    then?.(answer);
+  } catch (error) {
+    if (!(error instanceof Failed)) throw error;
+    if (error.reason === "table") return gone();
+    if (error.reason === "not-seated") return renderJoin();
+    complain(error.reason, ["offline", "busy"].includes(error.reason) ? () => run(button, request, then) : null);
+  } finally {
+    button?.removeAttribute("aria-busy");
+  }
+}
+
+/** Sends one action of the table from the button that was pressed. */
+function send(event, type, more = {}, then) {
+  const action = { id: crypto.randomUUID(), type, ...more };
+  return run(event?.currentTarget?.tagName === "BUTTON" ? event.currentTarget : event?.submitter, () => table.act(action), then);
+}
+
+/* ---- Pieces ---- */
+
+const face = (person) => {
+  const circle = h("span", { class: "face", "aria-hidden": true }, [...person.name][0].toLocaleUpperCase("es"));
+  circle.style.background = FACES[person.id % FACES.length];
+  return circle;
+};
+
+function drinkButton(id, label, pressed, on) {
+  const button = h("button", { type: "button", class: "drink", key: `drink-${id}`, "aria-pressed": String(pressed), on }, drinkIcon(id), h("span", {}, label));
+  button.style.background = drinkColour(id);
+  return button;
+}
+
+const stickerOf = (pick) => (pick.d === PASS ? null : drinkIcon(pick.d, "glass sticker"));
+
+/** Every drink, for `person` in `round`; `then` runs once the server has it. */
+function drinkMenu(round, person, then) {
+  const now = round.picks[person]?.d;
+  const choose = (event, pick) => send(event, "pick", { round: round.n, person, ...pick }, then);
+  return [
+    h(
+      "div",
+      { class: "menu", role: "group", "aria-label": "Bebidas" },
+      DRINKS.map(({ id, one, kinds }) => drinkButton(id, one, now === id, (event) => (kinds ? openSheet(whichSheet(id, round, person, then)) : choose(event, { d: id })))),
+      drinkButton(OTHER, "Otra cosa", now === OTHER, () => openSheet(whichSheet(OTHER, round, person, then))),
+      h("button", { type: "button", class: "drink pass", key: "pass", "aria-pressed": String(now === PASS), on: (event) => choose(event, { d: PASS }) }, person === state.me ? "Esta la paso" : "Esta la pasa"),
+    ),
+  ];
+}
+
+/* ---- Sheets ---- */
+
+/** @param {{ title: string, live?: boolean, body: () => (Node | null)[] }} view `live` follows the table */
+function openSheet(view) {
+  sheetView = view;
+  hush();
+  drawSheet();
+  if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = 0;
+}
+
+function drawSheet() {
+  keepFocus(sheetBody, [
+    h(
+      "div",
+      { class: "head" },
+      h("h1", { id: "sheet-title", tabindex: "-1", autofocus: true }, sheetView.title),
+      h("button", { type: "button", class: "close", key: "close", "aria-label": "Cerrar", on: () => sheet.close() }, "✕"),
+    ),
+    ...sheetView.body(),
+  ]);
+}
+
+const closeSheet = () => sheet.close();
+sheet.addEventListener("close", () => {
+  sheetView = null;
+  sheetBody.replaceChildren();
+  document.body.append(toast);
+});
+if (!("closedBy" in HTMLDialogElement.prototype)) {
+  let outside = false;
+  const beyond = (event) => event.target === sheet && event.clientY < sheet.getBoundingClientRect().top;
+  sheet.addEventListener("pointerdown", (event) => (outside = beyond(event)));
+  sheet.addEventListener("pointerup", (event) => outside && beyond(event) && sheet.close());
+}
+
+const whatsApp = (text) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+
+const inviteSheet = () => ({
+  title: "Que entre todo el mundo",
+  body() {
+    const text = `🍻 ¡Mesa abierta! Entra y pide desde tu móvil: ${link}`;
+    const code = h("div");
+    import("./qr.js").then(({ qrCode }) => code.replaceWith(qrCode(link)));
+    return [
+      h("p", {}, "Pasa el enlace al grupo o que apunten al código con la cámara. No hay que instalar nada."),
+      code,
+      h("a", { class: "button main", href: whatsApp(text), target: "_blank", rel: "noreferrer" }, "Enviar por WhatsApp"),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "wide",
+          async on(event) {
+            const button = event.currentTarget;
+            try {
+              await navigator.clipboard.writeText(link);
+              button.textContent = "Copiado";
+              say("Enlace copiado");
+            } catch {
+              button.replaceWith(h("p", { class: "muted" }, link));
+            }
+          },
+        },
+        "Copiar el enlace",
+      ),
+    ];
+  },
+});
+
+/** Which soft drink, which spirit or which other thing: the usual ones in one tap, or written. */
+const whichSheet = (id, round, person, then) => ({
+  title: id === OTHER ? (person === state.me ? "¿Qué quieres?" : `¿Qué quiere ${nameOf(person)}?`) : `¿Qué ${DRINK.get(id).one.toLocaleLowerCase("es")}?`,
+  body() {
+    const now = round.picks[person]?.d === id ? round.picks[person].t : undefined;
+    const { kinds, mixers } = DRINK.get(id) ?? {};
+    const common = id === OTHER ? OTHERS : kinds.map((t) => ({ t }));
+    const done = () => {
+      closeSheet();
+      then?.();
+    };
+    const choose = (event, pick) => send(event, "pick", { round: round.n, person, d: id, ...pick }, done);
+    let as = COUNTS_AS[0];
+    const input = h("input", { id: "other", maxlength: 32, autocomplete: "off", enterkeyhint: "send", placeholder: id === OTHER ? "Lo que sea" : "Otro" });
+    if (now && !mixers && !common.some(({ t }) => t === now)) input.value = now;
+    const LIKE = { refresco: "Un refresco", cana: "Una caña", cubata: "Un cubata" };
+    const likes = COUNTS_AS.map((like) =>
+      h(
+        "button",
+        {
+          type: "button",
+          class: "pick-one",
+          "aria-pressed": String(like === as),
+          on(event) {
+            as = like;
+            for (const button of likes) button.setAttribute("aria-pressed", String(button === event.currentTarget));
+          },
+        },
+        LIKE[like],
+      ),
+    );
+    const group = (label, names, isOn, on) => {
+      const buttons = names.map((name) => {
+        const button = h("button", { type: "button", class: "kind", "aria-pressed": String(isOn(name)), on: (event) => on(event, name, buttons) }, name);
+        button.style.background = drinkColour(id);
+        return button;
+      });
+      return h("div", { class: "kinds", role: "group", "aria-label": label }, buttons);
+    };
+    /** One of each: the second tap orders, whichever row it is on. */
+    const mix = () => {
+      const chosen = { spirit: kinds.find((name) => now?.startsWith(`${name} con `)), mixer: mixers.find((name) => now?.endsWith(mixed("", name))) };
+      const half = (which) => (event, name, buttons) => {
+        chosen[which] = name;
+        for (const button of buttons) button.setAttribute("aria-pressed", String(button === event.currentTarget));
+        if (chosen.spirit && chosen.mixer) choose(event, { t: mixed(chosen.spirit, chosen.mixer) });
+      };
+      return [
+        h("h2", {}, "¿De qué?"),
+        group("Alcohol", kinds, (name) => now?.startsWith(`${name} con `), half("spirit")),
+        h("h2", {}, "¿Con qué?"),
+        group("Mezcla", mixers, (name) => now?.endsWith(mixed("", name)), half("mixer")),
+      ];
+    };
+    return [
+      ...(mixers ? mix() : [group("Los de siempre", common.map(({ t }) => t), (name) => name === now, (event, name) => choose(event, common.find(({ t }) => t === name)))]),
+      h(
+        "form",
+        {
+          on(event) {
+            event.preventDefault();
+            if (!input.value.trim()) return complain("drink");
+            choose(event, { t: input.value, as });
+          },
+        },
+        h("div", { class: "field" }, h("label", { for: "other" }, "O escríbelo"), h("div", { class: "write" }, input, h("button", { class: "main" }, "Pedir"))),
+        id === OTHER && [h("p", { class: "label", id: "like" }, "Cuesta más o menos como…"), h("div", { class: "chips", role: "group", "aria-labelledby": "like" }, likes)],
+      ),
+      id !== OTHER && h("button", { type: "button", class: "link", on: (event) => choose(event, {}) }, "Me da igual, el que haya"),
+    ];
+  },
+});
+
+/** Orders for somebody else, in the open round or in one already closed. */
+const orderFor = (n, person, back) => ({
+  title: `¿Qué quiere ${nameOf(person)}?`,
+  live: true,
+  body: () => drinkMenu(state.rounds.find((round) => round.n === n), person, back ? () => openSheet(back()) : closeSheet),
+});
+
+const addSheet = (n) => ({
+  title: "Alguien sin móvil",
+  body() {
+    const input = h("input", { id: "guest", maxlength: 20, autocomplete: "off", enterkeyhint: "next", placeholder: "Cómo se llama" });
+    return [
+      h("p", {}, "Pide tú por quien no tenga la app a mano. Se queda en la mesa para las siguientes rondas."),
+      h(
+        "form",
+        {
+          on(event) {
+            event.preventDefault();
+            send(event, "add", { name: input.value }, (answer) => openSheet(orderFor(n, answer.people.at(-1).id)));
+          },
+        },
+        h("div", { class: "field" }, h("label", { for: "guest" }, "Nombre"), input),
+        h("button", { class: "main" }, "Elegir bebida"),
+      ),
+    ];
+  },
+});
+
+const paySheet = (n, back) => ({
+  title: "¿Quién paga?",
+  body() {
+    const round = state.rounds.find((one) => one.n === n);
+    const { estimate } = shares(state, round);
+    let payer = round.payer ?? state.me;
+    const people = state.people.map((person) =>
+      h(
+        "button",
+        {
+          type: "button",
+          class: "pick-one",
+          "aria-pressed": String(person.id === payer),
+          on(event) {
+            payer = person.id;
+            for (const chip of people) chip.setAttribute("aria-pressed", String(chip === event.currentTarget));
+          },
+        },
+        face(person),
+        h("span", {}, person.name),
+      ),
+    );
+    const input = h("input", { id: "total", inputmode: "decimal", autocomplete: "off", enterkeyhint: "done", placeholder: euros(estimate, false), "aria-describedby": "total-help" });
+    if (round.cents !== null) input.value = euros(round.cents, false);
+    return [
+      h("p", { class: "muted" }, `Ronda ${place(round)}: ${lineText(round)}`),
+      h(
+        "form",
+        {
+          on(event) {
+            event.preventDefault();
+            const cents = parseEuros(input.value);
+            if (Number.isNaN(cents)) return complain("cents");
+            send(event, "pay", { round: n, payer, cents }, () => (back ? openSheet(back()) : closeSheet()));
+          },
+        },
+        h("div", { class: "chips", role: "group", "aria-labelledby": "sheet-title" }, people),
+        h("div", { class: "field" }, h("label", { for: "total" }, "¿Cuánto ha sido?"), h("div", { class: "amount" }, input, h("span", { "aria-hidden": true }, "€"))),
+        h("p", { class: "muted", id: "total-help" }, `Si lo dejas vacío, cuenta como ${euros(estimate)}, a ojo.`),
+        h("button", { class: "main" }, "Pagado"),
+      ),
+    ];
+  },
+});
+
+const pricesSheet = (back) => ({
+  title: "Precios a ojo",
+  body() {
+    const inputs = DRINKS.map(({ id, one, cents }) => {
+      const input = h("input", { id: `price-${id}`, inputmode: "decimal", autocomplete: "off" });
+      input.value = euros(state.prices[id] ?? cents, false);
+      return { id, one, input };
+    });
+    return [
+      h("p", {}, "Sirven para repartir: si un cubata cuesta el triple que un refresco, paga el triple. El total es siempre el de la cuenta."),
+      h(
+        "form",
+        {
+          on(event) {
+            event.preventDefault();
+            const prices = Object.fromEntries(inputs.map(({ id, input }) => [id, parseEuros(input.value)]));
+            if (Object.values(prices).some((cents) => !cents)) return complain("cents");
+            send(event, "prices", { prices }, () => (back ? openSheet(back()) : closeSheet()));
+          },
+        },
+        h("ul", { class: "rows" }, inputs.map(({ id, one, input }) => h("li", { class: "price" }, h("label", { for: input.id }, drinkIcon(id, "glass sticker"), one), input))),
+        h("button", { class: "main" }, "Guardar precios"),
+      ),
+    ];
+  },
+});
+
+/** The number people see: rounds taken back leave no gap. */
+const place = (round) => liveRounds().indexOf(round) + 1;
+
+const roundSheet = (n) => ({
+  title: `Ronda ${place(state.rounds.find((round) => round.n === n))}`,
+  live: true,
+  body() {
+    const round = state.rounds.find((one) => one.n === n);
+    if (round.state === "void") return [h("p", {}, "Esta ronda se ha anulado.")];
+    const { total, estimated, parts } = shares(state, round);
+    const back = () => roundSheet(n);
+    return [
+      h("p", {}, round.payer ? `Pagó ${nameOf(round.payer)}: ${euros(total)}${estimated ? ", a ojo" : ""}.` : "Todavía no se ha apuntado quién paga."),
+      h("button", { type: "button", class: "main", on: () => openSheet(paySheet(n, back)) }, round.payer ? "Cambiar quién paga" : "¿Quién paga?"),
+      h("h2", {}, "¿Quién pidió qué?"),
+      h(
+        "ul",
+        { class: "rows" },
+        state.people.map((person) => {
+          const pick = round.picks[person.id];
+          return h(
+            "li",
+            {},
+            h(
+              "button",
+              { type: "button", class: "who", key: `edit-${person.id}`, on: () => openSheet(orderFor(n, person.id, back)) },
+              (pick && stickerOf(pick)) ?? face(person),
+              h("span", {}, person.name, h("small", {}, pick ? drinkName(pick) : "No pidió")),
+            ),
+            parts.has(person.id) && h("span", { class: "muted" }, euros(parts.get(person.id))),
+            h("span", { class: "muted", "aria-hidden": true }, "✎"),
+          );
+        }),
+      ),
+      cancelButton(round, closeSheet),
+    ];
+  },
+});
+
+function cancelButton(round, then) {
+  return h(
+    "button",
+    {
+      type: "button",
+      class: "link",
+      key: "void",
+      on: () =>
+        openSheet({
+          title: "¿Anular la ronda?",
+          body: () => [
+            h("p", {}, "Se borra lo que ha pedido cada uno y no cuenta para nada."),
+            h("button", { type: "button", class: "main", on: closeSheet }, "No, dejarla"),
+            h("button", { type: "button", class: "wide", on: (event) => send(event, "void", { round: round.n }, () => (closeSheet(), then?.())) }, "Sí, anularla"),
+          ],
+        }),
+    },
+    "Anular esta ronda",
+  );
+}
+
+const billSheet = () => ({
+  title: "La dolorosa",
+  live: true,
+  body() {
+    const all = accounts(state);
+    const transfers = settle(state);
+    const rounds = liveRounds().filter((round) => round.state === "closed" && order(round).length);
+    const guesses = rounds.filter((round) => round.payer !== null && round.cents === null).length;
+    const missing = rounds.filter(unpaid).length;
+    const me = state.people.find((person) => person.id === state.me);
+    return [
+      !rounds.length && h("p", {}, "Todavía no hay nada que pagar. ¡Pedid algo!"),
+      missing > 0 && h("p", { class: "down" }, missing === 1 ? "Falta apuntar quién pagó una ronda." : `Falta apuntar quién pagó ${missing} rondas.`),
+      guesses > 0 && h("p", { class: "muted" }, guesses === 1 ? "Una ronda va con precios a ojo." : `${guesses} rondas van con precios a ojo.`),
+      rounds.length > 0 && [
+        h("h2", {}, transfers.length ? "Para quedar en paz" : "Estáis en paz"),
+        transfers.length > 0 &&
+          h(
+            "ul",
+            { class: "rows" },
+            transfers.map(({ from, to, cents }) =>
+              h(
+                "li",
+                { class: "debt" },
+                h("span", { class: "who" }, h("span", {}, h("strong", {}, nameOf(from)), " paga a ", h("strong", {}, nameOf(to)))),
+                h("span", { class: "sum" }, euros(cents)),
+                h("button", { type: "button", key: `paid-${from}-${to}`, "aria-label": `Hecho: ${nameOf(from)} ha pagado ${euros(cents)} a ${nameOf(to)}`, on: (event) => send(event, "settle", { from, to, cents }) }, "Hecho"),
+              ),
+            ),
+          ),
+        transfers.length > 0 && shareButton(transfers),
+        h("h2", {}, "Cómo va cada uno"),
+        h(
+          "ul",
+          { class: "rows" },
+          state.people.map((person) => {
+            const { paid, drank, balance } = all.get(person.id);
+            return h(
+              "li",
+              {},
+              h("span", { class: "who" }, face(person), h("span", {}, person.name, h("small", {}, `Bebe ${euros(drank)} · paga ${euros(paid)}`))),
+              h("span", { class: `balance ${balance > 0 ? "up" : balance < 0 ? "down" : "muted"}` }, balance > 0 ? `Le deben ${euros(balance)}` : balance < 0 ? `Debe ${euros(-balance)}` : "En paz"),
+            );
+          }),
+        ),
+      ],
+      state.payments.length > 0 && [
+        h("h2", {}, "Ya pagado"),
+        h(
+          "ul",
+          { class: "rows" },
+          state.payments.map(({ id, from, to, cents }) =>
+            h("li", {}, h("span", { class: "who" }, h("span", {}, `${nameOf(from)} a ${nameOf(to)}: ${euros(cents)}`)), h("button", { type: "button", key: `undo-${id}`, on: (event) => send(event, "unsettle", { payment: id }) }, "Deshacer")),
+          ),
+        ),
+      ],
+      rounds.length > 0 && [
+        h("h2", {}, "Rondas"),
+        h(
+          "ul",
+          { class: "rows" },
+          rounds.map((round) =>
+            h(
+              "li",
+              {},
+              h(
+                "button",
+                { type: "button", class: "who", key: `round-${round.n}`, on: () => openSheet(roundSheet(round.n)) },
+                h("span", {}, `Ronda ${place(round)} · ${round.payer ? `pagó ${nameOf(round.payer)}, ${euros(shares(state, round).total)}` : "sin pagar"}`, h("small", {}, lineText(round))),
+              ),
+              h("span", { class: "muted", "aria-hidden": true }, "✎"),
+            ),
+          ),
+        ),
+      ],
+      h("button", { type: "button", class: "wide", key: "prices", on: () => openSheet(pricesSheet(billSheet)) }, "Precios a ojo"),
+      h("button", { type: "button", class: "link", key: "leave", on: (event) => send(event, "gone", { person: state.me, gone: !me.gone }) }, me.gone ? "He vuelto" : "Me voy ya: no me esperéis"),
+    ];
+  },
+});
+
+function shareButton(transfers) {
+  const text = ["🍻 La penúltima: para quedar en paz", ...transfers.map(({ from, to, cents }) => `• ${nameOf(from)} → ${nameOf(to)}: ${euros(cents)}`)].join("\n");
+  return h("a", { class: "button", href: whatsApp(text), target: "_blank", rel: "noreferrer" }, "Enviar las cuentas por WhatsApp");
+}
+
+/* ---- The table ---- */
+
+function header() {
+  const balance = accounts(state).get(state.me)?.balance ?? 0;
+  const count = here().length;
+  return h(
+    "header",
+    { class: "top" },
+    h("h1", {}, `La mesa de ${host()}`, h("small", {}, count === 1 ? "De momento, tú" : `Sois ${count}`)),
+    h("button", { type: "button", key: "invite", on: () => openSheet(inviteSheet()) }, "Invitar"),
+    h(
+      "button",
+      {
+        type: "button",
+        key: "bill",
+        class: balance > 0 ? "owed" : balance < 0 ? "owes" : undefined,
+        "aria-label": balance > 0 ? `Cuentas: te deben ${euros(balance)}` : balance < 0 ? `Cuentas: debes ${euros(-balance)}` : undefined,
+        on: () => openSheet(billSheet()),
+      },
+      balance === 0 ? "Cuentas" : `${balance > 0 ? "+" : "−"}${euros(Math.abs(balance))}`,
+    ),
+  );
+}
+
+const callButton = (after) =>
+  h("button", { type: "button", class: "cap", key: "call", on: (event) => send(event, "call", { after }) }, capArt(), h("span", {}, "¡Otra", h("br"), "ronda!"));
+
+/** `after` for the next call counts the rounds taken back too. */
+const lastNumber = () => state.rounds.at(-1)?.n ?? 0;
+
+function debts(except) {
+  return liveRounds()
+    .filter((round) => round !== except && unpaid(round))
+    .map((round) => h("button", { type: "button", class: "wide", key: `unpaid-${round.n}`, on: () => openSheet(paySheet(round.n)) }, `Ronda ${place(round)}: falta saber quién pagó`));
+}
+
+function idleScreen(last) {
+  const turn = nextPayer(state);
+  return [
+    here().length === 1 &&
+      h("section", { class: "card" }, h("h2", {}, "Aquí falta gente"), h("p", {}, "Pasa el enlace y cada uno pide desde su móvil."), h("button", { type: "button", class: "wide", key: "invite-2", on: () => openSheet(inviteSheet()) }, "Invitar a la mesa")),
+    h(
+      "section",
+      { class: "call-area" },
+      turn !== null && h("p", { class: "turn" }, "Le toca pagar a ", h("strong", {}, turn === state.me ? "ti, no te escaquees" : nameOf(turn))),
+      callButton(lastNumber()),
+      here().length > 1 && h("p", { class: "faces" }, h("span", { class: "visually-hidden" }, `En la mesa: ${list(here().map((person) => person.name))}`), here().map(face)),
+      !last && h("p", {}, "Cuando alguien diga «¡otra ronda!», que lo pulse. A todos les saldrá para pedir."),
+    ),
+    last && order(last).length > 0 &&
+      h(
+        "section",
+        { class: "card" },
+        h("p", {}, h("strong", {}, `Ronda ${place(last)}: `), lineText(last), last.payer !== null && `. Pagó ${nameOf(last.payer)}, ${euros(shares(state, last).total)}.`),
+        h("button", { type: "button", key: "fix", on: () => openSheet(roundSheet(last.n)) }, "Ver o corregir"),
+      ),
+    ...debts(last),
+    !last && h("button", { type: "button", class: "link", key: "prices", on: () => openSheet(pricesSheet()) }, "Poner precios a ojo antes de empezar"),
+  ];
+}
+
+function askScreen(round) {
+  const favourite = usual(state, state.me, round.n);
+  return [
+    h("section", { class: "asks" }, h("h2", {}, "¡Otra ronda!"), h("p", {}, round.by === state.me ? "La has pedido tú. ¿Qué quieres?" : `La pide ${nameOf(round.by)}. ¿Qué quieres?`)),
+    favourite &&
+      h(
+        "button",
+        { type: "button", class: "main same", key: "same", on: (event) => send(event, "pick", { round: round.n, person: state.me, ...favourite }, answered) },
+        drinkIcon(favourite.d),
+        h("span", {}, h("small", {}, "Lo mismo"), drinkName(favourite)),
+      ),
+    ...drinkMenu(round, state.me, answered),
+  ];
+}
+
+function answered() {
+  changing = false;
+  draw();
+}
+
+function sameFor(person, favourite, on) {
+  const button = h("button", { type: "button", class: "coaster", key: `same-${person.id}`, "aria-label": `Lo mismo para ${person.name}: ${drinkName(favourite)}`, on }, drinkIcon(favourite.d));
+  button.style.background = drinkColour(favourite.d);
+  return button;
+}
+
+function waitScreen(round) {
+  const mine = round.picks[state.me];
+  const missing = here().filter((person) => !round.picks[person.id]);
+  const done = state.people.filter((person) => round.picks[person.id] && person.id !== state.me);
+  const favourites = missing.some((person) => usual(state, person.id, round.n));
+  const close = (event) => send(event, "close", { round: round.n }, closeSheet);
+  return [
+    h(
+      "section",
+      { class: "card mine" },
+      stickerOf(mine),
+      h("p", {}, h("small", {}, "Lo tuyo"), mine.d === PASS ? "Esta la pasas" : drinkName(mine)),
+      h("button", { type: "button", key: "change", on: () => ((changing = true), draw()) }, "Cambiar"),
+    ),
+    missing.length > 0 &&
+      h(
+        "section",
+        { class: "card missing" },
+        h("h2", {}, missing.length === 1 ? "Falta 1" : `Faltan ${missing.length}`),
+        h("p", { class: "muted" }, favourites ? "¿Sin móvil a mano? Toca su bebida para pedirle lo mismo." : "Si alguien no tiene el móvil a mano, pide tú en su lugar."),
+        h(
+          "ul",
+          { class: "rows" },
+          missing.map((person) => {
+            const favourite = usual(state, person.id, round.n);
+            const pick = (more) => (event) => send(event, "pick", { round: round.n, person: person.id, ...more });
+            return h(
+              "li",
+              {},
+              h("span", { class: "who" }, face(person), h("span", {}, person.name)),
+              favourite && sameFor(person, favourite, pick(favourite)),
+              h("button", { type: "button", key: `for-${person.id}`, "aria-label": `Pedir por ${person.name}`, on: () => openSheet(orderFor(round.n, person.id)) }, "Pedir"),
+              h("button", { type: "button", class: "pass", key: `pass-${person.id}`, "aria-label": `${person.name} la pasa`, on: pick({ d: PASS }) }, "Pasa"),
+            );
+          }),
+        ),
+        h("a", { class: "button", href: whatsApp(`🍻 ¡Otra ronda! Di qué quieres: ${link}`), target: "_blank", rel: "noreferrer" }, "Avisar por WhatsApp"),
+      ),
+    done.length > 0 &&
+      h(
+        "section",
+        { class: "card" },
+        h("h2", {}, "Ya han pedido"),
+        h(
+          "ul",
+          { class: "rows" },
+          done.map((person) =>
+            h(
+              "li",
+              {},
+              h(
+                "button",
+                { type: "button", class: "who", key: `done-${person.id}`, "aria-label": `Cambiar lo de ${person.name}: ${drinkName(round.picks[person.id])}`, on: () => openSheet(orderFor(round.n, person.id)) },
+                stickerOf(round.picks[person.id]) ?? face(person),
+                h("span", {}, person.name, h("small", {}, drinkName(round.picks[person.id]))),
+              ),
+            ),
+          ),
+        ),
+      ),
+    h("button", { type: "button", class: "wide", key: "add", on: () => openSheet(addSheet(round.n)) }, "+ Alguien sin móvil"),
+    cancelButton(round),
+    h(
+      "div",
+      { class: "bar" },
+      h(
+        "button",
+        {
+          type: "button",
+          class: "main",
+          key: "bar",
+          on: (event) =>
+            missing.length === 0
+              ? close(event)
+              : openSheet({
+                  title: missing.length === 1 ? `Falta ${missing[0].name}` : `Faltan ${missing.length}`,
+                  body: () => [
+                    h("p", {}, missing.length === 1 ? "¿Te vas a la barra ya? Podrá pedir a última hora." : `${list(missing.map((person) => person.name))} no han contestado. Podrán pedir a última hora.`),
+                    h("button", { type: "button", class: "main", on: close }, "Me voy a la barra"),
+                    h("button", { type: "button", class: "wide", on: closeSheet }, "Esperar un poco"),
+                  ],
+                }),
+        },
+        "Voy a la barra",
+      ),
+    ),
+  ];
+}
+
+function ticketScreen(round) {
+  const lines = order(round);
+  const mine = round.picks[state.me];
+  return [
+    h(
+      "section",
+      { class: "ticket", "aria-labelledby": "ticket" },
+      h("h2", { id: "ticket" }, `Ronda ${place(round)}: para la barra`),
+      lines.length === 0
+        ? h("p", {}, "Nadie quiere nada. Qué raro.")
+        : h(
+            "ul",
+            {},
+            lines.map(({ d, name, count, people, late }) =>
+              h(
+                "li",
+                {},
+                h("span", { class: "count" }, String(count)),
+                h("span", { class: "what" }, name, late && h("span", {}, " ", h("span", { class: "late" }, "¡De última hora!"))),
+                drinkIcon(d),
+                h("span", { class: "names" }, list(people.map(nameOf))),
+              ),
+            ),
+          ),
+    ),
+    !mine && h("button", { type: "button", class: "wide", key: "late", on: () => ((changing = true), draw()) }, "¡Esperad, que yo también quiero!"),
+    h("button", { type: "button", class: "link", key: "fix", on: () => openSheet(roundSheet(round.n)) }, "Corregir algo"),
+    ...debts(round),
+    h(
+      "div",
+      { class: "bar" },
+      lines.length > 0 && h("button", { type: "button", class: "main", key: "pay", on: () => openSheet(paySheet(round.n)) }, "¿Quién paga?"),
+      h("button", { type: "button", class: lines.length ? "link" : "main", key: "call", on: (event) => send(event, "call", { after: lastNumber() }) }, "¡Otra ronda!"),
+    ),
+  ];
+}
+
+function screen() {
+  const last = current();
+  if (!last) return idleScreen();
+  const mine = last.picks[state.me];
+  if (last.state === "open") return !mine || changing ? askScreen(last) : waitScreen(last);
+  if (last.payer === null) return changing ? askScreen(last) : ticketScreen(last);
+  return idleScreen(last);
+}
+
+/** Redraws a part of the page and leaves the focus on the same control, if it is still there. */
+function keepFocus(parent, children) {
+  const key = parent.contains(document.activeElement) ? document.activeElement.dataset.key : undefined;
+  parent.replaceChildren(...children.flat().filter(Boolean));
+  if (key) parent.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+}
+
+/** Which screen is up: a new one is read from its top. */
+let shown = "";
+
+function draw() {
+  document.title = `La mesa de ${host()} · La penúltima`;
+  keepFocus(app, [header(), h("main", { class: "table" }, ...screen())]);
+  const round = current();
+  const now = `${round?.n}-${round?.state}-${round?.payer !== null}-${Boolean(round?.picks[state.me])}-${changing}`;
+  if (now !== shown) window.scrollTo({ top: 0 });
+  shown = now;
+  keepAwake(current()?.state === "closed" && current().payer === null);
+}
+
+let lock = null;
+/** The list stays lit while somebody reads it at the bar, where the phone allows it. */
+async function keepAwake(wanted) {
+  if (!wanted) {
+    lock?.release();
+    lock = null;
+  } else if (!lock?.type || lock.released) {
+    lock = await navigator.wakeLock?.request("screen").catch(() => null);
+  }
+}
+
+function announce(round) {
+  say(`¡Otra ronda! La pide ${nameOf(round.by)}.`);
+  if (round.by !== state.me) navigator.vibrate?.([120, 60, 240]);
+  shout.replaceChildren(h("strong", {}, "¡Otra", h("br"), "ronda!"), h("span", {}, round.by === state.me ? "Marchando" : `La pide ${nameOf(round.by)}`));
+  shout.hidden = false;
+  clearTimeout(announce.timer);
+  announce.timer = setTimeout(() => (shout.hidden = true), 1500);
+}
+
+function onState(next) {
+  const first = state === null;
+  state = next;
+  if (state.me === null) return renderJoin();
+  const last = current();
+  const isNew = last?.state === "open" && last.n !== lastRound;
+  if (last?.n !== lastRound || (last.state === "closed" && last.payer !== null)) changing = false;
+  if (isNew) {
+    if (sheet.open) closeSheet();
+    if (!first || !last.picks[state.me]) announce(last);
+  }
+  lastRound = last?.n ?? null;
+  draw();
+  if (sheet.open && sheetView?.live) drawSheet();
+  remember();
+}
+
+/* ---- The way in ---- */
+
+const cheers = () => h("div", { class: "cheers" }, drinkIcon("cana"), drinkIcon("vermu"), drinkIcon("refresco"));
+
+function nameForm(label, submit) {
+  const input = h("input", { id: "name", maxlength: 20, autocomplete: "nickname", autocapitalize: "words", enterkeyhint: "go", placeholder: "Cómo te llaman" });
+  input.value = storage.get("name", "");
+  return h(
+    "form",
+    {
+      on(event) {
+        event.preventDefault();
+        storage.set("name", input.value.trim());
+        submit(event.submitter, input.value);
+      },
+    },
+    h("div", { class: "field" }, h("label", { for: "name" }, "Tu nombre"), input),
+    h("button", { class: "main" }, label),
+  );
+}
+
+function renderStart() {
+  const tables = storage.get("tables", []);
+  app.replaceChildren(
+    h(
+      "main",
+      { class: "door" },
+      cheers(),
+      h("h1", {}, "La penúltima"),
+      h("p", { class: "line" }, "Cada uno pide desde su móvil. Tú solo lees la lista en la barra, y al final salen las cuentas."),
+      nameForm("Abrir mesa", (button, name) =>
+        run(
+          button,
+          () => openTable(name),
+          ({ token }) => {
+            history.pushState(null, "", `/m/${token}`);
+            enter(token, () => openSheet(inviteSheet()));
+          },
+        ),
+      ),
+      tables.length > 0 && h("div", { class: "chips" }, tables.map(({ token, host: whose }) => h("a", { class: "button", href: `/m/${token}` }, `Volver a la mesa de ${whose}`))),
+      h("p", { class: "muted" }, "Sin cuentas ni instalar nada. Cada mesa se borra sola a los 30 días."),
+    ),
+  );
+}
+
+function renderJoin() {
+  if (app.querySelector(".door")) return;
+  if (sheet.open) closeSheet();
+  app.replaceChildren(
+    h(
+      "main",
+      { class: "door" },
+      cheers(),
+      h("h1", {}, `La mesa de ${host()}`),
+      h("p", { class: "line" }, state.people.length === 1 ? "Ya te están esperando." : `Ya están ${list(state.people.map((person) => person.name))}.`),
+      nameForm("Entrar", (button, name) => run(button, () => table.join({ name }))),
+      h("p", { class: "label", id: "seats" }, "¿Ya estás en la lista?"),
+      h(
+        "div",
+        { class: "chips", role: "group", "aria-labelledby": "seats" },
+        state.people.map((person) =>
+          h(
+            "button",
+            {
+              type: "button",
+              class: "pick-one",
+              on: () =>
+                openSheet({
+                  title: `¿Eres ${person.name}?`,
+                  body: () => [
+                    h("p", {}, "Entrarás en su sitio, con lo que ya ha pedido."),
+                    h("button", { type: "button", class: "main", on: (event) => run(event.currentTarget, () => table.join({ person: person.id }), closeSheet) }, "Sí, soy yo"),
+                    h("button", { type: "button", class: "wide", on: closeSheet }, "No"),
+                  ],
+                }),
+            },
+            face(person),
+            h("span", {}, person.name),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+function gone() {
+  storage.set("tables", storage.get("tables", []).filter(({ token }) => !location.pathname.endsWith(token)));
+  app.replaceChildren(
+    h("main", { class: "door" }, cheers(), h("h1", {}, "Esta mesa ya no está"), h("p", { class: "line" }, "Las mesas se borran solas a los 30 días. ¿Abrimos otra?"), h("a", { class: "button main", href: "/" }, "Abrir mesa")),
+  );
+}
+
+function remember() {
+  const token = location.pathname.slice(3);
+  const others = storage.get("tables", []).filter((one) => one.token !== token);
+  storage.set("tables", [{ token, host: host() }, ...others].slice(0, 3));
+}
+
+function enter(token, then) {
+  link = `${location.origin}/m/${token}`;
+  let lost = false;
+  table = follow(token, onState, gone, (arrived) => {
+    if (arrived && lost) hush();
+    if (!arrived && !lost) complain("offline-news");
+    lost = !arrived;
+  });
+  return run(null, () => table.start(), then);
+}
+REASONS["offline-news"] = "Sin conexión con la mesa. Puede faltar algo.";
+
+const address = location.pathname.match(/^\/m\/([\w-]{22})$/);
+if (address) enter(address[1]);
+else renderStart();
+window.addEventListener("popstate", () => location.reload());

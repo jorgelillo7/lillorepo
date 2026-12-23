@@ -1,0 +1,56 @@
+// The drinks, shared by the page and the Worker. A price is only a weight for splitting the bill.
+
+/**
+ * `kinds` are the usual answers to "which one?", for a drink that is ordered by its name;
+ * with `mixers`, it takes one of each.
+ * @typedef {{ id: string, one: string, many: string, cents: number, kinds?: string[], mixers?: string[] }} Drink
+ */
+
+/** @type {Drink[]} */
+export const DRINKS = [
+  { id: "cana", one: "Caña", many: "Cañas", cents: 250 },
+  { id: "doble", one: "Doble", many: "Dobles", cents: 350 },
+  { id: "vermu", one: "Vermú", many: "Vermús", cents: 300 },
+  { id: "vino", one: "Vino", many: "Vinos", cents: 300 },
+  {
+    id: "refresco",
+    one: "Refresco",
+    many: "Refrescos",
+    cents: 250,
+    kinds: ["Coca-Cola", "Coca-Cola Zero", "Fanta naranja", "Fanta limón", "Nestea", "Aquarius", "Tónica", "Sprite"],
+  },
+  { id: "mosto", one: "Mosto", many: "Mostos", cents: 250 },
+  {
+    id: "cubata",
+    one: "Cubata",
+    many: "Cubatas",
+    cents: 800,
+    kinds: ["Ron", "Ginebra", "Whisky", "Vodka"],
+    mixers: ["Coca-Cola", "Coca-Cola Zero", "Tónica", "Limón", "Naranja", "Sprite"],
+  },
+  { id: "agua", one: "Agua", many: "Aguas", cents: 200 },
+  { id: "cafe", one: "Café", many: "Cafés", cents: 150 },
+];
+
+/** The name of a spirit with its mixer; only a brand keeps its capital. */
+export const mixed = (/** @type {string} */ spirit, /** @type {string} */ mixer) =>
+  `${spirit} con ${/^(Coca|Sprite)/.test(mixer) ? mixer : mixer.toLocaleLowerCase("es")}`;
+
+/** What a drink that is not on the list can count as when the bill is split. */
+export const COUNTS_AS = ["refresco", "cana", "cubata"];
+
+/** Usual drinks with no card of their own, and what each one counts as. */
+export const OTHERS = [
+  { t: "Clara", as: "cana" },
+  { t: "Cerveza sin", as: "cana" },
+  { t: "Tinto de verano", as: "cana" },
+  { t: "Sidra", as: "cana" },
+  { t: "Zumo", as: "refresco" },
+  { t: "Chupito", as: "cana" },
+];
+
+export const OTHER = "otra";
+export const PASS = "paso";
+
+/** @type {Map<string, Drink>} */
+export const DRINK = new Map(DRINKS.map((drink) => [drink.id, drink]));

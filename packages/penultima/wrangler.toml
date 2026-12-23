@@ -1,0 +1,19 @@
+# La penúltima: web/ is served as static files, and the Worker answers only /api/*, so page
+# loads do not count towards the free plan's daily requests. A table's state lives in D1.
+name = "penultima"
+main = "src/worker.ts"
+compatibility_date = "2026-10-30"
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "./web"
+run_worker_first = ["/api/*"]
+# /m/<token> is a table's address: the page reads the token from it.
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "penultima"
+database_id = "9fd838e7-f894-4aaa-a6b1-d7fd131c0f60"
+migrations_dir = "migrations"

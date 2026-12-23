@@ -1,0 +1,19 @@
+{
+  "name": "penultima",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "dev": "npm --prefix deploy ci --no-audit --no-fund && deploy/node_modules/.bin/wrangler d1 migrations apply penultima --local && deploy/node_modules/.bin/wrangler dev --local",
+    "deploy": "npm --prefix deploy ci --no-audit --no-fund && deploy/node_modules/.bin/wrangler d1 migrations apply penultima --remote && deploy/node_modules/.bin/wrangler deploy"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

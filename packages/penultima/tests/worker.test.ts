@@ -1,0 +1,167 @@
+import { beforeEach, describe, expect, test } from "vitest";
+import { KEPT_DAYS, TABS_PER_DAY } from "../src/app.ts";
+import { environment, phone } from "./support.ts";
+
+let world: ReturnType<typeof environment>;
+let ana: ReturnType<typeof phone>;
+let beto: ReturnType<typeof phone>;
+let token: string;
+const ANA = 1;
+const BETO = 2;
+
+beforeEach(async () => {
+  world = environment();
+  ana = phone(world.env);
+  beto = phone(world.env);
+  token = (await (await ana.send("/api/m", { name: "Ana" })).json()).token;
+  await beto.send(`/api/m/${token}/join`, { name: "Beto" });
+});
+
+const state = async (who = ana) => (await who.send(`/api/m/${token}`)).json();
+
+describe("joining", () => {
+  test("whoever has the link sits down with a name, and each browser knows who it is", async () => {
+    expect((await state(ana)).me).toBe(ANA);
+    expect((await state(beto)).me).toBe(BETO);
+    const stranger = await state(phone(world.env));
+    expect(stranger.me).toBeNull();
+    expect(stranger.people.map((one: { name: string }) => one.name)).toEqual(["Ana", "Beto"]);
+  });
+
+  test("a table's address that does not exist answers 404, to read or to write", async () => {
+    const other = "A".repeat(22);
+    expect((await ana.send(`/api/m/${other}`)).status).toBe(404);
+    expect((await ana.send(`/api/m/${other}/join`, { name: "Ana" })).status).toBe(404);
+  });
+
+  test("a name taken is refused, whatever its accents, and taking that seat works", async () => {
+    const second = phone(world.env);
+    const refused = await second.send(`/api/m/${token}/join`, { name: " ANÁ " });
+    expect([refused.status, await refused.json()]).toEqual([409, { error: "name-taken" }]);
+    expect((await (await second.send(`/api/m/${token}/join`, { person: ANA })).json()).me).toBe(ANA);
+    expect((await state(ana)).me).toBe(ANA);
+  });
+
+  test("a browser that is not at the table changes nothing", async () => {
+    expect(await phone(world.env).act(token, "call", { after: 0 })).toEqual({ error: "not-seated" });
+    expect((await state()).rounds).toEqual([]);
+  });
+
+  test("the browsers behind a person are never sent to a page", async () => {
+    const body = await (await ana.send(`/api/m/${token}`)).text();
+    expect(body).not.toContain("seats");
+    expect(body).not.toMatch(/[0-9a-f]{64}/);
+  });
+});
+
+describe("rounds", () => {
+  test("two people calling at once open one round", async () => {
+    const [first, second] = await Promise.all([ana.act(token, "call", { after: 0 }), beto.act(token, "call", { after: 0 })]);
+    expect(second.rounds).toHaveLength(1);
+    expect(second.rounds[0].by).toBe(first.rounds[0].by);
+  });
+
+  test("a write made while another lands is applied on top of it, not over it", async () => {
+    await ana.act(token, "call", { after: 0 });
+    let raced = false;
+    world.hooks.before = async (sql) => {
+      if (raced || !sql.startsWith("UPDATE")) return;
+      raced = true;
+      await beto.act(token, "pick", { round: 1, person: BETO, d: "vermu" });
+    };
+    await ana.act(token, "pick", { round: 1, person: ANA, d: "cana" });
+    expect((await state()).rounds[0].picks).toEqual({ [ANA]: { d: "cana" }, [BETO]: { d: "vermu" } });
+  });
+
+  test("an order that arrives with the round closed is kept and marked late", async () => {
+    await ana.act(token, "call", { after: 0 });
+    await ana.act(token, "close", { round: 1 });
+    const { rounds } = await beto.act(token, "pick", { round: 1, person: BETO, d: "mosto" });
+    expect(rounds[0].picks[BETO]).toEqual({ d: "mosto", late: true });
+  });
+
+  test("anyone orders for somebody without a phone", async () => {
+    await ana.act(token, "call", { after: 0 });
+    const added = await ana.act(token, "add", { name: "Abuela" });
+    const { rounds } = await ana.act(token, "pick", { round: 1, person: added.people.at(-1).id, d: "otra", t: "  Tinto de  verano " });
+    expect(rounds[0].picks[3]).toEqual({ d: "otra", t: "Tinto de verano", as: "refresco" });
+  });
+
+  test("a soft drink keeps which one it is; a beer takes no name", async () => {
+    await ana.act(token, "call", { after: 0 });
+    await ana.act(token, "pick", { round: 1, person: ANA, d: "refresco", t: "Fanta limón", as: "cubata" });
+    const { rounds } = await ana.act(token, "pick", { round: 1, person: BETO, d: "cana", t: "<b>" });
+    expect(rounds[0].picks).toEqual({ [ANA]: { d: "refresco", t: "Fanta limón" }, [BETO]: { d: "cana" } });
+  });
+
+  test("the same action sent twice counts once", async () => {
+    await ana.act(token, "settle", { from: BETO, to: ANA, cents: 250 }, "same-action");
+    const { payments, v } = await ana.act(token, "settle", { from: BETO, to: ANA, cents: 250 }, "same-action");
+    expect(payments).toHaveLength(1);
+    expect((await state()).v).toBe(v);
+  });
+
+  test("a round called by mistake is taken back, and the next one goes on from it", async () => {
+    await ana.act(token, "call", { after: 0 });
+    await ana.act(token, "void", { round: 1 });
+    expect(await beto.act(token, "pick", { round: 1, person: BETO, d: "cana" })).toEqual({ error: "round" });
+    expect((await ana.act(token, "call", { after: 1 })).rounds.at(-1)).toMatchObject({ n: 2, state: "open" });
+  });
+
+  test("who paid and how much can be corrected afterwards", async () => {
+    await ana.act(token, "call", { after: 0 });
+    await ana.act(token, "pay", { round: 1, payer: ANA, cents: 1200 });
+    const { rounds } = await beto.act(token, "pay", { round: 1, payer: BETO });
+    expect(rounds[0]).toMatchObject({ state: "closed", payer: BETO, cents: null });
+  });
+});
+
+describe("limits", () => {
+  test("a page that is up to date gets an empty answer", async () => {
+    const { v } = await state();
+    const answer = await ana.send(`/api/m/${token}?v=${v}`);
+    expect([answer.status, await answer.text()]).toEqual([204, ""]);
+  });
+
+  test("a write from another site, or one that names none, is refused", async () => {
+    const path = `/api/m/${token}/act`;
+    const call = { id: "12345678", type: "call", after: 0 };
+    expect((await ana.send(path, call, { Origin: "https://evil.test" })).status).toBe(403);
+    expect((await ana.send(path, call, { "Sec-Fetch-Site": "cross-site" })).status).toBe(403);
+    expect((await ana.send(path, call, { Origin: "" })).status).toBe(403);
+    expect((await state()).rounds).toEqual([]);
+  });
+
+  test("odd values are refused and change nothing", async () => {
+    await ana.act(token, "call", { after: 0 });
+    const before = (await state()).v;
+    for (const [type, more] of [
+      ["pick", { round: 1, person: ANA, d: "gasolina" }],
+      ["pick", { round: 1, person: ANA, d: "otra", t: " " }],
+      ["pick", { round: 9, person: ANA, d: "cana" }],
+      ["pick", { round: 1, person: 99, d: "cana" }],
+      ["pay", { round: 1, payer: ANA, cents: -5 }],
+      ["pay", { round: 1, payer: ANA, cents: 1.5 }],
+      ["pay", { round: 1, payer: ANA, cents: "100" }],
+      ["prices", { prices: { constructor: 100 } }],
+      ["settle", { from: ANA, to: ANA, cents: 100 }],
+      ["constructor", {}],
+      ["add", { name: "" }],
+    ] as const) {
+      expect(await ana.act(token, type, more), type).toHaveProperty("error");
+    }
+    expect((await state()).v).toBe(before);
+    expect((await ana.send(`/api/m/${token}/act`, { id: "x".repeat(3000) })).status).toBe(413);
+  });
+
+  test("a table is deleted a month after its last change", async () => {
+    world.sqlite.exec(`UPDATE tabs SET touched_at = touched_at - ${KEPT_DAYS * 86400 + 60}`);
+    await ana.send("/api/m", { name: "Ana" });
+    expect((await ana.send(`/api/m/${token}`)).status).toBe(404);
+  });
+
+  test("a day has room for so many new tables and no more", async () => {
+    for (let i = 1; i < TABS_PER_DAY; i++) expect((await ana.send("/api/m", { name: "Ana" })).status).toBe(201);
+    expect((await ana.send("/api/m", { name: "Ana" })).status).toBe(429);
+  });
+});
