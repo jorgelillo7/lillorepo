@@ -100,12 +100,32 @@ three steps to add the page to the home screen.
   kinds opens a sheet of chips in that drink's colour, the usual ones first and a
   field for any other; a cubata takes two taps, the spirit and what goes with it.
 - **The footer** of the missing and ticket screens is sticky and holds their one main
-  action ("Voy a la barra", "¿Quién paga?"). On a phone held sideways neither it nor
-  the header stays: there is no height to spare.
+  action. On a phone held sideways neither it nor the header stays: there is no
+  height to spare.
+- **One phone has the main button.** "Voy a la barra" is the orange button only for
+  whoever called the round; "¿Quién paga?", or "Ya está pedida" when the bar charges
+  at the end, only for whoever closed it, with the other way of paying under it as a
+  quiet button. For everybody else going to the bar is a link, and so is noting the
+  payer, which is not offered at all while the bar charges at the end. Their one main
+  button is "¡Esperad, que yo también quiero!", at the top of the ticket, for
+  whoever has not ordered; whoever has is left with links.
+- **Folded parts** (`fold` in `web/app.js`, a `<details>`) keep what most people do not
+  need one tap away: who has ordered and who is missing, for those who did not call
+  the round, and the detail of the bill. A part somebody opened stays open through
+  the redraws.
+- **A payment** asks in the order it happens at the bar: the amount first, then two
+  halves, "Pago yo" and "Paga otra persona", which opens the faces of the others. The
+  line under them says the result in words as the amount is typed ("A partes iguales
+  entre los 3 que beben: 4,00 € cada uno"), or for a whole bill what comes to this
+  phone.
+- **La dolorosa** starts with this phone: the buttons for what is still to be noted
+  down ("¿Quién pagó la ronda 2?", "Ya tenemos la cuenta"), then "Estás en paz" or
+  its own debts, each with its "Hecho"; over `MANY` people owing it are one total
+  with the list folded. Then how the bill is shared, as one option that says
+  the way in use, and "Ver el detalle" for everything else.
 - **How the bill is shared** is two large options, "A partes iguales" and "Cada uno lo
-  suyo", each with one line saying what it means, the chosen one pressed. The sheet
-  that names the payer says the result in words under the amount as it is typed
-  ("A partes iguales entre los 3 que beben: 4,00 € cada uno").
+  suyo", each with one line saying what it means, the chosen one pressed. It is
+  reached from La dolorosa only.
 - **Sheets** rise from the bottom as a `<dialog>`: the invitation, the bill, who pays,
   a round to correct, prices. They close by the ✕, by a tap outside and by Esc.
 

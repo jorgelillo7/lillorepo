@@ -72,8 +72,8 @@ A phone polls only while the page is on screen, at the wait `pace(open, quiet)` 
 
 A change by anybody restarts the count on every phone that is looking. Coming back to
 the page asks at once and then at least a minute at the short wait (`wake`). The screen
-is kept lit while a round is closed and not yet paid, so the phone showing the list at
-the bar polls all that time. Opening the start page asks once for each of this
+is kept lit while the last round is closed and still on its way (not paid, not
+served, not in a bill), so the phone showing the list at the bar polls all that time. Opening the start page asks once for each of this
 browser's latest tables, `FRESH` in `web/app.js` at most, and never again while it
 stays open. A phone left lit on a table nobody touches spends
 38 + 100 + 150 = 288 requests (5 min at 8 s, 25 min at 15 s, 150 min at 60 s) and then

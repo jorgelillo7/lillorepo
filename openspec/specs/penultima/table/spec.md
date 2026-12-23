@@ -114,8 +114,8 @@ An order SHALL be one of the drinks of `web/drinks.js`, a pass, or free text of 
 drink that has kinds SHALL keep the name it was ordered by, cleaned and cut to the same
 length; any other drink SHALL drop a name sent with it. Any
 seated person SHALL be able to order for any person at the table and to add a person by
-name. An order for a round that is closed and not yet paid SHALL be kept and marked
-late, unless it is a pass.
+name. An order for a round that is closed and still on its way (no payer, not served
+and in no bill) SHALL be kept and marked late, unless it is a pass.
 
 #### Scenario: a late order
 - **WHEN** somebody orders after the round was closed
@@ -136,12 +136,36 @@ late, unless it is a pass.
 
 Paying SHALL record who paid a round and, optionally, its amount in whole cents, and
 SHALL close the round. Paying again SHALL replace both, and no amount SHALL leave the
-round on the table's approximate prices.
+round on the table's approximate prices. A round that is in a bill SHALL NOT be paid
+on its own: the write is refused with `billed`.
 
 #### Scenario: the wrong payer
 - **WHEN** a round is paid by one person with an amount, then by another with none
 - **THEN** the round is closed, paid by the second, with no amount
 - *Verifies:* `worker.test.ts: who paid and how much can be corrected afterwards`
+
+### Requirement: One person carries a round, and a bar may charge at the end
+
+Closing a round SHALL record who closed it (`closer`), and closing a closed round SHALL
+change nothing. The `serve` action SHALL close a round as served with nobody paying it
+and SHALL mark the table as charged at the end (`atEnd`), which every page is sent.
+Paying a round that had no payer and is the table's last SHALL take that mark off;
+paying an earlier one SHALL leave it. The `bill` action SHALL record one amount and
+its payer for every closed round with a drinker, no payer and no bill, each of which
+is then in that bill; it SHALL be refused with `no-rounds` when there is none and
+with `bills` past `LIMITS.bills`. A round closed afterwards SHALL be in no bill.
+`unbill` SHALL remove a bill and free its rounds. How a bill is shared is the `bill`
+capability's.
+
+#### Scenario: one bill, then another bar
+- **WHEN** a round closed by its second person is served, a second round is closed, one bill is noted, noted again, the first round is paid on its own, a third round is closed and the bill is undone
+- **THEN** the first round names who closed it and the table is charged at the end; the bill holds both rounds; the second bill is refused with `no-rounds` and the payment with `billed`; the third round is in no bill; and undoing leaves no bill and the first round free
+- *Verifies:* `worker.test.ts: the bar charges at the end: one bill for the rounds nobody paid, and the next ones wait for another`
+
+#### Scenario: back to paying as they go
+- **WHEN** a table charged at the end pays its first round with a second one open, and then pays the second
+- **THEN** it is still charged at the end after the first payment and no longer after the second
+- *Verifies:* `worker.test.ts: paying the round just served goes back to paying as they go; putting an old one right does not`
 
 ### Requirement: The table chooses how its rounds are shared
 

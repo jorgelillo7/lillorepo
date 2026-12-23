@@ -7,10 +7,11 @@ import { DRINK, DRINKS, OTHER, PASS } from "./drinks.js";
 /**
  * @typedef {{ d: string, t?: string, as?: string, late?: boolean }} Pick
  * @typedef {{ n: number, by: number, state: "open" | "closed" | "void", payer: number | null,
- *   cents: number | null, picks: Record<string, Pick> }} Round
+ *   cents: number | null, picks: Record<string, Pick>, closer?: number, served?: boolean, bill?: number }} Round
+ * @typedef {{ id: number, payer: number, cents: number }} Bill
  * @typedef {{ id: number, from: number, to: number, cents: number }} Payment
  * @typedef {{ people: { id: number }[], rounds: Round[], payments: Payment[],
- *   prices: Record<string, number>, byDrink?: boolean }} Tab
+ *   prices: Record<string, number>, byDrink?: boolean, bills?: Bill[] }} Tab
  */
 
 /**
@@ -65,6 +66,30 @@ export function shares(tab, round) {
   };
 }
 
+/** Whether a round was drunk and nobody has said who paid it, alone or in a bill. */
+export function owing(/** @type {Round} */ round) {
+  return round.state === "closed" && round.payer === null && round.bill === undefined && order(round).length > 0;
+}
+
+/**
+ * Each person's part of a bill for several rounds: by how many of them they drank in or, if the
+ * table says so, by the approximate price of what they drank in all of them.
+ * @param {Tab} tab
+ * @param {Round[]} rounds
+ * @param {number} cents
+ * @returns {Map<number, number>}
+ */
+export function billShares(tab, rounds, cents) {
+  const weights = tab.people.map(({ id }) =>
+    rounds.reduce((sum, { picks }) => {
+      const pick = picks[id];
+      return sum + (!pick || pick.d === PASS ? 0 : tab.byDrink ? priceOf(tab, pick) : 1);
+    }, 0),
+  );
+  const parts = split(cents, weights);
+  return new Map(tab.people.map(({ id }, index) => /** @type {[number, number]} */ ([id, parts[index]])).filter(([, part]) => part > 0));
+}
+
 /**
  * Per person: what they paid at the bar, what they drank and their balance, payments between
  * them included. The balances always add up to zero.
@@ -79,6 +104,17 @@ export function accounts(tab) {
     const { total, parts } = shares(tab, round);
     of(round.payer).paid += total;
     of(round.payer).balance += total;
+    for (const [id, part] of parts) {
+      of(id).drank += part;
+      of(id).balance -= part;
+    }
+  }
+  for (const bill of tab.bills ?? []) {
+    const parts = billShares(tab, tab.rounds.filter((round) => round.bill === bill.id && round.state === "closed"), bill.cents);
+    // Every one of its rounds may have been changed to nobody drinking: then it moves no money.
+    if (parts.size === 0) continue;
+    of(bill.payer).paid += bill.cents;
+    of(bill.payer).balance += bill.cents;
     for (const [id, part] of parts) {
       of(id).drank += part;
       of(id).balance -= part;
@@ -108,22 +144,6 @@ export function settle(tab) {
     from.balance += cents;
     to.balance -= cents;
   }
-}
-
-/**
- * Who should pay the next round: the one who owes most among those still here, or null while
- * nobody owes anything.
- * @param {Tab & { people: { id: number, gone?: boolean }[] }} tab
- */
-export function nextPayer(tab) {
-  const all = accounts(tab);
-  let worst = null;
-  let lowest = 0;
-  for (const person of tab.people) {
-    const balance = all.get(person.id)?.balance ?? 0;
-    if (!person.gone && balance < lowest) [worst, lowest] = [person.id, balance];
-  }
-  return worst;
 }
 
 /**

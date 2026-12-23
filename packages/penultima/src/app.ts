@@ -85,6 +85,8 @@ function view(tab: Tab, version: number, seat: string | null) {
     payments: tab.payments,
     prices: tab.prices,
     byDrink: tab.byDrink === true,
+    atEnd: tab.atEnd === true,
+    bills: tab.bills ?? [],
   };
 }
 
