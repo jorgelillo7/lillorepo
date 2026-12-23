@@ -108,6 +108,7 @@ penultima/
 ├── src/tab.ts            # The rules of a table: one pure function per action, `LIMITS`
 ├── src/worker.ts         # Only exports the Worker
 ├── migrations/           # D1 schema: the one table
+├── scripts/icon.py       # Draws the icons from web/icons.js
 ├── tests/                # Vitest; the Worker runs against Node's SQLite
 ├── wrangler.toml         # Worker, assets and D1 binding
 └── deploy/               # Pinned wrangler, kept apart from the test install
@@ -120,10 +121,23 @@ npm ci                                   # once
 npm test && npm run typecheck            # what CI runs
 npm run dev                              # local site with a local D1 at http://localhost:8787
 npm run deploy                           # migrations + upload
+npm run icon                             # redraw web/icon-*.png and apple-touch-icon.png
 ```
 
 Deploying, the first deploy and looking at the stored tables are in
 [OPERATIONS.md](OPERATIONS.md).
+
+## Icon
+
+The icon is the bottle cap with the caña on it, on the red of the shout. It has no
+master image: `npm run icon` (`scripts/icon.py`) builds it from `capPath` and the caña
+in `web/icons.js`, the same drawings the page uses, and writes `web/icon-512.png`,
+`web/icon-192.png` (the manifest's, and the favicon) and `web/apple-touch-icon.png`
+(180, iOS). It needs Playwright, installed once outside the lock like the repo's other
+browser scripts (`pip3 install playwright && python3 -m playwright install chromium`).
+The repo's `scripts/generate_web_icons.py` is not used here: it cuts icons from
+painted masters, and this one is drawn. A phone keeps the icon it saved, so a new one
+shows only after the shortcut is added again.
 
 ## Android
 
