@@ -123,7 +123,7 @@ under the same name; pages, scripts and styles SHALL keep the default revalidati
 #### Scenario: static files
 - **WHEN** a seed photo, the font, a page, a script or a stylesheet is requested
 - **THEN** the seed photo and the font carry `Cache-Control: public, max-age=31536000, immutable`, and the rest carry none of their own
-- *Verifies:* `gifts.test.ts: seed photos and the font are cached for good; pages and scripts are not`
+- *Verifies:* `static.test.ts: seed photos and the font are cached for good; pages and scripts are not`
 
 ### Requirement: Gifts can be edited, hidden and deleted
 

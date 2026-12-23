@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test } from "vitest";
 import { NAME_LIMIT, cleanName, type Env } from "../src/app.ts";
 import worker from "../src/worker.ts";
@@ -139,8 +140,10 @@ describe("admin", () => {
     await ana("/api/reserve", { id: OTHER_GIFT });
     const admin = visitor();
     const auth = { Authorization: ADMIN };
-    expect((await admin("/admin", undefined, auth)).status).toBe(200);
-    expect(served).toEqual(["/admin"]);
+    const page = await admin("/admin", undefined, auth);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toBe(readFileSync(new URL("../web/admin.html", import.meta.url), "utf8"));
+    expect(served).toEqual([]);
     const state = await (await admin("/admin/api/state", undefined, auth)).json();
     expect(state.map((c: { name: string | null }) => c.name).sort()).toEqual(["Ana", null]);
     expect((await admin("/admin/api/bought", { id: GIFT }, auth)).status).toBe(200);
@@ -228,5 +231,14 @@ describe("pages", () => {
     expect((await guest("/api/nothing")).status).toBe(404);
     expect(served).toEqual(["/", "/admin.webmanifest"]);
     expect((await guest("/api/list")).status).toBe(200);
+  });
+
+  test("a path with no file is a 404 that is never cached", async () => {
+    env.ASSETS = { fetch: async () => new Response(null, { status: 404, headers: { "Cache-Control": "public, immutable" } }) };
+    for (const path of ["/photos/nothing.jpg", "/nothing", "/%61dmin"]) {
+      const response = await visitor()(path);
+      expect(response.status).toBe(404);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+    }
   });
 });

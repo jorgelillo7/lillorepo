@@ -2,6 +2,11 @@
 
 What changed for whoever opens the list, newest first. 🎁
 
+### **v1.6 - The List Opens Without the Server (23 December 2026)**
+
+* **⚡ The page, its photos and its font come straight from Cloudflare's files**, without running the list's program: a visit spends two of the day's free requests where it spent one per file.
+* **🔒 The admin page is no longer a file anyone could ask for**: only the program hands it over, after the password, whatever way its address is written.
+
 ### **v1.5 - The Admin Fits a Phone (2 December 2026)**
 
 * **📱 `/admin` on a phone shows one card per gift**, with every button on screen: no more sliding the table sideways to mark a gift bought.

@@ -73,7 +73,7 @@ Where a chapter stands: `npm run chapter`; the order of work is the package's [`
 
 | | What is missing | Waiting on |
 |---|---|---|
-| 🔨 | Serve the public files without the Worker: `run_worker_first = true` sends every page, script and photo through it, so visits spend the account's 100,000 daily requests, shared with `penultima`, and when they run out the whole list is down | Us · a list of paths in `run_worker_first` in `packages/wishlist/wrangler.toml`; the budget is in [penultima's OPERATIONS](packages/penultima/OPERATIONS.md#the-free-plan-budget) |
+| 👤 | Deploy the static files (`npm run deploy`; no migration) and check the live site: the admin page under every spelling of its path, the headers, and that a visit no longer counts one Worker request per file. The production edge's reading of odd paths could only be tried on a local Worker | You · [OPERATIONS § After a deploy](packages/wishlist/OPERATIONS.md#after-a-deploy), with the way back |
 
 ## Dependencies
 
