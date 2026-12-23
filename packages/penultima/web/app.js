@@ -1031,8 +1031,27 @@ function tableCard(one) {
         ? h("span", { class: "late" }, "¡Otra ronda!")
         : people && h("span", { class: `balance ${balance > 0 ? "up" : balance < 0 ? "down" : "muted"}` }, balance > 0 ? `Te deben ${euros(balance)}` : balance < 0 ? `Debes ${euros(-balance)}` : "En paz"),
     ),
+    h("button", { type: "button", class: "close", key: `hide-${token}`, "aria-label": `Quitar de la lista la mesa de ${whose}`, on: () => (open || balance ? openSheet(hideSheet(one)) : hideTable(token)) }, "✕"),
   );
 }
+
+/** Off this browser's list only: the table goes on, and its link brings it back. */
+function hideTable(token) {
+  storage.set("tables", storage.get("tables", []).filter((kept) => kept.token !== token));
+  if (sheet.open) closeSheet();
+  renderStart();
+  app.querySelector("main").focus({ preventScroll: true });
+}
+
+const hideSheet = ({ token, host: whose, balance = 0 }) => ({
+  title: `¿Quitar la mesa de ${whose}?`,
+  body: () => [
+    h("p", {}, balance > 0 ? `Todavía te deben ${euros(balance)}.` : balance < 0 ? `Todavía debes ${euros(-balance)}.` : "Hay una ronda en marcha."),
+    h("p", { class: "muted" }, "Solo desaparece de tu lista. Los demás la siguen viendo, y vuelve si abres su enlace."),
+    h("button", { type: "button", class: "main", on: closeSheet }, "Dejarla"),
+    h("button", { type: "button", class: "wide", on: () => hideTable(token) }, "Quitarla de mi lista"),
+  ],
+});
 
 /** How many tables are asked for their latest news when the start page opens. */
 const FRESH = 5;
@@ -1043,7 +1062,7 @@ function renderStart() {
   app.replaceChildren(
     h(
       "main",
-      { class: "door" },
+      { class: "door", tabindex: "-1" },
       cheers(),
       h("h1", {}, "La penúltima"),
       tables.length > 0

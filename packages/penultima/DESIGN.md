@@ -88,7 +88,8 @@ three steps to add the page to the home screen.
 - **The way in** is centred: three glasses, the name in orange, one field, one button.
   A browser that has sat at tables sees them first, under "Tus mesas": one row each
   with whose it is, the day and how many, and at the right what this phone owes in
-  cherry, is owed in olive, or the red "¡Otra ronda!" tag while a round is open. The
+  cherry, is owed in olive, or the red "¡Otra ronda!" tag while a round is open. A ✕
+  beside each takes it off the list. The
   form to open another comes after, under "¿Otra mesa?".
 - **A table** is one column, 32rem wide at most: a sticky header (an arrow back to the
   start page, whose table, how many,
