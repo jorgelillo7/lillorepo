@@ -3,8 +3,8 @@
 import { accounts } from "./money.js";
 
 const DAY = 24 * 60 * 60 * 1000;
-/** A table is deleted 30 days after its last change, so one not seen for longer is left out. */
-const KEPT = 30 * DAY;
+/** The longest a table is kept after its last change, so one not seen for longer is left out. */
+const KEPT = 90 * DAY;
 /** Of the settled ones, how many are remembered. One with money pending is never pushed out. */
 const MOST = 20;
 

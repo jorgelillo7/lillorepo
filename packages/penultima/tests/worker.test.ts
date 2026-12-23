@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { KEPT_DAYS, TABS_PER_DAY } from "../src/app.ts";
+import { TABS_PER_DAY } from "../src/app.ts";
+import { KEPT_DAYS } from "../src/tab.ts";
 import { environment, phone } from "./support.ts";
 
 let world: ReturnType<typeof environment>;
@@ -235,10 +236,21 @@ describe("limits", () => {
     expect((await ana.send(`/api/m/${token}/act`, { id: "x".repeat(3000) })).status).toBe(413);
   });
 
-  test("a table is deleted a month after its last change", async () => {
-    world.sqlite.exec(`UPDATE tabs SET touched_at = touched_at - ${KEPT_DAYS * 86400 + 60}`);
-    await ana.send("/api/m", { name: "Ana" });
-    expect((await ana.send(`/api/m/${token}`)).status).toBe(404);
+  test("a table goes two weeks after its last change, or three months if somebody still owes", async () => {
+    const later = async (days: number) => {
+      world.sqlite.exec(`UPDATE tabs SET expires_at = expires_at - ${days * 86400}`);
+      return (await ana.send(`/api/m/${token}`)).status;
+    };
+    expect(await later(KEPT_DAYS.even - 1)).toBe(200);
+    await ana.act(token, "call", { after: 0 });
+    await ana.act(token, "pick", { round: 1, person: BETO, d: "cana" });
+    await ana.act(token, "close", { round: 1 });
+    expect(await later(KEPT_DAYS.pending - 1)).toBe(200);
+    await ana.act(token, "pay", { round: 1, payer: ANA, cents: 250 });
+    expect(await later(KEPT_DAYS.pending - 1)).toBe(200);
+    await ana.act(token, "settle", { from: BETO, to: ANA, cents: 250 });
+    expect(await later(KEPT_DAYS.even + 1)).toBe(404);
+    expect(await ana.act(token, "call", { after: 1 })).toEqual({ error: "table" });
   });
 
   test("a day has room for so many new tables and no more", async () => {

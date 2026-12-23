@@ -24,7 +24,7 @@ test("the start page says of a table whose it is, how many are there and what I 
 test("the latest table goes first, once, and the ones long gone are left out", () => {
   const list = [
     { token: "a", host: "A", seen: NOW - DAY },
-    { token: "old", host: "B", seen: NOW - 31 * DAY },
+    { token: "old", host: "B", seen: NOW - 91 * DAY },
     { token: "t", host: "Ana", seen: NOW - DAY },
     { token: "kept-before", host: "C" },
   ];

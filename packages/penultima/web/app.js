@@ -1222,7 +1222,7 @@ function renderStart() {
       h(
         "p",
         { class: "muted" },
-        "Sin cuentas ni instalar nada. Cada mesa se borra sola a los 30 días. ",
+        "Sin cuentas ni instalar nada. Cada mesa se borra sola: a los 14 días si estáis en paz, a los 90 si alguien debe. ",
         h("a", { href: PRIVACY, target: "_blank", rel: "noopener" }, "Política de privacidad"),
       ),
     ),
@@ -1296,7 +1296,7 @@ function alreadyHere() {
 function gone() {
   storage.set("tables", storage.get("tables", []).filter(({ token }) => !location.pathname.endsWith(token)));
   app.replaceChildren(
-    h("main", { class: "door" }, cheers(), h("h1", {}, "Esta mesa ya no está"), h("p", { class: "line" }, "Las mesas se borran solas a los 30 días. ¿Abrimos otra?"), h("a", { class: "button main", href: "/" }, "Abrir mesa")),
+    h("main", { class: "door" }, cheers(), h("h1", {}, "Esta mesa ya no está"), h("p", { class: "line" }, "Las mesas se borran solas cuando pasa un tiempo sin usarlas. ¿Abrimos otra?"), h("a", { class: "button main", href: "/" }, "Abrir mesa")),
   );
 }
 
