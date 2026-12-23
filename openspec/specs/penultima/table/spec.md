@@ -7,9 +7,9 @@ name, calls rounds and answers them, and no write from one phone is lost to anot
   `packages/penultima/migrations/`, `packages/penultima/web/sync.js`,
   `packages/penultima/web/app.js`
 - **Verified by:** `packages/penultima/tests/worker.test.ts` (Vitest; the Worker runs
-  against Node's SQLite with the real migration). The page runs in a browser and is not
-  covered by the tests: its screens, the shout, the screen kept lit, and how often it
-  asks for news (`pace` in `web/sync.js`).
+  against Node's SQLite with the real migration) and `tests/sync.test.ts` (`pace`). The
+  page runs in a browser and is not covered by the tests: its screens, the shout, the
+  screen kept lit, and an unsent action sent again when the server answers.
 
 ---
 
@@ -26,11 +26,13 @@ accounts. An address that names no table SHALL answer 404 to a read and to a wri
 
 ### Requirement: A browser sits as one person
 
-Joining SHALL take a name, cleaned of extra spaces and cut to `LIMITS.name` characters,
-and SHALL refuse with 409 a name already at the table, compared without case or
+Joining SHALL take a name, cleaned of extra spaces and of characters that cannot be
+seen and cut to `LIMITS.name` characters without splitting an emoji, and SHALL refuse with 409 a name already at the table, compared without case or
 accents. Joining SHALL also take a person already at the table, and seat the browser as
-that person. The Worker SHALL remember the browser by a random id in an HttpOnly,
-Secure, SameSite=Strict cookie, store only its SHA-256 next to the person, and seat a
+that person. A browser that joins again with the name it already sits as SHALL keep
+its seat and add nobody. The Worker SHALL remember the browser by a random id in an
+HttpOnly, Secure, SameSite=Strict cookie, set by the first read of a table or by a
+write, store only its SHA-256 next to the person, and seat a
 browser as one person at most. A browser with no seat SHALL read the table and change
 nothing. The hashes SHALL NOT be sent to any page.
 
@@ -43,6 +45,16 @@ nothing. The hashes SHALL NOT be sent to any page.
 - **WHEN** a new browser joins as « ANÁ » at a table that has Ana, then joins as the person Ana
 - **THEN** the name is refused with 409 `name-taken`, and the second join seats it as Ana, with the first browser still Ana too
 - *Verifies:* `worker.test.ts: a name taken is refused, whatever its accents, and taking that seat works`
+
+#### Scenario: the answer to a join was lost
+- **WHEN** a browser that has read the table joins with a name, then joins again with the same name
+- **THEN** the second join answers 200 and the table has that person once
+- *Verifies:* `worker.test.ts: asking for a seat again, because the answer was lost, gives the same one`
+
+#### Scenario: a name with emoji and invisible characters
+- **WHEN** a person is added as a name with a zero-width space, a direction override and two emoji of several parts, then one made only of invisible characters
+- **THEN** the first is kept as the visible letters and both emoji whole, and the second is refused with `name`
+- *Verifies:* `worker.test.ts: a name keeps its emoji whole and loses what cannot be seen`
 
 #### Scenario: a browser that has not sat down
 - **WHEN** a browser with no seat sends an action
@@ -75,14 +87,19 @@ and the next call SHALL go on from its number.
 
 A table's state SHALL be one document with a version. A write SHALL read it, apply the
 action and store the result only if the version is still the one it read; otherwise it
-SHALL apply the action again on the newer document, up to `ATTEMPTS` times, and then
-answer 503. Every action SHALL carry an id, and an action whose id the table has
+SHALL wait a short random while and apply the action again on the newer document, up
+to `ATTEMPTS` times, and then answer 503. Every action SHALL carry an id, and an action whose id the table has
 already applied SHALL change nothing.
 
 #### Scenario: two writes that cross
 - **WHEN** one person's order lands while another's is between its read and its write
 - **THEN** the round holds both orders
 - *Verifies:* `worker.test.ts: a write made while another lands is applied on top of it, not over it`
+
+#### Scenario: everybody answers at once
+- **WHEN** fifteen phones send their order for the same round in the same instant
+- **THEN** none is refused and the round holds fifteen orders
+- *Verifies:* `worker.test.ts: fifteen phones answering in the same instant all get their order in`
 
 #### Scenario: a tap sent twice
 - **WHEN** the same action is sent twice with the same id
@@ -125,14 +142,24 @@ round on the table's approximate prices.
 - **THEN** the round is closed, paid by the second, with no amount
 - *Verifies:* `worker.test.ts: who paid and how much can be corrected afterwards`
 
+### Requirement: A payment between two people is noted once
+
+Noting a payment SHALL store it only if the bill still proposes that payment: the same
+payer, the same receiver and the same amount. Anything else SHALL change nothing, so
+two people noting the same payment note it once. A stored payment SHALL be removable.
+
+#### Scenario: both note it
+- **WHEN** a debt of 2.50 € is noted as paid by one person and then by the other, and then a payment nobody owes is noted
+- **THEN** the table holds one payment
+- *Verifies:* `worker.test.ts: a payment noted by two people counts once, and one that nobody owes is not noted`
+
 ### Requirement: Only this site's page writes, and only sane values
 
 A write SHALL be refused with 403 unless its `Origin` is the site's own and
 `Sec-Fetch-Site`, when sent, is `same-origin`. A body over `BODY_LIMIT` SHALL be refused
 with 413. An unknown action, drink, person or round, an amount that is not a whole
-number of cents from 1 to `LIMITS.cents`, an empty name, a payment from a person to
-themselves and a price for something that is not a drink SHALL be refused and SHALL
-leave the table as it was.
+number of cents from 1 to `LIMITS.cents`, an empty name and a price for something
+that is not a drink SHALL be refused and SHALL leave the table as it was.
 
 #### Scenario: a write from elsewhere
 - **WHEN** a write arrives with another site's origin, with `Sec-Fetch-Site: cross-site`, or with no origin
@@ -140,19 +167,26 @@ leave the table as it was.
 - *Verifies:* `worker.test.ts: a write from another site, or one that names none, is refused`
 
 #### Scenario: odd values
-- **WHEN** actions arrive with a drink that does not exist, a blank free text, an unknown round or person, a negative, fractional or text amount, a price for `constructor`, a payment to oneself, an action called `constructor`, an empty name, and a body of 3,000 characters
+- **WHEN** actions arrive with a drink that does not exist, a blank free text, an unknown round or person, a negative, fractional or text amount, a price for `constructor`, a payment of a negative amount, an action called `constructor`, an empty name, and a body of 3,000 characters
 - **THEN** each is refused, the last with 413, and the version has not moved
 - *Verifies:* `worker.test.ts: odd values are refused and change nothing`
 
 ### Requirement: Asking for news is cheap
 
 A read SHALL take the version the page already has and SHALL answer 204 with no body
-when the table is still at that version.
+when the table is still at that version. The page SHALL ask only while it is on
+screen, most often while a round is open, less often the longer nothing changes, and
+SHALL stop after some hours with no change (`pace` in `web/sync.js`).
 
 #### Scenario: nothing new
 - **WHEN** a page reads with the current version
 - **THEN** it gets 204 and an empty body
 - *Verifies:* `worker.test.ts: a page that is up to date gets an empty answer`
+
+#### Scenario: how often the page asks
+- **WHEN** a round is open, when none is, when nothing has changed for a while, and when nothing has for hours
+- **THEN** the wait is shortest with a round open, never shorter the longer the table has been quiet, and in the end there is none: the page stops asking
+- *Verifies:* `sync.test.ts: the page asks often only while something is going on, and in the end stops`
 
 ### Requirement: Tables expire, and a day has room for only so many
 

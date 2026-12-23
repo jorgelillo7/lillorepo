@@ -34,10 +34,11 @@ The site must never cost money. Three free limits apply, all per day and reset a
 | Limit | Free plan | What spends it here |
 |---|---|---|
 | Worker requests | 100,000, for the whole account | Every call to `/api/*`. The page's files do not: `wrangler.toml` sends only `/api/*` to the Worker, and requests to static assets are "free and unlimited" |
-| D1 rows read | 5 million | One per poll, one per action; a few when a table is opened |
-| D1 rows written | 100,000 | One per action, with its index entries |
+| D1 rows read | 5 million | One per poll, two per action, about 17 when a table is opened |
+| D1 rows written | 100,000 | Two per action (the row and its `touched_at` index entry), three when a table is opened |
 
-D1 storage is 5 GB in total. Sources: [Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
+D1 storage is 5 GB in total. The row counts were measured on a local Worker, not on
+the deployed database. Sources: [Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
 [static assets billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/),
 [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/).
 
@@ -62,53 +63,65 @@ A phone polls only while the page is on screen, at the wait `pace(open, quiet)` 
 
 | What is going on | Wait | Requests per phone |
 |---|---|---|
-| A round is open, something changed in the last 5 min | 3 s | 1,200 an hour |
-| No round open, something changed in the last 5 min | 5 s | 720 an hour |
+| A round is open, something changed in the last 5 min | 5 s | 720 an hour |
+| No round open, something changed in the last 5 min | 8 s | 450 an hour |
 | Nothing has changed for 5 to 30 min | 15 s | 240 an hour |
 | Nothing has changed for 30 min to 3 h | 60 s | 60 an hour |
 | Nothing for over 3 h, or the page is hidden | — | 0 |
 
-So a phone left lit on a table nobody touches spends 60 + 100 + 150 = 310 requests
-(5 min at 5 s, 25 min at 15 s, 150 min at 60 s) and then stops.
+A change by anybody restarts the count on every phone that is looking. Coming back to
+the page asks at once and then at least a minute at the short wait (`wake`). The screen
+is kept lit while a round is closed and not yet paid, so the phone showing the list at
+the bar polls all that time. A phone left lit on a table nobody touches spends
+38 + 100 + 150 = 288 requests (5 min at 8 s, 25 min at 15 s, 150 min at 60 s) and then
+stops.
 
-A worked evening: 8 phones, 4 hours, a round every half hour, so 8 rounds.
+**No real evening has been measured yet.** The figures below come from a model that
+replays invented evenings against these rules; the first real table on the dashboard
+should replace them.
 
-- **Every screen lit all evening.** Per phone and round, 3 min open at 3 s is 60
-  requests, the next 5 min at 5 s another 60, the remaining 22 min at 15 s are 88,
-  plus some 4 taps: about 210. Eight rounds are about 1,700 a phone, and 8 phones
-  about 13,600 for the table.
-- **Screens lit only around each round**, some ten minutes of every thirty. Those are
-  the expensive minutes: the same 60 and 60, then 2 min at 15 s, 8, plus the taps:
-  about 130. That is about 1,050 a phone and 8,400 for the table. A hidden page asks
-  nothing, and unlocking the phone asks at once and then at most a minute at the
-  5 s wait before the 15 s one (`wake` in `web/sync.js`).
+| Evening (modelled) | Page on screen | Requests | Such tables in a day's 100,000, leaving 2,000 for the other sites |
+|---|---|---|---|
+| 4 people, 2 h, 3 rounds | 6 % of the time | about 280 | about 350 |
+| 8 people, 4 h, 8 rounds | 12 % | about 2,280 | about 43 |
+| 20 people, 8 h, 15 rounds, three phones lit throughout | 33 % | about 25,500 | under 4 |
 
-The second is a guess at a real night, not a measurement: replace it with the
-requests the first real table shows on the dashboard.
+The middle row is the typical evening: 8 phones, each on the page while it answers
+and a little after, one or two lit at the bar until the round is paid, and about 112
+actions. Rounds that nobody marks as paid cost more, because the screens that show
+the list stay lit: up to about 1.8 times.
 
-Writes are small next to that: 8 people, 8 rounds and some 4 actions each are about
-260 rows written, of 100,000. Storage too: a table at every limit of `LIMITS` is in the
-tens of kilobytes. Old tables are deleted when a new one is opened, so a site nobody
-opens tables on keeps the ones it has.
+Writes are small next to that: the typical evening writes about 230 rows, of 100,000.
+Storage too: a table at every limit of `LIMITS` is in the tens of kilobytes. Old
+tables are deleted when a new one is opened, so a site nobody opens tables on keeps
+the ones it has.
 
 ### What the cap does and does not guarantee
 
 `TABS_PER_DAY` in `src/app.ts` bounds how many tables are opened in any 24 hours, for
-everybody together, so a stranger who finds the address cannot open thousands. The
-day's 100,000 requests hold about 12 evenings like the second one above
-(100,000 ÷ 8,400) and about 7 like the first (100,000 ÷ 13,600): compare the constant
-with those two numbers before changing it.
+everybody together, so a stranger who finds the address cannot open thousands. At the
+value there today, 30, a day of typical evenings is 30 × 2,280 = 68,400 requests, about
+two thirds of the allowance: compare the constant with the last column above before
+changing it.
 
 It is not a ceiling on requests:
 
-- More than 7 tables with every screen lit all evening pass the limit, whatever the cap.
-- A table can seat `LIMITS.people` phones, not 8.
+- Four evenings like the big one pass the limit, whatever the cap.
+- A table can seat `LIMITS.people` phones. Thirty lit phones with a round open are
+  30 × 720 = 21,600 requests an hour: the day's allowance in under five hours.
 - Tables opened on earlier days can still be in use: the cap counts new tables.
-- The 100,000 are shared with the account's other Workers (`wishlist`).
+- Every hit on `/api/*` is a request, a made-up address included, so a script can spend
+  the day in minutes. On the free plan that closes the site until 00:00 UTC and costs
+  nothing.
+- The 100,000 are shared with the account's other Workers. `wishlist` runs its Worker
+  in front of every file (`run_worker_first = true`), so its visits spend the same
+  allowance, and when the requests run out the whole gift list is down, not only its
+  writes. `interactive_fiction` is files only and is not affected.
 
 What holds in every case is the refusal above: the worst day ends with taps that are
-not sent, never with a bill. Redo this arithmetic when `pace` or `TABS_PER_DAY` changes.
-`pace` has no test.
+not sent, never with a bill. Redo this when `pace` or `TABS_PER_DAY` changes; the
+test of `pace` pins its order (shorter with a round open, longer with quiet, then
+nothing), not its numbers.
 
 Usage is on the Cloudflare dashboard: the Worker's metrics for requests, the D1
 database's for rows.

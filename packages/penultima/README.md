@@ -18,15 +18,19 @@ Spanish.
   WhatsApp link and a button that copies the address.
 - **Sitting down** is typing a name, unique at the table whatever its case and accents,
   or tapping a name already on the list ("¿Eres …?"), which takes that seat: for a second
-  browser, a new phone or somebody who was added by hand. The Worker remembers the
-  browser with a random id in an HttpOnly cookie (`COOKIE_AGE` in `src/app.ts`), and the
-  table keeps only its SHA-256 next to the person. Those hashes never reach a page.
+  browser, a new phone or somebody who was added by hand. A name keeps its emoji whole
+  and loses anything that cannot be seen. The Worker remembers the browser with a random
+  id in an HttpOnly cookie (`COOKIE_AGE` in `src/app.ts`), set by the first read of a
+  table, and the table keeps only its SHA-256 next to the person. Those hashes never
+  reach a page. A browser that asks for its seat again, because the answer was lost,
+  keeps the one it has.
 - **A round** starts when anyone presses the bottle cap. Every phone with the page open
   turns red with "¡Otra ronda!" and shows the drinks (`web/drinks.js`), "Otra cosa" for
-  anything else, and a way to sit the round out. A soft drink or a spirit asks which
-  one, from the usual answers or typed, and keeps that name on the list; a beer is just
-  a beer. "Lo mismo" repeats that person's latest real drink. Two people calling at once open one round, because a call names the last
-  round the phone knew.
+  anything else, and a way to sit the round out. A wine, a soft drink, a water or a
+  coffee asks which one, from the usual answers or typed, a cubata asks for the spirit
+  and what goes with it, and each keeps that name on the list; a beer is just a beer.
+  "Lo mismo" repeats that person's latest real drink. Two people calling at once open
+  one round, because a call names the last round the phone knew.
 - **Anyone orders for anyone.** Whoever has no phone at hand is ordered for from the
   list of those still missing, and "Alguien sin móvil" adds a person who stays for the
   following rounds.
@@ -42,21 +46,26 @@ Spanish.
   a weight: a round is shared in proportion to those prices, and its total is what was
   typed. Amounts are whole cents, and the cents left over go to the largest
   remainders, so the parts always add up. The table can change the approximate prices
-  ("Precios a ojo"). Nothing about money is stored: `web/money.js` works the balances
+  ("Precios a ojo"); an edit sends only the prices that were changed, so two people
+  editing do not undo each other. Nothing about money is stored: `web/money.js` works the balances
   out again, in the page, from the rounds and the payments.
 - **Getting even.** The bill proposes the payments that leave everybody at zero, at
-  most one fewer than people; "Hecho" records one, and it can be undone. The header
+  most one fewer than people; "Hecho" records one, only while that debt is still
+  owed, so two people noting the same payment note it once, and it can be undone. The header
   shows this phone's balance, and between rounds the page says whose turn it is to
   pay: whoever owes most among those still there. The payments can be sent to the
   group by WhatsApp.
 - **One row per table.** D1 holds each table as one JSON document with a version
   (`migrations/0001_tabs.sql`). A write reads the row, applies a pure rule from
   `src/tab.ts` and updates it only if the version is still the one it read; otherwise
-  it applies the rule again on what the other write left, up to `ATTEMPTS` times. Each
+  it applies the rule again on what the other write left, after a short random wait
+  so phones that clashed do not clash again, up to `ATTEMPTS` times. Each
   action carries a random id and the table remembers the latest ones, so an action
   sent twice counts once.
 - **A tap counts once the server has answered.** The button waits with the request; one
-  that did not arrive is offered again exactly as it was ("Reintentar").
+  that did not arrive is kept exactly as it was, offered again ("Reintentar"), and sent
+  again by itself as soon as the server answers. Only the latest one is kept, and only
+  while the page stays open.
 - **News by polling.** The page asks for the state with the version it has, and gets an
   empty 204 while nothing has changed. How often is `pace` in `web/sync.js`: quickly
   while a round is open, more slowly the longer nothing changes, never while the page

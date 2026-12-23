@@ -68,7 +68,7 @@ thing on the page.
 
 When a round is called, every phone with the page open floods `--vermut` red, a
 circle growing from where the cap sits, and "¡Otra ronda!" lands on it at a tilt with who called it; it clears by itself
-and the drinks are under it. It takes no taps (`pointer-events: none`) and is hidden
+and the drinks are under it. A tap clears it sooner. It is hidden
 from assistive technology, which gets the same news through the page's status line.
 Phones that can vibrate do, except the caller's.
 
@@ -83,7 +83,8 @@ Phones that can vibrate do, except the caller's.
   kinds opens a sheet of chips in that drink's colour, the usual ones first and a
   field for any other; a cubata takes two taps, the spirit and what goes with it.
 - **The footer** of the missing and ticket screens is sticky and holds their one main
-  action ("Voy a la barra", "¿Quién paga?").
+  action ("Voy a la barra", "¿Quién paga?"). On a phone held sideways neither it nor
+  the header stays: there is no height to spare.
 - **Sheets** rise from the bottom as a `<dialog>`: the invitation, the bill, who pays,
   a round to correct, prices. They close by the ✕, by a tap outside and by Esc.
 
