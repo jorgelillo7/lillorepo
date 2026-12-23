@@ -174,8 +174,43 @@ shows only after the shortcut is added again.
 
 ## Android
 
-An Android app that wraps this page is planned in the `lillo-android-apps` repo, as
-`apps/penultima`. Its README links here and this one will link to it; the page stays
-the only interface, so iPhones and guests without the app keep using the link.
+The Android app is in the `lillo-android-apps` repo,
+[`apps/penultima`](https://github.com/jorgelillo7/lillo-android-apps/tree/master/apps/penultima)
+(`com.jorgelillo.penultima`): a Trusted Web Activity, which is this page drawn full screen by
+the phone's browser, with an icon, the table links and the notifications as the app's own.
+It holds no copy of the page, so a change here reaches it with the next deploy and needs no
+release there. The page stays the only interface: iPhones and guests without the app keep
+using the link.
+
+The browser treats the app as this page's only if the page says so, in
+[`web/.well-known/assetlinks.json`](web/.well-known/assetlinks.json): the app's package and
+the SHA-256 fingerprint of each certificate its builds are signed with. With no fingerprint
+there, or a wrong one, the app still opens the page, but with the browser's address bar, the
+notifications are the browser's and a table's link opens in the browser.
+
+**Adding a fingerprint.** An app installed from Google Play is signed by Google, not with
+the upload key, so the one that matters is Play's: Play Console → the app → *Test and
+release* → *App integrity* → *Play app signing* → *Settings* → "App signing key certificate"
+→ "SHA-256 certificate fingerprint". Paste it, as printed (upper-case pairs with colons),
+into `sha256_cert_fingerprints`:
+
+```json
+"sha256_cert_fingerprints": ["AB:CD:…:EF"]
+```
+
+Then `npm test` (it refuses a fingerprint that is not whole), deploy, and check:
+
+```bash
+curl -s https://penultima.jorgelillo.workers.dev/.well-known/assetlinks.json
+```
+
+A second fingerprint goes in the same list, for instance the upload key's (printed by
+`scripts/new-upload-key.sh penultima` over there) to try on a phone a build that did not come
+from Play. A fingerprint is public: it is not a secret. The Android side of the check is in
+that app's `OPERATIONS.md`.
+
+The start page links to the privacy policy the store asks for,
+`https://jorgelillo7.github.io/privacy/penultima/`, which lives in the `jorgelillo7.github.io`
+repo. It says what a table stores; change it when that changes.
 
 What changed, release by release: [`release-notes.md`](release-notes.md).

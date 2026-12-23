@@ -1077,6 +1077,7 @@ function pasteForm() {
 
 /** How many tables are asked for their latest news when the start page opens. */
 const FRESH = 5;
+const PRIVACY = "https://jorgelillo7.github.io/privacy/penultima/";
 
 function renderStart() {
   const tables = storage.get("tables", []);
@@ -1101,7 +1102,12 @@ function renderStart() {
         ),
       ),
       onHomeScreen() && pasteForm(),
-      h("p", { class: "muted" }, "Sin cuentas ni instalar nada. Cada mesa se borra sola a los 30 días."),
+      h(
+        "p",
+        { class: "muted" },
+        "Sin cuentas ni instalar nada. Cada mesa se borra sola a los 30 días. ",
+        h("a", { href: PRIVACY, target: "_blank", rel: "noopener" }, "Política de privacidad"),
+      ),
     ),
   );
   tables.slice(0, FRESH).forEach((one, i) => refresh(one, cards.children[i]));

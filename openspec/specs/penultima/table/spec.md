@@ -228,6 +228,19 @@ worker name SHALL be among the files served.
 - **THEN** each exists, the service worker included
 - *Verifies:* `page.test.ts: every file the page, the manifest and the service worker name is served`
 
+### Requirement: The page names its Android app
+
+The site SHALL serve `/.well-known/assetlinks.json` naming the Android app
+`com.jorgelillo.penultima` and the certificates its builds are signed with, so that the
+phone's browser shows the page to that app without an address bar, hands it the page's
+notifications, and Android opens a table's link in it. Each fingerprint SHALL be a whole
+SHA-256 as Play Console prints it.
+
+#### Scenario: the statement
+- **WHEN** the file is read
+- **THEN** it holds one statement, for that package, with the relation that lets it handle the site's addresses, and every fingerprint in it is 32 bytes in upper-case hex with colons
+- *Verifies:* `page.test.ts: the page names its Android app, with whole certificate fingerprints`
+
 ### Requirement: Asking for news is cheap
 
 A read SHALL take the version the page already has and SHALL answer 204 with no body

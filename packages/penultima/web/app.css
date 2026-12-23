@@ -117,6 +117,15 @@ button[aria-busy="true"] {
   color: var(--corcho);
 }
 
+.muted a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+.muted a:hover {
+  color: var(--crema);
+}
+
 .plain {
   padding: 2rem;
   text-align: center;
