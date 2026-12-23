@@ -294,7 +294,9 @@ def test_the_trader_s_bid_is_named_beside_the_player_cash_left_out():
     assert "mercado automático" not in pedri
 
     line = auto_bid._format_telegram_text(placed=[], **report)
-    assert "Por <b>Casillas</b> el mercado automático sí puja: <b>3.000.000 €</b>." in line
+    assert (
+        "Por <b>Casillas</b> el mercado automático sí puja: <b>3.000.000 €</b>." in line
+    )
     assert "Por <b>Pedri</b>" not in line
 
 
