@@ -42,23 +42,42 @@ Spanish.
   one round, because a call names the last round the phone knew.
 - **Anyone orders for anyone.** Whoever has no phone at hand is ordered for from the
   list of those still missing, and "Alguien sin móvil" adds a person who stays for the
-  following rounds.
-- **The list for the bar.** "Voy a la barra" closes the round and shows a paper ticket:
+  following rounds. "Se ha ido", in the sheet that orders for somebody else, takes
+  off the next rounds a person who left without saying so.
+- **One phone carries the round.** Whoever called it sees who has ordered and who is
+  missing, takes the round back if it was a mistake, and then it counts for nothing, and has "Voy a la barra" as the
+  main button. Everybody else is done once they have ordered: the same lists are
+  folded, and "Voy yo a la barra" is a link for when somebody else goes.
+- **The list for the bar.** Going to the bar closes the round and shows a paper ticket:
   the drinks grouped in the order of the menu, then the others as they were written,
-  with who asked for each. The screen stays lit while it shows, where the phone allows
-  it. An order that arrives after that is kept and marked "¡De última hora!".
-- **Who paid.** "¿Quién paga?" takes a person and, optionally, what the bar charged. A
+  with who asked for each. The round keeps who closed it (`closer`), the first if two
+  did, and that phone gets the questions about money. The screen stays lit while the
+  round is on its way, where the phone allows it. An order that arrives then is kept
+  and marked "¡De última hora!"; whoever has not ordered sees "¡Esperad, que yo
+  también quiero!" first.
+- **Who paid.** "¿Quién paga?", on the phone that closed the round, asks first what
+  the bar charged and then who paid: "Pago yo", or "Paga otra persona" and a name. A
   round with no amount counts with the table's approximate prices. Both can be
-  corrected afterwards, any order can be changed, and a round called by mistake is
-  taken back and counts for nothing.
+  corrected afterwards, any order can be changed, and the other phones can note the
+  payer too ("Apuntar quién paga").
+- **One bill at the end.** When the bar charges everything together, "Nos lo cobran
+  todo al final" (`serve`) puts the round on the table with nobody paying it, and the
+  table remembers it (`atEnd`): the following rounds ask only "Ya está pedida".
+  "Ya tenemos la cuenta", in La dolorosa, takes one amount and who paid it (`bill`)
+  for every round that is still owed, and the rounds called after it wait for the next
+  bill, up to `LIMITS.bills`. A bill is shared by how many of its rounds each one
+  drank in, or by the approximate price of all they drank when the table shares by
+  drink. A round in a bill cannot be paid on its own until the bill is undone
+  (`unbill`, "Deshacer"). Paying the round just served ("Esta la pagamos ahora") goes
+  back to paying as they go; putting an old round right does not.
 - **The bill ("La dolorosa").** A round is shared in equal parts by whoever drinks in
   it; whoever passes pays nothing of it. The table can choose "Cada uno lo suyo"
   instead, and then each one pays in proportion to the approximate price of their
   drink: a price is only a weight, and the round's total is still what was typed. The
   choice is the table's, made by anyone, and holds for every round, those already
-  paid included. The sheet where the payer is named says how that round is shared
-  and what comes to each one, and offers the switch when one drink costs twice
-  another. Either way the approximate prices stand in for a bill nobody typed. Amounts
+  paid included. It is chosen in La dolorosa and nowhere else, which says so when
+  one drink of a round costs twice another; the sheet where the payer is named only
+  says how that round is shared and what comes to each one. Either way the approximate prices stand in for a bill nobody typed. Amounts
   are whole cents, and the cents left over go to the largest remainders, so the parts
   always add up. The table can change the approximate prices ("Precios a ojo"); an
   edit sends only the prices that were changed, so two people editing do not undo
@@ -66,10 +85,11 @@ Spanish.
   out again, in the page, from the rounds and the payments.
 - **Getting even.** The bill proposes the payments that leave everybody at zero, at
   most one fewer than people; "Hecho" records one, only while that debt is still
-  owed, so two people noting the same payment note it once, and it can be undone. The header
-  shows this phone's balance, and between rounds the page says whose turn it is to
-  pay: whoever owes most among those still there. The payments can be sent to the
-  group by WhatsApp.
+  owed, so two people noting the same payment note it once, and it can be undone.
+  La dolorosa starts with what is left to note down and with this phone's own debts,
+  whom it owes and who owes it; the others' payments, each one's balance, what was
+  already paid and the rounds are folded under "Ver el detalle". The header shows
+  this phone's balance. The payments can be sent to the group by WhatsApp.
 - **One row per table.** D1 holds each table as one JSON document with a version
   (`migrations/0001_tabs.sql`). A write reads the row, applies a pure rule from
   `src/tab.ts` and updates it only if the version is still the one it read; otherwise
@@ -86,7 +106,7 @@ Spanish.
   while a round is open, more slowly the longer nothing changes, never while the page
   is hidden, and not at all after some hours. Coming back to the page asks at once.
 - **Limits.** `LIMITS` in `src/tab.ts` bounds names, free-text drinks, people, rounds,
-  payments and amounts; a body over `BODY_LIMIT` is refused. A write must come from the
+  payments, bills and amounts; a body over `BODY_LIMIT` is refused. A write must come from the
   site's own page (`Origin` and `Sec-Fetch-Site`). The page loads nothing from another
   origin, is not indexed, sends no referrer, and puts everything a guest typed on
   screen as text, never as HTML.

@@ -1,8 +1,9 @@
 # Capability: bill
 
 What a table's rounds cost each person, who owes whom, and the list to read at the bar,
-all worked out from the rounds and the payments every time and never stored. A round
-is shared in equal parts unless the table chooses to share by drink.
+all worked out from the rounds, the bills and the payments every time and never
+stored. A round is shared in equal parts unless the table chooses to share by drink;
+a bill for several rounds, by how many of them each one drank in.
 
 - **Source:** `packages/penultima/web/money.js`, `packages/penultima/web/drinks.js`,
   `packages/penultima/web/euros.js`
@@ -56,31 +57,50 @@ change that total.
 - **THEN** the refresco owes 1.00 €
 - *Verifies:* `money.test.ts: a price changed by the table weighs the split again, not the bill`
 
-### Requirement: Only closed, paid rounds move money
+### Requirement: Only closed rounds that are paid or billed move money
 
-A round that is open, void or has no payer SHALL change no balance, and neither SHALL a
-paid round in which nobody drank.
+A round that is open, void or has neither a payer nor a bill SHALL change no balance,
+and neither SHALL a paid round in which nobody drank.
 
 #### Scenario: rounds that do not count
 - **WHEN** a table has an open round, a void one, a closed one with no payer, or a paid one where the only answer was a pass
 - **THEN** every balance is zero
 - *Verifies:* `money.test.ts: open, void and unpaid rounds move no money`
 
+### Requirement: One bill is shared over its rounds
+
+A round SHALL be owing when it is closed, somebody drank in it, and it has neither a
+payer nor a bill. A bill's amount SHALL be shared among those who drank in any of its
+closed rounds: by how many of those rounds each one drank in or, when the table shares
+by drink, by the approximate price of everything each one drank in them, the cents
+left over going to the largest remainders. Its payer SHALL be credited the whole
+amount. A bill in whose rounds nobody drank SHALL change no balance.
+
+#### Scenario: two rounds on one bill, a third paid apart
+- **WHEN** a 50.00 € bill covers two rounds in which two people drank twice and a third once, and a third round was paid by that third person
+- **THEN** the first two rounds are owing until they are in the bill; the bill costs 20.00 €, 20.00 € and 10.00 €, next to the third round's own shares; and by drink it is split 10.64 €, 34.04 € and 5.32 €, the balances still adding up to zero
+- *Verifies:* `money.test.ts: one bill at the end is shared by how many rounds each one drank in`
+
+#### Scenario: a bill for nothing
+- **WHEN** a bill's only round holds one pass
+- **THEN** every balance is zero
+- *Verifies:* `money.test.ts: a bill whose rounds end with nobody drinking moves no money`
+
 ### Requirement: The payments leave everybody even
 
-Each person's balance SHALL be what they paid at the bar, less what they drank, plus
+Each person's balance SHALL be what they paid at the bar, round by round or as a bill,
+less what they drank, plus
 the payments they made to others and less those they received; the balances SHALL
 always add up to zero. The bill SHALL propose payments from whoever owes most to
-whoever is owed most until nobody owes anything, at most one fewer than people. The
-next round SHALL be suggested to whoever owes most among those who have not left.
+whoever is owed most until nobody owes anything, at most one fewer than people.
 
 #### Scenario: a whole afternoon
 - **WHEN** four rounds were paid by three people, one of them with no amount typed, and one person has already paid their part back
-- **THEN** the round with no amount is estimated at 11.00 €, three payments to the one creditor settle the table, and the next round falls to whoever owes most
+- **THEN** the round with no amount is estimated at 11.00 €, and three payments to the one creditor settle the table
 - *Verifies:* `money.test.ts: a whole afternoon: a round without its bill, somebody who left, one creditor`
 
 #### Scenario: any table
-- **WHEN** 300 random tables of five people are worked out
+- **WHEN** 300 random tables of five people are worked out, some of their rounds on one bill and some sharing by drink
 - **THEN** in each the balances add up to zero, the payments proposed are fewer than five, and making them leaves every balance at zero
 - *Verifies:* `money.test.ts: over many random tables the balances add up to zero and the payments leave all even`
 
