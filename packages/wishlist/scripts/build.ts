@@ -1,11 +1,11 @@
-// Build dist/ for the Worker: the pages from web/ and the photos the first list ships
-// with. The live list is in D1; gifts.json is only the seed behind migrations/0003, and
+// Build dist/, the static files Cloudflare serves without running the Worker: web/
+// without the admin page, and the photos the first list ships with. The live list is in D1; gifts.json is only the seed behind migrations/0003, and
 // this stops on a seed the page could not show.
 //
 // Usage: npm run build
 
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export interface Gift {
@@ -29,6 +29,15 @@ export interface GiftList {
   recipients?: Recipient[];
   gifts: Gift[];
 }
+
+/**
+ * Files of web/ that only the Worker may serve, so they never reach dist/. A file in
+ * dist/ is public under every spelling of its path that Cloudflare accepts.
+ */
+export const WORKER_ONLY = ["admin.html"];
+
+/** Whether a file of web/, by its path inside it, is published as a static file. */
+export const isStatic = (file: string) => !WORKER_ONLY.includes(file);
 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -65,7 +74,8 @@ function main(): void {
 
   const dist = join(root, "dist");
   if (existsSync(dist)) rmSync(dist, { recursive: true });
-  cpSync(join(root, "web"), dist, { recursive: true });
+  const web = join(root, "web");
+  cpSync(web, dist, { recursive: true, filter: (source) => isStatic(relative(web, source)) });
   mkdirSync(join(dist, "photos"));
   for (const gift of list.gifts) cpSync(join(root, "photos", gift.photo), join(dist, "photos", gift.photo));
   console.log(`dist/: ${list.gifts.length} seed photos`);

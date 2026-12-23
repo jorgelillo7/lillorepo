@@ -42,6 +42,43 @@ claims and their ids untouched, `0004` to `0006` add category, favourite and occ
 `master` after a merge; nothing in CI deploys it. Migrations run once each, so a deploy
 never reseeds over gifts added from the phone.
 
+## After a deploy
+
+Check the live site, without credentials. `-I` asks for the headers only; `--path-as-is`
+stops curl from tidying the path.
+
+```bash
+W=https://wishlist.jorgelillo.workers.dev
+curl -sI $W/ | grep -iE '^HTTP|content-security|x-frame|nosniff|referrer'   # 200 and the four headers
+curl -sI $W/app.css | grep -iE '^HTTP|content-security'                     # 200, frame-ancestors 'none'
+curl -sI $W/photos/alien-lamp.jpg | grep -iE '^HTTP|cache-control'          # 200, public, max-age=31536000, immutable
+curl -sI $W/fonts/fredoka-latin.woff2 | grep -iE '^HTTP|cache-control'      # 200, the same cache
+curl -s  $W/api/list | head -c 80                                           # JSON with the title
+curl -sI $W/admin | grep -iE '^HTTP|www-authenticate|cache-control'         # 401, Basic, no-store
+for p in /admin/ /admin/api/state; do curl -s -o /dev/null -w "%{http_code} $p\n" $W$p; done   # 401 each
+for p in /admin.html /index.html /admin%2Ehtml /%61dmin /%61dmin.html //admin //admin.html /ADMIN '/admin;x' /admin%2F; do
+  curl -s --path-as-is -o /dev/null -w "%{http_code} %{size_download} $p\n" $W$p
+done   # each 404, or a 3xx to /admin; never 200
+```
+
+Then open `/admin` in the browser with the password (the gifts and the names show) and
+the list on a phone (the photos show). What tells a static file from a Worker answer: a
+404 with the text "No encontrado." comes from the Worker; a static file has an `ETag`.
+In the Cloudflare dashboard, the Worker's request count should grow by about two per
+visit to the list, no longer by one per file.
+
+If one of these fails, go back to the version before:
+
+```bash
+deploy/node_modules/.bin/wrangler deployments list     # the version id of the deploy before
+deploy/node_modules/.bin/wrangler rollback <version-id> -m "static files: <what failed>"
+```
+
+A rollback serves that version again, files and Worker, and does not touch D1 or the
+secrets. The other way, which does not depend on what Cloudflare keeps in a version, is
+`npm run deploy` from the commit before. Either is safe as long as no migration was
+added in between.
+
 ## First deploy on a Mac
 
 ```bash

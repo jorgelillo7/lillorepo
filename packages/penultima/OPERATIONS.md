@@ -117,10 +117,9 @@ It is not a ceiling on requests:
 - Every hit on `/api/*` is a request, a made-up address included, so a script can spend
   the day in minutes. On the free plan that closes the site until 00:00 UTC and costs
   nothing.
-- The 100,000 are shared with the account's other Workers. `wishlist` runs its Worker
-  in front of every file (`run_worker_first = true`), so its visits spend the same
-  allowance, and when the requests run out the whole gift list is down, not only its
-  writes. `interactive_fiction` is files only and is not affected.
+- The 100,000 are shared with the account's other Workers. `wishlist` serves its page
+  and files without its Worker too, and spends two requests per visit to the list, plus
+  its admin. `interactive_fiction` is files only and is not affected.
 
 What holds in every case is the refusal above: the worst day ends with taps that are
 not sent, never with a bill. Redo this when `pace` or `TABS_PER_DAY` changes; the
