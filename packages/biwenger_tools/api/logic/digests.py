@@ -156,14 +156,34 @@ def _safe_send_section(
 
 def _safe_run_auto_bid(ctx, quiet_if_idle: bool = False) -> dict:
     """Run auto-bid on the digest's session but never raise — the digest
-    above already shipped."""
+    above already shipped. The first pass holds a summary that leaves someone
+    out for want of cash, for `_safe_send_held`."""
     try:
         if quiet_if_idle:
             return auto_bid.run_auto_bid(ctx, quiet_if_idle=True)
-        return auto_bid.run_auto_bid(ctx, brief=True)
+        return auto_bid.run_auto_bid(ctx, brief=True, hold_no_cash=True)
     except Exception as exc:
         logger.exception("Auto-bid step failed inside daily digest.")
         return {"error": str(exc)}
+
+
+def _safe_send_held(auto_bid_result: dict, trader_result: dict) -> dict:
+    """Send the summary auto-bid held, now that the trader has bid, and return
+    the result without it. Never raises: the bids are placed either way."""
+    held = auto_bid_result.get("held")
+    if not held:
+        return auto_bid_result
+    result = {k: v for k, v in auto_bid_result.items() if k != "held"}
+    bids = trader_result.get("bid") or []
+    amounts = trader_result.get("bid_amounts") or []
+    try:
+        result["sent"] = auto_bid.send_held(
+            held, dict(zip(bids, amounts, strict=False))
+        )
+    except Exception as exc:
+        logger.exception("Auto-bid summary not sent inside daily digest.")
+        result["error"] = str(exc)
+    return result
 
 
 def _safe_run_auto_pick(ctx) -> dict:
@@ -384,6 +404,7 @@ def _run_daily_inner() -> dict:
         auto_bid_result = _safe_run_auto_bid(ctx)
     clauses_result = _safe_run_clause_summary(ctx)
     trader_result = _safe_run_trader(ctx, built, rounds, token, chat_id)
+    auto_bid_result = _safe_send_held(auto_bid_result, trader_result)
     # A sale raises cash after auto-bid has spent the morning's; a second pass
     # bids with it. The first pass's bids are in its log and are not repeated.
     second_bid = None

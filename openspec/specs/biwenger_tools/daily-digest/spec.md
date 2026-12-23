@@ -131,6 +131,11 @@ and every waiting bid is skipped, so nothing is bid twice; while auto-bid is
 paused there is no second pass either. A second pass that bids nothing SHALL
 send nothing: its skips are the first summary's, word for word (10/11).
 
+When auto-bid's first pass leaves a player out for want of cash, its summary
+SHALL go out after the trader's step, whether that step worked or not, so it can
+name the trader's bid for him (`auto-bid`). A summary that cannot be sent SHALL
+NOT stop the digest.
+
 #### Scenario: happy path ordering
 - **WHEN** credentials are present and both images send
 - **THEN** 2 images go out, then `run_auto_bid` is called once, then the
@@ -143,6 +148,14 @@ send nothing: its skips are the first summary's, word for word (10/11).
   `test_no_sale_means_no_second_auto_bid_pass`,
   `test_a_quiet_run_that_bids_nothing_sends_nothing`,
   `test_a_quiet_run_that_bids_still_reports`
+
+#### Scenario: a summary held for the trader
+- **WHEN** auto-bid held its summary **THEN** it is sent once, after the
+  trader, with the trader's bids; with none when the trader failed
+- **WHEN** sending it fails **THEN** the digest goes on and says so in `error`
+- *Verifies:* `test_the_held_auto_bid_summary_goes_out_with_the_trader_s_bids`,
+  `test_a_trader_that_fails_does_not_cost_the_held_summary`,
+  `test_a_held_summary_that_cannot_be_sent_never_sinks_the_digest`
 
 #### Scenario: no credentials
 - **WHEN** Telegram credentials are missing
