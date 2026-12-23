@@ -9,6 +9,7 @@ entries are archived raw, append-only, in `board_archive/{season}/entries`.
 
 import hashlib
 import time
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from html import escape
 from typing import NamedTuple
@@ -183,12 +184,48 @@ def _anulacion_doc_id(a: Anulacion) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:20]
 
 
-def _same_clausulazo(stored: Clausulazo, fetched: Clausulazo) -> bool:
+def _same_move(stored: Clausulazo, fetched: Clausulazo) -> bool:
     """Same price, and the feed's date no earlier and no further on than Biwenger
-    re-dates an entry it folds later clausulazos into. Price and date are what a
-    team or player rename cannot change."""
+    re-dates an entry it folds later clausulazos into."""
     elapsed = (_clausulazo_time(fetched) - _clausulazo_time(stored)).total_seconds()
     return stored.precio == fetched.precio and 0 <= elapsed <= BOARD_FOLD_WINDOW_SECONDS
+
+
+# What tells two clausulazos of one price and burst apart, most certain first.
+# The last pairs on price and date alone: names change when a team renames
+# itself or a player leaves the catalogue.
+_IDENTITIES: tuple[Callable[[Clausulazo], tuple], ...] = (
+    lambda c: (c.jugador, c.equipo_vendedor, c.equipo_comprador),
+    lambda c: (c.jugador, c.equipo_comprador),
+    lambda c: (c.jugador,),
+    lambda c: (c.equipo_vendedor, c.equipo_comprador),
+    lambda c: (),
+)
+
+
+def _unmatched(
+    stored: list[Clausulazo], fetched: list[Clausulazo]
+) -> tuple[list[Clausulazo], list[Clausulazo]]:
+    """`(new, missing)`: the fetched clausulazos no stored one accounts for, and
+    the stored ones the feed no longer returns. Each accounts for one other."""
+    new, missing = list(fetched), list(stored)
+    for identity in _IDENTITIES:
+        left = []
+        for f in new:
+            match = next(
+                (
+                    i
+                    for i, s in enumerate(missing)
+                    if identity(s) == identity(f) and _same_move(s, f)
+                ),
+                None,
+            )
+            if match is None:
+                left.append(f)
+            else:
+                del missing[match]
+        new = left
+    return new, missing
 
 
 def _owners(
@@ -218,7 +255,7 @@ def _write_clausulazos_and_tabla(biwenger: BiwengerClient, cfg) -> _Tally:
 
     Never deletes or rewrites a stored clausulazo: Biwenger drops old entries
     from its feed, and a stored one may carry a manual fix. A fetched one is
-    already stored when a stored one matches it (`_same_clausulazo`); one older than
+    already stored when a stored one accounts for it (`_unmatched`); one older than
     the season is ignored. The tally's `missing` counts stored clausulazos the
     feed no longer returns.
     """
@@ -232,12 +269,10 @@ def _write_clausulazos_and_tabla(biwenger: BiwengerClient, cfg) -> _Tally:
     ]
 
     stored = list(_stored_clausulazos(season).values())
-    new = [f for f in fetched if not any(_same_clausulazo(s, f) for s in stored)]
+    new, missing = _unmatched(stored, fetched)
     if new:
         new = exact_instants(new, _owners(biwenger, cfg, players_map))
-    missing_count = sum(
-        1 for s in stored if not any(_same_clausulazo(s, f) for f in fetched)
-    )
+    missing_count = len(missing)
     logger.info(
         "Clausulazos processed.",
         extra={"fetched": len(fetched), "new": len(new), "stored": len(stored)},

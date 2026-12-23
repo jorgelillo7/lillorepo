@@ -282,6 +282,70 @@ def test_a_later_clausulazo_at_the_same_price_is_its_own(mock_external_deps):
     assert len(written) == 1
 
 
+def _burst(ts: int, *moves: tuple[str, str, str]) -> dict:
+    """One board entry with several clausulazos, all of them at 20 M."""
+    entry = _clause_entry(ts, *moves[0], 20_000_000)
+    for move in moves[1:]:
+        entry["content"] += _clause_entry(0, *move, 20_000_000)["content"]
+    return entry
+
+
+def test_two_clausulazos_of_one_price_in_a_burst_are_both_stored(mock_external_deps):
+    """A run landed between them: the stored one accounts for itself only, and
+    the other is new although price and minute match."""
+    _feed_and_store(
+        mock_external_deps,
+        stored=[_SEPTEMBER],
+        fetched=[
+            _burst(
+                _september_ts() + 60,
+                ("Nico", "Lillo", "Rival"),
+                ("Pedri", "Lillo", "Rival"),
+            )
+        ],
+    )
+
+    with patch("packages.biwenger_tools.scraper_job.main.logger") as log:
+        main()
+
+    fs = mock_external_deps["firestore"]
+    written = _batch_for(fs, "clausulazos/25-26/transfers")
+    assert [c["jugador"] for _, c in written] == ["Nico"]
+    assert not any(
+        c.kwargs.get("extra", {}).get("missing") for c in log.warning.call_args_list
+    )
+    teams = dict(_batch_for(fs, "tabla_justicia/25-26/teams"))
+    assert teams["Rival"]["total_hechos"] == 2
+
+
+def test_a_same_price_burst_read_again_stores_nothing(mock_external_deps):
+    """Both are stored, one before Biwenger re-dated the entry and one after: the
+    next read adds none, even with the buyer renamed in between."""
+    nico = Clausulazo("01-09-2025 10:01", "Nico", "Lillo", "Rival", 20_000_000)
+    for buyer in ("Rival", "Rival FC"):
+        mock_external_deps["firestore"].reset_mock()
+        _feed_and_store(
+            mock_external_deps,
+            stored=[_SEPTEMBER, nico],
+            fetched=[
+                _burst(
+                    _september_ts() + 60,
+                    ("Pedri", "Lillo", buyer),
+                    ("Nico", "Lillo", buyer),
+                )
+            ],
+        )
+
+        with patch("packages.biwenger_tools.scraper_job.main.logger") as log:
+            main()
+
+        fs = mock_external_deps["firestore"]
+        assert _batch_for(fs, "clausulazos/25-26/transfers") == []
+        assert not any(
+            c.kwargs.get("extra", {}).get("missing") for c in log.warning.call_args_list
+        )
+
+
 def test_last_seasons_clausulazos_are_neither_stored_nor_missed(mock_external_deps):
     """After the rollover the feed still holds last season: none of it is written,
     counted in the justice table or reported missing."""
