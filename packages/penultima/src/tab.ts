@@ -127,6 +127,11 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
   unsettle(tab, body) {
     tab.payments = tab.payments.filter((payment) => payment.id !== body.payment);
   },
+  /** Holds for every round of the table, those already paid included. */
+  split(tab, body) {
+    if (typeof body.byDrink !== "boolean") throw new Refused("split");
+    tab.byDrink = body.byDrink;
+  },
   prices(tab, body) {
     const given = body.prices;
     if (!given || typeof given !== "object") throw new Refused("prices");

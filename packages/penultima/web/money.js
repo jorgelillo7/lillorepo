@@ -1,4 +1,5 @@
-// Who owes what. Amounts are whole cents, and nothing here is stored: it is worked out again
+// Who owes what. A round is shared in equal parts by whoever drinks in it or, if the table says
+// so, by the approximate price of what each one drinks. Amounts are whole cents, and nothing here is stored: it is worked out again
 // from the rounds and the payments every time.
 
 import { DRINK, DRINKS, OTHER, PASS } from "./drinks.js";
@@ -9,7 +10,7 @@ import { DRINK, DRINKS, OTHER, PASS } from "./drinks.js";
  *   cents: number | null, picks: Record<string, Pick> }} Round
  * @typedef {{ id: number, from: number, to: number, cents: number }} Payment
  * @typedef {{ people: { id: number }[], rounds: Round[], payments: Payment[],
- *   prices: Record<string, number> }} Tab
+ *   prices: Record<string, number>, byDrink?: boolean }} Tab
  */
 
 /**
@@ -50,14 +51,16 @@ export function priceOf(tab, pick) {
  */
 export function shares(tab, round) {
   const drinkers = tab.people.filter((person) => round.picks[person.id] && round.picks[person.id].d !== PASS);
-  const weights = drinkers.map((person) => priceOf(tab, round.picks[person.id]));
-  const estimate = weights.reduce((a, b) => a + b, 0);
+  const prices = drinkers.map((person) => priceOf(tab, round.picks[person.id]));
+  const estimate = prices.reduce((a, b) => a + b, 0);
   const total = drinkers.length ? (round.cents ?? estimate) : 0;
-  const parts = split(total, weights);
+  const parts = split(total, tab.byDrink ? prices : prices.map(() => 1));
   return {
     total,
     estimate,
     estimated: round.cents === null,
+    /** Somebody's drink costs twice somebody else's: equal parts would not be fair to all. */
+    uneven: Math.max(...prices) >= 2 * Math.min(...prices),
     parts: new Map(drinkers.map((person, index) => [person.id, parts[index]])),
   };
 }

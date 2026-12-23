@@ -145,6 +145,13 @@ describe("rounds", () => {
     expect((await ana.act(token, "call", { after: 1 })).rounds.at(-1)).toMatchObject({ n: 2, state: "open" });
   });
 
+  test("a table starts sharing in equal parts, and anyone changes it for everybody", async () => {
+    expect((await state()).byDrink).toBe(false);
+    await beto.act(token, "split", { byDrink: true });
+    expect((await state()).byDrink).toBe(true);
+    expect(await beto.act(token, "split", { byDrink: "yes" })).toEqual({ error: "split" });
+  });
+
   test("who paid and how much can be corrected afterwards", async () => {
     await ana.act(token, "call", { after: 0 });
     await ana.act(token, "pay", { round: 1, payer: ANA, cents: 1200 });
