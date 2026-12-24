@@ -59,6 +59,8 @@ test("the week is told day by day, the last seven that ended and the hours since
   for (let day = 0; day < 9; day++) await worker.scheduled({ scheduledTime: (nine + day * DAY) * 1000 }, world.env);
   const lines = (await ask("/semana")).text.split("\n");
   expect(lines).toHaveLength(1 + 7 + 1);
+  expect(lines.slice(1, 8).map((line) => line.split(":")[0])).toEqual(["mié 30", "jue 31", "vie 1", "sáb 2", "dom 3", "lun 4", "mar 5"]);
+  expect(lines[8]).toContain("Últimas 24 horas");
   expect(lines[1]).toBe("mié 30: 0 mesas nuevas, 0 en uso, 0 móviles, 0 rondas");
   expect(world.sqlite.prepare("SELECT * FROM days ORDER BY day LIMIT 1").get()).toEqual({ day: "2026-12-28", opened: 1, used: 1, phones: 1, rounds: 0 });
 });
@@ -78,6 +80,19 @@ test("nobody else is answered: another chat gets silence, and whoever is not Tel
   expect((await write("/hoy", 42, "guess")).status).toBe(404);
   delete world.env.TELEGRAM_TOKEN;
   expect((await write("/hoy")).status).toBe(404);
+});
+
+test("when the figures cannot be read the owner is told, and Telegram is not made to send the message again", async () => {
+  const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+  world.sqlite.exec("DROP TABLE days");
+  const response = await write("/semana");
+  expect([response.status, (await response.json()).text]).toEqual([200, expect.stringContaining("No he podido")]);
+  await phone(world.env).send("/api/m", { name: "Ana" });
+  sent.mockClear();
+  await worker.scheduled({ scheduledTime: Date.now() + 1000 }, world.env);
+  expect(sent).toHaveBeenCalledOnce();
+  expect(log).toHaveBeenCalledTimes(2);
+  log.mockRestore();
 });
 
 test("a bot that cannot be reached is logged without its token", async () => {

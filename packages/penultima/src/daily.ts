@@ -98,6 +98,11 @@ export async function daily(env: Env, now: number, cap: number): Promise<void> {
   const rows = await tables(env);
   const { opened, used, phones, rounds } = figures(rows, now);
   const began = new Date((now - DAY) * 1000).toISOString().slice(0, 10);
-  await env.DB.prepare("INSERT OR REPLACE INTO days (day, opened, used, phones, rounds) VALUES (?, ?, ?, ?, ?)").bind(began, opened, used, phones, rounds).run();
+  try {
+    await env.DB.prepare("INSERT OR REPLACE INTO days (day, opened, used, phones, rounds) VALUES (?, ?, ?, ?, ?)").bind(began, opened, used, phones, rounds).run();
+  } catch (error) {
+    // The message still goes out: only this day's line in the week is lost.
+    console.warn("day not kept", error instanceof Error ? error.message : "");
+  }
   if (used || new Date(now * 1000).getUTCDay() === 1) await telegram(env, report(rows, now, cap));
 }

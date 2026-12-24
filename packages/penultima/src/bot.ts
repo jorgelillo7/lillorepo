@@ -47,8 +47,12 @@ export async function talk(request: Request, env: Env, now: number, cap: number)
   // Anything but a 200 would make Telegram send the same message again.
   if (String(chat?.id) !== env.TELEGRAM_CHAT || typeof text !== "string") return new Response(null);
   const command = text.trim().split(/[\s@]/)[0].toLowerCase();
+  const answer = await reply(env, command, now, cap).catch((error) => {
+    console.warn("bot not answered", error instanceof Error ? error.message : "");
+    return "No he podido mirarlo. Prueba otra vez en un rato.";
+  });
   // Telegram takes the answer to its call as the message to send.
-  return Response.json({ method: "sendMessage", chat_id: env.TELEGRAM_CHAT, text: await reply(env, command, now, cap) });
+  return Response.json({ method: "sendMessage", chat_id: env.TELEGRAM_CHAT, text: answer });
 }
 
 /** Tells Telegram where to call and which commands to offer the owner. Doing it again changes nothing. */

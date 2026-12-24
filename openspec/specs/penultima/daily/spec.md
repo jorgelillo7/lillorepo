@@ -63,7 +63,13 @@ the daily message; `/semana`, the last seven days kept and the last 24 hours. An
 else SHALL be answered with the list of commands. A call without the password that
 Telegram was given SHALL get 404, and a message from another chat SHALL get no answer.
 Every hour the Worker SHALL tell Telegram its address, that password and the commands,
-which SHALL be offered in the owner's chat only.
+which SHALL be offered in the owner's chat only. When the figures cannot be read the owner
+SHALL be told so, with a 200, and a day that cannot be kept SHALL NOT stop the daily message.
+
+#### Scenario: the figures cannot be read
+- **WHEN** the kept days cannot be read or written, the owner asks `/semana` and the daily task runs
+- **THEN** the answer is a 200 that says it could not be done, and the daily message is sent
+- *Verifies:* `bot.test.ts: when the figures cannot be read the owner is told, and Telegram is not made to send the message again`
 
 #### Scenario: now and today
 - **WHEN** one table has a round open and another was last used two hours ago, and the owner asks `/ahora` and `/hoy`
