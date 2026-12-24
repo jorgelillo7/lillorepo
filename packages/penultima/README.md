@@ -163,7 +163,9 @@ Spanish.
   time later, and meanwhile asks for the state with the version it has, getting an
   empty 204 while nothing has changed. How often is `pace` in `web/sync.js`: quickly
   while a round is open, more slowly the longer nothing changes, and not at all after
-  some hours. With a socket it still asks every `CHECK`, in case a change was lost.
+  some hours. With a socket, the answer to each ping is the table's version, set by the
+  object and sent by Cloudflare without waking it: a page that is behind asks once.
+  It still asks every `CHECK`, for a change that never got to the object.
   A hidden page neither listens nor asks; coming back does both at once. If the
   Durable Object fails, the tap still counts and the pages find out by asking.
   `LIVE_SWITCH = "off"` in `wrangler.toml` turns the sockets off for everybody

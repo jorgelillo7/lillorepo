@@ -9,8 +9,9 @@ truth, and a page without a socket asks for news as the `table` capability says.
   `packages/penultima/wrangler.toml` (`LIVE_SWITCH`)
 - **Verified by:** `packages/penultima/tests/live.test.ts` (Vitest; the object runs
   on a stand-in for the Durable Object's sockets) and `tests/sync.test.ts` (`merge`).
-  Not covered by the tests: the socket in a browser (`wire`: the ping, taking a silent
-  socket for dead, trying again later each time, asking when it opens or dies),
+  `tests/follow.test.ts` follows a table with a stand-in for the browser's sockets.
+  Not covered by the tests: taking a silent socket for dead and trying again later each
+  time (`wire`), whether the runtime keeps the answer to the pings through a deploy,
   hibernation, and Cloudflare's own handling of an upgrade.
 
 ---
@@ -62,14 +63,59 @@ go on.
 
 ### Requirement: A socket that goes deaf is noticed
 
-A page with a socket SHALL still ask for news now and then, within a minute, with
-a round open or without: the change it did not hear may be the round. It SHALL open its
-socket again after a tap that arrives, unless it is already waiting to try. The Worker SHALL log a change its object did not take.
+A ping SHALL be answered with the highest version of the table its object has been told,
+by a change passed on or by a page that comes to listen, or with a bare `pong` when it has
+been told none. The answer SHALL NOT wake the object, and an object that wakes SHALL keep it.
+A page that hears a version above its own SHALL ask for the table once for that version, and
+again only if the question was lost; a bare `pong` SHALL make it ask when its socket has just
+opened. It SHALL also ask within five minutes, with a round open or without, for a change that
+never got to the object. It SHALL open its socket again after a tap that arrives, unless it is
+already waiting to try. The Worker SHALL log a change its object did not take.
+
+#### Scenario: what a ping is answered
+- **WHEN** a round is called, and an older change reaches the object after it
+- **THEN** a ping is answered with the round's version both times
+- *Verifies:* `live.test.ts: a ping is answered with the table's version, which an object that wakes keeps and an older change does not lower`, `live.test.ts: a table that has told nothing yet answers a bare pong`
+
+#### Scenario: a change the object never got
+- **WHEN** a change cannot be handed to the object and then another page comes to listen
+- **THEN** a ping is answered with that change's version
+- *Verifies:* `live.test.ts: a page that comes to listen brings the version of a change its object never got`
+
+#### Scenario: a page that is behind
+- **WHEN** a page at version 1 hears version 2 in the answer to a ping, five times more once it has it, and in another page the question is lost
+- **THEN** the first asks once; the other asks again at the next answer
+- *Verifies:* `follow.test.ts: a version this page has not heard is asked for once, and nothing is asked while it is up to date`, `follow.test.ts: a question that is lost is asked again at the next answer to a ping, not before`
+
+#### Scenario: no question without need
+- **WHEN** the answer does not bring the version, the day's requests are spent, or the object says a bare `pong` again and again
+- **THEN** the page asks once, and not at every ping
+- *Verifies:* `follow.test.ts: a version that the answer does not bring is not asked for again and again`, `follow.test.ts: with the day's requests spent the answers to a ping ask for nothing`, `follow.test.ts: an object that says no version makes the page ask when the socket opens, and only then`
 
 #### Scenario: how often it makes sure
 - **WHEN** the socket is open, with a round open and without
-- **THEN** the page asks again within a minute
-- *Verifies:* `sync.test.ts: with a socket the page still makes sure within a minute, a round open or not`
+- **THEN** the page asks again within five minutes
+- *Verifies:* `sync.test.ts: with a socket the page still makes sure within five minutes, a round open or not`, `follow.test.ts: a page on screen that is told nothing asks every five minutes`
+
+### Requirement: Coming to a table costs two requests
+
+A page that comes to the screen SHALL ask for the table once and open one socket, on its
+first load too. A hidden page SHALL ask for nothing, also when its phone is rung.
+
+#### Scenario: arriving
+- **WHEN** a page loads at a table and its first ping is answered with the version it has
+- **THEN** it has asked once and opened one socket
+- *Verifies:* `follow.test.ts: coming to a table asks once and opens one socket: the first answer to a ping settles the rest`
+
+#### Scenario: a socket that dies
+- **WHEN** the socket dies and the next one opens and is answered with the version the page has
+- **THEN** the page has asked once more, and not again until its check
+- *Verifies:* `follow.test.ts: a socket that dies and opens again costs one question`
+
+#### Scenario: rung while hidden
+- **WHEN** a hidden page is told that a round was called, and later somebody comes back to it
+- **THEN** it asks only on coming back
+- *Verifies:* `follow.test.ts: a hidden page that is rung asks when somebody comes back to it, and the first load does not ask twice`
 
 ### Requirement: Only this site's page listens, and only the Worker speaks
 

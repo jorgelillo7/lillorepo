@@ -102,19 +102,19 @@ const live = (env: Env, key: string) => env.LIVE.get(env.LIVE.idFromName(key));
 async function tell(env: Env, key: string, tab: Tab, version: number): Promise<void> {
   if (env.LIVE_SWITCH === "off") return;
   try {
-    const { ok, status } = await live(env, key).fetch(new Request("https://live/", { method: "POST", body: JSON.stringify(shared(tab, version)) }));
+    const { ok, status } = await live(env, key).fetch(new Request(`https://live/?v=${version}`, { method: "POST", body: JSON.stringify(shared(tab, version)) }));
     if (!ok) console.warn("live not told", status);
   } catch (error) {
     console.warn("live not told", error instanceof Error ? error.message : "");
   }
 }
 
-/** Opens the socket of a page of this site at a table that exists. */
+/** Opens the socket of a page of this site at a table that exists. Its object learns the version, in case a change did not get there. */
 async function listen(request: Request, env: Env, key: string): Promise<Response> {
   if (request.headers.get("Origin") !== new URL(request.url).origin) return refuse("origin", 403);
   if (env.LIVE_SWITCH === "off") return refuse("off", 503);
-  const { results } = await env.DB.prepare("SELECT 1 AS found FROM tabs WHERE token_hash = ? AND expires_at > ?").bind(key, now()).all();
-  return results.length ? live(env, key).fetch(request) : refuse("table", 404);
+  const { results } = await env.DB.prepare("SELECT version FROM tabs WHERE token_hash = ? AND expires_at > ?").bind(key, now()).all<{ version: number }>();
+  return results.length ? live(env, key).fetch(new Request(`https://live/?v=${results[0].version}`, request)) : refuse("table", 404);
 }
 
 const expiry = (tab: Tab, time: number) => time + (unsettled(tab) ? KEPT_DAYS.pending : KEPT_DAYS.even) * DAY;

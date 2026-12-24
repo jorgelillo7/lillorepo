@@ -301,7 +301,10 @@ in Chromium at 390 and 320 px. No Lighthouse row yet.
 Done with the review: a focus ring of its own on the chosen drink, which hid it
 (`accessibility/accessibility.md`); the pasted link without autocorrection
 (`forms/forms.md`); the whole site in the installed app's scope
-(`pwa/install-web-app.md`).
+(`pwa/install-web-app.md`); what is chosen, kept visible in forced colours
+(`visual-design/color.md`); `Permissions-Policy` and `Cross-Origin-Opener-Policy`
+(`security/security.md`); every module asked for at once with `modulepreload`
+(`performance/performance.md`).
 
 Open, none of them in the way of using it:
 
@@ -310,12 +313,8 @@ Open, none of them in the way of using it:
   the toast moves into the open sheet. Inline text in the form would read better.
 - `accessibility/accessibility.md`: the `role="status"` line under an amount is
   announced at every digit.
-- `visual-design/color.md`: the chosen `.pick-one` and `.option` are only a
-  background, which forced colours remove. Text pairs are 5.3:1 or more.
-- `security/security.md`, `security/trusted-types.md`: no `Permissions-Policy` nor
-  `Cross-Origin-Opener-Policy`; `web/icons.js` builds SVG with `innerHTML` from
+- `security/trusted-types.md`: `web/icons.js` builds SVG with `innerHTML` from
   constants. The `__Host-` prefix would unseat every browser: never in an evening.
-- `performance/performance.md`: `app.js` imports eight modules with no `modulepreload`.
 - `ui-components/copy-button.md`: "Copiado" never goes back to its first text.
 - `privacy/privacy.md`: `web/bell.js` reads the user agent, and an iPad says Macintosh.
 

@@ -8,10 +8,10 @@ const PING = 20 * SECOND;
 /** An answer to a ping takes a moment; after this the socket is taken for dead. */
 const PONG = 6 * SECOND;
 /**
- * With a socket the page still asks now and then, in case a change was lost on the way. As often with
- * no round open: the change that was lost may be the round being called.
+ * The answer to each ping says which version the table is at, so a change lost on the way is noticed
+ * there. The page still asks now and then, for a change that never got to the table's object.
  */
-const CHECK = 45 * SECOND;
+const CHECK = 5 * 60 * SECOND;
 const LONGEST_RETRY = 2 * 60 * SECOND;
 
 /** Without a socket: how long to wait before asking again, by what is going on and for how long nothing has changed. */
@@ -80,7 +80,7 @@ export function merge(known, answer, personal) {
  * A socket that keeps itself open: it notices when it has died, which on a phone happens without
  * a word, and tries again, each time later.
  */
-function wire(url, onChange, onOpen, onDown) {
+function wire(url, onChange, onVersion, onDown) {
   let socket = null;
   let beat = 0;
   let limit = 0;
@@ -109,14 +109,15 @@ function wire(url, onChange, onOpen, onDown) {
     let beats = 0;
     mine.onopen = () => {
       alive = true;
-      onOpen();
       pulse();
     };
     mine.onmessage = ({ data }) => {
       clearTimeout(limit);
-      if (data !== "pong") return onChange(JSON.parse(data));
+      if (data.startsWith("{")) return onChange(JSON.parse(data));
       // One that opens and dies at once does not count as working, or it would be tried without a rest.
       if (++beats === 2) failures = 0;
+      // The table's version as its object knows it, or a bare "pong" from one that has not been told.
+      onVersion(Number(data), beats === 1);
     };
     mine.onclose = mine.onerror = dead;
   }
@@ -151,6 +152,18 @@ export function follow(token, onState, onGone, onSignal) {
   let ended = false;
   let spent = false;
 
+  /** The highest version an answer to a ping has said, and the highest asked for because of it. */
+  let ahead = 0;
+  let asked = 0;
+
+  /** Asks once for a version this page has not heard. */
+  const catchUp = () => {
+    if (ended || spent || ahead <= Math.max(state?.v ?? 0, asked)) return false;
+    asked = ahead;
+    poll();
+    return true;
+  };
+
   const take = (answer, personal = true) => {
     const next = answer ? merge(known, answer, personal) : known;
     if (next === known) return;
@@ -164,8 +177,13 @@ export function follow(token, onState, onGone, onSignal) {
     `${location.origin.replace("http", "ws")}${path}/live`,
     // What everybody gets does not say who I am.
     (shared) => known && take(shared, false),
-    // Something may have changed before it opened, or since it died.
-    () => poll(),
+    (version, first) => {
+      // Told nothing, something may have changed before the socket opened.
+      if (!Number.isFinite(version)) return first && poll();
+      ahead = Math.max(ahead, version);
+      // Up to date, with a socket that works: the question planned while there was none can wait.
+      if (!asking && !catchUp() && first) plan();
+    },
     () => poll(),
   );
 
@@ -184,11 +202,15 @@ export function follow(token, onState, onGone, onSignal) {
       return;
     }
     asking = true;
+    let arrived = false;
     try {
       take(await ask(`${path}?v=${state?.v ?? 0}`));
       spent = false;
+      arrived = true;
       onSignal(true);
     } catch (error) {
+      // The next answer to a ping asks again for what this one did not bring.
+      asked = 0;
       spent = error.reason === "day-over";
       if (error.reason === "table") {
         ended = true;
@@ -200,7 +222,7 @@ export function follow(token, onState, onGone, onSignal) {
       if (askAgain && !ended) {
         askAgain = false;
         poll();
-      } else plan();
+      } else if (!arrived || !catchUp()) plan();
     }
   }
 
@@ -219,9 +241,9 @@ export function follow(token, onState, onGone, onSignal) {
   };
   document.addEventListener("visibilitychange", wake);
   // The service worker says a round was called: no need to wait for the next question.
-  navigator.serviceWorker?.addEventListener("message", () => state && poll());
+  navigator.serviceWorker?.addEventListener("message", () => state && !document.hidden && poll());
   window.addEventListener("online", wake);
-  window.addEventListener("pageshow", wake);
+  window.addEventListener("pageshow", (event) => event.persisted && wake(event));
 
   const post = async (where, body) => {
     const answer = await ask(path + where, body);
