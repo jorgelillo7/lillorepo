@@ -464,8 +464,10 @@ the state key:
   some no reader can, so what it does not find is not there: an error page, a
   page with nothing to click and no code. This is what is proved, and only
   when the run ends: one cut off proves nothing and SHALL fail the gate as an
-  exploration cut off does. It is cut off at its state limit, and when a leaf
-  left out holds more than 100 values, as a counter with no end does.
+  exploration cut off does. It is cut off at its state limit, when a leaf
+  left out holds more than 100 values, and when a state is more than 2,000
+  clicks away: a counter with no end does one or the other. Such a leaf SHALL
+  NOT be chosen.
 - a **witness run** of real states only, a few for each key, which gives what
   is reported as found: passages reached, dead ends, end codes, each with the
   clicks that lead to it.

@@ -323,8 +323,12 @@ describe("a covered chapter is never passed when the exact exploration would sto
     const report = exploreCovered(counting, options, { fixed: ["n"] });
     expect(report.truncated).toBe(true);
     expect(shipProblems(report).join()).toMatch(/the results are incomplete/);
-    // Nor is it chosen: left to itself, the chapter is cut off as the exact exploration is.
+    // Nor is it chosen: left to itself, the chapter is cut off by how many clicks deep it goes.
     expect(chooseLoose(counting, options)).toEqual([]);
+    const alone = exploreCovered(counting, options);
+    expect(alone.proof!.loose).toEqual([]);
+    expect(alone.truncated).toBe(true);
+    expect(alone.states).toBeLessThan(5000);
   }, 30_000);
 });
 

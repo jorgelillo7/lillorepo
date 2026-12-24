@@ -48,6 +48,11 @@ export interface Proof {
 const COVER_STATES = 400_000;
 /** States the witness run may reach. */
 const WITNESS_STATES = 1_500_000;
+/**
+ * Clicks to a state before a run is cut off. Each state holds the clicks that lead to it, so a
+ * chapter that can go on counting fills memory with them long before it reaches a limit of states.
+ */
+const PATH_CLICKS = 2_000;
 /** How many real states the witness run plays for each key, tried in turn until nothing is left to find. */
 const WITNESSES = [1, 4, 16];
 /** States a measuring run plays before the leaves are chosen. */
@@ -191,7 +196,7 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
       else seen.add(exact);
     }
     if (seen.has(key)) return;
-    if (seen.size >= maxStates) {
+    if (seen.size >= maxStates || path.length > PATH_CLICKS) {
       truncated = true;
       return;
     }
@@ -558,7 +563,8 @@ export function exploreCovered(story: Story, options: ExploreOptions = {}, more:
   let witness!: Played;
   for (const witnesses of more.witnessOnly ? [WITNESSES[1]] : WITNESSES) {
     witness = play(story, options, "witness", tracking(), { maxStates: WITNESS_STATES, witnesses, tick: more.tick });
-    if (!cover || (cover.reached.every((p) => witness.reached.includes(p)) && cover.alarms.every(confirmed(witness)))) break;
+    // More real states are only worth it to confirm what a whole covering run found.
+    if (!cover || cover.truncated || (cover.reached.every((p) => witness.reached.includes(p)) && cover.alarms.every(confirmed(witness)))) break;
   }
   const { alarms: _alarms, renders: _renders, ...report } = witness;
   // A few real states for each key are never all of the chapter.
