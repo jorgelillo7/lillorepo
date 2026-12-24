@@ -189,6 +189,14 @@ describe("rounds", () => {
     expect((await ana.act(token, "pay", { round: 2, payer: ANA, cents: 100 })).atEnd).toBe(false);
   });
 
+  test("a round somebody has just paid does not go to the final bill", async () => {
+    await ana.act(token, "call", { after: 0 });
+    await ana.act(token, "pick", { round: 1, person: ANA, d: "cana" });
+    await ana.act(token, "pay", { round: 1, payer: ANA, cents: 100 });
+    const after = await ana.act(token, "serve", { round: 1 });
+    expect([after.atEnd, after.rounds[0].served]).toEqual([false, undefined]);
+  });
+
   test("who paid and how much can be corrected afterwards", async () => {
     await ana.act(token, "call", { after: 0 });
     await ana.act(token, "pay", { round: 1, payer: ANA, cents: 1200 });

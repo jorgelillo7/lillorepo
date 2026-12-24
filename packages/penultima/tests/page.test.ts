@@ -1,4 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 const WEB = new URL("../web/", import.meta.url);
@@ -36,4 +38,15 @@ test("every file the page, the manifest and the service worker name is served", 
   expect(icons.length).toBeGreaterThan(0);
   expect(shown.length).toBeGreaterThan(0);
   expect([...page, ...icons, ...shown, "/sw.js"].filter((path) => !served(path))).toEqual([]);
+});
+
+test("every script of the page loads: a name declared twice leaves the page blank", () => {
+  const scripts = readdirSync(WEB).filter((file) => file.endsWith(".js"));
+  expect(scripts).toContain("app.js");
+  for (const file of scripts) execFileSync(process.execPath, ["--check", fileURLToPath(new URL(file, WEB))], { stdio: "pipe" });
+});
+
+test("the version in the information is the latest of the release notes", () => {
+  const [, latest] = readFileSync(new URL("../release-notes.md", WEB), "utf8").match(/^### \*\*v([\d.]+)/m)!;
+  expect(read("app.js")).toContain(`const VERSION = "${latest}"`);
 });

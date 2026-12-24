@@ -2,6 +2,18 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.6.1 - The Last Tap Wins (24 December 2026)**
+
+* **📶 Poor signal**: an order that did not get out waits, also with a sheet open, and goes by itself when the signal is back. If you change your mind meanwhile, the last tap wins: the old one used to come back over it. After two minutes it asks you first.
+* **📡 A round is never missed for long**: a phone that stopped hearing the table without knowing finds out within a minute. It could take five.
+* **🌙 Past midnight**: the table of the evening stays at the top of «Tus mesas», with «Queda por pagar» if a round or the pot is pending, instead of folded away as settled.
+* **🫙 A pot already shared out** stays as it was: its rounds can no longer be taken back or changed.
+
+### **v1.6 - Who to Thank (24 December 2026)**
+
+* **ℹ️ Información**: at the foot of the start page, what this is, who had the idea, the Android app and the privacy policy.
+* **🍻 Room for more**: 100 new tables a day, where there were 60.
+
 ### **v1.5 - The Pot (24 December 2026)**
 
 * **🫙 ¿Ponéis bote?**: write what each one puts in and pay the rounds from it. The page says what is left before you pay and, at the end, «Repartirlo» works out who gets how much back.

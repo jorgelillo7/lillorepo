@@ -906,6 +906,12 @@ button.kind:hover {
   outline-offset: 2px;
 }
 
+/* The chosen one already has a ring: with the focus on it, a wider, dashed one. */
+:is(.drink, .kind)[aria-pressed="true"]:focus-visible {
+  outline: 4px dashed var(--crema);
+  outline-offset: 5px;
+}
+
 .write {
   display: flex;
   gap: 0.5rem;
@@ -1053,7 +1059,7 @@ button.pick-one[aria-pressed="true"] {
 }
 
 .toast p {
-  flex: 1 1 10rem;
+  flex: 1 1 7rem;
 }
 
 .toast button {

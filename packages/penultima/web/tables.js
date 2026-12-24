@@ -1,16 +1,18 @@
 // The tables this browser has sat at, for the start page. The link is all it takes to come back.
 
-import { accounts } from "./money.js";
+import { accounts, owing } from "./money.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 /** The longest a table is kept after its last change, so one not seen for longer is left out. */
 const KEPT = 90 * DAY;
 /** Of the settled ones, how many are remembered. One with money pending is never pushed out. */
 const MOST = 20;
+/** Sat at this lately it is the table of tonight, whatever the calendar says. */
+const TONIGHT = 12 * 60 * 60 * 1000;
 
 /**
- * @typedef {{ token: string, host: string, name?: string, since?: number, seen?: number, people?: number,
- *   balance?: number, open?: boolean }} Kept
+ * @typedef {{ token: string, host: string, name?: string, since?: number, seen?: number, sat?: number, people?: number,
+ *   balance?: number, open?: boolean, owing?: boolean }} Kept
  */
 
 /**
@@ -28,9 +30,11 @@ export function summary(token, state, now, before) {
     ...(state.name ? { name: state.name } : {}),
     since: before?.since ?? now,
     seen: now,
+    ...(before?.sat ? { sat: before.sat } : {}),
     people: state.people.filter((/** @type {{ gone: boolean }} */ person) => !person.gone).length,
     balance: accounts(state).get(state.me)?.balance ?? 0,
     open: state.rounds.at(-1)?.state === "open",
+    owing: state.rounds.some(owing) || (Boolean(state.pot) && !state.pot.closed),
   };
 }
 
@@ -41,12 +45,12 @@ export function keep(/** @type {Kept[]} */ list, /** @type {Kept} */ table) {
   return [table, ...others].filter((one) => pending(one) || ++settled <= MOST);
 }
 
-/** Something is left to do at a table: a round open or money to give or get. */
-export const pending = (/** @type {Kept} */ { open, balance = 0 }) => open === true || balance !== 0;
+/** Something is left to do at a table: a round open or to be paid, a pot to share out or money to give or get. */
+export const pending = (/** @type {Kept} */ { open, owing, balance = 0 }) => open === true || owing === true || balance !== 0;
 
-/** The ones to show at once, with something pending or of today, and the settled ones of other days. */
+/** The ones to show at once, with something pending, of today or of tonight, and the settled ones of other days. */
 export function sorted(/** @type {Kept[]} */ list, /** @type {number} */ now) {
-  const first = (/** @type {Kept} */ one) => pending(one) || one.since === undefined || dayOf(one.since, now) === "Hoy";
+  const first = (/** @type {Kept} */ one) => pending(one) || one.since === undefined || dayOf(one.since, now) === "Hoy" || now - (one.sat ?? 0) < TONIGHT;
   return { current: list.filter(first), settled: list.filter((one) => !first(one)) };
 }
 

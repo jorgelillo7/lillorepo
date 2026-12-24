@@ -131,9 +131,24 @@ describe("the pot", () => {
     expect(() => as(ANA, "put", { cents: 1000, people: [CARO], after: 2 })).toThrow("pot-closed");
     expect(() => as(ANA, "unput", { put })).toThrow("pot-closed");
     expect(() => as(ANA, "pay", { round, payer: BETO, cents: 100 })).toThrow("pot-closed");
+    expect(() => as(ANA, "void", { round })).toThrow("pot-closed");
+    expect(() => as(ANA, "pick", { round, person: CARO, d: "vermu" })).toThrow("pot-closed");
     expect(JSON.stringify([tab.pot, tab.rounds])).toBe(before);
     const next = drink(0, {});
     expect(() => as(ANA, "pay", { round: next, pot: true, cents: 300 })).toThrow("pot-closed");
+  });
+
+  test("a round in a bill the pot paid stays as it was once shared out, and one in another bill does not", () => {
+    for (const [paid, stays] of [[{ pot: true }, true], [{ payer: BETO }, false]] as const) {
+      const { as, drink } = table();
+      as(ANA, "put", { cents: 1000, people: [ANA, BETO], after: 0 });
+      const round = drink(0, {});
+      as(ANA, "bill", { cents: 900, ...paid });
+      as(ANA, "share");
+      const cancel = () => as(ANA, "void", { round });
+      if (stays) expect(cancel).toThrow("pot-closed");
+      else expect(cancel).not.toThrow();
+    }
   });
 
   test("whatever happens, nobody's money is lost or made up", () => {
