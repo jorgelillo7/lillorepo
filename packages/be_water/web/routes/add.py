@@ -102,10 +102,12 @@ def _promote(
         return photos.promote_photo(tmp, final), False
     except requests.RequestException as exc:
         if exc.response is not None and exc.response.status_code == 404:
-            # Already promoted: the same form sent twice. What the first save
-            # stored stands, and this object's url is dead.
+            # Already promoted: the same form sent twice. This object's url is
+            # dead, and the first save may have failed after moving it.
             logger.info("Upload already promoted.", extra={"water_id": water_id})
-            return None, False
+            return (
+                photos.public_url(final) if photos.is_stored(final) else None
+            ), False
         logger.error(
             "Photo promotion failed — the water points into uploads/.",
             extra={"water_id": water_id, "tmp": tmp},

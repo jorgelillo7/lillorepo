@@ -83,9 +83,11 @@ watermark, producing the bytes uploaded to storage.
 
 Uploads SHALL be opened only as JPEG, PNG or WebP, and refused as `NotAnImage`
 before any pixel is decoded when they are anything else; an image whose header
-declares more than `MAX_PIXELS` SHALL be refused unread, and a PNG or WebP past
-`MAX_PIXELS_FULL_DECODE` too: only JPEG decodes at a reduced scale, and a flat
-PNG of 200 KB can unpack past the instance's memory. The studio's returned
+declares more than `MAX_PIXELS` SHALL be refused unread, and a PNG, a WebP or a
+progressive JPEG past its lower limit in `MAX_PIXELS_FULL_DECODE` too: only a
+baseline JPEG decodes at a reduced scale, and a flat WebP of 28 KB can unpack
+past the instance's memory. A phone's JPEG with a second image inside counts as
+a JPEG. The studio's returned
 image follows the same list.
 
 Pillow ships a decoder for dozens of formats and each is more code reading
@@ -98,7 +100,8 @@ untrusted bytes; the product only needs three, so the rest are never reached.
 - *Verifies:* `test_a_format_the_product_does_not_accept_is_refused_before_decoding`,
   `test_the_accepted_formats_still_go_through`,
   `test_an_image_declaring_too_many_pixels_is_refused_unread`,
-  `test_a_png_is_held_to_what_a_full_decode_can_hold`,
+  `test_a_format_decoded_whole_has_a_lower_limit`,
+  `test_a_phone_jpeg_with_a_second_image_inside_is_a_jpeg`,
   `test_a_studio_answer_that_is_no_photo_falls_back_like_any_other_failure`
 
 ### Requirement: Only an upload is promoted

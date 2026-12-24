@@ -168,7 +168,6 @@
     {% if prefill.get('force_new') %}<input type="hidden" name="force_new" value="1">{% endif %}
     <button name="confirm_stale" value="1" class="btn btn--warn btn--block">Guardar igualmente</button>
     {% elif similar %}
-    {% if prefill.get('confirm_stale') %}<input type="hidden" name="confirm_stale" value="1">{% endif %}
     <p class="alert alert--warn">{{ icon('info') }}<span>
         Se parece a <strong>{{ similar.name }}</strong> ({{ similar.province }}), que ya está en el catálogo.
         Ojo: las marcas de súper embotellan desde varios manantiales; si el manantial de tu etiqueta

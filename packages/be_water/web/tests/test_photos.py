@@ -208,13 +208,36 @@ def test_an_image_declaring_too_many_pixels_is_refused_unread(monkeypatch):
         photos.process_image(_img_bytes((100, 100)))
 
 
-def test_a_png_is_held_to_what_a_full_decode_can_hold(monkeypatch):
-    """Only JPEG decodes at a reduced scale; a flat PNG of a few hundred KB can
-    unpack to more memory than the instance has."""
-    monkeypatch.setattr(photos, "MAX_PIXELS_FULL_DECODE", 1000)
+@pytest.mark.parametrize(
+    ("kind", "saved"),
+    [
+        ("PNG", {"format": "PNG"}),
+        ("WEBP", {"format": "WEBP"}),
+        ("progressive", {"format": "JPEG", "progressive": True}),
+    ],
+)
+def test_a_format_decoded_whole_has_a_lower_limit(monkeypatch, kind, saved):
+    """A flat file of a few KB can unpack to more memory than the instance has."""
+    raw = io.BytesIO()
+    Image.new("RGB", (100, 100)).save(raw, **saved)
+    assert photos.process_image(raw.getvalue())
+    monkeypatch.setitem(photos.MAX_PIXELS_FULL_DECODE, kind, 1000)
     with pytest.raises(photos.NotAnImage, match="too large"):
-        photos.process_image(_img_bytes((100, 100), fmt="PNG"))
-    assert photos.process_image(_img_bytes((100, 100), fmt="JPEG"))
+        photos.process_image(raw.getvalue())
+
+
+def test_a_phone_jpeg_with_a_second_image_inside_is_a_jpeg(monkeypatch):
+    """Pillow opens it as MPO, a format of its own."""
+    monkeypatch.setattr(
+        photos,
+        "MAX_PIXELS_FULL_DECODE",
+        dict.fromkeys(photos.MAX_PIXELS_FULL_DECODE, 1000),
+    )
+    raw = io.BytesIO()
+    first, second = Image.new("RGB", (100, 100)), Image.new("RGB", (50, 50))
+    first.save(raw, "MPO", save_all=True, append_images=[second])
+    assert Image.open(io.BytesIO(raw.getvalue())).format == "MPO"
+    assert photos.process_image(raw.getvalue())
 
 
 def test_a_studio_answer_that_is_no_photo_falls_back_like_any_other_failure():

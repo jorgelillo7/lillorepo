@@ -191,7 +191,10 @@ page reads.
 #### Scenario: the same form sent twice
 - **WHEN** a save is sent again (a double tap, or Back and save) and its uploads were
   already promoted **THEN** the ficha and its analysis keep the photos of the first save
-- *Verifies:* `test_the_same_form_sent_twice_keeps_the_photos_of_the_first`
+- **WHEN** the first save had failed after moving them **THEN** the second finds them
+  under their permanent name
+- *Verifies:* `test_the_same_form_sent_twice_keeps_the_photos_of_the_first`,
+  `test_a_save_that_failed_after_moving_its_photo_finds_it_when_sent_again`
 
 ### Requirement: A submission may only carry photo names the upload step made
 

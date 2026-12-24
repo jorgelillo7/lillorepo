@@ -3437,6 +3437,23 @@ def test_a_blocked_nickname_cannot_mark_a_favourite(client):
     mock_toggle.assert_not_called()
 
 
+def test_a_save_that_failed_after_moving_its_photo_finds_it_when_sent_again(client):
+    _login(client)
+    gone = requests.HTTPError(response=MagicMock(status_code=404))
+    with (
+        patch(f"{_REPO}.save_water") as save_water,
+        patch(f"{_REPO}.get_water", return_value=None),
+        patch(f"{_APP}.photos.promote_photo", side_effect=gone),
+        patch(f"{_APP}.photos.is_stored", return_value=True),
+        patch(f"{_REPO}.touch_user"),
+    ):
+        client.post(
+            "/anadir",
+            data={"name": "Font Nova", "photo_tmp": "uploads/" + "a" * 32 + ".jpg"},
+        )
+    assert save_water.call_args.args[0].photo_url.endswith("/font-nova.jpg")
+
+
 def test_the_same_form_sent_twice_keeps_the_photos_of_the_first(client):
     """The first save moved the uploads away, so the second finds a 404: it must
     not store their dead addresses over the good ones."""
@@ -3464,6 +3481,7 @@ def test_the_same_form_sent_twice_keeps_the_photos_of_the_first(client):
         patch(f"{_REPO}.save_revision"),
         patch(f"{_REPO}.get_water", return_value=stored),
         patch(f"{_APP}.photos.promote_photo", side_effect=gone),
+        patch(f"{_APP}.photos.is_stored", return_value=False),
         patch(f"{_REPO}.touch_user"),
     ):
         client.post(
@@ -3503,6 +3521,24 @@ def test_an_origin_photo_refused_early_keeps_the_reviewed_form(client):
     assert "Demasiadas fotos" in body
     assert 'value="Fuente Dehesa"' in body
     assert "b" * 32 in body
+
+
+@pytest.mark.parametrize("step", [1, 2])
+def test_a_photo_the_storage_refuses_gets_a_sentence(client, step):
+    _login(client)
+    uploads = [None] * (step - 1) + [requests.ConnectionError()]
+    with (
+        patch(f"{_APP}.photos.process_image", return_value=b"label"),
+        patch(f"{_APP}.photos.upload_photo", side_effect=uploads),
+        patch(f"{_APP}.photos.studio_photo", return_value=b"studio"),
+        patch(f"{_APP}.label_ocr.extract_label", return_value={}),
+    ):
+        resp = client.post(
+            "/anadir/foto",
+            data={"photo": (io.BytesIO(b"raw"), "label.jpg")},
+            content_type="multipart/form-data",
+        )
+    assert "No se ha podido guardar la foto" in resp.get_data(as_text=True)
 
 
 def test_an_unhandled_failure_gets_the_site_s_own_page(client, monkeypatch):
