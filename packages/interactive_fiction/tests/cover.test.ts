@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { chooseLoose, exploreCovered } from "../src/engine/cover.ts";
-import { explore, exploreWithCodes, shipProblems, type ExploreReport, type ExploreStore } from "../src/engine/explore.ts";
+import { chooseLoose, coverAlone, exploreCovered } from "../src/engine/cover.ts";
+import { EXACT, explore, exploreWithCodes, shipProblems, type ExploreReport, type ExploreStore } from "../src/engine/explore.ts";
 import { parseTwee } from "../src/engine/source.ts";
 import { SEP } from "../src/engine/track.ts";
 
@@ -23,25 +23,45 @@ function mayBe(report: ExploreReport) {
     codes: [...Object.keys(report.endCodes), ...(report.proof?.possibleCodes ?? [])],
     reached: [...report.reached, ...(report.proof?.coveredOnly ?? [])],
     errors: [...Object.keys(report.errors), ...alarms.filter((a) => a.kind === "error").map((a) => a.passage)],
-    stops: [...Object.keys(report.deadEnds), ...alarms.filter((a) => a.kind !== "error").map((a) => a.passage)],
+    ends: [...Object.keys(report.deadEnds), ...(report.proof?.endsOnly ?? [])],
   };
 }
 
-function expectCovers(covered: ExploreReport, exact: ExploreReport): void {
+/** The covering run holds all of the exact exploration by itself, whatever a real path finds beside it. */
+function expectCoversAlone(alone: ReturnType<typeof coverAlone>, exact: ExploreReport): void {
+  const raised = (kind: string) => alone.alarms.filter((a) => a.kind === kind).map((a) => a.passage);
+  expect(alone.truncated).toBe(false);
+  expect(alone.reached).toEqual(expect.arrayContaining(exact.reached));
+  expect(alone.codes).toEqual(expect.arrayContaining(Object.keys(exact.endCodes)));
+  expect(alone.ends).toEqual(expect.arrayContaining(Object.keys(exact.deadEnds)));
+  expect(raised("error")).toEqual(expect.arrayContaining(Object.keys(exact.errors)));
+  if (shipProblems(exact).some((p) => /without a code/.test(p))) expect(raised("end without a code")).not.toEqual([]);
+}
+
+function expectCovers(covered: ExploreReport, exact: ExploreReport, alone?: ReturnType<typeof coverAlone>): void {
   const all = mayBe(covered);
   expect(covered.truncated).toBe(false);
+  if (alone) expectCoversAlone(alone, exact);
   expect(all.codes).toEqual(expect.arrayContaining(Object.keys(exact.endCodes)));
   expect(all.reached).toEqual(expect.arrayContaining(exact.reached));
   expect(all.errors).toEqual(expect.arrayContaining(Object.keys(exact.errors)));
-  // An ending with its code may be only possible; a page that stops the reader without one is told.
-  expect([...all.stops, ...all.reached]).toEqual(expect.arrayContaining(Object.keys(exact.deadEnds)));
-  if (exact.deadEnds.Pit) expect(all.stops).toContain("Pit");
+  expect(all.ends).toEqual(expect.arrayContaining(Object.keys(exact.deadEnds)));
+  // Whatever stops the exact chapter stops the covered one, and for the same kind of reason.
+  const stops = shipProblems(exact).filter((p) => !/is unreachable/.test(p));
+  const told = shipProblems(covered).join("\n");
+  if (stops.some((p) => /runtime error/.test(p))) expect(told).toMatch(/error in \[/);
+  if (stops.some((p) => /without a code/.test(p))) expect(told).toMatch(/without a code/);
+  if (stops.some((p) => /no path reaches an ending/.test(p))) expect(told).not.toBe("");
+  // And what it reports as found by a real path is there.
+  expect(Object.keys(exact.endCodes)).toEqual(expect.arrayContaining(Object.keys(covered.endCodes)));
+  expect(exact.reached).toEqual(expect.arrayContaining(covered.reached));
+  expect(Object.keys(exact.errors)).toEqual(expect.arrayContaining(Object.keys(covered.errors)));
 }
 
 test("with no leaf left out, the two runs give the exact exploration and nothing more", () => {
   const exact = explore(lamps, options);
   const covered = exploreCovered(lamps, options, { fixed: [] });
-  expect(covered.proof).toEqual({ loose: [], covered: exact.states, alarms: [], possibleCodes: [], coveredOnly: [] });
+  expect(covered.proof).toEqual({ loose: [], covered: exact.states, alarms: [], possibleCodes: [], coveredOnly: [], endsOnly: [] });
   expect({ ...covered, proof: undefined }).toEqual({ ...exact, proof: undefined });
 });
 
@@ -107,7 +127,9 @@ describe("a covered chapter is never passed when the exact exploration would sto
   /** The problems of both explorations: the covered one must have some whenever the exact one has. */
   const both = (twee: string, fixed: string[]) => {
     const story = parseTwee(twee);
-    return { exact: shipProblems(explore(story, options)), covered: shipProblems(exploreCovered(story, options, { fixed })) };
+    const exact = explore(story, options);
+    expectCoversAlone(coverAlone(story, options, fixed), exact);
+    return { exact: shipProblems(exact), covered: shipProblems(exploreCovered(story, options, { fixed })) };
   };
 
   test("a click one way of showing the page plays with a value it set is played again where that value is loose", () => {
@@ -150,6 +172,99 @@ describe("a covered chapter is never passed when the exact exploration would sto
     expect(exploreCovered(parseTwee(twee), options, { fixed: ["code"] }).proof!.loose).toEqual([]);
   });
 
+  test("a page that counted over a map before all its values were known is played again once they are", () => {
+    const { exact, covered } = both(
+      `:: Start\n(if:(count:(dm-values:$m),"on") is 2)[(print:$nothing)]\n(link:"a")[(set:$m's a to "on")(goto:"Start")]\n(link:"b")[(set:$m's b to "on")(goto:"Start")]\n[[Out]]` +
+        setup('(set:$m to (dm:"a","off","b","off"))'),
+      ["m" + SEP + "a", "m" + SEP + "b"],
+    );
+    expect(exact.join()).toMatch(/runtime error in \[Start\]/);
+    expect(covered.join()).toMatch(/error in \[Start\]/);
+  });
+
+  test("a shown passage that sets something by a loose value is not taken to do the same for all of them", () => {
+    const { exact, covered } = both(
+      `:: Start\n(display:"G")(if:$z is 1)[(print:$nothing)]\n(if:$a < 2)[(link:"more")[(set:$a to it + 1)(goto:"Start")]]\n[[Out]]\n\n:: G\n(if:$a is 2)[(set:$z to 1)]` +
+        setup("(set:$a to 0)(set:$z to 0)"),
+      ["a"],
+    );
+    expect(exact.join()).toMatch(/runtime error in \[Start\]/);
+    expect(covered.join()).toMatch(/error in \[Start\]/);
+  });
+
+  test("a map copied to another variable takes every value its loose keys can hold with it", () => {
+    const { exact, covered } = both(
+      `:: Start\n(if:$m's a < 2)[(link:"more")[(set:$m's a to it + 1)(goto:"Start")]]\n(link:"copy")[(set:$c to $m)(goto:"Start")]\n[[Check]]\n[[Out]]\n\n` +
+        `:: Check\n(if:$c's a is 2)[(print:$nothing)]\n[[Back->Start]]` +
+        setup('(set:$m to (dm:"a",0))(set:$c to (dm:"a",9))'),
+      ["m" + SEP + "a"],
+    );
+    expect(exact.join()).toMatch(/runtime error in \[Check\]/);
+    expect(covered.join()).toMatch(/error in \[Check\]/);
+  });
+
+  test("a key written on the page is read back as written, not as every value it could hold", () => {
+    const story = parseTwee(
+      `:: Start\n(link:"on")[(set:$m's a to "on")(if:$m's a is "off")[(print:$nothing)](goto:"Start")]\n(link:"off")[(set:$m's a to "off")(goto:"Start")]\n[[Out]]` +
+        setup('(set:$m to (dm:"a","off"))'),
+    );
+    const report = exploreCovered(story, options, { fixed: ["m" + SEP + "a"] });
+    expect(report.proof!.alarms).toEqual([]);
+    expect(shipProblems(report)).toEqual(shipProblems(explore(story, options)));
+  });
+
+  const maps = '(set:$m to (dm:"p","off"))(set:$j to (dm:"p","off"))(set:$k to (dm:"p","off"))';
+  const moves = `(link:"p")[(set:$m's p to "on")(goto:"Start")]\n[[Out]]`;
+  /** The same, with the page's own switch off again: what it does is seen on the page or not at all. */
+  const movesOff = `(link:"p")[(set:$m's p to "on")(set:$g to false)(goto:"Start")]\n[[Out]]`;
+
+  test("two states of a page that hold the same and read it from different places are both played", () => {
+    const { exact, covered } = both(
+      `:: Start\n(link:"copy")[(if:$g)[(set:$k to $m)](else:)[(set:$k to $j)]]\n(link:"other")[(set:$g to true)]\n(link:"read")[(if:$k's p is "on")[(print:$nothing)]]\n${movesOff}` +
+        setup(maps + "(set:$g to false)"),
+      ["m" + SEP + "p", "j" + SEP + "p"],
+    );
+    expect(exact.join()).toMatch(/runtime error in \[Start\]/);
+    expect(covered.join()).toMatch(/error in \[Start\]/);
+  });
+
+  test("a shown passage that copies one map or another by a loose value is played for both", () => {
+    const { exact, covered } = both(
+      `:: Start\n(display:"D")(if:$k's p is "on")[(print:$nothing)]\n(link:"f")[(set:$f to true)(goto:"Start")]\n${moves}\n\n:: D\n(if:$f)[(set:$k to $m)](else:)[(set:$k to $j)]` +
+        setup(maps + "(set:$f to false)"),
+      ["m" + SEP + "p", "j" + SEP + "p", "k" + SEP + "p", "f"],
+    );
+    expect(exact.join()).toMatch(/runtime error in \[Start\]/);
+    expect(covered.join()).toMatch(/error in \[Start\]/);
+  });
+
+  test("two clicks alike but for where a temp variable of theirs is read from are both played", () => {
+    const { exact, covered } = both(
+      `:: Start\n(link:"copy")[(set:_t to $j)(if:$g)[(set:_t to $m)](link:"read")[(if:_t's p is "on")[(print:$nothing)]]]\n(link:"other")[(set:$g to true)]\n${movesOff}` +
+        setup(maps + "(set:$g to false)"),
+      ["m" + SEP + "p", "j" + SEP + "p"],
+    );
+    expect(exact.join()).toMatch(/runtime error in \[Start\]/);
+    expect(covered.join()).toMatch(/error in \[Start\]/);
+  });
+
+  test("each try of a shown passage starts from the page as it was before it", () => {
+    const { exact, covered } = both(
+      `:: Start\n(set:$z to 0)(display:"G")(if:$z is 0)[(print:$nothing)]\n(if:$a < 2)[(link:"more")[(set:$a to it + 1)(goto:"Start")]]\n[[Out]]\n\n:: G\n(if:$a is 0)[(set:$z to 1)]` +
+        setup("(set:$a to 0)(set:$z to 0)"),
+      ["a"],
+    );
+    expect(exact.join()).toMatch(/runtime error in \[Start\]/);
+    expect(covered.join()).toMatch(/error in \[Start\]/);
+  });
+
+  test("real states alone are never reported as the whole chapter", () => {
+    const story = parseTwee(`:: Start\n(if:$a < 2)[(link:"more")[(set:$a to it + 1)(goto:"Start")]]\n[[Out]]` + setup("(set:$a to 0)"));
+    const report = exploreCovered(story, options, { fixed: ["a"], witnessOnly: true });
+    expect(report.proof).toBeUndefined();
+    expect(report.truncated).toBe(true);
+  });
+
   test("a counter with no end left out is cut off and reported so, not passed", () => {
     const counting = parseTwee(`:: Start\nTurn (print:$n).\n(link:"again")[(set:$n to it + 1)(goto:"Start")]\n[[Out]]` + setup("(set:$n to 0)"));
     expect(explore(counting, { ...options, maxStates: 500 }).truncated).toBe(true);
@@ -169,6 +284,87 @@ test("whatever leaves are left out, the covering run covers the exact exploratio
       expectCovers(exploreCovered(story, options, { fixed }), exact);
     }
   }
+});
+
+describe("generated stories", () => {
+  /** A small story put together at random: a hub with moves, and pages, clicks and shown passages that read and write what the moves change. */
+  function generated(random: () => number): { twee: string; leaves: string[] } {
+    const int = (n: number) => Math.floor(random() * n);
+    const pick = <T>(of: T[]): T => of[int(of.length)];
+    const atom = () =>
+      pick([
+        `$a is ${int(3)}`,
+        `$b > ${int(2)}`,
+        "$f",
+        "not $f",
+        `$m's p is "on"`,
+        `$m's q is "off"`,
+        `(count:(dm-values:$m),"on") is ${int(3)}`,
+        `visits is ${1 + int(3)}`,
+        `$x is ${int(3)}`,
+        `$a + $b is ${int(4)}`,
+        `$k's p is "on"`,
+      ]);
+    const cond = () => (random() < 0.5 ? atom() : `(${atom()}) ${pick(["and", "or"])} (${atom()})`);
+    const effect = () => pick([`(set:$x to ${int(3)})`, "(set:$x to $a)", "(set:$f to not $f)", `(set:$m's p to "on")`, `(set:$m's q to "off")`, "(set:$k to $m)", "(set:$x to it)"]);
+    const bad = () => pick(["(print:$nothing)", '(goto:"Pit")', '(goto:"Pit")']);
+    const shown: string[] = [];
+    const gadget = (i: number): string => {
+      switch (int(5)) {
+        case 0:
+          return `(if:${cond()})[${effect()}](link:"press${i}")[(if:${cond()})[${bad()}]]`;
+        case 1:
+          return `(link:"write${i}")[${effect()}](link:"read${i}")[(if:${cond()})[${bad()}]]`;
+        case 2:
+          shown.push(`:: D${i}\n` + pick([`(if:${cond()})[${effect()}]`, `(if:${cond()})[(link:"shown${i}")[${bad()}]]`, `(set:_t to $a)(link:"shown${i}")[(if:(_t is ${int(3)}) and (${cond()}))[${bad()}]]`, `Now (print:$b). (if:${cond()})[${bad()}]`]));
+          return `(display:"D${i}")(if:${cond()})[${bad()}]`;
+        case 3:
+          return `(set:_n to (count:(dm-values:$m),"on"))(if:_n is ${int(3)})[${effect()}](if:${cond()})[${bad()}]`;
+        default:
+          return `(if:${cond()})[${effect()}](if:${cond()})[${bad()}]`;
+      }
+    };
+    const gadgets = Array.from({ length: 1 + int(3) }, (_, i) => gadget(i));
+    const out = pick([`(set:$code to "C" + (str:$a))`, `(if:${cond()})[(set:$code to "C" + (str:$b))]`, `(if:${cond()})[(set:$code to "ONE")](else:)[(set:$code to "TWO")]`]);
+    const twee =
+      `:: Start\nTurn (print:visits).\n${gadgets.join("\n")}\n` +
+      `(if:$a < 2)[(link:"a+")[(set:$a to it + 1)(goto:"Start")]]\n(if:$b < 2)[(link:"b+")[(set:$b to it + 1)(goto:"Start")]]\n` +
+      `(link:"f")[(set:$f to not $f)(goto:"Start")]\n(link:"p")[(set:$m's p to "on")(goto:"Start")]\n(link:"q")[(set:$m's q to "on")(goto:"Start")]\n` +
+      `(link:"x")[(set:$x to $a)(goto:"Start")]\n(link:"k")[(set:$k to $m)(goto:"Start")]\n[[Out]]\n\n` +
+      `:: Out\n${out}\n\n:: Pit\nNothing here.\n\n${shown.join("\n\n")}\n\n` +
+      `:: Setup [startup]\n(set:$a to 0)(set:$b to 0)(set:$f to false)(set:$x to 0)(set:$m to (dm:"p","off","q","off"))(set:$k to (dm:"p","off","q","off"))(set:$code to "")\n`;
+    return { twee, leaves: ["a", "b", "f", "x", "m" + SEP + "p", "m" + SEP + "q", "k" + SEP + "p", "k", "#visits" + SEP + "Start"] };
+  }
+
+  // FUZZ=2000 plays that many stories: the way to look for a miss after a change to the covering run.
+  const stories = Number(process.env.FUZZ ?? 100);
+  test(
+    "whatever the story and the leaves left out, the covering run stops what the exact one stops",
+    () => {
+      let seed = Number(process.env.FUZZ_SEED ?? 11);
+      const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+      let broken = 0;
+      for (let i = 0; i < stories; i++) {
+        const { twee, leaves } = generated(random);
+        const story = parseTwee(twee);
+        const exact = explore(story, { ...options, maxStates: 30_000 });
+        expect(exact.truncated).toBe(false);
+        if (shipProblems(exact).some((p) => !/is unreachable/.test(p))) broken++;
+        for (let j = 0; j < 2; j++) {
+          const fixed = leaves.filter(() => random() < (j ? 0.35 : 0.7));
+          try {
+            expectCovers(exploreCovered(story, options, { fixed }), exact, coverAlone(story, options, fixed));
+          } catch (e) {
+            throw new Error(`story ${i}, left out ${JSON.stringify(fixed)}:\n${twee}\n${(e as Error).message}`);
+          }
+        }
+      }
+      // Both kinds must be among them, or the check says nothing.
+      expect(broken).toBeGreaterThan(stories / 10);
+      expect(broken).toBeLessThan(stories);
+    },
+    stories * 3000,
+  );
 });
 
 describe("an exploration cut off goes on covered, by itself", () => {
@@ -205,9 +401,16 @@ describe("an exploration cut off goes on covered, by itself", () => {
     const cut = explore(lamps, { ...options, maxWaiting: 20 });
     expect(cut.truncated).toBe(true);
     expect(cut.states).toBeLessThan(explore(lamps, options).states);
-    const report = exploreWithCodes(gated, carry, ["KEY"], { maxWaiting: 20 });
-    expect(report.proof!.alarms).toEqual([]);
-    expect(Object.keys(report.ownEndings!)).toEqual(["DARK"]);
+    // A chapter of a series is held to that limit with nothing asked for; here it is made small.
+    expect(EXACT.waiting).toBe(500_000);
+    EXACT.waiting = 20;
+    try {
+      const report = exploreWithCodes(gated, carry, ["KEY"]);
+      expect(report.proof!.alarms).toEqual([]);
+      expect(Object.keys(report.ownEndings!)).toEqual(["DARK"]);
+    } finally {
+      EXACT.waiting = 500_000;
+    }
   }, 30_000);
 
   test("a second run reads what the first one kept and plays nothing", () => {

@@ -40,6 +40,8 @@ export interface Proof {
   possibleCodes: string[];
   /** Passages the covering run reaches and no real path was found for. */
   coveredOnly: string[];
+  /** Passages the covering run ends in, with a code or without, and no real path was found ending there. */
+  endsOnly: string[];
 }
 
 /** States the covering run may reach before it is cut off. */
@@ -232,6 +234,8 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
           try {
             out = inRun(run, b, (vars) => rt.reveal(vars, action));
           } catch (e) {
+            // A real page that fails is given up, as the exact explorer gives it up; a covered one goes on with its other values.
+            if (!tracked) throw e;
             allIdle = false;
             failed(page.passage, e, here);
             return;
@@ -475,6 +479,20 @@ function written(path: string): string {
   return name === VISITS ? `visits of ${keys.join("'s ")}` : ["$" + name, ...keys].join("'s ");
 }
 
+/** The end code is read at each ending as it is: its variable stays in the key. */
+function keepEnd(loose: string[], options: ExploreOptions): string[] {
+  return loose.filter((path) => path.split(SEP)[0] !== options.endVar);
+}
+
+/**
+ * What the covering run gives by itself, with no real state beside it. A real path can find what
+ * the covering run missed, so a check of the covering run reads this and not the report.
+ */
+export function coverAlone(story: Story, options: ExploreOptions, loose: string[]): { truncated: boolean; reached: string[]; codes: string[]; ends: string[]; alarms: Alarm[] } {
+  const cover = play(story, options, "cover", newTracking(keepEnd(loose, options), VISITS_EXPLORED + 1), { maxStates: COVER_STATES });
+  return { truncated: cover.truncated, reached: cover.reached, codes: Object.keys(cover.endCodes), ends: Object.keys(cover.deadEnds), alarms: cover.alarms };
+}
+
 export interface CoverOptions {
   /** The leaves to start from, and where the ones used are left: a chapter's are chosen once and kept for its other codes. */
   loose?: string[];
@@ -491,9 +509,7 @@ export interface CoverOptions {
  * covering run was cut off, which leaves nothing proved.
  */
 export function exploreCovered(story: Story, options: ExploreOptions = {}, more: CoverOptions = {}): ExploreReport {
-  // The end code is read at each ending as it is: its variable stays in the key.
-  const kept = (path: string) => path.split(SEP)[0] !== options.endVar;
-  const loose = (more.fixed ?? chooseLoose(story, options, more.loose)).filter(kept);
+  const loose = keepEnd(more.fixed ?? chooseLoose(story, options, more.loose), options);
   if (more.loose) more.loose.splice(0, more.loose.length, ...loose);
   const tracking = () => newTracking(loose, VISITS_EXPLORED + 1);
   const cover = more.witnessOnly ? undefined : play(story, options, "cover", tracking(), { maxStates: COVER_STATES, tick: more.tick });
@@ -515,6 +531,7 @@ export function exploreCovered(story: Story, options: ExploreOptions = {}, more:
       alarms: cover.alarms.filter((a) => !confirmed(witness)(a)),
       possibleCodes: Object.keys(cover.endCodes).filter((c) => !(c in witness.endCodes)).sort(),
       coveredOnly: cover.reached.filter((p) => !witness.reached.includes(p)),
+      endsOnly: Object.keys(cover.deadEnds).filter((p) => !(p in witness.deadEnds)).sort(),
     },
   };
 }

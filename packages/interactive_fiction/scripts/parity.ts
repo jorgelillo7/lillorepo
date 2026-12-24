@@ -201,7 +201,7 @@ async function compareSeries(series: Series, engine: string): Promise<{ pages: n
     explore(series.stories[ch], { gameOver, maxStates: FIRST_STATES, onVisit: (p, v) => onVisit(ch, p, v), ...(carry && code ? { inputs: { [carry.to]: [code] } } : {}) });
   } else {
     const count = process.argv.includes("--drafts") ? undefined : Math.max(0, ...chapters.map((c, i) => (c.draft ? 0 : i + 1)));
-    exploreSeries(series.stories, series.manifest.carry, onVisit, gameOver, count);
+    exploreSeries(series.stories, series.manifest.carry, onVisit, gameOver, count, { progress: (i, line) => console.error(`  chapter ${i + 1}, ${line}`) });
   }
 
   const dir = mkdtempSync(join(tmpdir(), "if-parity-"));

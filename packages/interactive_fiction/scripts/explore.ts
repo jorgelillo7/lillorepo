@@ -58,6 +58,7 @@ for (const id of only ? [only] : seriesIds()) {
       console.log(`  Found by a real path: the ${report.visited.length} passages, the endings and the ${Object.keys(report.endCodes).length} end codes below. Possible only: ${proof.possibleCodes.length} more end codes.`);
       section("Found only in the covering run, which also plays states no reader may reach", proof.alarms.map((a) => `${a.kind} in ${a.passage} (${a.message}): ${a.path.join(" → ")}`));
       section("Passages the covering run reaches and no real path was found for", proof.coveredOnly);
+      section("Passages the covering run ends in and no real path was found ending there", proof.endsOnly);
     }
     const expected = series.settings[i].unreached ?? [];
     section("Unreachable passages", report.unreached.filter((p) => !shared[i].has(p) && !expected.includes(p)));

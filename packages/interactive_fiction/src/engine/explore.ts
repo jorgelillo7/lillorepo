@@ -436,11 +436,12 @@ export function exploreWithCodes(
 }
 
 /**
- * States an exact exploration may have waiting before it is taken not to fit: each holds its own
- * state and path, so a chapter where most of what is reached is still to be played runs out of
- * memory long before it runs out of states.
+ * States the exact exploration of a chapter in a series may have waiting before it is taken not
+ * to fit: each holds its own state and path, so a chapter where most of what is reached is still
+ * to be played runs out of memory long before it runs out of states. Held in an object so that a
+ * test can make it small.
  */
-export const EXACT_WAITING = 500_000;
+export const EXACT = { waiting: 500_000 };
 
 /**
  * An exploration that always ends: exactly while that fits, and from the first one cut off, in a
@@ -458,7 +459,7 @@ function wholeWith(story: Story, { store, progress }: LongOptions): (name: strin
     if (kept) return kept;
     const started = Date.now();
     let said = started;
-    let report = covering ? undefined : explore(story, { maxWaiting: EXACT_WAITING, ...options });
+    let report = covering ? undefined : explore(story, { ...options, maxWaiting: EXACT.waiting });
     if (report?.truncated) {
       covering = true;
       store?.write("covering", true);
@@ -587,6 +588,7 @@ function mergeProofs(reports: ExploreReport[], reached: ReadonlySet<string>): { 
       alarms: [...alarms.values()],
       possibleCodes: [...new Set(proofs.flatMap((p) => p.possibleCodes))].filter((c) => !real.has(c)).sort(),
       coveredOnly: [...new Set(proofs.flatMap((p) => p.coveredOnly))].filter((p) => !reached.has(p)).sort(),
+      endsOnly: [...new Set(proofs.flatMap((p) => p.endsOnly))].filter((p) => !reports.some((r) => p in r.deadEnds)).sort(),
     },
   };
 }
