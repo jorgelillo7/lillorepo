@@ -37,7 +37,7 @@
 
 html {
   background: var(--barra);
-  scroll-padding-block: 5rem 7rem;
+  scroll-padding-block: calc(5rem + var(--roof)) 7rem;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }

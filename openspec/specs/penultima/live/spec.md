@@ -107,6 +107,11 @@ first load too. A hidden page SHALL ask for nothing, also when its phone is rung
 - **THEN** it has asked once and opened one socket
 - *Verifies:* `follow.test.ts: coming to a table asks once and opens one socket: the first answer to a ping settles the rest`
 
+#### Scenario: a socket that dies
+- **WHEN** the socket dies and the next one opens and is answered with the version the page has
+- **THEN** the page has asked once more, and not again until its check
+- *Verifies:* `follow.test.ts: a socket that dies and opens again costs one question`
+
 #### Scenario: rung while hidden
 - **WHEN** a hidden page is told that a round was called, and later somebody comes back to it
 - **THEN** it asks only on coming back

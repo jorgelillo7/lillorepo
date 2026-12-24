@@ -181,7 +181,8 @@ export function follow(token, onState, onGone, onSignal) {
       // Told nothing, something may have changed before the socket opened.
       if (!Number.isFinite(version)) return first && poll();
       ahead = Math.max(ahead, version);
-      if (!asking) catchUp();
+      // Up to date, with a socket that works: the question planned while there was none can wait.
+      if (!asking && !catchUp() && first) plan();
     },
     () => poll(),
   );
