@@ -60,6 +60,17 @@ go on.
 - **THEN** the page gets 503, the round is stored, and a socket opened before hears nothing
 - *Verifies:* `live.test.ts: switched off, no page listens and a tap still counts`
 
+### Requirement: A socket that goes deaf is noticed
+
+A page with a socket SHALL still ask for news now and then, within a minute while a
+round is open and every five minutes otherwise, and SHALL open its socket again after a
+tap that arrives. The Worker SHALL log a change its object did not take.
+
+#### Scenario: how often it makes sure
+- **WHEN** the socket is open, with a round open and without
+- **THEN** the page asks again within a minute, and after five
+- *Verifies:* `sync.test.ts: with a socket the page still makes sure, sooner while a round is open`
+
 ### Requirement: Only this site's page listens, and only the Worker speaks
 
 A socket SHALL be opened only by a GET that asks for the upgrade, from this site's

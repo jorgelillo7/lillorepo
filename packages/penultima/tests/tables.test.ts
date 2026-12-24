@@ -17,7 +17,7 @@ const state = {
 };
 
 test("the start page says of a table whose it is, how many are there and what I owe", () => {
-  expect(summary("t", state, NOW)).toEqual({ token: "t", host: "Ana", since: NOW, seen: NOW, people: 2, balance: -300, open: false });
+  expect(summary("t", state, NOW)).toEqual({ token: "t", host: "Ana", since: NOW, seen: NOW, people: 2, balance: -300, open: false, owing: false });
   expect(summary("t", state, NOW, { token: "t", host: "Ana", since: 5 }).since).toBe(5);
 });
 
@@ -49,6 +49,18 @@ test("the start page puts first what is of today or has something pending, and t
   ];
   const { current, settled } = sorted(list, NOW);
   expect([current.map(({ token }) => token), settled.map(({ token }) => token)]).toEqual([["today", "owes", "open"], ["even"]]);
+});
+
+test("past midnight the table of the evening is still at hand, with a round to pay or without", () => {
+  const lastNight = { token: "t", host: "Ana", since: NOW - 2.5 * 60 * 60 * 1000 };
+  const served = { ...state, rounds: [{ ...state.rounds[0], payer: null, cents: null, served: true }] };
+  expect(summary("t", served, NOW, lastNight)).toMatchObject({ balance: 0, owing: true });
+  expect(summary("t", { ...state, rounds: [], pot: { keeper: 1, puts: [] } }, NOW).owing).toBe(true);
+  expect(summary("t", { ...state, rounds: [], pot: null }, NOW).owing).toBe(false);
+  const even = { ...lastNight, balance: 0, seen: NOW - 60_000 };
+  const unpaid = { ...lastNight, token: "u", balance: 0, owing: true, seen: NOW - 2 * DAY };
+  expect(sorted([even, unpaid], NOW).current).toHaveLength(2);
+  expect(sorted([even], NOW + 2 * DAY).settled).toHaveLength(1);
 });
 
 test("a table is called by its name, or after whoever opened it", () => {

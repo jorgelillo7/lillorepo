@@ -35,11 +35,6 @@ many people it answers for, and SHALL send at most `RINGS` for one round. A call
 - **THEN** that address is rung once
 - *Verifies:* `push.test.ts: a phone is rung once a round, whoever it answers for`
 
-#### Scenario: one phone, two seats
-- **WHEN** two browsers that sit as different people gave the same push address and a third person calls a round
-- **THEN** that address is rung once
-- *Verifies:* `push.test.ts: a phone is rung once a round, whoever it answers for`
-
 ### Requirement: The message says nothing
 
 The push SHALL carry no Topic header, which Apple refuses, and no body, so nothing about the table reaches a push service; the
@@ -62,11 +57,6 @@ round SHALL open all the same, and the secret's text SHALL NOT be logged.
 #### Scenario: a secret that is not a key
 - **WHEN** `VAPID_KEY` holds anything but a P-256 private key and a round is called
 - **THEN** the round opens, nobody is rung and the log does not repeat the secret
-- *Verifies:* `push.test.ts: a signing key that is not one rings nobody, and does not stop the round or reach the log`
-
-#### Scenario: a secret pasted wrong
-- **WHEN** `VAPID_KEY` holds something that is not a key and a round is called
-- **THEN** the round is open, nobody is rung, and the log does not hold the secret
 - *Verifies:* `push.test.ts: a signing key that is not one rings nobody, and does not stop the round or reach the log`
 
 ### Requirement: Only a push service is an address

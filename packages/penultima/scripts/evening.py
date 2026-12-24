@@ -49,6 +49,18 @@ class Phone:
     def drink(self, kind):
         self.page.locator(f'[data-key="drink-{kind}"]').click()
 
+    def lose_one_tap(self):
+        self.page.route("**/api/m/*/act", lambda route: route.abort(), times=1)
+
+    def order(self):
+        """This person's drink in the last round, as the server has it."""
+        return self.page.evaluate(
+            """async () => {
+              const table = await (await fetch(`/api${location.pathname}?v=0`)).json();
+              return table.rounds.at(-1).picks[table.me]?.d;
+            }"""
+        )
+
     def call(self):
         self.tap("¡Otra ronda!")
         self.page.wait_for_timeout(1700)  # The shout covers the drinks meanwhile.
@@ -111,6 +123,36 @@ def evening(site, ana, beto, caro):
     caro.page.get_by_text("te debe").first.wait_for()
     expect(caro.page.locator("#sheet")).to_contain_text("13,50")
     caro.shot("shared")
+    lost_taps(ana, beto)
+
+
+def lost_taps(ana, beto):
+    """An order that did not arrive gives way to the next one, and outlives a sheet."""
+    ana.call()
+    beto.page.get_by_text("La pide Ana. ¿Qué quieres?").wait_for()
+
+    beto.lose_one_tap()
+    beto.drink("cana")
+    beto.page.get_by_role("button", name="Reintentar").wait_for()
+    beto.shot("not_sent")
+    beto.drink("vermu")
+    beto.page.wait_for_timeout(2000)
+    if beto.order() != "vermu":
+        beto.problems.append(f"the order that was lost won: {beto.order()}")
+
+    beto.tap("Cambiar", exact=True)
+    beto.lose_one_tap()
+    beto.drink("cana")
+    beto.page.get_by_role("button", name="Reintentar").wait_for()
+    beto.drink("refresco")
+    beto.page.locator("#sheet[open]").wait_for()
+    beto.shot("not_sent_with_a_sheet")
+    beto.page.get_by_role("button", name="Reintentar").click()
+    beto.page.wait_for_timeout(1000)
+    if beto.order() != "cana":
+        beto.problems.append(f"the order sent again did not arrive: {beto.order()}")
+    # The browser logs each of the two requests made to fail.
+    beto.problems[:] = [one for one in beto.problems if "ERR_FAILED" not in one]
 
 
 def main():

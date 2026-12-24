@@ -107,6 +107,19 @@ already applied SHALL change nothing.
 - **THEN** it is applied once and the version does not move the second time
 - *Verifies:* `worker.test.ts: the same action sent twice counts once`
 
+### Requirement: A tap that did not arrive is said, kept and sent again
+
+When an action gets no answer the page SHALL say so, offer to send it again exactly as
+it was, and send it by itself with the next answer that does arrive, unless more than
+`FRESH_TAP` (2 min) has passed since the tap: from then on only by hand. It SHALL keep the last such
+action, through sheets and other messages. A later action about the same thing (the
+same person's order in the same round, who paid the same round) SHALL take its place,
+so an older tap never overwrites a newer one. A page whose first read found no network
+SHALL try again when the network or the page comes back.
+
+The page runs in a browser: `scripts/evening.py` plays the first two against a running
+site.
+
 ### Requirement: Anyone orders, for themselves or for another
 
 An order SHALL be one of the drinks of `web/drinks.js`, a pass, or free text of up to
@@ -159,7 +172,8 @@ on its own: the write is refused with `billed`.
 
 Closing a round SHALL record who closed it (`closer`), and closing a closed round SHALL
 change nothing. The `serve` action SHALL close a round as served with nobody paying it
-and SHALL mark the table as charged at the end (`atEnd`), which every page is sent.
+and SHALL mark the table as charged at the end (`atEnd`), which every page is sent; on a
+round already paid or billed it SHALL change nothing.
 Paying a round that had no payer and is the table's last SHALL take that mark off;
 paying an earlier one SHALL leave it. The `bill` action SHALL record one amount and
 its payer for every closed round with a drinker, no payer and no bill, each of which
@@ -177,6 +191,11 @@ capability's.
 - **WHEN** a table charged at the end pays its first round with a second one open, and then pays the second
 - **THEN** it is still charged at the end after the first payment and no longer after the second
 - *Verifies:* `worker.test.ts: paying the round just served goes back to paying as they go; putting an old one right does not`
+
+#### Scenario: paid and served at once
+- **WHEN** one phone notes who paid a round and another says it goes to the final bill
+- **THEN** the round stays paid and the table is not charged at the end
+- *Verifies:* `worker.test.ts: a round somebody has just paid does not go to the final bill`
 
 ### Requirement: The table chooses how its rounds are shared
 
@@ -244,8 +263,8 @@ is kept. Of the tables where this browser is even and no round is open it SHALL 
 only the latest `MOST` (`web/tables.js`); one with money or a round pending SHALL NOT be pushed out by
 newer ones. For
 each it SHALL keep whose table it is, its name if it has one, when it was first seen, how many people are
-still there, this browser's balance and whether a round is open. The start page SHALL
-show first the tables of today and the ones with something pending, and the settled
+still there, this browser's balance, whether a round is open and whether one is to be paid or a pot to be shared out, which count as pending. The start page SHALL
+show first the tables of today, the ones seen in the last 12 hours and the ones with something pending, and the settled
 ones of other days apart, with the day as "Hoy", "Ayer" or a date by the calendar, and SHALL ask
 a few for their news once when it opens, the first ones and the ones not asked for
 longest; a table that no longer exists SHALL
@@ -307,6 +326,11 @@ SHA-256 as Play Console prints it.
 - **WHEN** the file is read
 - **THEN** it holds one statement, for that package, with the relation that lets it handle the site's addresses, and every fingerprint in it is 32 bytes in upper-case hex with colons
 - *Verifies:* `page.test.ts: the page names its Android app, with whole certificate fingerprints`
+
+#### Scenario: a New Year's Eve
+- **WHEN** a table opened before midnight, where this browser is even, is looked for after it, with a round still to be paid or with none
+- **THEN** it is shown at once, not folded with the settled ones
+- *Verifies:* `tables.test.ts: past midnight the table of the evening is still at hand, with a round to pay or without`
 
 ### Requirement: Asking for news is cheap
 

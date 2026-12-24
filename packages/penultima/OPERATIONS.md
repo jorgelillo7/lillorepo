@@ -122,8 +122,9 @@ the page still loads, since its files are static, and says "Hoy hemos llegado al
 Vuelve a funcionar a la 1:00", with 00:00 UTC in the phone's own time. It then asks
 again only every ten minutes, and goes on by itself when the answer comes back. Past
 a Durable Objects limit the tables go on: a tap still counts (the Worker logs `live
-not told`), no socket opens, and the pages ask for news instead, which spends Worker
-requests at the pace of the second table below.
+not told`), no socket opens, and the pages without one ask for news instead, which spends
+Worker requests at the pace of the second table below. A page whose socket was already
+open hears nothing until its next check, `CHECK_OPEN` with a round open.
 
 ### What a phone spends with a socket
 
@@ -133,7 +134,7 @@ hears each change as the Worker stores it. With the values in `web/sync.js` toda
 | What happens | Worker requests | Durable Object requests |
 |---|---|---|
 | The page comes to the screen: it asks, opens the socket and asks again once it is open | 3 | 1 |
-| On screen, whatever goes on at the table: it asks every `CHECK` (5 min) in case a change was lost | 12 an hour | 9 an hour at most: a `ping` every `PING` (20 s), counted 20 to 1 |
+| On screen: it asks every `CHECK` (5 min) in case a change was lost, and every `CHECK_OPEN` (45 s) while a round is open | 12 an hour, 80 with a round open | 9 an hour at most: a `ping` every `PING` (20 s), counted 20 to 1 |
 | A tap that changes the table | 1 | 1 |
 | The page is hidden: the socket is closed | 0 | 0 |
 
@@ -192,13 +193,13 @@ before the start page listed the tables:
 The middle row is the typical evening: 8 phones, each on the page while it answers
 and a little after, one or two lit at the bar until the round is paid, and about 112
 actions. With sockets the same evening is an estimate from the table above, not a
-model: 112 actions, 12 checks an hour over 8 × 4 h × 12 % = 3.84 phone-hours, which
-is 46, and three requests each time a phone comes to the page. How often that is was
+model: 112 actions, 80 checks an hour, as if a round were always open, over 8 × 4 h × 12 % = 3.84
+phone-hours, which is 307, and three requests each time a phone comes to the page. How often that is was
 not modelled; at 20 times a phone, 480.
 
 | The typical evening with sockets (estimated) | It spends | Such evenings in a day |
 |---|---|---|
-| Worker requests | about 640 | about 150 in 98,000, leaving 2,000 for the other sites |
+| Worker requests | about 900 | about 105 in 98,000, leaving 2,000 for the other sites |
 | Durable Object requests | about 310: 112 changes, 160 sockets opened, 35 for the pings | about 320 |
 | Durable Object duration, if every change, every socket opened and every socket closed kept the object awake 10 s on its own | 432 × 10 s × 0.128 GB = about 550 GB-s | about 23 |
 | D1 rows written | about 230 | about 430 |
@@ -213,8 +214,8 @@ first real evening**: the `Live` object's duration, in GB-s, next to the request
 
 `TABS_PER_DAY` in `src/app.ts` bounds how many tables are opened in any 24 hours, for
 everybody together, so a stranger who finds the address cannot open thousands. At the
-value there today, 60, a day of typical evenings is about 60 × 640 = 38,400 Worker
-requests with sockets, under half of the allowance. Without sockets it is
+value there today, 60, a day of typical evenings is about 60 × 900 = 54,000 Worker
+requests with sockets, just over half of the allowance. Without sockets it is
 60 × 2,280 = 136,800, over it: **if the switch is left off, or the day's Durable
 Object duration proves to run out, lower `TABS_PER_DAY`** to what polling holds,
 about 43 such evenings. The owner is told on Telegram when the day reaches
@@ -236,7 +237,7 @@ It is not a ceiling on requests:
   its admin. `interactive_fiction` is files only and is not affected.
 
 What holds in every case is the refusal above: the worst day ends with taps that are
-not sent, never with a bill. Redo this when `pace`, `CHECK`, `PING` or `TABS_PER_DAY`
+not sent, never with a bill. Redo this when `pace`, `CHECK`, `CHECK_OPEN`, `PING` or `TABS_PER_DAY`
 changes; the test of `pace` pins its order (shorter with a round open, longer with
 quiet, then nothing), not its numbers.
 

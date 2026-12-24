@@ -12,7 +12,7 @@ export const TABS_PER_DAY = 60;
 /** With this many the owner is told, while there is still room. */
 export const MANY_TABS = 30;
 const BODY_LIMIT = 2048;
-/** Two queries each, under the free plan's 50 queries a request. */
+/** Two queries each, far under the free plan's 1,000 a request. */
 const ATTEMPTS = 20;
 const MAX_WAIT_MS = 250;
 const COOKIE = "lp";
@@ -102,7 +102,8 @@ const live = (env: Env, key: string) => env.LIVE.get(env.LIVE.idFromName(key));
 async function tell(env: Env, key: string, tab: Tab, version: number): Promise<void> {
   if (env.LIVE_SWITCH === "off") return;
   try {
-    await live(env, key).fetch(new Request("https://live/", { method: "POST", body: JSON.stringify(shared(tab, version)) }));
+    const { ok, status } = await live(env, key).fetch(new Request("https://live/", { method: "POST", body: JSON.stringify(shared(tab, version)) }));
+    if (!ok) console.warn("live not told", status);
   } catch (error) {
     console.warn("live not told", error instanceof Error ? error.message : "");
   }

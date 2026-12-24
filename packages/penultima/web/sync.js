@@ -9,6 +9,8 @@ const PING = 20 * SECOND;
 const PONG = 6 * SECOND;
 /** With a socket the page still asks now and then, in case a change was lost on the way. */
 const CHECK = 5 * 60 * SECOND;
+/** The same while a round is open, when a lost change is somebody left without a drink. */
+const CHECK_OPEN = 45 * SECOND;
 const LONGEST_RETRY = 2 * 60 * SECOND;
 
 /** Without a socket: how long to wait before asking again, by what is going on and for how long nothing has changed. */
@@ -17,6 +19,13 @@ export function pace(open, quiet) {
   if (quiet > 30 * 60 * SECOND) return 60 * SECOND;
   if (quiet > 5 * 60 * SECOND) return 15 * SECOND;
   return open ? 5 * SECOND : 8 * SECOND;
+}
+
+/** How long to wait before asking again: with a socket `alive` it only makes sure nothing was lost. */
+export function wait(open, quiet, alive) {
+  const rest = pace(open, quiet);
+  if (rest === null || !alive) return rest;
+  return open ? Math.max(rest, CHECK_OPEN) : CHECK;
 }
 
 export class Failed extends Error {
@@ -160,10 +169,10 @@ export function follow(token, onState, onGone, onSignal) {
   const plan = () => {
     clearTimeout(timer);
     if (ended || document.hidden) return;
-    const rest = pace(state?.rounds.at(-1)?.state === "open", Date.now() - changed);
+    const rest = wait(state?.rounds.at(-1)?.state === "open", Date.now() - changed, socket.alive());
     // Nothing for hours: a page left on screen lets go until somebody comes back to it.
     if (rest === null) return socket.close();
-    timer = setTimeout(poll, spent ? 10 * 60 * SECOND : socket.alive() ? CHECK : rest);
+    timer = setTimeout(poll, spent ? 10 * 60 * SECOND : rest);
   };
 
   async function poll() {
@@ -215,6 +224,7 @@ export function follow(token, onState, onGone, onSignal) {
     const answer = await ask(path + where, body);
     onSignal(true);
     take(answer);
+    if (!document.hidden) socket.open();
     plan();
     return answer;
   };

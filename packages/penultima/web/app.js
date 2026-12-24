@@ -106,34 +106,47 @@ const REASONS = {
   "too-many-tables": "Hoy ya no caben más mesas nuevas. Si alguien del grupo ya tiene una, entra con su enlace.",
 };
 
-/** What did not reach the server, to be sent again by hand or as soon as it answers. */
+/**
+ * What did not reach the server, to be sent again by hand or as soon as it answers.
+ * @type {{ reason: string, retry: (byHand: boolean) => void, about: string, since: number } | null}
+ */
 let unsent = null;
+/** After this it is not sent by itself: the table has moved on, and only whoever tapped knows if it still holds. */
+const FRESH_TAP = 2 * 60 * 1000;
 let toastTimer = 0;
 
-function complain(reason, retry = null) {
+function complain(reason) {
   // An order that was not sent matters more than knowing the network is down.
   if (reason === "offline-news" && unsent) return;
-  unsent = retry;
+  show(reason);
+}
+function show(reason, retry = false) {
   (sheet.open ? sheet : document.body).append(toast);
   toast.replaceChildren(
     ...[
       h("p", {}, REASONS[reason] ?? "Algo ha fallado. Prueba otra vez."),
-      retry && h("button", { type: "button", on: resend }, "Reintentar"),
-      h("button", { type: "button", class: "close", "aria-label": "Cerrar aviso", on: hush }, "✕"),
+      retry && h("button", { type: "button", on: () => resend(true) }, "Reintentar"),
+      h("button", { type: "button", class: "close", "aria-label": "Cerrar aviso", on: retry ? hush : dismiss }, "✕"),
     ].filter(Boolean),
   );
   clearTimeout(toastTimer);
-  if (!retry && !["offline-news", "day-over"].includes(reason)) toastTimer = setTimeout(hush, 8000);
+  if (!retry && !["offline-news", "day-over"].includes(reason)) toastTimer = setTimeout(dismiss, 8000);
+}
+/** Takes a message away; what is still to be sent comes back in its place. */
+function dismiss() {
+  clearTimeout(toastTimer);
+  toast.replaceChildren();
+  if (unsent) show(unsent.reason, true);
 }
 function hush() {
   clearTimeout(toastTimer);
   unsent = null;
   toast.replaceChildren();
 }
-function resend() {
-  const retry = unsent;
+function resend(byHand = false) {
+  const kept = unsent;
   hush();
-  retry?.();
+  kept?.retry(byHand);
 }
 /** Read out by a screen reader, from inside the sheet when one is open: the rest is inert. */
 const say = (text) => {
@@ -142,20 +155,27 @@ const say = (text) => {
 
 /**
  * Runs a request behind a button: the button waits with it, and a request that did not arrive
- * is offered again exactly as it was, so it can never count twice.
+ * is offered again exactly as it was, so it can never count twice. `about` names what it
+ * changes: a later request about the same thing takes the place of the one not sent.
  */
-async function run(button, request, then) {
+async function run(button, request, then, about = "", since = Date.now(), view = undefined) {
   if (button?.getAttribute("aria-busy") === "true") return;
   button?.setAttribute("aria-busy", "true");
+  if (unsent?.about === about) hush();
+  const from = view === undefined ? sheetView : view;
   try {
     const answer = await request();
-    hush();
-    then?.(answer);
+    if (!unsent) hush();
+    // Sent again later, it does not close whatever is open by then.
+    if (view === undefined || view === sheetView) then?.(answer);
   } catch (error) {
     if (!(error instanceof Failed)) throw error;
     if (error.reason === "table") return gone();
     if (error.reason === "not-seated") return renderJoin();
-    complain(error.reason, ["offline", "busy"].includes(error.reason) ? () => run(button, request, then) : null);
+    if (["offline", "busy"].includes(error.reason)) {
+      unsent = { reason: error.reason, about, since, retry: (byHand) => run(button, request, then, about, byHand ? Date.now() : since, from) };
+      show(error.reason, true);
+    } else complain(error.reason);
   } finally {
     button?.removeAttribute("aria-busy");
   }
@@ -164,7 +184,7 @@ async function run(button, request, then) {
 /** Sends one action of the table from the button that was pressed. */
 function send(event, type, more = {}, then) {
   const action = { id: crypto.randomUUID(), type, ...more };
-  return run(event?.currentTarget?.tagName === "BUTTON" ? event.currentTarget : event?.submitter, () => table.act(action), then);
+  return run(event?.currentTarget?.tagName === "BUTTON" ? event.currentTarget : event?.submitter, () => table.act(action), then, [type, more.round, more.person].join());
 }
 
 /* ---- Pieces ---- */
@@ -215,13 +235,14 @@ function drinkMenu(round, person, then) {
  */
 function openSheet(view) {
   sheetView = view;
-  hush();
+  if (!unsent) hush();
   drawSheet();
   if (sheet.open) document.getElementById("sheet-title").focus();
   else {
     opener = document.activeElement?.dataset.key;
     sheet.showModal();
   }
+  if (unsent) dismiss();
   sheet.scrollTop = 0;
 }
 /** The control that opened the sheet, which may have been drawn again since. */
@@ -636,6 +657,7 @@ const roundSheet = (n) => ({
   body() {
     const round = state.rounds.find((one) => one.n === n);
     if (round.state === "void") return [h("p", {}, "Esta ronda se ha anulado.")];
+    const sharedOut = (round.pot || state.bills.find(({ id }) => id === round.bill)?.pot) && !potOpen();
     const { total, estimated, parts } = shares(state, round);
     const alone = round.bill === undefined;
     const back = () => roundSheet(n);
@@ -663,7 +685,7 @@ const roundSheet = (n) => ({
           );
         }),
       ),
-      cancelButton(round, closeSheet),
+      !sharedOut && cancelButton(round, closeSheet),
     ];
   },
 });
@@ -1257,7 +1279,7 @@ function nameForm(label, submit) {
 
 /** One of my tables on the start page. */
 function tableCard(one) {
-  const { token, since, people, balance = 0, open } = one;
+  const { token, since, people, balance = 0, open, owing } = one;
   const called = titleOf(one.name, one.host);
   const facts = [since && dayOf(since, Date.now()), people && (people === 1 ? "1 persona" : `${people} personas`)].filter(Boolean).join(" · ");
   return h(
@@ -1269,7 +1291,7 @@ function tableCard(one) {
       h("span", { class: "who" }, h("span", {}, h("strong", {}, called), h("small", {}, facts))),
       open
         ? h("span", { class: "late" }, "¡Otra ronda!")
-        : people && h("span", { class: `balance ${balance > 0 ? "up" : balance < 0 ? "down" : "muted"}` }, balance > 0 ? `Te deben ${euros(balance)}` : balance < 0 ? `Debes ${euros(-balance)}` : "En paz"),
+        : people && h("span", { class: `balance ${balance > 0 ? "up" : balance < 0 ? "down" : "muted"}` }, balance > 0 ? `Te deben ${euros(balance)}` : balance < 0 ? `Debes ${euros(-balance)}` : owing ? "Queda por pagar" : "En paz"),
     ),
     h("button", { type: "button", class: "close", key: `hide-${token}`, "aria-label": `Quitar de la lista: ${called}`, on: () => openSheet(hideSheet(one)) }, "✕"),
   );
@@ -1298,7 +1320,7 @@ const hideSheet = ({ token, name, host, balance = 0, open }) => ({
 const onHomeScreen = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
 function pasteForm() {
-  const input = h("input", { id: "pasted", inputmode: "url", autocomplete: "off", autocapitalize: "off", enterkeyhint: "go", placeholder: "https://…" });
+  const input = h("input", { id: "pasted", inputmode: "url", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false", enterkeyhint: "go", placeholder: "https://…" });
   return h(
     "form",
     {
@@ -1436,11 +1458,16 @@ function enter(token, then) {
   let lost = false;
   app.replaceChildren(h("main", { class: "door" }, cheers(), h("p", { class: "line", role: "status" }, "Buscando la mesa…")));
   table = follow(token, onState, gone, (arrived, reason) => {
-    if (arrived && unsent) resend();
-    else if (arrived && lost) hush();
+    if (arrived && unsent) {
+      if (Date.now() - unsent.since < FRESH_TAP) resend();
+    } else if (arrived && lost) hush();
     if (!arrived && !lost) complain(reason === "day-over" ? reason : "offline-news");
     lost = !arrived;
   });
+  // The first read found no network: there is no table to ask about yet, so nothing else tries.
+  const again = () => !state && !document.hidden && resend(true);
+  window.addEventListener("online", again);
+  document.addEventListener("visibilitychange", again);
   return run(null, () => table.start(), then);
 }
 REASONS["offline-news"] = "Sin conexión con la mesa. Puede faltar algo.";
