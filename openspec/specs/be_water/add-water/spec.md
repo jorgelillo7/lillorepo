@@ -61,7 +61,8 @@ spring tokens the name does not already carry (`disambiguated_id`).
   tokens
 - *Verifies:* `test_similar_water_matches_on_token_subset`,
   `test_springs_differ_only_for_genuinely_different_sources`,
-  `test_disambiguated_id_appends_new_spring_tokens_only`
+  `test_disambiguated_id_appends_new_spring_tokens_only`,
+  `test_the_disambiguated_id_follows_the_spring_s_own_order`
 
 ### Requirement: Free text is capped, minerals are parsed and range-guarded
 
@@ -85,8 +86,8 @@ water, so it is a typo rather than a measurement.
 
 When a submission targets an existing unverified water, the reviewed form
 SHALL take precedence field by field, while everything the form cannot carry
-survives from the stored doc: minerals merge, photos, spring, place, brand,
-mentions and `verified_fields` are kept when the form leaves them empty. A
+survives from the stored doc: minerals merge, photos, spring, place, brand, retailer,
+mentions, the mark of a photo still waiting in `uploads/` and `verified_fields` are kept when the form leaves them empty. A
 confirmed fuzzy match SHALL keep the stored canonical display name.
 
 Attribution SHALL follow the contributor who did the work: a **seeded** water
@@ -106,6 +107,7 @@ delete data on every edit.
 - **WHEN** the merge was a confirmed fuzzy match **THEN** the canonical name
   stays
 - *Verifies:* `test_apply_existing_form_wins_but_preserves_uncarried_fields`,
+  `test_apply_existing_keeps_the_retailer_and_a_photo_still_waiting`,
   `test_apply_existing_adopts_seed_water_for_the_new_contributor`,
   `test_apply_existing_merge_into_keeps_canonical_name`,
   `test_merge_keeps_original_author_for_user_waters`
@@ -185,6 +187,14 @@ page reads.
   and their permanent URLs stored
 - *Verifies:* `test_add_with_photo_tmp_promotes_both_and_stores_urls`,
   `test_add_water_saves_and_redirects`
+
+#### Scenario: the same form sent twice
+- **WHEN** a save is sent again (a double tap, or Back and save) and its uploads were
+  already promoted **THEN** the ficha and its analysis keep the photos of the first save
+- **WHEN** the first save had failed after moving them **THEN** the second finds them
+  under their permanent name
+- *Verifies:* `test_the_same_form_sent_twice_keeps_the_photos_of_the_first`,
+  `test_a_save_that_failed_after_moving_its_photo_finds_it_when_sent_again`
 
 ### Requirement: A submission may only carry photo names the upload step made
 

@@ -17,7 +17,7 @@ import requests
 from freezegun import freeze_time
 
 from core.constants import MADRID_TZ
-from packages.biwenger_tools.domain.models import Clausulazo
+from packages.biwenger_tools.domain.models import Clausulazo, LeagueMessage
 from packages.biwenger_tools.scraper_job.main import (
     _clausulazo_doc_id,
     _summary,
@@ -88,7 +88,8 @@ def _firestore_collections_written(mock_firestore) -> list[str]:
 
 
 def test_main_with_new_messages(mock_external_deps):
-    """A fresh board message lands in all 4 derived collections."""
+    """A fresh board message reaches the 4 collections, and no collection is
+    ever emptied: a reader or an overlapping run would find it so."""
     mock_external_deps["biwenger"].get_league_users.return_value = {123: "Jorge"}
     mock_external_deps["biwenger"].get_all_board_messages.return_value = [
         {
@@ -102,29 +103,72 @@ def test_main_with_new_messages(mock_external_deps):
 
     main()
 
-    # The 4 collections rewritten in the new-messages path
     assert _firestore_collections_written(mock_external_deps["firestore"]) == [
-        "comunicados/25-26/messages",
         "participacion/25-26/authors",
+        "comunicados/25-26/messages",
         "clausulazos/25-26/transfers",
         "tabla_justicia/25-26/teams",
     ]
-    # Every derived collection is wiped before its write; clausulazos never are
-    deleted = [
-        c.args[0]
-        for c in mock_external_deps["firestore"].delete_collection.call_args_list
-    ]
-    assert deleted == [
-        "comunicados/25-26/messages",
-        "participacion/25-26/authors",
-        "tabla_justicia/25-26/teams",
+    mock_external_deps["firestore"].delete_collection.assert_not_called()
+    messages = _batch_for(mock_external_deps["firestore"], "comunicados/25-26/messages")
+    assert [m["titulo"] for _, m in messages] == ["Un nuevo comunicado"]
+
+
+def test_a_new_message_leaves_the_stored_ones_alone(mock_external_deps):
+    """Only the new message is written, so a category fixed by hand on a stored
+    one survives; the participation still counts both."""
+    stored = LeagueMessage(
+        id_hash="stored",
+        fecha="01-09-2025 10:00:00",
+        autor="Jorge",
+        titulo="Título corregido a mano",
+        contenido="x",
+        categoria="cronica",
+    )
+    mock_external_deps["existing_ids"].return_value = {"stored"}
+    mock_external_deps["existing_msgs"].return_value = [stored]
+    mock_external_deps["biwenger"].get_league_users.return_value = {123: "Jorge"}
+    mock_external_deps["biwenger"].get_all_board_messages.return_value = [
+        {
+            "date": 1765000000,
+            "author": {"id": 123},
+            "title": "DATOS - jornada 10",
+            "content": "Nuevo.",
+        }
     ]
 
-    # The new comunicado is in the messages payload (first batch_write call)
-    messages_pairs = (
-        mock_external_deps["firestore"].batch_write.call_args_list[0].args[1]
+    main()
+
+    fs = mock_external_deps["firestore"]
+    messages = _batch_for(fs, "comunicados/25-26/messages")
+    assert [m["titulo"] for _, m in messages] == ["DATOS - jornada 10"]
+    [(_, author)] = _batch_for(fs, "participacion/25-26/authors")
+    assert author["comunicados"] == [] and author["cronicas"] == ["stored"]
+    assert len(author["datos"]) == 1
+
+
+def test_a_team_gone_from_the_justice_table_is_deleted_after_the_write(
+    mock_external_deps,
+):
+    """A derived collection drops what it no longer holds, once the new
+    documents are in."""
+    _feed_and_store(
+        mock_external_deps,
+        stored=[],
+        fetched=[_clause_entry(_DECEMBER_TS, "Nico", "Lillo", "Rival", 9_000_000)],
     )
-    assert any("Un nuevo comunicado" in p[1].get("titulo", "") for p in messages_pairs)
+    fs = mock_external_deps["firestore"]
+    fs.list_documents.side_effect = lambda path: (
+        [("Old name", {}), ("Lillo", {})]
+        if path == "tabla_justicia/25-26/teams"
+        else []
+    )
+
+    main()
+
+    fs.delete_document.assert_called_once_with("tabla_justicia/25-26/teams", "Old name")
+    names = [c[0] for c in fs.method_calls]
+    assert names.index("delete_document") > names.index("batch_write")
 
 
 def test_main_no_new_messages(mock_external_deps):

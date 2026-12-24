@@ -2,9 +2,10 @@
 
 import io
 import re
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 
 from packages.be_water.web.domain import Water
 
@@ -3424,3 +3425,127 @@ def test_signed_out_the_bar_leads_to_the_sign_in_on_the_profile(client):
     assert 'href="/perfil#entrar"' in home
     assert 'id="entrar"' in profile
     assert 'action="/login"' in profile
+
+
+def test_a_blocked_nickname_cannot_mark_a_favourite(client):
+    _login(client)
+    with (
+        patch(f"{_REPO}.get_user", return_value={"blocked": True}),
+        patch(f"{_REPO}.toggle_favorite") as mock_toggle,
+    ):
+        client.post("/favorito/bezoya")
+    mock_toggle.assert_not_called()
+
+
+def test_a_save_that_failed_after_moving_its_photo_finds_it_when_sent_again(client):
+    _login(client)
+    gone = requests.HTTPError(response=MagicMock(status_code=404))
+    with (
+        patch(f"{_REPO}.save_water") as save_water,
+        patch(f"{_REPO}.get_water", return_value=None),
+        patch(f"{_APP}.photos.promote_photo", side_effect=gone),
+        patch(f"{_APP}.photos.is_stored", return_value=True),
+        patch(f"{_REPO}.touch_user"),
+    ):
+        client.post(
+            "/anadir",
+            data={"name": "Font Nova", "photo_tmp": "uploads/" + "a" * 32 + ".jpg"},
+        )
+    assert save_water.call_args.args[0].photo_url.endswith("/font-nova.jpg")
+
+
+def test_the_same_form_sent_twice_keeps_the_photos_of_the_first(client):
+    """The first save moved the uploads away, so the second finds a 404: it must
+    not store their dead addresses over the good ones."""
+    _login(client)
+    gone = requests.HTTPError(response=MagicMock(status_code=404))
+    stored = Water(
+        id="font-nova",
+        name="Font Nova",
+        brand="Font Nova",
+        spring="",
+        province="",
+        community="",
+        photo_url="https://x/font-nova__2026-01.jpg",
+        label_photo_url="https://x/originals/font-nova__2026-01.jpg",
+        analysis_date="2026-01",
+    )
+    entry = {
+        "photo_url": stored.photo_url,
+        "label_photo_url": stored.label_photo_url,
+    }
+    with (
+        patch(f"{_REPO}.save_water") as save_water,
+        patch(f"{_REPO}.save_analysis") as save_analysis,
+        patch(f"{_REPO}.get_analysis", return_value=entry),
+        patch(f"{_REPO}.save_revision"),
+        patch(f"{_REPO}.get_water", return_value=stored),
+        patch(f"{_APP}.photos.promote_photo", side_effect=gone),
+        patch(f"{_APP}.photos.is_stored", return_value=False),
+        patch(f"{_REPO}.touch_user"),
+    ):
+        client.post(
+            "/anadir",
+            data={
+                "name": "Font Nova",
+                "tds": "180",
+                "analysis_date": "2026-01",
+                "photo_tmp": "uploads/" + "a" * 32 + ".jpg",
+                "label_tmp": "uploads/" + "a" * 32 + "-label.jpg",
+            },
+        )
+    for saved in (save_water.call_args.args[0], save_analysis.call_args.args[0]):
+        assert saved.photo_url == stored.photo_url
+        assert saved.label_photo_url == stored.label_photo_url
+        assert saved.photo_promotion_failed is False
+
+
+def test_the_origin_button_sends_the_file_and_not_only_its_name(client):
+    """The form around it is urlencoded, so the button names the encoding."""
+    _login(client)
+    page = _photo_post(client, [{"name": "X", "spring": None, "province": None}])
+    [button] = re.findall(
+        r'<button[^>]*formaction="[^"]*origen"[^>]*>', page.get_data(as_text=True)
+    )
+    assert 'formenctype="multipart/form-data"' in button
+
+
+def test_an_origin_photo_refused_early_keeps_the_reviewed_form(client):
+    _login(client)
+    with patch(f"{_APP}.helpers.PHOTO_LIMITER.allow", return_value=False):
+        resp = client.post(
+            "/anadir/origen",
+            data={"name": "Fuente Dehesa", "photo_tmp": "uploads/" + "b" * 32 + ".jpg"},
+        )
+    body = resp.get_data(as_text=True)
+    assert "Demasiadas fotos" in body
+    assert 'value="Fuente Dehesa"' in body
+    assert "b" * 32 in body
+
+
+@pytest.mark.parametrize("step", [1, 2])
+def test_a_photo_the_storage_refuses_gets_a_sentence(client, step):
+    _login(client)
+    uploads = [None] * (step - 1) + [requests.ConnectionError()]
+    with (
+        patch(f"{_APP}.photos.process_image", return_value=b"label"),
+        patch(f"{_APP}.photos.upload_photo", side_effect=uploads),
+        patch(f"{_APP}.photos.studio_photo", return_value=b"studio"),
+        patch(f"{_APP}.label_ocr.extract_label", return_value={}),
+    ):
+        resp = client.post(
+            "/anadir/foto",
+            data={"photo": (io.BytesIO(b"raw"), "label.jpg")},
+            content_type="multipart/form-data",
+        )
+    assert "No se ha podido guardar la foto" in resp.get_data(as_text=True)
+
+
+def test_an_unhandled_failure_gets_the_site_s_own_page(client, monkeypatch):
+    monkeypatch.setitem(client.application.config, "PROPAGATE_EXCEPTIONS", False)
+    with patch(
+        "packages.be_water.web.routes.main.render_template", side_effect=RuntimeError
+    ):
+        resp = client.get("/acerca")
+    assert resp.status_code == 500
+    assert "Esto no ha funcionado" in resp.get_data(as_text=True)
