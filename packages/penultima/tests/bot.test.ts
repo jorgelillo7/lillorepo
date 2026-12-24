@@ -50,10 +50,10 @@ test("the owner asks and is answered with counts, without a name", async () => {
     method: "sendMessage",
     chat_id: "42",
     parse_mode: "HTML",
-    text: "⚡ <b>Ahora mismo</b> · última hora\n\n🪑 <b>1</b> mesa en uso\n📱 <b>1</b> móvil\n🍻 <b>1</b> ronda abierta",
+    text: "⚡ <b>Ahora mismo</b> · última hora\n\n🪑 <b>1</b> mesa en uso\n📱 <b>1</b> móvil\n🍻 <b>1</b> ronda abierta\n\n🆕 Hoy: <b>2</b> mesas nuevas · caben <b>98</b> más",
   });
   const today = (await ask("/hoy@la_bot")).text;
-  expect(today).toContain("🆕 <b>2</b> mesas nuevas de 100 que caben\n🪑 <b>2</b> en uso\n📱 <b>2</b> móviles\n🍻 <b>1</b> ronda\n");
+  expect(today).toContain("🆕 <b>2</b> mesas nuevas · caben <b>98</b> más\n🪑 <b>2</b> mesas en uso\n📱 <b>2</b> móviles\n🍻 <b>1</b> ronda\n");
   expect(today).not.toMatch(/Ana|Luis/);
 });
 
@@ -64,13 +64,19 @@ test("the week is told day by day, the last seven that ended and the hours since
   for (let day = 0; day < 9; day++) await worker.scheduled({ scheduledTime: (nine + day * DAY) * 1000 }, world.env);
   const [, table] = (await ask("/semana")).text.match(/<pre>(.*)<\/pre>/s)!;
   const lines = table.split("\n");
-  expect(lines.slice(1).map((line) => line.slice(0, 6).trim())).toEqual(["mié 30", "jue 31", "vie 1", "sáb 2", "dom 3", "lun 4", "mar 5", "24 h"]);
+  // 9:00 UTC in Spain: an hour more in winter, two in summer.
+  expect(lines.shift()).toMatch(/^Cada día, de (1[01]):00 a \1:00$/);
+  expect(lines.slice(1).map((line) => line.slice(0, 6).trim())).toEqual(["mié 30", "jue 31", "vie 1", "sáb 2", "dom 3", "lun 4", "mar 5", "hoy"]);
   expect(new Set(lines.map((line) => line.length))).toEqual(new Set([30]));
   expect(world.sqlite.prepare("SELECT * FROM days ORDER BY day LIMIT 1").get()).toEqual({ day: "2026-12-28", opened: 1, used: 1, phones: 1, rounds: 0 });
 });
 
 test("the Worker's file exports only what Cloudflare can run: its handlers and the object's class", () => {
   expect(Object.entries(entry).filter(([name, value]) => name !== "default" && typeof value !== "function")).toEqual([]);
+});
+
+test("with nobody around, now still says how many tables fit", async () => {
+  expect((await ask("/ahora")).text).toBe("⚡ <b>Ahora mismo</b>\n\nNadie en la última hora. 😴\n\n🆕 Hoy: <b>0</b> mesas nuevas · caben <b>100</b> más");
 });
 
 test("anything else gets the list of what can be asked", async () => {

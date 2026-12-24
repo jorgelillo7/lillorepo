@@ -185,7 +185,7 @@ Spanish.
   `wrangler.toml`) sends the owner one Telegram message with the day's counts:
   tables, phones, rounds. No name, drink or amount leaves the site. A day nobody used
   the page says nothing, except on Mondays. The owner is also told when the day's new
-  tables reach `MANY_TABS` and `TABS_PER_DAY`, and can ask the bot at any time: `/ahora`,
+  tables reach `MANY_TABS`, `NEARLY_FULL` and `TABS_PER_DAY`, and can ask the bot at any time: `/ahora`,
   `/hoy` and `/semana` (`src/bot.ts`). It answers that one chat. Without the bot's two secrets nothing
   is sent.
 - **The free plan** is the budget: what a night costs, and what happens at the limit,

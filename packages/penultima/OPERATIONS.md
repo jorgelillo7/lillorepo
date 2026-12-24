@@ -227,7 +227,7 @@ them and twenty tables of earlier days it comes to between 80,000 and 90,000. Wi
 100 × 2,280 = 228,000, over twice it: **if the switch is left off, or the day's Durable
 Object duration proves to run out, lower `TABS_PER_DAY`** to what polling holds,
 about 43 such evenings. The owner is told on Telegram when the day reaches
-`MANY_TABS` tables and when it reaches `TABS_PER_DAY`.
+`MANY_TABS` tables, `NEARLY_FULL` and `TABS_PER_DAY`.
 
 It is not a ceiling on requests:
 
@@ -256,13 +256,13 @@ database's for rows, the Durable Object's for requests and duration.
 
 Every day at 09:00 UTC (`crons` in `wrangler.toml`) the Worker deletes the tables
 past their time and sends the owner one Telegram message (`src/daily.ts`): tables
-opened and in use in the last 24 hours, phones, rounds, how many new tables still fit,
-tables per phone and tables stored. The figures of each day are kept in the `days` table,
+opened and in use in the last 24 hours, phones, rounds, how many new tables still fit
+and tables stored, with a warning if one phone is at more than ten. The figures of each day are kept in the `days` table,
 one row a day, from 09:00 to 09:00 UTC. A round keeps no time, so the rounds are all
 those of the tables in use. Only counts leave the site: no name, no drink, no amount. A day nobody used
-the page sends nothing, except on Mondays, so a silent week is never a doubt. Two
+the page sends nothing, except on Mondays, so a silent week is never a doubt. Three
 more messages come from opening tables: one when the last 24 hours reach `MANY_TABS`
-new tables, one when they reach `TABS_PER_DAY` and no more fit.
+new tables, one at `NEARLY_FULL` and one when they reach `TABS_PER_DAY` and no more fit.
 
 The figures count the latest `MOST` tables (`src/daily.ts`), which keeps the task
 inside the free plan's 10 ms of CPU; with that many the message says "o más". The
