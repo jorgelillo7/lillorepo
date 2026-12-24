@@ -84,8 +84,9 @@ function payerOf(tab: Tab, body: Body): { payer: number; pot?: true } {
 }
 
 /** Closing the pot settles it: what it paid and what was put in stay as they are after that. */
-function potStays(tab: Tab, touched?: { pot?: boolean }): void {
-  if (touched?.pot && !potOpen(tab)) throw new Refused("pot-closed");
+function potStays(tab: Tab, touched?: { pot?: boolean; bill?: number }): void {
+  if (!touched || potOpen(tab)) return;
+  if (touched.pot || tab.bills?.find(({ id }) => id === touched.bill)?.pot) throw new Refused("pot-closed");
 }
 
 function pickOf(body: Body): Pick {
@@ -109,6 +110,7 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
   /** A pick for a round already closed is taken and marked late, never lost. */
   pick(tab, body) {
     const one = round(tab, body.round);
+    potStays(tab, one);
     const who = person(tab, body.person);
     const pick = pickOf(body);
     const late = one.state === "closed" && one.payer === null && !one.served && one.bill === undefined && pick.d !== PASS;
@@ -134,12 +136,16 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
   /** The round is on the table and its bill comes at the end, like the ones after it. */
   serve(tab, body) {
     const one = round(tab, body.round);
+    // Somebody noted who paid it, or a bill, a moment before.
+    if (one.payer !== null || one.bill !== undefined) return;
     one.state = "closed";
     one.served = true;
     tab.atEnd = true;
   },
   void(tab, body) {
-    round(tab, body.round).state = "void";
+    const one = round(tab, body.round);
+    potStays(tab, one);
+    one.state = "void";
   },
   /** Also corrects a round paid before. No `cents` leaves it on the approximate prices. */
   pay(tab, body) {

@@ -3,6 +3,7 @@
   "short_name": "La penúltima",
   "description": "Cada uno pide su ronda desde su móvil.",
   "lang": "es",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#1a1210",
   "theme_color": "#1a1210",

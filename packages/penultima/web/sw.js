@@ -11,10 +11,10 @@ async function currentTable() {
   return kept ? kept.text() : null;
 }
 
-/** Who calls the open round, or null when it cannot be known. */
+/** Who calls the open round, or null when it cannot be known soon: the notification does not wait for a poor signal. */
 async function caller(token) {
   try {
-    const { rounds, people } = await (await fetch(`/api/m/${token}?v=0`)).json();
+    const { rounds, people } = await (await fetch(`/api/m/${token}?v=0`, { signal: AbortSignal.timeout?.(4000) })).json();
     const round = rounds.at(-1);
     return round?.state === "open" ? people.find(({ id }) => id === round.by).name : null;
   } catch {

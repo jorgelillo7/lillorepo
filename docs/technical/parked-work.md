@@ -43,6 +43,23 @@ Editor on the project either. The font cache already sits in a writable
 **Trigger:** the next change to how `core` reaches `/app` (the entrypoint or
 the image layers) — do it then, in the same PR.
 
+## A queue of taps for La penúltima
+
+**Decided: not yet.** The page keeps the last tap that did not arrive and sends it when
+the server answers. A queue would add more than one of them, and surviving a closed
+page. It cannot put an order on the list that whoever is at the bar is reading.
+
+It rewrites the path of every tap, and its failure, an old order put over a newer one
+in silence, is worse than a red message on a screen that still asks. Build it if a
+real evening shows taps lost:
+
+- one entry per thing changed (an order in a round, who paid it…), the last one wins,
+  in `localStorage`, sent in order and one at a time;
+- one older than `FRESH_TAP` is asked about, never sent by itself;
+- `bill` names its rounds: today it bills every round owing when it arrives;
+- the server remembers more action ids than the table's last 60 (`REMEMBERED`);
+- the screen shows what is waiting ("Lo tuyo: Caña · sin enviar").
+
 ## Shared code for the Node packages
 
 **Decided: none, for now.** `wishlist` and `penultima` are both Workers with D1, and
