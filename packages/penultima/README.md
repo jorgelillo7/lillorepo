@@ -235,6 +235,7 @@ penultima/
 ├── src/worker.ts         # Only exports the Worker, its daily task and the Durable Object
 ├── migrations/           # D1 schema: the one table, and when each row expires
 ├── scripts/icon.py       # Draws the icons from web/icons.js
+├── scripts/evening.py    # Plays an evening with three phones in a browser, here or on the live site
 ├── tests/                # Vitest; the Worker runs against Node's SQLite
 ├── wrangler.toml         # Worker, assets, D1, the Durable Object, the cron and `LIVE_SWITCH`
 ├── docs/screens.png      # The screens at the top of this page
@@ -248,6 +249,7 @@ npm ci                                   # once
 npm test && npm run typecheck            # what CI runs
 npm run dev                              # local site with a local D1 at http://localhost:8787
 npm run deploy                           # migrations + upload
+python3 scripts/evening.py               # an evening with three phones, on `npm run dev` or --site
 npm run icon                             # redraw the icons and the notification badge
 ```
 
