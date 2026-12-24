@@ -620,7 +620,10 @@ next candidate; only successful bids count and decrement cash.
 - **WHEN** the first bid is rejected and the second accepted
 - **THEN** both are attempted, bid count is 1, cash drops only by the
   successful bid
-- *Verifies:* `test_run_auto_bid_continues_when_biwenger_rejects_a_bid`
+- **WHEN** a bid ends in a 5xx or a timeout **THEN** its money is kept aside, since it may
+  have gone in
+- *Verifies:* `test_run_auto_bid_continues_when_biwenger_rejects_a_bid`,
+  `test_a_bid_with_no_answer_keeps_its_money_aside`
 
 ### Requirement: Telegram summary is delivered and HTML-safe
 

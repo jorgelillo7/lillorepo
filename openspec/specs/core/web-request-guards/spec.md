@@ -39,7 +39,9 @@ time.
 `RateLimiter(max_events, window_seconds).allow(key)` SHALL allow at most
 `max_events` attempts per key within any `window_seconds`, count keys
 independently, and allow the key again once old attempts slide out of the
-window. `reset()` SHALL clear every key.
+window. `reset()` SHALL clear every key. Past `PRUNE_ABOVE` keys, the ones
+whose window has passed SHALL be dropped, so an instance does not keep every
+address it ever saw.
 
 This blunts bursts and simple bots at no cost. The state is deliberately per
 Cloud Run instance, not shared: it is an abuse brake, not an accounting-grade
@@ -53,7 +55,8 @@ justify.
   again
 - **WHEN** `reset()` is called **THEN** a blocked key is allowed immediately
 - *Verifies:* `test_rate_limiter_blocks_then_recovers`,
-  `test_rate_limiter_reset`
+  `test_rate_limiter_reset`,
+  `test_rate_limiter_drops_the_keys_whose_window_has_passed`
 
 ### Requirement: The limiter keys on the address Cloud Run saw
 

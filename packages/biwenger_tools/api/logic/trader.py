@@ -516,19 +516,31 @@ def plan(
     )
 
 
+def one_player_sale(offer: dict) -> bool:
+    """Whether the offer buys exactly one player outright. A loan, or an offer
+    for several, is not worth what its amount says against one price."""
+    players = offer.get("requestedPlayers") or []
+    return (
+        len(players) == 1
+        and offer.get("type", "purchase") == "purchase"
+        and not offer.get("offeredPlayers")
+    )
+
+
 def sale_offers(
     sells: list[Move], inbox: list[dict], min_share: float
 ) -> list[tuple[Move, dict]]:
     """For each planned sell, the best received offer for him alone worth at
     least `min_share` of his price. Offers for anyone else, or for him with
-    others, are never returned."""
+    others, or on loan, are never returned."""
     taken = []
     for move in sells:
         pid = move.row["bw_id"]
         offers = [
             o
             for o in inbox
-            if (o.get("requestedPlayers") or []) == [pid]
+            if one_player_sale(o)
+            and o["requestedPlayers"] == [pid]
             and (o.get("amount") or 0) >= move.amount * min_share
         ]
         if offers:

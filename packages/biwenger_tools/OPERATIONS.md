@@ -469,9 +469,10 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
       --update-env-vars AUTO_BID_PAUSED_UNTIL=<YYYY-MM-DD>
     ```
 
-    **That override, and the lineup switch below, last only until the next api
-    deploy**: neither has a repository variable, and `deploy.yml` rewrites the
-    env block. To make one stick, change its default in `api/config.py`.
+    **That lasts until the next api deploy**, which rewrites the env block. To
+    make it stick, set the repository variable too
+    (`gh variable set AUTO_BID_PAUSED_UNTIL --body <YYYY-MM-DD>`). The lineup
+    switch below has no variable: change its default in `api/config.py`.
 
     The digest also **sets the lineup** every morning, so a player who arrived
     overnight is fielded without anyone opening the app. It PUTs to Biwenger,
@@ -501,8 +502,8 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
       --update-env-vars TRADER_MODE=dry_run   # or off / live
     ```
 
-    Like the switches below, this lasts until the next api deploy; make a
-    stop stick by changing the default in `api/config.py`. To take the whole squad
+    This lasts until the next api deploy; make a stop stick with
+    `gh variable set TRADER_MODE --body off`. To take the whole squad
     off the market at once, use the app's "retirar todos" — the same
     `{type: "remove"}` call the SDK has as `withdraw_all_sales`.
 

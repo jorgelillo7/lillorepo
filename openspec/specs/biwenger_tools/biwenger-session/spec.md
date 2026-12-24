@@ -47,7 +47,7 @@ The distinction is what makes retrying decidable. `BiwengerError` means
 Biwenger understood and said no — a bad password or a league the account is not
 in never recovers on a second attempt. A connection reset might. Collapsing
 both into one type would make every login failure look retryable to
-[`http-retry`](../http-retry/spec.md) and to every caller that catches around
+[`http-retry`](../../core/http-retry/spec.md) and to every caller that catches around
 an SDK call.
 
 #### Scenario: a refusal is typed as one

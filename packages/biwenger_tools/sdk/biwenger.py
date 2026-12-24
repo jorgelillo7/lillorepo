@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+import time
 from collections import Counter
 from typing import Any, Optional, Tuple, Union
 
@@ -12,6 +13,10 @@ from core.sdk.http import retry_http_request
 from core.utils import get_logger
 
 logger = get_logger(__name__)
+
+
+# How long a bid whose answer was lost gets to show up among the waiting ones.
+BID_CHECK_WAIT_S = 2
 
 
 class BiwengerError(Exception):
@@ -588,10 +593,12 @@ class BiwengerClient:
         listings use `to=<seller_user_id>`; those are out of scope for
         auto-bid and should be filtered out by the caller.
 
-        Wrapped in `retry_http_request` so a transient Biwenger 5xx /
-        network blip doesn't lose a bid the auto-bid loop already
-        decided to place. 4xx (player gone, higher bid in, etc.) still
-        surfaces immediately so the caller can `skip + continue`.
+        The POST carries no idempotency key, so a 5xx or a network failure
+        does not say whether the bid went in: the waiting bids are read, and
+        it is sent again, once, only when he is not among them (LP-12) and
+        Biwenger did answer: after a timeout the first may still arrive. A 4xx
+        (player gone, higher bid in) surfaces immediately so the caller can
+        `skip + continue`; a failed read surfaces the original error.
 
         Returns the `data` dict from Biwenger's response (includes the
         offer `id`, useful for diagnostics).
@@ -606,11 +613,26 @@ class BiwengerClient:
             "Placing market bid.",
             extra={"player_id": player_id, "amount": amount},
         )
-        response = retry_http_request(
-            lambda: self.session.post(offers_url, json=payload, timeout=30),
-            label="market bid POST",
-        )
-        data = response.json().get("data", {}) or {}
+        try:
+            data = self._post_offer(offers_url, payload)
+        except requests.RequestException as exc:
+            if exc.response is not None and exc.response.status_code < 500:
+                raise
+            logger.warning("Market bid unconfirmed.", extra={"player_id": player_id})
+            time.sleep(BID_CHECK_WAIT_S)
+            try:
+                waiting = self.get_my_pending_bids()
+            except requests.RequestException:
+                raise exc from None
+            asked = payload["requestedPlayers"]
+            mine = [b for b in waiting if b.get("requestedPlayers") == asked]
+            if mine and mine[0].get("amount") == payload["amount"]:
+                data = mine[0]
+            elif mine or isinstance(exc, requests.exceptions.ReadTimeout):
+                # An older bid of ours, or one that may still be on its way in.
+                raise
+            else:
+                data = self._post_offer(offers_url, payload)
         logger.info(
             "Market bid accepted.",
             extra={
@@ -621,6 +643,11 @@ class BiwengerClient:
             },
         )
         return data
+
+    def _post_offer(self, offers_url: str, payload: dict) -> dict:
+        response = self.session.post(offers_url, json=payload, timeout=30)
+        response.raise_for_status()
+        return response.json().get("data", {}) or {}
 
     def raise_market_bid(
         self, *, offer_id: int, amount: int, offers_url: str = OFFERS_URL

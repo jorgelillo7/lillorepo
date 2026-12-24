@@ -20,7 +20,7 @@ traffic and confirmed against real transactions.
 
 `transfer_player`, `release_player`, `revert_transfer` and `apply_bonus` SHALL
 post exactly once and SHALL NOT be wrapped in
-[`http-retry`](../http-retry/spec.md). A failure SHALL surface to the caller.
+[`http-retry`](../../core/http-retry/spec.md). A failure SHALL surface to the caller.
 
 None of these endpoints carries an idempotency key, and all of them answer
 `204` with an empty body. A response lost in transit is therefore
@@ -162,10 +162,14 @@ wire needs.
   `test_place_clausulazo_coerces_numeric_args_to_int`,
   `test_transfer_player_coerces_numeric_args_to_int`
 
-### Requirement: A refused offer fails immediately; a flaky one is retried
+### Requirement: A refused offer fails immediately; a lost answer is checked first
 
-Offer POSTs SHALL go through [`http-retry`](../http-retry/spec.md): a 5xx or a
-network blip is retried, and a 4xx is raised at once.
+A market bid SHALL be raised at once on a 4xx. On a 5xx or a network failure
+the waiting bids SHALL be read: a bid already there is the answer, and only
+when he is not among them is it sent again, once. When that read fails too, when
+the first ended in a timeout and may still arrive, or when another bid for him is
+waiting, the first error is raised. The POST carries no idempotency key (LP-12), and a blind
+retry of one that went in would open a second offer for the same player.
 
 The two halves have different reasons. A transient failure must not lose a bid
 the auto-bid loop already decided to place — the market window is once a day.
@@ -190,10 +194,15 @@ carries the human message:
 - *Verifies:* `test_place_market_bid_raises_on_4xx`
 
 #### Scenario: a transient failure does not lose a bid
-- **WHEN** Biwenger answers 5xx and then succeeds
-- **THEN** the bid is placed and the caller sees the accepted offer — the
-  wrapper is pinned at the call site, not merely in the helper
-- *Verifies:* `test_place_market_bid_retries_a_transient_failure`
+- **WHEN** Biwenger answers 5xx and the bid is not among the waiting ones
+- **THEN** it is sent again and the caller sees the accepted offer
+- **WHEN** it is there **THEN** that bid is the answer and nothing is sent
+- **WHEN** the waiting bids cannot be read, the POST timed out, or a bid of another
+  amount is waiting for him **THEN** the first error is raised
+- *Verifies:* `test_place_market_bid_is_sent_again_only_when_it_did_not_go_in`,
+  `test_place_market_bid_whose_answer_was_lost_is_not_sent_twice`,
+  `test_place_market_bid_that_cannot_be_checked_is_not_sent_twice`,
+  `test_place_market_bid_in_doubt_is_the_caller_s_to_know`
 
 #### Scenario: a clausulazo is posted once
 - **WHEN** Biwenger answers 5xx or the call times out on a clausulazo
@@ -216,7 +225,7 @@ Biwenger's captain price cap the lineup is still saved, missing only the ©,
 rather than being abandoned. Who may wear it is decided upstream, in
 [`auto-pick-lineup`](../../biwenger_tools/auto-pick-lineup/spec.md).
 
-The PUT SHALL go through [`http-retry`](../http-retry/spec.md): saving a lineup
+The PUT SHALL go through [`http-retry`](../../core/http-retry/spec.md): saving a lineup
 is idempotent — the same eleven written twice is the same eleven — so a 5xx is
 worth retrying, while a 4xx (rejected captain, malformed payload) is a verdict
 and surfaces at once.
@@ -249,7 +258,7 @@ the confirmation the caller reports back: an accepted offer comes back
 one stays `rejected`.
 
 `decide_offer` SHALL NOT be wrapped in
-[`http-retry`](../http-retry/spec.md). It is unlike the admin mutations in one
+[`http-retry`](../../core/http-retry/spec.md). It is unlike the admin mutations in one
 way that looks like it should matter — it answers with a body, so a retry could
 in principle read the echoed status instead of guessing — and like them in the
 one that decides it: accepting an offer moves money, and a reply lost in

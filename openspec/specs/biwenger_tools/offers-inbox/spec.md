@@ -219,6 +219,18 @@ left in it is knowing it happened, not a button.
   `test_an_actionable_offer_still_arrives_with_its_buttons`,
   `test_run_offers_inbox_sends_one_message_per_actionable_offer`
 
+### Requirement: Only a purchase of one player gets a verdict
+
+An offer for several players, or one that is not a purchase (a loan), SHALL be
+DUDOSO, say so, and send the owner to the app: every signal here compares the
+amount with one player sold for good.
+
+#### Scenario: an offer the signals cannot read
+- **WHEN** it asks for two players, or its type is `loan` **THEN** it is DUDOSO
+  whatever its amount, and it is never accepted alone
+- *Verifies:* `test_an_offer_for_two_players_or_a_loan_is_left_to_the_owner`,
+  `test_auto_accept_never_takes_an_offer_that_is_not_one_player_sold`
+
 ### Requirement: The morning may accept an offer without the tap
 
 The digest's offers step SHALL accept, without the owner, the offers that clear
@@ -226,6 +238,7 @@ every rail, behind `OFFERS_AUTO_ACCEPT` (`off` / `dry_run` / `live`, default
 `dry_run`). The rails (`auto_accept_picks`):
 
 - the verdict is already ACEPTAR and the squad floor did not hold it back;
+- it buys that one player outright;
 - the player is outside the best eleven and outside the lineup saved on
   Biwenger, is not a goalkeeper, and is not one the trader is selling;
 - one offer per player, his best; offers furthest over the market go first;
