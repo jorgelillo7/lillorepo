@@ -52,7 +52,7 @@ EVERYTHING = "//..."
 
 def changed_files(base: str, head: str = "HEAD") -> list[str]:
     diff = subprocess.run(
-        ["git", "diff", "--name-only", f"{base}...{head}"],
+        ["git", "diff", "--name-only", "--no-renames", f"{base}...{head}"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

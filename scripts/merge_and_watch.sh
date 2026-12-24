@@ -9,10 +9,10 @@
 #      merge was approved on must be given again on it before running this again;
 #   2. waits for the PR's checks and stops on a failure;
 #   3. refuses when the checked head is not the local checkout's HEAD;
-#   4. squash-merges with --match-head-commit and deletes the branch;
+#   4. squash-merges with --match-head-commit;
 #   5. watches the deploy.yml run on the merge (a docs-only merge may start none);
 #   6. lists the Cloud Run services of both projects (biwenger-tools, be-water-app);
-#   7. pulls master and runs scripts/lint.sh.
+#   7. deletes the remote branch, pulls master and runs scripts/lint.sh.
 # It merges: run it only with the owner's yes for that PR.
 set -euo pipefail
 
@@ -44,10 +44,11 @@ if [ "$(git branch --show-current)" = "$branch" ] && [ "$(git rev-parse HEAD)" !
   echo "local HEAD is not the head GitHub checked: push or pull first" >&2
   exit 1
 fi
-gh pr merge "$pr" --squash --delete-branch --match-head-commit "$head" >/dev/null
+gh pr merge "$pr" --squash --match-head-commit "$head" >/dev/null
 echo "merged: $(gh pr view "$pr" --json state -q .state)"
 
 merge_sha=$(gh pr view "$pr" --json mergeCommit -q .mergeCommit.oid)
+[ -n "$merge_sha" ] || { echo "no merge commit for #$pr" >&2; exit 1; }
 run=""
 for _ in 1 2 3 4 5 6 7 8 9; do
   run=$(gh run list --workflow deploy.yml --commit "$merge_sha" --limit 1 \
@@ -71,6 +72,7 @@ gcloud run services list --project biwenger-tools --region europe-southwest1 \
   --format="value(metadata.name,status.conditions[0].status,status.latestReadyRevisionName)"
 gcloud run services list --project be-water-app --region europe-southwest1 \
   --format="value(metadata.name,status.conditions[0].status)"
-git checkout -q master
-git pull -q
+gh api -X DELETE "repos/{owner}/{repo}/git/refs/heads/$branch" >/dev/null || true
+# From a worktree master is checked out elsewhere, and stays as it is.
+if git checkout -q master 2>/dev/null; then git pull -q; else git fetch -q origin master; fi
 bash scripts/lint.sh 2>&1 | tail -1
