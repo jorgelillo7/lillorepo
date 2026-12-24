@@ -1,7 +1,7 @@
 // The owner asks the bot and it answers with counts. Telegram calls the Worker for each message;
 // whoever else writes to the bot gets no answer.
 
-import { count, figures, report, tables, type Figures } from "./daily.ts";
+import { DAY, count, figures, report, room, tables, type Figures } from "./daily.ts";
 import type { Env } from "./types.ts";
 
 const HOUR = 60 * 60;
@@ -46,18 +46,22 @@ function table(days: [string, Figures][]): string {
 
 async function reply(env: Env, command: string, now: number, cap: number): Promise<string> {
   if (command === "/ahora") {
-    const busy = (await tables(env)).filter((row) => row.touched_at > now - HOUR);
-    if (!busy.length) return "⚡ <b>Ahora mismo</b>\n\nNadie en la última hora. 😴";
+    const all = await tables(env);
+    const busy = all.filter((row) => row.touched_at > now - HOUR);
+    const today = `\n\n🆕 Hoy: ${room(all.filter((row) => row.created_at > now - DAY).length, cap)}`;
+    if (!busy.length) return `⚡ <b>Ahora mismo</b>\n\nNadie en la última hora. 😴${today}`;
     const { used, phones } = figures(busy, now);
     const open = busy.filter((row) => row.open).length;
-    return `⚡ <b>Ahora mismo</b> · última hora\n\n🪑 ${count(used, "mesa en uso", "mesas en uso")}\n📱 ${count(phones, "móvil", "móviles")}\n🍻 ${count(open, "ronda abierta", "rondas abiertas")}`;
+    return `⚡ <b>Ahora mismo</b> · última hora\n\n🪑 ${count(used, "mesa en uso", "mesas en uso")}\n📱 ${count(phones, "móvil", "móviles")}\n🍻 ${count(open, "ronda abierta", "rondas abiertas")}${today}`;
   }
   if (command === "/hoy") return report(await tables(env), now, cap);
   if (command === "/semana") {
     const { results } = await env.DB.prepare("SELECT * FROM days ORDER BY day DESC LIMIT 7").all<Figures & { day: string }>();
     const days = results.reverse().map((one): [string, Figures] => [weekday(one.day), one]);
-    const rows = table([...days, ["24 h", figures(await tables(env), now)]]);
-    return `🗓️ <b>Día a día</b>\n\n<pre>${rows}</pre>\n<i>Cada día va de 9:00 a 9:00 UTC. «24 h» son las últimas.</i>`;
+    const rows = table([...days, ["hoy", figures(await tables(env), now)]]);
+    const hour = new Date(new Date(now * 1000).setUTCHours(9, 0)).toLocaleTimeString("es-ES", { hour: "numeric", minute: "2-digit", timeZone: "Europe/Madrid" });
+    // The short first line leaves room for the icon Telegram draws in the corner.
+    return `🗓️ <b>Día a día</b>\n\n<pre>Cada día, de ${hour} a ${hour}\n${rows}</pre>\n<i>«hoy» son las últimas 24 horas.</i>`;
   }
   return `🍻 <b>La penúltima</b>\n\n${COMMANDS.map(({ command, description }) => `/${command} · ${description}`).join("\n")}\n\n<i>Cada mañana te mando el resumen, y te aviso si el día se llena.</i>`;
 }

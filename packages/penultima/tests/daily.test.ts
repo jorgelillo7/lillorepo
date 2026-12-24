@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { MANY_TABS, TABS_PER_DAY } from "../src/app.ts";
-import { report, type Row } from "../src/daily.ts";
+import { report, room, type Row } from "../src/daily.ts";
 import worker from "../src/worker.ts";
 import { environment, phone } from "./support.ts";
 
@@ -21,7 +21,7 @@ function bot(env: ReturnType<typeof environment>["env"]) {
   env.TELEGRAM_CHAT = "42";
 }
 
-test("the day's figures count tables, phones and rounds, and how many tables a phone has", () => {
+test("the day's figures count tables, phones and rounds, and nothing odd", () => {
   const recent = TUESDAY - 3600;
   const text = report(
     [
@@ -36,14 +36,25 @@ test("the day's figures count tables, phones and rounds, and how many tables a p
     [
       "📅 <b>La penúltima</b> · últimas 24 horas",
       "",
-      "🆕 <b>1</b> mesa nueva de 100 que caben",
-      "🪑 <b>2</b> en uso",
+      "🆕 <b>1</b> mesa nueva · caben <b>99</b> más",
+      "🪑 <b>2</b> mesas en uso",
       "📱 <b>3</b> móviles",
       "🍻 <b>5</b> rondas",
       "",
-      "<i>Guardadas: 3 · por móvil: 1,5 de media, 3 el que más</i>",
+      "<i>Guardadas: 3</i>",
     ].join("\n"),
   );
+});
+
+test("a phone at more tables than anybody has friends for is pointed out", () => {
+  const rows = (n: number) => Array.from({ length: n }, () => row({ seats: '["a"]' }));
+  expect(report(rows(10), TUESDAY, 100)).not.toContain("no es normal");
+  expect(report(rows(11), TUESDAY, 100)).toContain("⚠️ <i>Guardadas: 11. Un móvil está en <b>11</b> mesas: no es normal.</i>");
+});
+
+test("the last place is said in singular, and past the last there is none", () => {
+  expect(room(99, 100)).toBe("<b>99</b> mesas nuevas · cabe <b>1</b> más");
+  expect(room(100, 100)).toBe("<b>100</b> mesas nuevas · no caben más");
 });
 
 test("a day without anybody says nothing, but a Monday does, so silence is never a doubt", async () => {
@@ -54,7 +65,7 @@ test("a day without anybody says nothing, but a Monday does, so silence is never
   await worker.scheduled({ scheduledTime: (TUESDAY - DAY) * 1000 }, env);
   expect(messages()).toHaveLength(1);
   expect(messages()[0]).toContain("<b>0</b> mesas nuevas");
-  expect(messages()[0]).toContain("0 de media");
+  expect(messages()[0]).toContain("Guardadas: 0");
 });
 
 test("every day the tables past their time go and the figures are sent, without a name", async () => {
@@ -76,8 +87,9 @@ test("the owner is told when the day fills up, once at each mark", async () => {
   const { env } = environment();
   bot(env);
   for (let i = 0; i <= TABS_PER_DAY; i++) await phone(env).send("/api/m", { name: "Ana" });
-  expect(messages().map((text) => text.slice(0, 2))).toEqual(["🍻", "🚨"]);
-  expect(messages()[0]).toContain(String(MANY_TABS));
+  expect(messages().map((text) => text.slice(0, 2))).toEqual(["🍻", "⚠️", "🚨"]);
+  expect(messages()[0]).toContain(`<b>${MANY_TABS}</b> mesas nuevas · caben <b>${TABS_PER_DAY - MANY_TABS}</b> más`);
+  expect(messages()[2]).toContain("no caben más");
 });
 
 test("without a bot nothing is sent, and a bot that fails says so without its token", async () => {

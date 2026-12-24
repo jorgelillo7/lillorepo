@@ -3,9 +3,11 @@
 
 import type { Env } from "./types.ts";
 
-const DAY = 24 * 60 * 60;
+export const DAY = 24 * 60 * 60;
 /** The latest so many tables are counted: reading more would not fit in the free plan's 10 ms. */
 const MOST = 500;
+/** A phone at more tables than this is somebody playing with the page, not a group of friends. */
+const ODD = 10;
 
 /** What the count needs of a table: its times, its rounds and the hashes of its browsers. */
 export interface Row {
@@ -26,7 +28,6 @@ export interface Figures {
 }
 
 export const count = (n: number, one: string, many: string) => `<b>${n}</b> ${n === 1 ? one : many}`;
-const decimal = (n: number) => n.toLocaleString("es-ES", { maximumFractionDigits: 1 });
 
 /** How many tables each phone has. */
 function phones(rows: Row[]): Map<string, number> {
@@ -46,20 +47,27 @@ export function figures(rows: Row[], now: number): Figures {
   };
 }
 
+/** How many tables were opened in 24 hours and how many more fit. */
+export function room(opened: number, cap: number): string {
+  const left = cap - opened;
+  return `${count(opened, "mesa nueva", "mesas nuevas")} · ${left > 0 ? `${left === 1 ? "cabe" : "caben"} <b>${left}</b> más` : "no caben más"}`;
+}
+
 /** The last 24 hours, in Telegram's HTML: only our own words and numbers go in it. `cap` is how many new tables fit in them. */
 export function report(rows: Row[], now: number, cap: number): string {
   const day = figures(rows, now);
   const each = [...phones(rows).values()];
-  const average = each.length ? each.reduce((a, b) => a + b, 0) / each.length : 0;
+  const most = Math.max(0, ...each);
+  const kept = `Guardadas: ${rows.length}${rows.length === MOST ? " o más" : ""}`;
   return [
     "📅 <b>La penúltima</b> · últimas 24 horas",
     "",
-    `🆕 ${count(day.opened, "mesa nueva", "mesas nuevas")} de ${cap} que caben`,
-    `🪑 ${count(day.used, "en uso", "en uso")}`,
+    `🆕 ${room(day.opened, cap)}`,
+    `🪑 ${count(day.used, "mesa en uso", "mesas en uso")}`,
     `📱 ${count(day.phones, "móvil", "móviles")}`,
     `🍻 ${count(day.rounds, "ronda", "rondas")}`,
     "",
-    `<i>Guardadas: ${rows.length}${rows.length === MOST ? " o más" : ""} · por móvil: ${decimal(average)} de media, ${each.length ? Math.max(...each) : 0} el que más</i>`,
+    most > ODD ? `⚠️ <i>${kept}. Un móvil está en <b>${most}</b> mesas: no es normal.</i>` : `<i>${kept}</i>`,
   ].join("\n");
 }
 

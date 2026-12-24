@@ -2,7 +2,7 @@
 // random token in the address is the only key. A browser is remembered by an HttpOnly cookie.
 
 import { talk } from "./bot.ts";
-import { telegram } from "./daily.ts";
+import { room, telegram } from "./daily.ts";
 import { KEPT_DAYS, LIMITS, Refused, act, addPerson, clean, newTab, seated, sit, unsettled } from "./tab.ts";
 import { pushAddress, ring, toRing } from "./push.ts";
 import type { Env, Later, Tab } from "./types.ts";
@@ -12,6 +12,8 @@ const DAY = 24 * 60 * 60;
 export const TABS_PER_DAY = 100;
 /** With this many the owner is told, while there is still room. */
 export const MANY_TABS = 50;
+/** And again with this many, while there is still time to do something. */
+export const NEARLY_FULL = 80;
 const BODY_LIMIT = 2048;
 /** Two queries each, far under the free plan's 1,000 a request. */
 const ATTEMPTS = 20;
@@ -124,8 +126,10 @@ const expiry = (tab: Tab, time: number) => time + (unsettled(tab) ? KEPT_DAYS.pe
 async function warn(env: Env, time: number): Promise<void> {
   const { results } = await env.DB.prepare("SELECT COUNT(*) AS opened FROM tabs WHERE created_at > ?").bind(time - DAY).all<{ opened: number }>();
   const { opened } = results[0];
-  if (opened === MANY_TABS) await telegram(env, `🍻 <b>La penúltima</b> se anima: <b>${opened}</b> mesas nuevas en 24 horas, de ${TABS_PER_DAY} que caben.`);
-  if (opened === TABS_PER_DAY) await telegram(env, `🚨 <b>La penúltima está llena</b>: <b>${opened}</b> mesas nuevas en 24 horas. No caben más hasta que pasen unas horas.`);
+  const day = `${room(opened, TABS_PER_DAY)}, en 24 horas.`;
+  if (opened === MANY_TABS) await telegram(env, `🍻 <b>La penúltima se anima</b>: ${day}`);
+  if (opened === NEARLY_FULL) await telegram(env, `⚠️ <b>La penúltima, casi llena</b>: ${day}`);
+  if (opened === TABS_PER_DAY) await telegram(env, `🚨 <b>La penúltima está llena</b>: ${day} Habrá sitio cuando pasen unas horas.`);
 }
 
 async function create(request: Request, env: Env, later: Later): Promise<Response> {
