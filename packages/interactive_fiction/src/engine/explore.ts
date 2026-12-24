@@ -2,6 +2,7 @@
 
 import type { Carry } from "../contract.ts";
 import { Runtime, VISITS, destinationOf, remaining, type Action, type GameOverRule, type Rendered, type Vars } from "./runtime.ts";
+import { exploreCovered, type Proof } from "./cover.ts";
 import { ownEnding } from "./discoveries.ts";
 import { isDataMap } from "./values.ts";
 import type { Story } from "./source.ts";
@@ -19,6 +20,8 @@ export interface ExploreOptions {
   endVar?: string;
   /** Stop after this many distinct (passage, state) pairs. */
   maxStates?: number;
+  /** Stop, cut off, once more states than this wait to be played: they are what fills memory. */
+  maxWaiting?: number;
   /** The series' Game Over rule, followed as the reader follows it. */
   gameOver?: GameOverRule;
   /** Called with every distinct (passage, state) pair, before it is rendered. */
@@ -53,6 +56,25 @@ export interface ExploreReport {
   ownEndings?: Record<string, number>;
   /** The shortest path to each of {@link ownEndings}. */
   ownEndingPaths?: Record<string, string[]>;
+  /**
+   * Set when the chapter was too large to explore exactly ({@link exploreCovered}): every other
+   * field is then of real states found, not of all there are, and this says what is proved of the rest.
+   */
+  proof?: Proof;
+  /** Codes the previous chapter may give, with no real path found to them, that this one treats like a wrong code. */
+  refusedPossible?: string[];
+}
+
+/** Where a long exploration keeps what it has done, so one cut short goes on from there. */
+export interface ExploreStore {
+  read(key: string): unknown;
+  write(key: string, value: unknown): void;
+}
+
+export interface LongOptions {
+  store?: ExploreStore;
+  /** Called with a line to show while a long exploration goes on. */
+  progress?: (line: string) => void;
 }
 
 /**
@@ -62,12 +84,12 @@ export interface ExploreReport {
 export const VISITS_EXPLORED = 3;
 
 /** How many states the hooks that stay on one page may leave before the exploration is cut off. */
-const PAGE_STATES = 5000;
+export const PAGE_STATES = 5000;
 
 /** Each value's fingerprint, kept per value: states share their unchanged values, so a big table is hashed once. */
 const fingerprints = new WeakMap<object, string>();
 
-function fingerprint(v: Vars[string]): string {
+export function fingerprint(v: Vars[string]): string {
   if (typeof v !== "object" || v === null) return JSON.stringify(v);
   let f = fingerprints.get(v);
   if (f === undefined) {
@@ -86,7 +108,7 @@ function stateKey(passage: string, vars: Vars): string {
 }
 
 /** Two 53-bit hashes of `text`. */
-function digest(text: string): string {
+export function digest(text: string): string {
   return hash53(text, 0).toString(36) + ":" + hash53(text, 0x9e3779b9).toString(36);
 }
 
@@ -138,7 +160,7 @@ export function answersFor(story: Story, name: string): string[] {
 }
 
 /** Every combination of input values, as variable assignments. */
-function inputCombos(names: string[], inputs: (name: string) => string[]): Vars[] {
+export function inputCombos(names: string[], inputs: (name: string) => string[]): Vars[] {
   let combos: Vars[] = [{}];
   for (const name of [...new Set(names)]) {
     const values = inputs(name);
@@ -236,6 +258,10 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
 
   enqueue(story.start, initial, []);
   for (let head = 0; head < queue.length; head++) {
+    if (options.maxWaiting !== undefined && queue.length - head > options.maxWaiting) {
+      truncated = true;
+      break;
+    }
     const { passage, vars, path } = queue[head];
     // Free what has been played; the queue only grows at its end.
     (queue as unknown[])[head] = undefined;
@@ -308,7 +334,9 @@ export function sharedPassages(stories: Story[]): Set<string>[] {
  * page with nothing to click and no code, which a reader sees as a path not written yet. A passage
  * in `shared` may go unreached: it is another chapter's code too, and this one need not use it.
  * So may one in `expected`, the chapter's own list; one listed there that is reached, or that the
- * chapter does not have, is a problem, so the list cannot go stale.
+ * chapter does not have, is a problem, so the list cannot go stale. In a chapter with a `proof`,
+ * what its covering run found and no real path confirmed is a problem too: it cannot be told from
+ * a real one.
  */
 export function shipProblems(report: ExploreReport, shared: ReadonlySet<string> = new Set(), expected: readonly string[] = []): string[] {
   const problems: string[] = [];
@@ -321,7 +349,17 @@ export function shipProblems(report: ExploreReport, shared: ReadonlySet<string> 
   const ends = Object.values(report.deadEnds).reduce((a, b) => a + b, 0);
   if (!ends) problems.push("no path reaches an ending");
   const coded = Object.values(report.endCodes).reduce((a, b) => a + b, 0);
-  if (coded && coded < ends) problems.push(`${ends - coded} of ${ends} ways to a page with nothing to click end without a code`);
+  // A chapter ends with codes if one was found, or if its covering run gives one that may exist.
+  const codes = coded > 0 || (report.proof?.possibleCodes.length ?? 0) > 0;
+  if (codes && coded < ends) problems.push(`${ends - coded} of ${ends} ways to a page with nothing to click end without a code`);
+  for (const alarm of report.proof?.alarms ?? []) {
+    if (alarm.kind === "end without a code" && !codes) continue;
+    const what = alarm.kind === "error" ? `meets an error in [${alarm.passage}] (${alarm.message})` : `ends in [${alarm.passage}] without a code`;
+    problems.push(
+      `the covering run ${what}, and no real path to it was found: it may be one no reader reaches. ` +
+        `Its clicks were ${alarm.path.join(" → ") || "none"}: play them, and where a page stops matching is the value that run assumed`,
+    );
+  }
   return problems;
 }
 
@@ -333,6 +371,14 @@ export function rejectedCodes(story: Story, carry: Carry, previous: string[], ga
 /** The codes a report from {@link exploreWithCodes} shows let in nowhere a wrong one is not. */
 export function rejectedIn(report: ExploreReport, previous: string[]): string[] {
   return previous.filter((code) => report.rejected?.includes(code));
+}
+
+/**
+ * Where an exploration may get to, by a real path or not. A code is let in only past all a wrong
+ * code reaches: leaving out what only its covering run reaches would let in a code the chapter refuses.
+ */
+export function reachOf(report: ExploreReport): Set<string> {
+  return new Set([...report.reached, ...(report.proof?.coveredOnly ?? [])]);
 }
 
 /**
@@ -364,17 +410,21 @@ export function entryOf(story: Story, carry: Carry, code: string, beyond: Readon
  * carry in (each variable and datamap key of that state) is played together at least once. The
  * code itself and anything that differs with every code (the words it is made of) are not counted.
  * `everyCode` plays them all. Each exploration is run on its own, so memory stays at one's.
+ *
+ * `possible` are codes the previous chapter may give with no real path found to them: each is only
+ * tried for its way in, and the ones refused are listed (`refusedPossible`), not counted as rejected.
  */
 export function exploreWithCodes(
   story: Story,
   carry: Carry,
   previous: string[],
-  options: Omit<ExploreOptions, "inputs" | "endVar"> & { everyCode?: boolean } = {},
+  options: Omit<ExploreOptions, "inputs" | "endVar"> & LongOptions & { everyCode?: boolean; possible?: string[] } = {},
 ): ExploreReport {
-  const { everyCode, onVisit, ...rest } = options;
-  const run = (code: string, more: ExploreOptions = {}) => explore(story, { ...rest, ...more, endVar: carry.from, inputs: { [carry.to]: [code] } });
-  const wrong = run(WRONG_CODE, { onVisit });
-  const beyond = new Set(wrong.reached);
+  const { everyCode, onVisit, store, progress, possible = [], ...rest } = options;
+  const whole = wholeWith(story, { store, progress });
+  const run = (code: string, at: string) => whole(`code ${code}`, { ...rest, onVisit, endVar: carry.from, inputs: { [carry.to]: [code] } }, at);
+  const wrong = run(WRONG_CODE, "a wrong code");
+  const beyond = reachOf(wrong);
   const entries = new Map<string, Vars>();
   for (const code of previous) {
     const entry = entryOf(story, carry, code, beyond, rest);
@@ -382,8 +432,69 @@ export function exploreWithCodes(
   }
   const accepted = previous.filter((code) => entries.has(code));
   const sample = everyCode || accepted.length <= EVERY_CODE_UP_TO ? accepted : coveringSample(accepted, entries, carry.to);
-  const parts = [{ code: WRONG_CODE, report: wrong }, ...sample.map((code) => ({ code, report: run(code, { onVisit }) }))];
-  return { ...mergeReports(parts), rejected: previous.filter((code) => !entries.has(code)), sampled: sample.length < accepted.length ? sample : undefined };
+  const parts = [{ code: WRONG_CODE, report: wrong }, ...sample.map((code, i) => ({ code, report: run(code, `code ${i + 1} of ${sample.length}`) }))];
+  const refusedPossible = possible.filter((code) => !entryOf(story, carry, code, beyond, rest));
+  return {
+    ...mergeReports(parts),
+    rejected: previous.filter((code) => !entries.has(code)),
+    sampled: sample.length < accepted.length ? sample : undefined,
+    ...(refusedPossible.length ? { refusedPossible } : {}),
+  };
+}
+
+/**
+ * States the exact exploration of a chapter in a series may have waiting before it is taken not
+ * to fit: each holds its own state and path, so a chapter where most of what is reached is still
+ * to be played runs out of memory long before it runs out of states. Held in an object so that a
+ * test can make it small.
+ */
+export const EXACT = { waiting: 500_000 };
+
+/**
+ * An exploration that always ends: exactly while that fits, and from the first one cut off, in a
+ * covering run and a witness run ({@link exploreCovered}), with the loose leaves chosen once and
+ * kept for the explorations that follow. Each is kept in `store` under its `name`, so the same
+ * one is not played twice; with `onVisit` every page is wanted, so nothing is read from there and
+ * only the real states are played.
+ */
+function wholeWith(story: Story, { store, progress }: LongOptions): (name: string, options: ExploreOptions, at?: string) => ExploreReport {
+  let covering = store?.read("covering") === true;
+  const loose = (store?.read("loose") as string[] | undefined) ?? [];
+  const took: number[] = [];
+  return (name, options, at = name) => {
+    const kept = options.onVisit ? undefined : (store?.read(name) as ExploreReport | undefined);
+    if (kept) return kept;
+    const started = Date.now();
+    let said = started;
+    let report = covering ? undefined : explore(story, { ...options, maxWaiting: EXACT.waiting });
+    if (report?.truncated) {
+      covering = true;
+      store?.write("covering", true);
+      progress?.(`${at}: too large to explore exactly (${report.states} states and more), so it is covered instead`);
+      report = undefined;
+    }
+    report ??= exploreCovered(story, options, {
+      loose,
+      witnessOnly: Boolean(options.onVisit),
+      tick: (states) => {
+        if (Date.now() - said < 60_000) return;
+        said = Date.now();
+        progress?.(`${at}: ${states} states, ${minutes(said - started)} so far`);
+      },
+    });
+    if (covering) store?.write("loose", loose);
+    if (!options.onVisit) store?.write(name, report);
+    took.push(Date.now() - started);
+    const each = took.reduce((a, b) => a + b, 0) / took.length;
+    const left = /^code (\d+) of (\d+)$/.exec(at);
+    const more = left ? Number(left[2]) - Number(left[1]) : 0;
+    progress?.(`${at}: ${report.states} states${report.proof ? `, ${report.proof.covered} covered` : ""} in ${minutes(Date.now() - started)}${more ? `; about ${minutes(each * more)} for the ${more} left` : ""}`);
+    return report;
+  };
+}
+
+function minutes(ms: number): string {
+  return ms < 90_000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60_000)} min`;
 }
 
 /** States a code is tried for before the chapter is taken to refuse it. */
@@ -467,6 +578,25 @@ function mergeReports(parts: { code: string; report: ExploreReport }[]): Explore
     errors: Object.assign({}, ...parts.map(({ report }) => report.errors)),
     ownEndings: sum((r) => r.endCodes, (c) => ownEnding(c)),
     ownEndingPaths: shortest((r) => r.endPaths, (c) => ownEnding(c)),
+    ...mergeProofs(parts.map(({ report }) => report), reachedAll),
+  };
+}
+
+/** The proofs of several explorations as one: what any of them found real is no longer only possible. */
+function mergeProofs(reports: ExploreReport[], reached: ReadonlySet<string>): { proof?: Proof } {
+  const proofs = reports.flatMap((r) => (r.proof ? [r.proof] : []));
+  if (!proofs.length) return {};
+  const real = new Set(reports.flatMap((r) => Object.keys(r.endCodes)));
+  const alarms = new Map(proofs.flatMap((p) => p.alarms).map((a) => [`${a.kind}\u0000${a.passage}`, a]));
+  return {
+    proof: {
+      loose: [...new Set(proofs.flatMap((p) => p.loose))].sort(),
+      covered: proofs.reduce((n, p) => n + p.covered, 0),
+      alarms: [...alarms.values()],
+      possibleCodes: [...new Set(proofs.flatMap((p) => p.possibleCodes))].filter((c) => !real.has(c)).sort(),
+      coveredOnly: [...new Set(proofs.flatMap((p) => p.coveredOnly))].filter((p) => !reached.has(p)).sort(),
+      endsOnly: [...new Set(proofs.flatMap((p) => p.endsOnly))].filter((p) => !reports.some((r) => p in r.deadEnds)).sort(),
+    },
   };
 }
 
@@ -476,7 +606,8 @@ export const WRONG_CODE = "NO-ES-UN-CODIGO";
 /**
  * Explore a series' chapters in order, the first `count` of them (all by default). A chapter that
  * asks for the previous one's end code is tried with every code that chapter can produce, plus a
- * wrong one, one code at a time. `gameOver` is the series' rule, if it has one.
+ * wrong one, one code at a time. `gameOver` is the series' rule, if it has one. `long` gives each
+ * chapter its store and says where progress is shown.
  */
 export function exploreSeries(
   stories: Story[],
@@ -484,14 +615,19 @@ export function exploreSeries(
   onVisit?: (chapter: number, passage: string, vars: Vars) => void,
   gameOver?: GameOverRule,
   count = stories.length,
+  long: { store?: (chapter: number) => ExploreStore; progress?: (chapter: number, line: string) => void } = {},
 ): ExploreReport[] {
   const reports: ExploreReport[] = [];
   let previous: string[] = [];
+  let possible: string[] = [];
   for (const [i, story] of stories.slice(0, count).entries()) {
     const options = { gameOver, onVisit: onVisit && ((p: string, v: Vars) => onVisit(i, p, v)) };
-    const report = carry && previous.length ? exploreWithCodes(story, carry, previous, options) : explore(story, { ...options, endVar: carry?.from });
+    const kept: LongOptions = { store: long.store?.(i), progress: long.progress && ((line) => long.progress!(i, line)) };
+    const report =
+      carry && previous.length ? exploreWithCodes(story, carry, previous, { ...options, ...kept, possible }) : wholeWith(story, kept)("from the start", { ...options, endVar: carry?.from });
     reports.push(report);
     previous = Object.keys(report.endCodes);
+    possible = report.proof?.possibleCodes ?? [];
   }
   return reports;
 }

@@ -1,0 +1,43 @@
+:: StoryTitle
+The Lamps
+
+
+:: StoryData
+{
+  "ifid": "00000000-0000-4000-8000-000000000010",
+  "format": "Harlowe",
+  "format-version": "3.3.9",
+  "start": "Hall"
+}
+
+
+:: Setup [startup]
+{(set:$lamps to (dm:"north","off","south","off","attic","off","cellar","off"))
+(set:$at to "north")(set:$oil to 2)(set:$code to "")(set:$previous to "")}
+
+
+:: Hall
+You are in the hall. (if:visits > 2)[The clock has struck (print:visits) times. ]
+(display:"Doors")
+(if:$oil < 1)[ [[Leave|End]] ]
+
+
+:: Doors
+{(for:each _room, "north","south","attic","cellar")[(link:"Go " + _room)[(set:$at to _room)(goto:"Room")]<br>]}
+
+
+:: Room
+{(set:_was to $lamps's ($at))}The (print:$at) room. The lamp is (print:_was).
+(display:"Tally")
+(if:_was is "off")[(link:"Light it")[(set:$lamps's ($at) to "on")(goto:"Room")]]
+(if:_was is "on" and $oil > 0)[(link:"Trim it")[(set:$lamps's ($at) to "trimmed")(set:$oil to it - 1)(goto:"Room")]]
+(if:_was is "trimmed")[(link:"Put it out")[(set:$lamps's ($at) to "out")(goto:"Room")]]
+[[Back|Hall]]
+
+
+:: Tally
+{(set:_lit to (count:(dm-values:$lamps), "on"))}(if:_lit > 0)[(print:_lit) lamp(s) burn in the house.]
+
+
+:: End
+{(set:$code to "DARK_" + (str:(count:(dm-values:$lamps), "out")))}The end: (print:$code).

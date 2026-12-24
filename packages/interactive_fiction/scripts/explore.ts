@@ -9,8 +9,10 @@
  * (`shipProblems`, or a code of the previous chapter it rejects), or when there is no chapter to
  * check at all. A draft is reported and never fails: it is unfinished by definition, and a draft
  * after the last published chapter is explored only with STORIES_DRAFTS=1. A passage another
- * chapter also has is shared code, listed apart when this chapter does not use it. The result is
- * cached (`explore-cache.ts`).
+ * chapter also has is shared code, listed apart when this chapter does not use it. A chapter too
+ * large to explore exactly is covered instead (`src/engine/cover.ts`), and its report says what
+ * is proved, what was found by a real path and what is only possible. The result is cached
+ * (`explore-cache.ts`), each code as it ends.
  */
 
 import { rejectedIn, sharedPassages, shipProblems } from "../src/engine/explore.ts";
@@ -49,6 +51,19 @@ for (const id of only ? [only] : seriesIds()) {
     if (report.sampled) {
       console.log(`  Played in full with ${report.sampled.length} of ${previous.length} codes, a sample with every pair of values they carry in: ${report.sampled.join(", ")}`);
     }
+    const proof = report.proof;
+    if (proof) {
+      console.log(`  Too large to explore exactly. Covered in ${proof.covered} states, with these left out of the state: ${proof.loose.join(", ")}`);
+      console.log(
+        report.truncated
+          ? "  Nothing is proved: the covering run was cut off before it had played every state."
+          : "  Proved, for each code played: no error page and no page with nothing to click and no code, but for what is listed below.",
+      );
+      console.log(`  Found by a real path: the ${report.visited.length} passages, the endings and the ${Object.keys(report.endCodes).length} end codes below. Possible only: ${proof.possibleCodes.length} more end codes.`);
+      section("Found only in the covering run, which also plays states no reader may reach", proof.alarms.map((a) => `${a.kind} in ${a.passage} (${a.message}): ${a.path.join(" → ")}`));
+      section("Passages the covering run reaches and no real path was found for", proof.coveredOnly);
+      section("Passages the covering run ends in and no real path was found ending there", proof.endsOnly);
+    }
     const expected = series.settings[i].unreached ?? [];
     section("Unreachable passages", report.unreached.filter((p) => !shared[i].has(p) && !expected.includes(p)));
     section("Not reached by exploring, on purpose (chapter-settings.json)", report.unreached.filter((p) => expected.includes(p)));
@@ -80,6 +95,7 @@ for (const id of only ? [only] : seriesIds()) {
         rejected,
       );
       if (!rejected.length) console.log(`  Every code from chapter ${series.manifest.chapters[i - 1].id} is accepted.`);
+      section(`Codes chapter ${series.manifest.chapters[i - 1].id} may give, with no real path found to them, treated like a wrong code (not a failure)`, report.refusedPossible ?? []);
     }
   });
 }

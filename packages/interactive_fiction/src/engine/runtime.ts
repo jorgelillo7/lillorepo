@@ -3,6 +3,7 @@
 import { valueAt } from "./address.ts";
 import type { Expr } from "./expr.ts";
 import { REPLACE_ONLY } from "./macros.ts";
+import { Run, bumpVisit, forks, keysOf, peekValue, provenance, provenanceOf, readVisits, tracker, withRun, type Working } from "./track.ts";
 import { parseMarkup, parseLink, type Node } from "./markup.ts";
 import type { Passage, Story } from "./source.ts";
 import {
@@ -143,8 +144,8 @@ const VOID_ELEMENTS = new Set(["area", "base", "br", "col", "embed", "hr", "img"
  * the ones around it, and the ones it creates end with it.
  */
 class Scope {
-  private readonly own: Vars;
-  private readonly parent?: Scope;
+  readonly own: Vars;
+  readonly parent?: Scope;
 
   constructor(own: Vars = {}, parent?: Scope) {
     this.own = own;
@@ -329,6 +330,7 @@ export class Runtime {
   /** One more visit to `name` in `vars`, when its visits are counted. */
   private countVisit(vars: Vars, name: string): void {
     if (!this.counted.has(name)) return;
+    if (tracker()) return bumpVisit(name);
     const counts = vars[VISITS];
     const entries = counts && isDataMap(counts) ? counts.entries : {};
     vars[VISITS] = { kind: "datamap", entries: { ...entries, [name]: visitsOf(vars, name) + 1 } };
@@ -477,7 +479,9 @@ export class Runtime {
         this.onDisplay?.(name);
         ctx.displayed.push(name);
         // Harlowe collapses whitespace in the markup it reads, not in what a (display:) or (print:) produces.
-        return this.renderNodes(this.tree(this.passage(name).text), { ...inside(ctx), collapse: false, depth: ctx.depth + 1 });
+        const body = () => this.renderNodes(this.tree(this.passage(name).text), { ...inside(ctx), collapse: false, depth: ctx.depth + 1 });
+        const t = tracker();
+        return t && t.run.T.loose.size && !t.run.local ? this.aside(ctx, t, body) : body();
       }
       case "goto":
         throw new Goto(this.text(this.evalArg(node.args, 0, ctx), "goto"));
@@ -568,7 +572,8 @@ export class Runtime {
     if (root.k !== "var" && root.k !== "temp") throw new StoryError("(set:) needs `$variable to value`.");
     const { name } = root;
     const story = root.k === "var";
-    const current = story ? ctx.vars[name] : ctx.temps.get(name);
+    const usesIt = mentionsIt(a.e);
+    const current = keys.length || usesIt ? (story ? ctx.vars[name] : ctx.temps.get(name)) : undefined;
     const store = (v: Value) => {
       if (story) ctx.vars[name] = v;
       else ctx.temps.set(name, v);
@@ -578,15 +583,16 @@ export class Runtime {
       return;
     }
     if (current === undefined) throw new StoryError(`${story ? "$" : "_"}${name} is not set.`);
-    store(this.setPath(current, keys, (old) => this.eval(a.e, { ...ctx, it: old })));
+    store(this.setPath(current, keys, (old) => this.eval(a.e, { ...ctx, it: old }), usesIt));
   }
 
   /** `container` with the value at `keys` replaced by `make(old value)`, copying each level on the way. */
-  private setPath(container: Value, keys: Value[], make: (old: Value | undefined) => Value): Value {
+  private setPath(container: Value, keys: Value[], make: (old: Value | undefined) => Value, needOld = true): Value {
     const [key, ...rest] = keys;
     if (rest.length === 0) {
       let old: Value | undefined;
-      if (isDataMap(container)) old = container.entries[mapKey(key)];
+      if (!needOld) old = undefined;
+      else if (isDataMap(container)) old = container.entries[mapKey(key)];
       else {
         try {
           old = property(container, key);
@@ -596,7 +602,7 @@ export class Runtime {
       }
       return withProperty(container, key, make(old));
     }
-    return withProperty(container, key, this.setPath(property(container, key), rest, make));
+    return withProperty(container, key, this.setPath(property(container, key), rest, make, needOld));
   }
 
   private evalArg(args: Expr[], i: number, ctx: Ctx): Value {
@@ -649,7 +655,7 @@ export class Runtime {
           if (!this.counted.has(ctx.passage)) {
             throw new StoryError(`\`${e.name}\` is read while "${ctx.passage}" is visited, which does not name it, nor does a passage it displays by name: the reader counts visits only to passages that do.`);
           }
-          return visitsOf(ctx.vars, ctx.passage);
+          return tracker() ? readVisits(ctx.passage) : visitsOf(ctx.vars, ctx.passage);
         }
         throw new StoryError(`Unknown word "${e.name}".`);
       case "not":
@@ -782,6 +788,8 @@ export class Runtime {
         return replaced(searchPattern(values[0], name), this.text(values[1], name), this.text(values[2], name), limit);
       }
       case "count": {
+        const ranged = this.looseCount(args, ctx);
+        if (ranged !== undefined) return ranged;
         const [container, ...sought] = this.evalList(args, ctx);
         if (container === undefined || !sought.length) throw new StoryError("(count:) needs an array or a string, then what to count in it.");
         return count(container, sought);
@@ -802,6 +810,135 @@ export class Runtime {
         return passageMap(this.passage(args.length ? this.text(this.evalArg(args, 0, ctx), name) : ctx.passage));
     }
     throw new StoryError(`(${name}:) is not supported.`);
+  }
+
+  /**
+   * A shown passage that reads loose leaves, tried on its own with every value they can hold. When
+   * every value leaves the same state, temp variables and choices, what it read only changed its
+   * text: the page goes on once, not once per value. Otherwise it is shown as part of the page.
+   */
+  private aside(ctx: Ctx, t: { run: Run; w: Working }, body: () => string): string {
+    const { run, w } = t;
+    const base = new Map(run.choices);
+    const once = (): string => {
+      const local = new Run(run.T, [], base, run.used);
+      local.local = true;
+      return withRun(local, w, body);
+    };
+    const where = `${run.asides++}:${run.taken.join(",")}`;
+    const known = w.asides?.get(where);
+    if (known !== undefined) return known ? once() : body();
+    const scopes: Scope[] = [];
+    for (let s: Scope | undefined = ctx.temps; s; s = s.parent) scopes.push(s);
+    const snap = {
+      vars: { ...w.vars },
+      written: [...w.written],
+      temps: scopes.map((s) => ({ ...s.own })),
+      actions: ctx.actions.length,
+      inputs: ctx.inputs.length,
+      displayed: ctx.displayed.length,
+      named: ctx.page.named.map((h) => h.html),
+      emptied: [...ctx.page.emptied],
+      hidden: ctx.page.hidden ? { ...ctx.page.hidden } : null,
+    };
+    const restore = () => {
+      for (const k of Object.keys(w.vars)) delete w.vars[k];
+      Object.assign(w.vars, snap.vars);
+      w.written.clear();
+      for (const k of snap.written) w.written.add(k);
+      scopes.forEach((s, i) => {
+        for (const k of Object.keys(s.own)) delete s.own[k];
+        Object.assign(s.own, snap.temps[i]);
+      });
+      ctx.actions.length = snap.actions;
+      ctx.inputs.length = snap.inputs;
+      ctx.displayed.length = snap.displayed;
+      ctx.page.named.length = snap.named.length;
+      ctx.page.named.forEach((h, i) => (h.html = snap.named[i]));
+      ctx.page.emptied.clear();
+      for (const k of snap.emptied) ctx.page.emptied.add(k);
+      ctx.page.hidden = snap.hidden ? { ...snap.hidden } : null;
+    };
+    /** All the passage did but its text, as one string. */
+    const effects = (threw: unknown): string => {
+      const parts: unknown[] = [];
+      for (const k of new Set([...Object.keys(w.vars), ...Object.keys(snap.vars)])) if (w.vars[k] !== snap.vars[k]) parts.push([k, w.vars[k] === undefined ? null : peekValue(w.vars[k])]);
+      // Alike is what will also be read alike: the same values taken from the same places.
+      parts.push(provenance(w));
+      scopes.forEach((s, i) => {
+        for (const k of Object.keys(s.own)) if (s.own[k] !== snap.temps[i][k]) parts.push([i, k, peekValue(s.own[k]), provenanceOf(s.own[k])]);
+      });
+      for (const a of ctx.actions.slice(snap.actions)) {
+        parts.push(a.kind === "link" ? [a.label, a.target, a.hooks] : [a.label, bodyId(a.body), Object.entries(a.temps).map(([k, v]) => [k, peekValue(v), provenanceOf(v)]), a.hooks]);
+      }
+      parts.push(ctx.inputs.slice(snap.inputs), ctx.page.named.slice(snap.named.length).map((h) => h.name), ctx.page.named.slice(0, snap.named.length).map((h) => h.html === ""), [...ctx.page.emptied].sort(), ctx.page.hidden);
+      if (threw !== undefined) parts.push(threw instanceof Goto ? ["goto", threw.target] : threw instanceof Restart ? "restart" : ["error", (threw as Error).message]);
+      return JSON.stringify(parts);
+    };
+    let first: string | undefined;
+    let alike = true;
+    let tries = 0;
+    let html = "";
+    let threw: unknown;
+    const read = new Set<string>();
+    forks(run.T, base, (local) => {
+      if (!alike) return;
+      local.local = true;
+      if (tries++) restore();
+      threw = undefined;
+      try {
+        html = withRun(local, w, body);
+      } catch (e) {
+        threw = e;
+      }
+      const did = effects(threw);
+      if (first === undefined) first = did;
+      else if (did !== first) alike = false;
+      for (const k of local.choices.keys()) if (!base.has(k)) read.add(k);
+      for (const k of local.touched) read.add(k);
+    }, run.used);
+    w.asides?.set(where, alike);
+    for (const k of read) run.touched.add(k);
+    // Tried once only: it read nothing loose, and what it did stands.
+    if (tries === 1) {
+      if (threw !== undefined) throw threw;
+      return html;
+    }
+    restore();
+    return alike ? once() : body();
+  }
+
+  /**
+   * `(count: (dm-values: map), ...)` over a map with loose keys: every count the map could give, as one
+   * choice, so the keys are not each chosen in turn. Undefined when that is not what is asked.
+   */
+  private looseCount(args: Expr[], ctx: Ctx): number | undefined {
+    const t = tracker();
+    const [first, ...rest] = args;
+    if (!t || !first || first.k !== "call" || first.name !== "dm-values" || first.args.length !== 1 || first.args[0].k === "spread") return undefined;
+    const keys = keysOf(this.eval(first.args[0], ctx));
+    if (!keys) return undefined;
+    const T = t.run.T;
+    if (!keys.some((k) => k.prov !== null && T.loose.has(k.prov) && !t.run.choices.has(k.prov))) return undefined;
+    const sought = this.evalList(rest, ctx);
+    const hits = (v: Value) => sought.filter((x) => equals(v, x)).length;
+    let lo = 0;
+    let hi = 0;
+    for (const k of keys) {
+      if (k.prov !== null && T.loose.has(k.prov)) {
+        t.run.touched.add(k.prov);
+        const options = t.run.choices.has(k.prov) ? [t.run.choose(k.prov)] : (T.dom.get(k.prov)?.values ?? []);
+        const each = options.map(hits);
+        lo += Math.min(...each);
+        hi += Math.max(...each);
+      } else {
+        if (typeof k.raw === "object") return undefined;
+        const n = hits(k.raw);
+        lo += n;
+        hi += n;
+      }
+    }
+    return lo + t.run.pick(hi - lo + 1);
   }
 
   /** Whether `item` passes a `where` lambda: `it` is the item, and so is the lambda's temp variable when it names one. */
@@ -836,4 +973,24 @@ export function staticLinkTargets(text: string): string[] {
   for (const m of text.matchAll(/\((?:goto|go-to|display):\s*"([^"]+)"\s*\)/gi)) targets.push(m[1]);
   for (const m of text.matchAll(/\(link-goto:\s*(?:"[^"]*"\s*,\s*)?"([^"]+)"\s*\)/g)) targets.push(m[1]);
   return targets;
+}
+
+const itCache = new WeakMap<object, boolean>();
+/** Whether an expression names `it` anywhere. */
+function mentionsIt(e: unknown): boolean {
+  if (typeof e !== "object" || e === null) return false;
+  const known = itCache.get(e);
+  if (known !== undefined) return known;
+  let found = (e as { k?: string }).k === "it";
+  if (!found) for (const v of Object.values(e)) if (typeof v === "object" && v !== null && mentionsIt(v)) { found = true; break; }
+  itCache.set(e, found);
+  return found;
+}
+
+const bodyIds = new WeakMap<object, number>();
+let nextBodyId = 1;
+function bodyId(body: object): number {
+  let id = bodyIds.get(body);
+  if (!id) bodyIds.set(body, (id = nextBodyId++));
+  return id;
 }

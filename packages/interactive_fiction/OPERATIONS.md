@@ -149,6 +149,14 @@ nothing ships without it. It stops at the first step that fails:
    passage, a runtime error, an exploration cut short, no ending, a page with
    nothing to click and no end code, or rejects a code the previous chapter
    produces. Drafts are reported and never fail; a draft after the last published chapter is explored only with `STORIES_DRAFTS=1`. Explorations are cached in `node_modules/.cache/` until a chapter, the carry, the Game Over rule or the engine changes.
+   A chapter that passes the explorer's limit is no longer cut short: it is
+   covered (README, "A chapter too large to explore exactly"), which takes
+   hours the first time, with a line of progress and an estimate after each
+   entry code. It can be stopped and started again: each code is kept as it
+   ends. Keep 2 GB free for it. If it fails on something "found only
+   in the covering run", play the clicks it prints in the reader: either the
+   page is really there, or the run assumed a value no reader has at that
+   point, and the chapter cannot pass until the text or the explorer changes.
 3. **parity** — every page against real Harlowe. The engine is the first
    `build/index.html` beside a chapter's sources in the author's clone, or
    `PARITY_HARLOWE`; none is a failure.
