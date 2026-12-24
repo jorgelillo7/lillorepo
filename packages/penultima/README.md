@@ -73,7 +73,8 @@ Spanish.
   table, and the table keeps only its SHA-256 next to the person. Those hashes never
   reach a page. A browser that asks for its seat again, because the answer was lost,
   keeps the one it has.
-- **A round** starts when anyone presses the bottle cap. Every phone with the page open
+- **A round** starts when anyone presses the bottle cap, after `TAKE_BACK` seconds in
+  which «Ha sido sin querer» stops it and the server knows nothing. Every phone with the page open
   turns red with "¡Otra ronda!" and shows the drinks (`web/drinks.js`), "Otra cosa" for
   anything else, and a way to sit the round out. A wine, a soft drink, a water or a
   coffee asks which one, from the usual answers or typed, a cubata asks for the spirit

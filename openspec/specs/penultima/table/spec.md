@@ -84,6 +84,23 @@ and the next call SHALL go on from its number.
 - **THEN** the order is refused with `round`, and the new round is open with the next number
 - *Verifies:* `worker.test.ts: a round called by mistake is taken back, and the next one goes on from it`
 
+### Requirement: A call can be stopped before anybody hears of it
+
+The page SHALL count down `TAKE_BACK` (3 s) before it sends a call, with a button to stop
+it. A call stopped, or overtaken by somebody else's round, SHALL NOT be sent. Putting the
+phone away SHALL send it at once, and leaving the page SHALL drop it. Whoever called an
+open round SHALL find the way to void it at the top of the screen.
+
+#### Scenario: the cap pressed by mistake
+- **WHEN** somebody presses the cap and then «Ha sido sin querer», and four seconds go by
+- **THEN** the table has no round, on that phone or on another
+- *Verifies:* `scripts/evening.py`
+
+#### Scenario: somebody else is faster
+- **WHEN** another phone's round opens while this one is counting down
+- **THEN** this one shows that round and sends nothing
+- *Verifies:* `scripts/evening.py`
+
 ### Requirement: No write is lost and none counts twice
 
 A table's state SHALL be one document with a version. A write SHALL read it, apply the

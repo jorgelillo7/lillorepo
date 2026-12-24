@@ -2,6 +2,11 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.6.4 - By Mistake (24 December 2026)**
+
+* **⏱️ «¡Otra ronda!» counts to three** before the table hears of it. «Ha sido sin querer» stops it, and nobody is told anything.
+* **↩️ «Anular esta ronda»** is now at the top for whoever called it. It was under all the drinks.
+
 ### **v1.6.3 - Everybody in the Detail (24 December 2026)**
 
 * **🧾 Who pays whom**: the detail of the accounts lists every payment, yours first and outlined. Yours were only at the top, and it looked as if you were missing.
