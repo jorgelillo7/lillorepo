@@ -146,6 +146,29 @@ def test_merging_a_duplicate_rescues_its_analysis_series():
     assert saved[0].minerals == {"tds": 880}
 
 
+def test_a_moved_analysis_keeps_its_author_its_date_and_its_own_photo():
+    """Moving an entry is not adding one: the community scores read who added it
+    and when, and `keep`'s bottle is not a photo of that analysis."""
+    keep = _water(id="keep", photo_url="keep.jpg", added_by="jorge")
+    drop = _water(id="drop")
+    entry = {"analysis_date": "2019", "added_by": "maria", "added_at": "2026-02-03"}
+    with (
+        patch(f"{_MOD}.repository.save_water"),
+        patch(
+            f"{_MOD}.repository.list_analyses",
+            side_effect=lambda wid: [entry] if wid == "drop" else [],
+        ),
+        patch(f"{_MOD}.repository.delete_water"),
+        patch(f"{_MOD}.repository.save_analysis") as save_analysis,
+    ):
+        data_audit.merge_waters(keep, drop)
+
+    [call] = save_analysis.call_args_list
+    assert call.args[0].added_by == "maria"
+    assert call.args[0].photo_url is None
+    assert call.kwargs["added_at"] == "2026-02-03"
+
+
 # --- geography is auditable, not just minerals -----------------------------
 
 

@@ -55,14 +55,15 @@ def load_pending() -> dict[int, str]:
 
 
 def remember_pending(chat_id: int, title: str) -> None:
-    """Note a chat that asked without being a member. Never answers it."""
+    """Note a chat that asked without being a member. Never answers it, and
+    writes nothing when it is already the newest."""
     document = fs.get_document(COLLECTION, DOCUMENT) or {}
-    pending = [
-        e
-        for e in document.get("pending") or []
-        if _user_id(e.get("chat_id")) != chat_id
-    ]
-    pending.insert(0, {"chat_id": int(chat_id), "title": title or str(chat_id)})
+    stored = document.get("pending") or []
+    entry = {"chat_id": int(chat_id), "title": title or str(chat_id)}
+    if stored and stored[0] == entry:
+        return
+    pending = [e for e in stored if _user_id(e.get("chat_id")) != chat_id]
+    pending.insert(0, entry)
     fs.set_document(
         COLLECTION, DOCUMENT, {"pending": pending[:_PENDING_MAX]}, merge=True
     )

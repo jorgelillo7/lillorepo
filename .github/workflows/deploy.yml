@@ -626,7 +626,7 @@ jobs:
             --set-env-vars="\
           TEMPORADA_ACTUAL=${{ env.TEMPORADA_ACTUAL }},\
           DRAFT_APPLY_TO_BIWENGER=${{ vars.DRAFT_APPLY_TO_BIWENGER || 'false' }},\
-          LINEUP_SUB_STARTS_ABOVE=${{ vars.LINEUP_SUB_STARTS_ABOVE || '350' }},\
+          LINEUP_SUB_STARTS_ABOVE=${{ vars.LINEUP_SUB_STARTS_ABOVE || '300' }},\
           OFFERS_MUTE_REJECTED=${{ vars.OFFERS_MUTE_REJECTED || '1' }},\
           TRADER_MODE=${{ vars.TRADER_MODE || 'live' }},\
           AUTO_BID_PAUSED_UNTIL=${{ vars.AUTO_BID_PAUSED_UNTIL || '' }},\

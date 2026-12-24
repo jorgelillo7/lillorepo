@@ -6,6 +6,7 @@ import requests_mock
 
 from packages.biwenger_tools.sdk.biwenger import (
     ALL_PLAYERS_DATA_URL,
+    MARKET_URL,
     SOFASCORE_SCORE_ID,
     BiwengerClient,
     BiwengerError,
@@ -867,11 +868,17 @@ def test_decide_offer_raises_when_biwenger_refuses(biwenger_client_authenticated
             client.decide_offer(9, "accepted", offers_url=TEST_OFFERS_URL)
 
 
-def test_place_market_bid_retries_a_transient_failure(biwenger_client_authenticated):
-    """The retry is why auto-bid does not lose a bid it already decided to
-    place. Nothing pinned it before — deleting the wrapper broke no test."""
+def _no_bid_check_wait():
+    return patch("packages.biwenger_tools.sdk.biwenger.time.sleep")
+
+
+def test_place_market_bid_is_sent_again_only_when_it_did_not_go_in(
+    biwenger_client_authenticated,
+):
+    """Auto-bid must not lose a bid it already decided to place."""
     client = biwenger_client_authenticated
-    with requests_mock.Mocker() as m, _no_backoff():
+    with requests_mock.Mocker() as m, _no_bid_check_wait():
+        m.get(MARKET_URL, json={"data": {"offers": [{"requestedPlayers": [11]}]}})
         m.post(
             TEST_OFFERS_URL,
             [
@@ -885,7 +892,59 @@ def test_place_market_bid_retries_a_transient_failure(biwenger_client_authentica
         )
 
     assert data == {"id": 1, "status": "pending"}
-    assert m.call_count == 2
+    assert [r.method for r in m.request_history] == ["POST", "GET", "POST"]
+
+
+@pytest.mark.parametrize(
+    "lost", [{"status_code": 502}, {"exc": requests.exceptions.ReadTimeout}]
+)
+def test_place_market_bid_whose_answer_was_lost_is_not_sent_twice(
+    biwenger_client_authenticated, lost
+):
+    """The POST has no idempotency key: a second one opens a second offer."""
+    bid = {"id": 7, "requestedPlayers": [10], "to": None, "amount": 5_000_000}
+    with requests_mock.Mocker() as m, _no_bid_check_wait():
+        m.post(TEST_OFFERS_URL, **lost)
+        m.get(MARKET_URL, json={"data": {"offers": [bid]}})
+        data = biwenger_client_authenticated.place_market_bid(
+            player_id=10, amount=5_000_000, offers_url=TEST_OFFERS_URL
+        )
+    assert data == bid
+    assert [r.method for r in m.request_history] == ["POST", "GET"]
+
+
+@pytest.mark.parametrize(
+    ("lost", "waiting"),
+    [
+        ({"exc": requests.exceptions.ReadTimeout}, []),
+        ({"status_code": 502}, [{"requestedPlayers": [10], "amount": 1_000_000}]),
+    ],
+)
+def test_place_market_bid_in_doubt_is_the_caller_s_to_know(
+    biwenger_client_authenticated, lost, waiting
+):
+    with requests_mock.Mocker() as m, _no_bid_check_wait():
+        m.post(TEST_OFFERS_URL, **lost)
+        m.get(MARKET_URL, json={"data": {"offers": waiting}})
+        with pytest.raises(requests.RequestException):
+            biwenger_client_authenticated.place_market_bid(
+                player_id=10, amount=5_000_000, offers_url=TEST_OFFERS_URL
+            )
+    assert [r.method for r in m.request_history] == ["POST", "GET"]
+
+
+def test_place_market_bid_that_cannot_be_checked_is_not_sent_twice(
+    biwenger_client_authenticated,
+):
+    with requests_mock.Mocker() as m, _no_bid_check_wait():
+        m.post(TEST_OFFERS_URL, status_code=503)
+        m.get(MARKET_URL, status_code=500)
+        with pytest.raises(requests.HTTPError) as failure:
+            biwenger_client_authenticated.place_market_bid(
+                player_id=10, amount=5_000_000, offers_url=TEST_OFFERS_URL
+            )
+    assert failure.value.response.status_code == 503
+    assert [r.method for r in m.request_history] == ["POST", "GET"]
 
 
 def test_place_clausulazo_is_sent_once_even_on_a_transient_failure(

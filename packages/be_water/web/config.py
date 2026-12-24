@@ -63,7 +63,7 @@ PAID_IMAGE_DAILY_CAP = int(os.getenv("BEWATER_PAID_IMAGE_DAILY_CAP", "20"))
 PAID_OCR_DAILY_CAP = int(os.getenv("BEWATER_PAID_OCR_DAILY_CAP", "100"))
 
 # --- Google Sign-In (admin + future public login) ---
-# Empty until the OAuth client exists (see docs/operations.md runbook):
+# Empty until the OAuth client exists (runbook in packages/be_water/OPERATIONS.md):
 # the button hides and /admin returns 404, so shipping without it is safe.
 GOOGLE_CLIENT_ID = (
     _FLASK_CFG.get("google_client_id") or os.getenv("GOOGLE_CLIENT_ID") or ""

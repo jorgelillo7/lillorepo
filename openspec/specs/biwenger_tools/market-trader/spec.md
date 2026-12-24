@@ -476,16 +476,16 @@ In `live` the step SHALL, in this order: accept, for each planned sell, the best
 received offer for him alone worth at least `TRADER_MIN_SALE_SHARE` of his
 price; list the whole squad at `TRADER_LIST_PERCENT`; then bid on the risers
 with the cash plus only the sales Biwenger settled (`status: processed`), minus
-the waiting bids, down to the day's floor. An offer for anyone else, or for him
-together with others, is never accepted. A planned sell with no acceptable
+the waiting bids, down to the day's floor. An offer for anyone else, for him
+together with others, or on loan, is never accepted. A planned sell with no acceptable
 offer stays listed and is reported as waiting. Each mutation is attempted once;
 a failed accept counts no money, a refused bid is reported and the run goes on.
 
 #### Scenario: the live morning
 - **WHEN** a faller has an offer at his price and a riser is in the market
   **THEN** the offer is accepted, the squad listed, the riser bid, in that order
-- **WHEN** offers come below the floor, for a kept player, or for several
-  players **THEN** none is accepted
+- **WHEN** offers come below the floor, for a kept player, for several
+  players, or for a loan **THEN** none is accepted
 - **WHEN** the accept fails **THEN** it was sent once and its money buys nothing
 - **WHEN** a bid is refused **THEN** it was sent once and the report still goes out
 - **WHEN** a planned sell has no offer **THEN** he waits, listed, and the report
@@ -496,6 +496,7 @@ a failed accept counts no money, a refused bid is reported and the run goes on.
   `test_an_offer_below_the_floor_is_not_taken`,
   `test_an_offer_for_a_player_not_being_sold_is_never_taken`,
   `test_an_offer_for_several_players_is_never_taken`,
+  `test_a_loan_of_a_planned_sell_is_never_taken`,
   `test_a_sale_biwenger_did_not_settle_buys_nothing_with_its_money`,
   `test_a_refused_bid_is_sent_once_and_the_run_carries_on`,
   `test_a_planned_sell_without_an_offer_waits_listed`

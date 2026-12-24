@@ -183,6 +183,21 @@ until they logged out, which is exactly when the block matters.
 - *Verifies:* `test_admin_block_toggle_and_blocked_login`,
   `test_blocked_nickname_cannot_login_or_add`
 
+### Requirement: A write on a user touches only its own fields
+
+Marking a favourite, signing in, linking Google and blocking SHALL each write only
+the fields they change. The user's document holds all of them together: a write that
+replaced it would erase the Google link, leaving the nickname open to anyone who types
+it, and lift a block. A blocked nickname SHALL NOT mark favourites.
+
+#### Scenario: a heart on a linked, blocked or old nickname
+- **WHEN** any of those writes runs **THEN** only its fields are sent, as a merge
+- **WHEN** the last favourite is removed **THEN** the empty list is written
+- **WHEN** a blocked nickname with a session open marks one **THEN** nothing changes
+- *Verifies:* `test_a_write_on_a_user_touches_only_its_own_fields`,
+  `test_the_last_favourite_removed_is_still_written`,
+  `test_a_blocked_nickname_cannot_mark_a_favourite`
+
 ### Requirement: The admin page surfaces stranded photos
 
 The admin page SHALL list waters whose `photo_promotion_failed` flag is set,
