@@ -25,7 +25,7 @@ export interface Figures {
   rounds: number;
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const count = (n: number, one: string, many: string) => `<b>${n}</b> ${n === 1 ? one : many}`;
 const decimal = (n: number) => n.toLocaleString("es-ES", { maximumFractionDigits: 1 });
 
 /** How many tables each phone has. */
@@ -46,20 +46,20 @@ export function figures(rows: Row[], now: number): Figures {
   };
 }
 
-export const line = ({ opened, used, phones, rounds }: Figures) =>
-  `${plural(opened, "mesa nueva", "mesas nuevas")}, ${used} en uso, ${plural(phones, "móvil", "móviles")}, ${plural(rounds, "ronda", "rondas")}`;
-
-/** The last 24 hours in words. `cap` is how many new tables fit in them. */
+/** The last 24 hours, in Telegram's HTML: only our own words and numbers go in it. `cap` is how many new tables fit in them. */
 export function report(rows: Row[], now: number, cap: number): string {
   const day = figures(rows, now);
   const each = [...phones(rows).values()];
   const average = each.length ? each.reduce((a, b) => a + b, 0) / each.length : 0;
   return [
-    "🍻 La penúltima, últimas 24 horas",
-    line(day),
-    `Caben ${plural(Math.max(0, cap - day.opened), "mesa nueva", "mesas nuevas")} más`,
-    `Mesas por móvil: ${decimal(average)} de media, ${each.length ? Math.max(...each) : 0} el que más`,
-    `Guardadas: ${rows.length}${rows.length === MOST ? " o más" : ""}`,
+    "📅 <b>La penúltima</b> · últimas 24 horas",
+    "",
+    `🆕 ${count(day.opened, "mesa nueva", "mesas nuevas")} de ${cap} que caben`,
+    `🪑 ${count(day.used, "en uso", "en uso")}`,
+    `📱 ${count(day.phones, "móvil", "móviles")}`,
+    `🍻 ${count(day.rounds, "ronda", "rondas")}`,
+    "",
+    `<i>Guardadas: ${rows.length}${rows.length === MOST ? " o más" : ""} · por móvil: ${decimal(average)} de media, ${each.length ? Math.max(...each) : 0} el que más</i>`,
   ].join("\n");
 }
 
@@ -83,7 +83,7 @@ export async function telegram(env: Env, text: string): Promise<void> {
     const answer = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text }),
+      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text, parse_mode: "HTML" }),
     });
     if (!answer.ok) console.warn("telegram refused", answer.status);
   } catch {

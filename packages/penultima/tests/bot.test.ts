@@ -28,7 +28,7 @@ const write = (text: string | undefined, chat = 42, secret = password) =>
     world.env,
     { waitUntil: () => {} },
   );
-const ask = async (text: string) => (await (await write(text)).json()) as { method: string; chat_id: string; text: string };
+const ask = async (text: string) => (await (await write(text)).json()) as { method: string; chat_id: string; text: string; reply_markup: { keyboard: { text: string }[][] } };
 
 test("every hour Telegram is told where to call and what the owner can ask, and the token is not the password", () => {
   const [hook, commands] = sent.mock.calls.map(([address, init]) => ({ address, body: JSON.parse(init.body as string) }));
@@ -36,7 +36,7 @@ test("every hour Telegram is told where to call and what the owner can ask, and 
   expect(hook.body.url).toBe(`${ORIGIN}/api/bot`);
   expect(password).toMatch(/^[0-9a-f]{64}$/);
   expect(commands.body.scope).toEqual({ type: "chat", chat_id: "42" });
-  expect(commands.body.commands.map(({ command }: { command: string }) => command)).toEqual(["ahora", "hoy", "semana"]);
+  expect(commands.body.commands.map(({ command }: { command: string }) => command)).toEqual(["ahora", "hoy", "semana", "help"]);
   expect(readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8")).toContain(`"${HOURLY}"`);
 });
 
@@ -46,9 +46,14 @@ test("the owner asks and is answered with counts, without a name", async () => {
   await ana.act(token, "call", { after: 0 });
   await phone(world.env).send("/api/m", { name: "Luis" });
   world.sqlite.exec("UPDATE tabs SET touched_at = touched_at - 7200 WHERE doc LIKE '%Luis%'");
-  expect(await ask("/ahora")).toEqual({ method: "sendMessage", chat_id: "42", text: "🍻 La penúltima, última hora\n1 en uso, 1 móvil, 1 con una ronda abierta" });
+  expect(await ask("/ahora")).toMatchObject({
+    method: "sendMessage",
+    chat_id: "42",
+    parse_mode: "HTML",
+    text: "⚡ <b>Ahora mismo</b> · última hora\n\n🪑 <b>1</b> mesa en uso\n📱 <b>1</b> móvil\n🍻 <b>1</b> ronda abierta",
+  });
   const today = (await ask("/hoy@la_bot")).text;
-  expect(today).toContain("2 mesas nuevas, 2 en uso, 2 móviles, 1 ronda\nCaben 98 mesas nuevas más");
+  expect(today).toContain("🆕 <b>2</b> mesas nuevas de 100 que caben\n🪑 <b>2</b> en uso\n📱 <b>2</b> móviles\n🍻 <b>1</b> ronda\n");
   expect(today).not.toMatch(/Ana|Luis/);
 });
 
@@ -57,11 +62,10 @@ test("the week is told day by day, the last seven that ended and the hours since
   const nine = Date.UTC(2026, 11, 29, 9) / 1000;
   world.sqlite.exec(`UPDATE tabs SET created_at = ${nine - 3600}, touched_at = ${nine - 3600}`);
   for (let day = 0; day < 9; day++) await worker.scheduled({ scheduledTime: (nine + day * DAY) * 1000 }, world.env);
-  const lines = (await ask("/semana")).text.split("\n");
-  expect(lines).toHaveLength(1 + 7 + 1);
-  expect(lines.slice(1, 8).map((line) => line.split(":")[0])).toEqual(["mié 30", "jue 31", "vie 1", "sáb 2", "dom 3", "lun 4", "mar 5"]);
-  expect(lines[8]).toContain("Últimas 24 horas");
-  expect(lines[1]).toBe("mié 30: 0 mesas nuevas, 0 en uso, 0 móviles, 0 rondas");
+  const [, table] = (await ask("/semana")).text.match(/<pre>(.*)<\/pre>/s)!;
+  const lines = table.split("\n");
+  expect(lines.slice(1).map((line) => line.slice(0, 6).trim())).toEqual(["mié 30", "jue 31", "vie 1", "sáb 2", "dom 3", "lun 4", "mar 5", "24 h"]);
+  expect(new Set(lines.map((line) => line.length))).toEqual(new Set([30]));
   expect(world.sqlite.prepare("SELECT * FROM days ORDER BY day LIMIT 1").get()).toEqual({ day: "2026-12-28", opened: 1, used: 1, phones: 1, rounds: 0 });
 });
 
@@ -70,7 +74,16 @@ test("the Worker's file exports only what Cloudflare can run: its handlers and t
 });
 
 test("anything else gets the list of what can be asked", async () => {
-  expect((await ask("hola")).text.split("\n").map((line) => line.split(":")[0])).toEqual(["/ahora", "/hoy", "/semana"]);
+  for (const text of ["hola", "/start", "/help"]) expect((await ask(text)).text.match(/^\/\w+/gm)).toEqual(["/ahora", "/hoy", "/semana", "/help"]);
+});
+
+test("every answer leaves the buttons in place, and each one asks what its command asks", async () => {
+  const { reply_markup } = await ask("/start");
+  const labels = reply_markup.keyboard.flat().map(({ text }) => text);
+  expect(labels).toHaveLength(3);
+  expect(await Promise.all(labels.map(async (label) => (await ask(label)).text))).toEqual(
+    await Promise.all(["/ahora", "/hoy", "/semana"].map(async (command) => (await ask(command)).text)),
+  );
 });
 
 test("nobody else is answered: another chat gets silence, and whoever is not Telegram finds nothing there", async () => {

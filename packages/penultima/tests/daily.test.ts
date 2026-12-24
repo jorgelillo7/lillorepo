@@ -33,7 +33,16 @@ test("the day's figures count tables, phones and rounds, and how many tables a p
     100,
   );
   expect(text).toBe(
-    ["🍻 La penúltima, últimas 24 horas", "1 mesa nueva, 2 en uso, 3 móviles, 5 rondas", "Caben 99 mesas nuevas más", "Mesas por móvil: 1,5 de media, 3 el que más", "Guardadas: 3"].join("\n"),
+    [
+      "📅 <b>La penúltima</b> · últimas 24 horas",
+      "",
+      "🆕 <b>1</b> mesa nueva de 100 que caben",
+      "🪑 <b>2</b> en uso",
+      "📱 <b>3</b> móviles",
+      "🍻 <b>5</b> rondas",
+      "",
+      "<i>Guardadas: 3 · por móvil: 1,5 de media, 3 el que más</i>",
+    ].join("\n"),
   );
 });
 
@@ -44,7 +53,7 @@ test("a day without anybody says nothing, but a Monday does, so silence is never
   expect(messages()).toEqual([]);
   await worker.scheduled({ scheduledTime: (TUESDAY - DAY) * 1000 }, env);
   expect(messages()).toHaveLength(1);
-  expect(messages()[0]).toContain("0 mesas nuevas");
+  expect(messages()[0]).toContain("<b>0</b> mesas nuevas");
   expect(messages()[0]).toContain("0 de media");
 });
 

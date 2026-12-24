@@ -2,7 +2,8 @@
 
 The Bot API behaviours the league bot (`packages/biwenger_tools/bot/`) and the
 Chuck Norris bot depend on, and the traps each one hid. The shared client is
-`core/sdk/telegram.py`; behaviour is specified in
+`core/sdk/telegram.py`; La penúltima's bot follows the same rules in its own Worker
+(`packages/penultima/src/bot.ts`), in the owner's private chat only; behaviour is specified in
 `openspec/specs/biwenger_tools/telegram-commands/` and `.../draft/`. How to
 run and deploy the bots is in each package's `OPERATIONS.md`.
 
