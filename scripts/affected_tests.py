@@ -123,6 +123,13 @@ def main() -> int:
         print(EVERYTHING)
         return 0
 
+    gone = [f for f in files if label_for(f) and not (REPO_ROOT / f).exists()]
+    if gone:
+        # Bazel no longer knows its label, so it cannot say what used it.
+        print(f"# file deleted from a package: {gone[0]}", file=sys.stderr)
+        print(EVERYTHING)
+        return 0
+
     labels = [lb for lb in (label_for(f) for f in files) if lb]
     if not labels:
         print("# no changed file belongs to a Bazel package", file=sys.stderr)

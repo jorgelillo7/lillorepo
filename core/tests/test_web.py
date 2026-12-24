@@ -59,11 +59,14 @@ def test_rate_limiter_drops_the_keys_whose_window_has_passed(monkeypatch):
     clock = MagicMock(return_value=0.0)
     monkeypatch.setattr(ratelimit.time, "monotonic", clock)
     limiter = RateLimiter(2, 60)
-    for key in ("a", "b", "c"):
+    for key in ("a", "b"):
         limiter.allow(key)
+    clock.return_value = 30.0
+    assert limiter.allow("blocked") and limiter.allow("blocked")
     clock.return_value = 61.0
     limiter.allow("d")
-    assert set(limiter._events) == {"d"}
+    assert set(limiter._events) == {"blocked", "d"}
+    assert not limiter.allow("blocked")
 
 
 def test_rate_limiter_reset():

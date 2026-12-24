@@ -79,6 +79,13 @@ def test_a_query_that_failed_runs_everything(code, out, expected):
 # --- Mapping a file to the package that owns it ---
 
 
+def test_a_file_deleted_from_a_package_runs_everything(capsys, monkeypatch):
+    monkeypatch.setattr(at, "changed_files", lambda base, head: ["core/gone.py"])
+    monkeypatch.setattr(at, "label_for", lambda path: "//core:gone.py")
+    assert at.main() == 0
+    assert capsys.readouterr().out.split() == [at.EVERYTHING]
+
+
 def test_a_source_file_maps_to_its_nearest_package():
     assert at.label_for("packages/be_water/web/app.py") == (
         "//packages/be_water/web:app.py"

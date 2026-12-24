@@ -36,7 +36,7 @@ for _ in $(seq 1 90); do
   esac
 done
 echo "checks: $buckets"
-case "$buckets" in *fail*) exit 1 ;; *pending*) echo "checks still pending" >&2; exit 1 ;; esac
+case "$buckets" in *fail*) exit 1 ;; "" | *pending* | *cancel*) echo "checks not finished" >&2; exit 1 ;; esac
 
 head=$(gh pr view "$pr" --json headRefOid -q .headRefOid)
 branch=$(gh pr view "$pr" --json headRefName -q .headRefName)
@@ -47,9 +47,7 @@ fi
 gh pr merge "$pr" --squash --delete-branch --match-head-commit "$head" >/dev/null
 echo "merged: $(gh pr view "$pr" --json state -q .state)"
 
-git checkout -q master
-git pull -q
-merge_sha=$(git rev-parse HEAD)
+merge_sha=$(gh pr view "$pr" --json mergeCommit -q .mergeCommit.oid)
 run=""
 for _ in 1 2 3 4 5 6 7 8 9; do
   run=$(gh run list --workflow deploy.yml --commit "$merge_sha" --limit 1 \
@@ -65,11 +63,14 @@ if [ -n "$run" ]; then
     exit 1
   fi
 else
-  echo "deploy: no run for $merge_sha (nothing deployable changed)"
+  echo "deploy: no run for $merge_sha; right only if deploy.yml's paths leave out all of:"
+  gh pr view "$pr" --json files -q '.files[].path'
 fi
 
 gcloud run services list --project biwenger-tools --region europe-southwest1 \
   --format="value(metadata.name,status.conditions[0].status,status.latestReadyRevisionName)"
 gcloud run services list --project be-water-app --region europe-southwest1 \
   --format="value(metadata.name,status.conditions[0].status)"
+git checkout -q master
+git pull -q
 bash scripts/lint.sh 2>&1 | tail -1
