@@ -866,6 +866,10 @@ details[open] > summary::before {
   gap: 0.5rem;
 }
 
+.halves > button {
+  flex: 1 1 7rem;
+}
+
 button.pick-one.half {
   flex: 1 1 9rem;
   justify-content: center;

@@ -120,6 +120,10 @@ three steps to add the page to the home screen.
   line under them says the result in words as the amount is typed ("A partes iguales
   entre los 3 que beben: 4,00 € cada uno"), or for a whole bill what comes to this
   phone.
+- **The pot** never asks anything of a table that has none: it is a link until somebody
+  wants it. Its sheet has one question, how much each one puts in, with everybody
+  already marked. When it is open, "El bote" is the first way of paying and comes
+  pressed, and the line under it says what will be left, or who adds what is missing.
 - **La dolorosa** starts with this phone: the buttons for what is still to be noted
   down ("¿Quién pagó la ronda 2?", "Ya tenemos la cuenta"), then "Estás en paz" or
   its own debts, each with its "Hecho"; over `MANY` people owing it are one total

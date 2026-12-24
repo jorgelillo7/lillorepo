@@ -2,6 +2,11 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.5 - The Pot (24 December 2026)**
+
+* **🫙 ¿Ponéis bote?**: write what each one puts in and pay the rounds from it. The page says what is left before you pay and, at the end, «Repartirlo» works out who gets how much back.
+* **🔁 Lo mismo para todos**: whoever called the round orders the usual for everybody who has not answered, in one tap. Each one can still change theirs.
+
 ### **v1.4 - A Table With a Name (24 December 2026)**
 
 * **🏷️ Name the table**: tap its title and call it «Vermú del 31». Optional, for everybody to see.

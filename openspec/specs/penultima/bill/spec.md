@@ -86,6 +86,45 @@ amount. A bill in whose rounds nobody drank SHALL change no balance.
 - **THEN** every balance is zero
 - *Verifies:* `money.test.ts: a bill whose rounds end with nobody drinking moves no money`
 
+### Requirement: A pot pays without anybody owing until it is shared out
+
+A table SHALL have at most one pot: money several people put in, the same amount each at
+a time, kept by whoever noted the first. A round or a bill paid from it SHALL change no
+balance while the pot is open. Sharing it out SHALL credit each person what they put in,
+charge each what they drank from it, and leave its keeper owing what is left, or owed
+what they had to add; after that nothing SHALL go in or come out of it. A table with an
+open pot SHALL count as pending.
+
+#### Scenario: an evening from the pot
+- **WHEN** three people put in 20.00 € each and it pays a 9.00 € round
+- **THEN** 51.00 € are left and nobody owes anything
+- *Verifies:* `pot.test.ts: while it is open it pays without anybody owing anything`
+
+#### Scenario: sharing out what is left
+- **WHEN** it is shared out after another round only two of them drank
+- **THEN** its keeper gives each of the others what they put in less what they drank
+- *Verifies:* `pot.test.ts: shared out, whoever keeps it gives back what is left`, `pot.test.ts: whoever drank without putting anything in owes it at the end`
+
+#### Scenario: it falls short
+- **WHEN** it pays more than was put in
+- **THEN** its keeper is owed what they added once it is shared out
+- *Verifies:* `pot.test.ts: when it falls short, whoever keeps it is owed what they added`
+
+#### Scenario: the same money noted by two phones
+- **WHEN** a second phone notes money without knowing what the first has noted
+- **THEN** it is refused with `pot-changed` and the pot stays as it was
+- *Verifies:* `pot.test.ts: two phones noting the same money note it once, and more can be put in later`
+
+#### Scenario: a mistake, and a pot already shared
+- **WHEN** money is taken back from an open pot, or from one shared out
+- **THEN** the first is taken off, and with the last of it the pot; the second is refused with `pot-closed`
+- *Verifies:* `pot.test.ts: money noted by mistake is taken back, and with the last of it the pot`, `pot.test.ts: once shared out, nothing more goes in or comes out`
+
+#### Scenario: any evening
+- **WHEN** 300 random evenings mix rounds from the pot and from people's pockets
+- **THEN** the balances always add up to zero, and once it is shared out each one has paid what they drank
+- *Verifies:* `pot.test.ts: whatever happens, nobody's money is lost or made up`
+
 ### Requirement: The payments leave everybody even
 
 Each person's balance SHALL be what they paid at the bar, round by round or as a bill,

@@ -132,6 +132,17 @@ and in no bill) SHALL be kept and marked late, unless it is a pass.
 - **THEN** the refresco keeps «Fanta limón» and nothing else, and the caña has no name
 - *Verifies:* `worker.test.ts: a soft drink keeps which one it is; a beer takes no name`
 
+### Requirement: The usual for everybody in one go
+
+In an open round, one action SHALL order for each person still at the table who has not
+answered their latest real drink. An answer already given SHALL stay, and whoever has no
+earlier drink SHALL stay among those missing.
+
+#### Scenario: the same for everybody
+- **WHEN** one person has answered, another drank a caña in the round before and a third has never ordered
+- **THEN** the first keeps their answer, the second has a caña and the third is still missing
+- *Verifies:* `pot.test.ts: the same for everybody fills in the usual of whoever has not answered, and nobody else's`
+
 ### Requirement: Who paid can be said and corrected
 
 Paying SHALL record who paid a round and, optionally, its amount in whole cents, and

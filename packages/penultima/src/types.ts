@@ -1,6 +1,6 @@
-import type { Bill, Payment, Pick, Round } from "../web/money.js";
+import type { Bill, Payment, Pick, Pot, Round } from "../web/money.js";
 
-export type { Bill, Payment, Pick, Round };
+export type { Bill, Payment, Pick, Pot, Round };
 
 export interface Person {
   id: number;
@@ -23,6 +23,8 @@ export interface Tab {
   /** The bar charges everything at the end: rounds wait for a bill instead of a payer. */
   atEnd?: boolean;
   bills?: Bill[];
+  /** Money put in beforehand, which one of them keeps. One for the whole table. */
+  pot?: Pot;
   /** The push address of each browser, by its hash, that asked to be told of a round. */
   bells?: Record<string, string>;
   /** The latest actions applied, so one sent twice counts once. */
