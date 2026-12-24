@@ -451,8 +451,11 @@ anywhere but the story.
 
 ### Requirement: A chapter too large to explore exactly is covered
 
-An exploration cut off at the state limit SHALL NOT be the end of it. The
-chapter SHALL then be explored in two runs, with some leaves of the state (a
+An exploration cut off SHALL NOT be the end of it. When a series is explored,
+a chapter's exploration SHALL count as cut off at the state limit, and also
+once more than 500,000 states wait to be played: each waiting state holds its
+state and its path, so such a chapter runs out of memory before it runs out of
+states. The chapter SHALL then be explored in two runs, with some leaves of the state (a
 variable, or one key of a datamap, or one passage's visit count) left out of
 the state key:
 
@@ -513,6 +516,7 @@ proved for the entry codes played: across codes the pairwise sample stands.
 - **WHEN** a chapter's exploration with one entry code is cut off
 - **THEN** that code and the ones after it are covered with the same leaves left out, each is kept as it ends, a second run plays nothing, and a possible-only code the chapter refuses is listed, not failed
 - *Verifies:* `cover.test.ts: exactly while it fits; then covered, with the loose leaves kept for the next code`,
+  `cover.test.ts: an exploration with too many states waiting to be played is cut off as one with too many states is`,
   `cover.test.ts: a second run reads what the first one kept and plays nothing`,
   `cover.test.ts: a code the previous chapter may only give is tried for its way in, and listed when refused`
 

@@ -143,6 +143,16 @@ describe("an exploration cut off goes on covered, by itself", () => {
     expect(lines.join("\n")).toMatch(/too large to explore exactly/);
   }, 30_000);
 
+  test("an exploration with too many states waiting to be played is cut off as one with too many states is", () => {
+    expect(explore(lamps, options).truncated).toBe(false);
+    const cut = explore(lamps, { ...options, maxWaiting: 20 });
+    expect(cut.truncated).toBe(true);
+    expect(cut.states).toBeLessThan(explore(lamps, options).states);
+    const report = exploreWithCodes(gated, carry, ["KEY"], { maxWaiting: 20 });
+    expect(report.proof!.alarms).toEqual([]);
+    expect(Object.keys(report.ownEndings!)).toEqual(["DARK"]);
+  }, 30_000);
+
   test("a second run reads what the first one kept and plays nothing", () => {
     const writes: string[] = [];
     const reading: ExploreStore = { read: store.read, write: (key) => writes.push(key) };

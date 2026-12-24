@@ -438,7 +438,9 @@ the build with the passage name, so nothing renders silently wrong.
   explorer does not type. Strict exploration accepts those and no others, and
   fails when one is reached after all or no longer exists.
 - **A chapter too large to explore exactly:** when an exploration passes its
-  limit of states, the chapter is covered instead, by itself. Some values of
+  limit of states, or has more than half a million of them waiting to be
+  played (which is what fills memory), the chapter is covered instead, by
+  itself. Some values of
   the state are left out of what tells two states apart, chosen by measuring
   which ones multiply the states most. A covering run then answers every read
   of such a value with all it can hold: it plays every state a reader can be

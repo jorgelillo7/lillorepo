@@ -20,6 +20,8 @@ export interface ExploreOptions {
   endVar?: string;
   /** Stop after this many distinct (passage, state) pairs. */
   maxStates?: number;
+  /** Stop, cut off, once more states than this wait to be played: they are what fills memory. */
+  maxWaiting?: number;
   /** The series' Game Over rule, followed as the reader follows it. */
   gameOver?: GameOverRule;
   /** Called with every distinct (passage, state) pair, before it is rendered. */
@@ -256,6 +258,10 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
 
   enqueue(story.start, initial, []);
   for (let head = 0; head < queue.length; head++) {
+    if (options.maxWaiting !== undefined && queue.length - head > options.maxWaiting) {
+      truncated = true;
+      break;
+    }
     const { passage, vars, path } = queue[head];
     // Free what has been played; the queue only grows at its end.
     (queue as unknown[])[head] = undefined;
@@ -427,6 +433,13 @@ export function exploreWithCodes(
 }
 
 /**
+ * States an exact exploration may have waiting before it is taken not to fit: each holds its own
+ * state and path, so a chapter where most of what is reached is still to be played runs out of
+ * memory long before it runs out of states.
+ */
+export const EXACT_WAITING = 500_000;
+
+/**
  * An exploration that always ends: exactly while that fits, and from the first one cut off, in a
  * covering run and a witness run ({@link exploreCovered}), with the loose leaves chosen once and
  * kept for the explorations that follow. Each is kept in `store` under its `name`, so the same
@@ -442,7 +455,7 @@ function wholeWith(story: Story, { store, progress }: LongOptions): (name: strin
     if (kept) return kept;
     const started = Date.now();
     let said = started;
-    let report = covering ? undefined : explore(story, options);
+    let report = covering ? undefined : explore(story, { maxWaiting: EXACT_WAITING, ...options });
     if (report?.truncated) {
       covering = true;
       store?.write("covering", true);
