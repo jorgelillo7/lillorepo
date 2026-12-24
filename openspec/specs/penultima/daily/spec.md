@@ -1,14 +1,14 @@
 # Capability: daily
 
 Once a day the tables past their time are deleted and the owner gets the day's
-figures on Telegram; the owner is also told when a day fills up. Only counts leave
-the site.
+figures on Telegram; the owner is also told when a day fills up, and can ask the bot
+for the figures at any time. Only counts leave the site.
 
-- **Source:** `packages/penultima/src/daily.ts`, `packages/penultima/src/app.ts`
+- **Source:** `packages/penultima/src/daily.ts`, `packages/penultima/src/bot.ts`, `packages/penultima/src/app.ts`
   (`warn`), `packages/penultima/src/worker.ts` (`scheduled`),
   `packages/penultima/wrangler.toml` (the cron)
-- **Verified by:** `packages/penultima/tests/daily.test.ts` (Vitest; Telegram is a
-  stand-in for `fetch`). Not covered by the tests: the cron's hour, and the cap of
+- **Verified by:** `packages/penultima/tests/daily.test.ts` and `tests/bot.test.ts` (Vitest;
+  Telegram is a stand-in for `fetch`). Not covered by the tests: the crons' hours, and the cap of
   `MOST` tables (`src/daily.ts`) on what is counted.
 
 ---
@@ -27,14 +27,16 @@ the `table` capability) and SHALL leave the others.
 
 The message SHALL say, for the last 24 hours, how many tables were opened and how
 many were in use, how many phones and rounds those in use had, and, over the tables
-stored, how many tables a phone has on average and at most, and how many are stored.
+stored, how many tables a phone has on average and at most, and how many are stored. It
+SHALL say how many new tables still fit. The counts of the day SHALL be kept, one row a
+day, whether or not a message is sent.
 A phone SHALL be counted by the hash the table keeps of its browser. No name, drink,
 amount or address SHALL be in it. A day nobody used the page SHALL send nothing,
 unless it is a Monday.
 
 #### Scenario: three tables
 - **WHEN** three tables are stored: one opened and used today by three phones with four rounds, one old and used today by one of them with one round, one old and unused with two phones
-- **THEN** the message says 1 new table, 2 in use, 3 phones, 5 rounds, 1.5 tables per phone on average, 3 at most, 3 stored
+- **THEN** the message says 1 new table, 2 in use, 3 phones, 5 rounds, 99 more that fit of 100, 1.5 tables per phone on average, 3 at most, 3 stored
 - *Verifies:* `daily.test.ts: the day's figures count tables, phones and rounds, and how many tables a phone has`
 
 #### Scenario: a quiet day, a quiet Monday
@@ -52,6 +54,41 @@ number, and none for a table that was refused.
 - **WHEN** one more table than `TABS_PER_DAY` is asked for
 - **THEN** two messages are sent, the first naming `MANY_TABS`
 - *Verifies:* `daily.test.ts: the owner is told when the day fills up, once at each mark`
+
+### Requirement: The owner can ask for the figures
+
+The bot SHALL answer the owner's chat with counts: `/ahora`, the tables in use in the
+last hour, their phones and how many have a round open; `/hoy`, the last 24 hours as in
+the daily message; `/semana`, the last seven days kept and the last 24 hours. Anything
+else SHALL be answered with the list of commands. A call without the password that
+Telegram was given SHALL get 404, and a message from another chat SHALL get no answer.
+Every hour the Worker SHALL tell Telegram its address, that password and the commands,
+which SHALL be offered in the owner's chat only.
+
+#### Scenario: now and today
+- **WHEN** one table has a round open and another was last used two hours ago, and the owner asks `/ahora` and `/hoy`
+- **THEN** the first answer counts one table, the second two, and neither names anybody
+- *Verifies:* `bot.test.ts: the owner asks and is answered with counts, without a name`
+
+#### Scenario: the week
+- **WHEN** nine days have ended and the owner asks `/semana`
+- **THEN** the latest seven are told, oldest first, and then the last 24 hours
+- *Verifies:* `bot.test.ts: the week is told day by day, the last seven that ended and the hours since`
+
+#### Scenario: something else
+- **WHEN** the owner writes anything that is no command
+- **THEN** the answer lists the three commands
+- *Verifies:* `bot.test.ts: anything else gets the list of what can be asked`
+
+#### Scenario: somebody else
+- **WHEN** another chat writes to the bot, somebody calls the address with a wrong password, and the bot is not set up
+- **THEN** the first gets an empty 200 and the other two get 404
+- *Verifies:* `bot.test.ts: nobody else is answered: another chat gets silence, and whoever is not Telegram finds nothing there`
+
+#### Scenario: connected by itself
+- **WHEN** the hourly task runs, and when Telegram cannot be reached
+- **THEN** Telegram is told the address, the password and the commands for the owner's chat; a failure is logged without the token
+- *Verifies:* `bot.test.ts: every hour Telegram is told where to call and what the owner can ask, and the token is not the password`, `bot.test.ts: a bot that cannot be reached is logged without its token`
 
 ### Requirement: The bot is optional and its token stays out of the log
 

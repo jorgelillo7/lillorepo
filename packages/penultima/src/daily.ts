@@ -1,5 +1,5 @@
 // Once a day: tables past their time are deleted, and the owner gets the day's figures on
-// Telegram. Only counts leave the site: no names, no drinks, no amounts.
+// Telegram. Only counts are kept and leave the site: no names, no drinks, no amounts.
 
 import type { Env } from "./types.ts";
 
@@ -12,32 +12,68 @@ export interface Row {
   created_at: number;
   touched_at: number;
   rounds: number;
+  /** Whether its last round still takes orders: 1 or 0. */
+  open: number;
   seats: string;
+}
+
+export interface Figures {
+  opened: number;
+  used: number;
+  phones: number;
+  /** All the rounds of the tables in use, whatever day they were called: a round keeps no time. */
+  rounds: number;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const decimal = (n: number) => n.toLocaleString("es-ES", { maximumFractionDigits: 1 });
 
-/** The day's message, or null when nobody used the page and it is no day to say so. */
-export function report(rows: Row[], now: number): string | null {
-  const phones = (list: Row[]) => {
-    const tables = new Map<string, number>();
-    for (const { seats } of list) for (const seat of JSON.parse(seats) as string[]) tables.set(seat, (tables.get(seat) ?? 0) + 1);
-    return tables;
-  };
+/** How many tables each phone has. */
+function phones(rows: Row[]): Map<string, number> {
+  const tables = new Map<string, number>();
+  for (const { seats } of rows) for (const seat of JSON.parse(seats) as string[]) tables.set(seat, (tables.get(seat) ?? 0) + 1);
+  return tables;
+}
+
+/** The 24 hours before `now`. */
+export function figures(rows: Row[], now: number): Figures {
   const used = rows.filter((row) => row.touched_at > now - DAY);
-  const monday = new Date(now * 1000).getUTCDay() === 1;
-  if (!used.length && !monday) return null;
-  const opened = rows.filter((row) => row.created_at > now - DAY).length;
+  return {
+    opened: rows.filter((row) => row.created_at > now - DAY).length,
+    used: used.length,
+    phones: phones(used).size,
+    rounds: used.reduce((sum, { rounds }) => sum + rounds, 0),
+  };
+}
+
+export const line = ({ opened, used, phones, rounds }: Figures) =>
+  `${plural(opened, "mesa nueva", "mesas nuevas")}, ${used} en uso, ${plural(phones, "móvil", "móviles")}, ${plural(rounds, "ronda", "rondas")}`;
+
+/** The last 24 hours in words. `cap` is how many new tables fit in them. */
+export function report(rows: Row[], now: number, cap: number): string {
+  const day = figures(rows, now);
   const each = [...phones(rows).values()];
   const average = each.length ? each.reduce((a, b) => a + b, 0) / each.length : 0;
   return [
     "🍻 La penúltima, últimas 24 horas",
-    `${plural(opened, "mesa nueva", "mesas nuevas")}, ${plural(used.length, "en uso", "en uso")}`,
-    `${plural(phones(used).size, "móvil", "móviles")}, ${plural(used.reduce((sum, { rounds }) => sum + rounds, 0), "ronda", "rondas")}`,
+    line(day),
+    `Caben ${plural(Math.max(0, cap - day.opened), "mesa nueva", "mesas nuevas")} más`,
     `Mesas por móvil: ${decimal(average)} de media, ${each.length ? Math.max(...each) : 0} el que más`,
     `Guardadas: ${rows.length}${rows.length === MOST ? " o más" : ""}`,
   ].join("\n");
+}
+
+/** The latest tables, as counts. */
+export async function tables(env: Env): Promise<Row[]> {
+  const { results } = await env.DB.prepare(
+    "SELECT created_at, touched_at, json_array_length(doc, '$.rounds') AS rounds, " +
+      "COALESCE(json_extract(doc, '$.rounds[#-1].state') = 'open', 0) AS open, " +
+      "(SELECT json_group_array(seat.value) FROM json_each(doc, '$.people') AS person, json_each(person.value, '$.seats') AS seat) AS seats " +
+      "FROM tabs ORDER BY created_at DESC LIMIT ?",
+  )
+    .bind(MOST)
+    .all<Row>();
+  return results;
 }
 
 /** Sends the owner a message; without a bot set up it does nothing. */
@@ -56,15 +92,12 @@ export async function telegram(env: Env, text: string): Promise<void> {
   }
 }
 
-export async function daily(env: Env, now: number): Promise<void> {
+/** Deletes what is past its time, keeps the day's figures and sends them, unless nobody used the page and it is no Monday. */
+export async function daily(env: Env, now: number, cap: number): Promise<void> {
   await env.DB.prepare("DELETE FROM tabs WHERE expires_at <= ?").bind(now).run();
-  const { results } = await env.DB.prepare(
-    "SELECT created_at, touched_at, json_array_length(doc, '$.rounds') AS rounds, " +
-      "(SELECT json_group_array(seat.value) FROM json_each(doc, '$.people') AS person, json_each(person.value, '$.seats') AS seat) AS seats " +
-      "FROM tabs ORDER BY created_at DESC LIMIT ?",
-  )
-    .bind(MOST)
-    .all<Row>();
-  const text = report(results, now);
-  if (text) await telegram(env, text);
+  const rows = await tables(env);
+  const { opened, used, phones, rounds } = figures(rows, now);
+  const began = new Date((now - DAY) * 1000).toISOString().slice(0, 10);
+  await env.DB.prepare("INSERT OR REPLACE INTO days (day, opened, used, phones, rounds) VALUES (?, ?, ?, ?, ?)").bind(began, opened, used, phones, rounds).run();
+  if (used || new Date(now * 1000).getUTCDay() === 1) await telegram(env, report(rows, now, cap));
 }

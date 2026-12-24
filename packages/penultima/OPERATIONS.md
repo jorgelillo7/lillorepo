@@ -256,8 +256,10 @@ database's for rows, the Durable Object's for requests and duration.
 
 Every day at 09:00 UTC (`crons` in `wrangler.toml`) the Worker deletes the tables
 past their time and sends the owner one Telegram message (`src/daily.ts`): tables
-opened and in use in the last 24 hours, phones, rounds, tables per phone and tables
-stored. Only counts leave the site: no name, no drink, no amount. A day nobody used
+opened and in use in the last 24 hours, phones, rounds, how many new tables still fit,
+tables per phone and tables stored. The figures of each day are kept in the `days` table,
+one row a day, from 09:00 to 09:00 UTC. A round keeps no time, so the rounds are all
+those of the tables in use. Only counts leave the site: no name, no drink, no amount. A day nobody used
 the page sends nothing, except on Mondays, so a silent week is never a doubt. Two
 more messages come from opening tables: one when the last 24 hours reach `MANY_TABS`
 new tables, one when they reach `TABS_PER_DAY` and no more fit.
@@ -267,6 +269,16 @@ inside the free plan's 10 ms of CPU; with that many the message says "o más". T
 deletion runs first, so a count that ran out of time would lose the message and not
 the clean-up. A phone is a browser's hash at a table, so the same person on two
 browsers counts twice.
+
+The owner can also ask the bot (`src/bot.ts`): `/ahora` (the last hour, and the tables
+with a round open), `/hoy` (the last 24 hours) and `/semana` (the last seven days, one
+by one). Telegram calls `/api/bot` with each message, which costs one Worker request, and
+the answer to that call is the bot's message. The call carries a password made from the
+bot's token; without it the address answers 404. A message from any other chat than
+`TELEGRAM_CHAT` gets no answer. Telegram is told the address (`SITE` in `wrangler.toml`)
+and the commands every hour at half past, so a new bot starts answering by itself within
+the hour. While that is set, `getUpdates` is refused by Telegram: to read a chat id
+again, call `deleteWebhook` first.
 
 The bot, once:
 

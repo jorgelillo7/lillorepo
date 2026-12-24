@@ -47,9 +47,11 @@ export interface Env {
   LIVE: { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } };
   /** The private key that signs notifications, as a JWK. Without it nobody is rung. */
   VAPID_KEY?: string;
-  /** The bot and the chat that get the day's figures. Without them nothing is sent. */
+  /** The bot and the chat that get the day's figures and may ask for more. Without them nothing is sent. */
   TELEGRAM_TOKEN?: string;
   TELEGRAM_CHAT?: string;
+  /** This site's own address, for Telegram to call. */
+  SITE?: string;
 }
 
 /** The part of a Cloudflare WebSocket this code uses. */

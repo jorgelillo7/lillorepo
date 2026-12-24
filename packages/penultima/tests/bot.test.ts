@@ -1,0 +1,90 @@
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { HOURLY } from "../src/bot.ts";
+import * as entry from "../src/worker.ts";
+import { ORIGIN, environment, phone } from "./support.ts";
+
+const worker = entry.default;
+const DAY = 24 * 60 * 60;
+const sent = vi.fn(async (_address: string, _init: RequestInit) => new Response("{}"));
+let world: ReturnType<typeof environment>;
+let password: string;
+
+beforeEach(async () => {
+  vi.stubGlobal("fetch", sent);
+  world = environment();
+  Object.assign(world.env, { TELEGRAM_TOKEN: "123:secret", TELEGRAM_CHAT: "42", SITE: ORIGIN });
+  await worker.scheduled({ scheduledTime: Date.now(), cron: HOURLY }, world.env);
+  password = JSON.parse(sent.mock.calls[0][1].body as string).secret_token;
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sent.mockClear();
+});
+
+const write = (text: string | undefined, chat = 42, secret = password) =>
+  worker.fetch(
+    new Request(`${ORIGIN}/api/bot`, { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": secret }, body: JSON.stringify({ message: { text, chat: { id: chat } } }) }),
+    world.env,
+    { waitUntil: () => {} },
+  );
+const ask = async (text: string) => (await (await write(text)).json()) as { method: string; chat_id: string; text: string };
+
+test("every hour Telegram is told where to call and what the owner can ask, and the token is not the password", () => {
+  const [hook, commands] = sent.mock.calls.map(([address, init]) => ({ address, body: JSON.parse(init.body as string) }));
+  expect(hook.address).toMatch(/\/setWebhook$/);
+  expect(hook.body.url).toBe(`${ORIGIN}/api/bot`);
+  expect(password).toMatch(/^[0-9a-f]{64}$/);
+  expect(commands.body.scope).toEqual({ type: "chat", chat_id: "42" });
+  expect(commands.body.commands.map(({ command }: { command: string }) => command)).toEqual(["ahora", "hoy", "semana"]);
+  expect(readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8")).toContain(`"${HOURLY}"`);
+});
+
+test("the owner asks and is answered with counts, without a name", async () => {
+  const ana = phone(world.env);
+  const { token } = await (await ana.send("/api/m", { name: "Ana" })).json();
+  await ana.act(token, "call", { after: 0 });
+  await phone(world.env).send("/api/m", { name: "Luis" });
+  world.sqlite.exec("UPDATE tabs SET touched_at = touched_at - 7200 WHERE doc LIKE '%Luis%'");
+  expect(await ask("/ahora")).toEqual({ method: "sendMessage", chat_id: "42", text: "🍻 La penúltima, última hora\n1 en uso, 1 móvil, 1 con una ronda abierta" });
+  const today = (await ask("/hoy@la_bot")).text;
+  expect(today).toContain("2 mesas nuevas, 2 en uso, 2 móviles, 1 ronda\nCaben 98 mesas nuevas más");
+  expect(today).not.toMatch(/Ana|Luis/);
+});
+
+test("the week is told day by day, the last seven that ended and the hours since", async () => {
+  await phone(world.env).send("/api/m", { name: "Ana" });
+  const nine = Date.UTC(2026, 11, 29, 9) / 1000;
+  world.sqlite.exec(`UPDATE tabs SET created_at = ${nine - 3600}, touched_at = ${nine - 3600}`);
+  for (let day = 0; day < 9; day++) await worker.scheduled({ scheduledTime: (nine + day * DAY) * 1000 }, world.env);
+  const lines = (await ask("/semana")).text.split("\n");
+  expect(lines).toHaveLength(1 + 7 + 1);
+  expect(lines[1]).toBe("mié 30: 0 mesas nuevas, 0 en uso, 0 móviles, 0 rondas");
+  expect(world.sqlite.prepare("SELECT * FROM days ORDER BY day LIMIT 1").get()).toEqual({ day: "2026-12-28", opened: 1, used: 1, phones: 1, rounds: 0 });
+});
+
+test("the Worker's file exports only what Cloudflare can run: its handlers and the object's class", () => {
+  expect(Object.entries(entry).filter(([name, value]) => name !== "default" && typeof value !== "function")).toEqual([]);
+});
+
+test("anything else gets the list of what can be asked", async () => {
+  expect((await ask("hola")).text.split("\n").map((line) => line.split(":")[0])).toEqual(["/ahora", "/hoy", "/semana"]);
+});
+
+test("nobody else is answered: another chat gets silence, and whoever is not Telegram finds nothing there", async () => {
+  for (const response of [await write("/hoy", 43), await write(undefined)]) {
+    expect([response.status, await response.text()]).toEqual([200, ""]);
+  }
+  expect((await write("/hoy", 42, "guess")).status).toBe(404);
+  delete world.env.TELEGRAM_TOKEN;
+  expect((await write("/hoy")).status).toBe(404);
+});
+
+test("a bot that cannot be reached is logged without its token", async () => {
+  const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+  sent.mockRejectedValueOnce(new Error("https://api.telegram.org/bot123:secret/setWebhook"));
+  await worker.scheduled({ scheduledTime: Date.now(), cron: HOURLY }, world.env);
+  expect(log).toHaveBeenCalledOnce();
+  expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
+  log.mockRestore();
+});

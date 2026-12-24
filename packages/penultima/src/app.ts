@@ -1,6 +1,7 @@
 // The API of a table. Anyone with its link is at the table: there are no accounts, and the
 // random token in the address is the only key. A browser is remembered by an HttpOnly cookie.
 
+import { talk } from "./bot.ts";
 import { telegram } from "./daily.ts";
 import { KEPT_DAYS, LIMITS, Refused, act, addPerson, clean, newTab, seated, sit, unsettled } from "./tab.ts";
 import { pushAddress, ring, toRing } from "./push.ts";
@@ -251,6 +252,7 @@ export async function handle(request: Request, env: Env, later: Later): Promise<
   const post = request.method === "POST";
   try {
     if (pathname === "/api/m" && post) return await create(request, env, later);
+    if (pathname === "/api/bot" && post) return (await talk(request, env, now(), TABS_PER_DAY)) ?? refuse("not-found", 404);
     const match = pathname.match(/^\/api\/m\/([\w-]{22})(\/join|\/act|\/live)?$/);
     if (match) {
       const key = await sha256(match[1]);

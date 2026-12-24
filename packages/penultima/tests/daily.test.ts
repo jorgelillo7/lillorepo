@@ -14,7 +14,7 @@ afterEach(() => {
   sent.mockClear();
 });
 
-const row = (more: Partial<Row>): Row => ({ created_at: 0, touched_at: 0, rounds: 0, seats: "[]", ...more });
+const row = (more: Partial<Row>): Row => ({ created_at: 0, touched_at: 0, rounds: 0, open: 0, seats: "[]", ...more });
 const messages = () => sent.mock.calls.map(([, init]) => JSON.parse(init.body as string).text as string);
 function bot(env: ReturnType<typeof environment>["env"]) {
   env.TELEGRAM_TOKEN = "123:secret";
@@ -30,17 +30,22 @@ test("the day's figures count tables, phones and rounds, and how many tables a p
       row({ created_at: 1, touched_at: 1, rounds: 9, seats: '["a","d"]' }),
     ],
     TUESDAY,
+    100,
   );
   expect(text).toBe(
-    ["🍻 La penúltima, últimas 24 horas", "1 mesa nueva, 2 en uso", "3 móviles, 5 rondas", "Mesas por móvil: 1,5 de media, 3 el que más", "Guardadas: 3"].join("\n"),
+    ["🍻 La penúltima, últimas 24 horas", "1 mesa nueva, 2 en uso, 3 móviles, 5 rondas", "Caben 99 mesas nuevas más", "Mesas por móvil: 1,5 de media, 3 el que más", "Guardadas: 3"].join("\n"),
   );
 });
 
-test("a day without anybody says nothing, but a Monday does, so silence is never a doubt", () => {
-  const old = [row({ created_at: 1, touched_at: 1, seats: '["a"]' })];
-  expect(report(old, TUESDAY)).toBeNull();
-  expect(report(old, TUESDAY - DAY)).toContain("0 mesas nuevas");
-  expect(report([], TUESDAY - DAY)).toContain("0 de media");
+test("a day without anybody says nothing, but a Monday does, so silence is never a doubt", async () => {
+  const { env } = environment();
+  bot(env);
+  await worker.scheduled({ scheduledTime: TUESDAY * 1000 }, env);
+  expect(messages()).toEqual([]);
+  await worker.scheduled({ scheduledTime: (TUESDAY - DAY) * 1000 }, env);
+  expect(messages()).toHaveLength(1);
+  expect(messages()[0]).toContain("0 mesas nuevas");
+  expect(messages()[0]).toContain("0 de media");
 });
 
 test("every day the tables past their time go and the figures are sent, without a name", async () => {
