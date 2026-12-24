@@ -2,6 +2,11 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.6.5 - Paid, and It Shows (24 December 2026)**
+
+* **✅ «Hecho» says so**: a green notice tells who has paid whom and how much, with «Deshacer» for a tap by mistake.
+* **🧾 Your payments stay in sight** at the top of the accounts. They were only at the end of the detail.
+
 ### **v1.6.4 - By Mistake (24 December 2026)**
 
 * **⏱️ «¡Otra ronda!» counts to three** before the table hears of it. «Ha sido sin querer» stops it, and nobody is told anything.

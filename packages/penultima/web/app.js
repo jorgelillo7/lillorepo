@@ -94,6 +94,7 @@ const REASONS = {
   cents: "Revisa el importe.",
   payer: "Di quién paga.",
   billed: "Esa ronda ya está en una cuenta. Deshaz la cuenta para cambiarla.",
+  "debt-changed": "Las cuentas acaban de cambiar. Mira cómo han quedado.",
   "no-rounds": "No hay rondas por pagar.",
   people: "Di quién pone.",
   puts: "En el bote no caben más apuntes.",
@@ -123,7 +124,16 @@ function complain(reason) {
   if (reason === "offline-news" && unsent) return;
   show(reason);
 }
+/** Good news in the same place, with a way back. */
+function tell(text, undo) {
+  (sheet.open ? sheet : document.body).append(toast);
+  toast.classList.add("good");
+  toast.replaceChildren(...[h("p", {}, `✓ ${text}`), undo && h("button", { type: "button", on: undo }, "Deshacer")].filter(Boolean));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(dismiss, 8000);
+}
 function show(reason, retry = false) {
+  toast.classList.remove("good");
   (sheet.open ? sheet : document.body).append(toast);
   toast.replaceChildren(
     ...[
@@ -716,6 +726,22 @@ function cancelButton(round, then) {
   );
 }
 
+/** A payment already noted, in the words of whoever is looking. */
+const paymentText = ({ from, to, cents }) =>
+  from === state.me ? `Has pagado ${euros(cents)} a ${nameOf(to)}` : `${nameOf(from)} ${to === state.me ? `te ha pagado ${euros(cents)}` : `ha pagado ${euros(cents)} a ${nameOf(to)}`}`;
+
+function settleDebt(event, debt) {
+  const before = new Set(state.payments.map(({ id }) => id));
+  send(event, "settle", debt, () => tellPaid(debt, before));
+}
+
+/** Says that a payment is noted, or that somebody changed the accounts first. */
+function tellPaid({ from, to, cents }, before) {
+  const payment = state.payments.find((one) => !before.has(one.id) && one.from === from && one.to === to && one.cents === cents);
+  if (!payment) return complain("debt-changed");
+  tell(`${paymentText(payment)}.`, (event) => send(event, "unsettle", { payment: payment.id }, () => tell("Deshecho: vuelve a estar pendiente.")));
+}
+
 /** One payment that leaves somebody even, with its "Hecho"; `list` tells apart the lists that repeat it. */
 const debtRow = ({ from, to, cents }, list) =>
   h(
@@ -731,7 +757,7 @@ const debtRow = ({ from, to, cents }, list) =>
           : h("span", {}, h("strong", {}, nameOf(from)), " paga a ", h("strong", {}, nameOf(to))),
     ),
     h("span", { class: "sum" }, euros(cents)),
-    h("button", { type: "button", key: `paid-${list}-${from}-${to}`, "aria-label": `Hecho: ${nameOf(from)} ha pagado ${euros(cents)} a ${nameOf(to)}`, on: (event) => send(event, "settle", { from, to, cents }) }, "Hecho"),
+    h("button", { type: "button", key: `paid-${list}-${from}-${to}`, "aria-label": `Hecho: ${nameOf(from)} ha pagado ${euros(cents)} a ${nameOf(to)}`, on: (event) => settleDebt(event, { from, to, cents }) }, "Hecho"),
   );
 
 /** What is still to be noted down: one button per round, or one for all when the bar charges at the end. */
@@ -853,6 +879,8 @@ const billSheet = () => ({
           : mine.length > MANY && mine.every(({ to }) => to === state.me)
             ? [h("p", { class: "even" }, `Te deben ${euros(mine.reduce((sum, { cents }) => sum + cents, 0))} entre ${mine.length}`), fold("owed", "Quién te debe", h("ul", { class: "rows" }, mine.map((debt) => debtRow(debt, "mine"))))]
             : h("ul", { class: "rows" }, mine.map((debt) => debtRow(debt, "mine"))),
+        state.payments.some(({ from, to }) => from === state.me || to === state.me) &&
+          h("ul", { class: "paid" }, state.payments.filter(({ from, to }) => from === state.me || to === state.me).map((payment) => h("li", {}, `✓ ${paymentText(payment)}`))),
         transfers.length > 0 && shareButton(transfers),
       ],
       rounds.length > 0 &&
@@ -1401,7 +1429,7 @@ function pasteForm() {
 
 /** How many tables are asked for their news when the start page opens: the first ones, and the ones not asked for longest. */
 const FRESH = 3;
-const VERSION = "1.6.4";
+const VERSION = "1.6.5";
 const PRIVACY = "https://jorgelillo7.github.io/privacy/penultima/";
 const PLAY = "https://play.google.com/store/apps/details?id=com.jorgelillo.penultima";
 /** An iPad says it is a Mac, but no Mac has a touch screen. */

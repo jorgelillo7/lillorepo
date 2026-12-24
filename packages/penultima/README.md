@@ -133,7 +133,7 @@ Spanish.
   is left over or was missing comes out of the same sums (`accounts`, `potOf`).
 - **Lo mismo para todos** (`same`) orders the usual for everybody who has not answered.
 - **Getting even.** The bill proposes the payments that leave everybody at zero, at
-  most one fewer than people; "Hecho" records one, only while that debt is still
+  most one fewer than people; "Hecho" records one and says so with a way to undo it, only while that debt is still
   owed, so two people noting the same payment note it once, and it can be undone.
   La dolorosa starts with what is left to note down and with this phone's own debts,
   whom it owes and who owes it; the others' payments, each one's balance, what was
