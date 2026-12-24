@@ -127,6 +127,12 @@ def evening(site, ana, beto, caro):
     caro.page.get_by_text("te debe").first.wait_for()
     expect(caro.page.locator("#sheet")).to_contain_text("13,50")
     caro.shot("shared")
+    caro.page.get_by_text("Ver el detalle").click()
+    every = caro.page.locator("#sheet details li.debt")
+    expect(every).to_have_count(2)
+    expect(every.first).to_contain_text("te debe")
+    expect(every.nth(1)).to_contain_text("paga a")
+    caro.shot("detail")
     lost_taps(ana, beto)
 
 

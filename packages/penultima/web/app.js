@@ -716,11 +716,11 @@ function cancelButton(round, then) {
   );
 }
 
-/** One payment that leaves somebody even, with its "Hecho". */
-const debtRow = ({ from, to, cents }) =>
+/** One payment that leaves somebody even, with its "Hecho"; `list` tells apart the lists that repeat it. */
+const debtRow = ({ from, to, cents }, list) =>
   h(
     "li",
-    { class: "debt" },
+    { class: list === "all" && (from === state.me || to === state.me) ? "debt own" : "debt" },
     h(
       "span",
       { class: "who" },
@@ -731,7 +731,7 @@ const debtRow = ({ from, to, cents }) =>
           : h("span", {}, h("strong", {}, nameOf(from)), " paga a ", h("strong", {}, nameOf(to))),
     ),
     h("span", { class: "sum" }, euros(cents)),
-    h("button", { type: "button", key: `paid-${from}-${to}`, "aria-label": `Hecho: ${nameOf(from)} ha pagado ${euros(cents)} a ${nameOf(to)}`, on: (event) => send(event, "settle", { from, to, cents }) }, "Hecho"),
+    h("button", { type: "button", key: `paid-${list}-${from}-${to}`, "aria-label": `Hecho: ${nameOf(from)} ha pagado ${euros(cents)} a ${nameOf(to)}`, on: (event) => send(event, "settle", { from, to, cents }) }, "Hecho"),
   );
 
 /** What is still to be noted down: one button per round, or one for all when the bar charges at the end. */
@@ -851,8 +851,8 @@ const billSheet = () => ({
         mine.length === 0
           ? !potOpen() && h("p", { class: "even" }, "Estás en paz")
           : mine.length > MANY && mine.every(({ to }) => to === state.me)
-            ? [h("p", { class: "even" }, `Te deben ${euros(mine.reduce((sum, { cents }) => sum + cents, 0))} entre ${mine.length}`), fold("owed", "Quién te debe", h("ul", { class: "rows" }, mine.map(debtRow)))]
-            : h("ul", { class: "rows" }, mine.map(debtRow)),
+            ? [h("p", { class: "even" }, `Te deben ${euros(mine.reduce((sum, { cents }) => sum + cents, 0))} entre ${mine.length}`), fold("owed", "Quién te debe", h("ul", { class: "rows" }, mine.map((debt) => debtRow(debt, "mine"))))]
+            : h("ul", { class: "rows" }, mine.map((debt) => debtRow(debt, "mine"))),
         transfers.length > 0 && shareButton(transfers),
       ],
       rounds.length > 0 &&
@@ -867,7 +867,7 @@ const billSheet = () => ({
         fold(
           "bill",
           "Ver el detalle",
-          others.length > 0 && [h("h2", {}, "Los demás, para quedar en paz"), h("ul", { class: "rows" }, others.map(debtRow))],
+          others.length > 0 && [h("h2", {}, "Quién paga a quién"), h("ul", { class: "rows" }, [...mine, ...others].map((debt) => debtRow(debt, "all")))],
           guesses > 0 && h("p", { class: "muted" }, guesses === 1 ? "Una ronda va con precios a ojo." : `${guesses} rondas van con precios a ojo.`),
           h("h2", {}, "Cómo va cada uno"),
           h(
@@ -1358,7 +1358,7 @@ function pasteForm() {
 
 /** How many tables are asked for their news when the start page opens: the first ones, and the ones not asked for longest. */
 const FRESH = 3;
-const VERSION = "1.6.2";
+const VERSION = "1.6.3";
 const PRIVACY = "https://jorgelillo7.github.io/privacy/penultima/";
 const PLAY = "https://play.google.com/store/apps/details?id=com.jorgelillo.penultima";
 /** An iPad says it is a Mac, but no Mac has a touch screen. */
