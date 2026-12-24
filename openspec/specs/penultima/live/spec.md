@@ -62,14 +62,14 @@ go on.
 
 ### Requirement: A socket that goes deaf is noticed
 
-A page with a socket SHALL still ask for news now and then, within a minute while a
-round is open and every five minutes otherwise, and SHALL open its socket again after a
-tap that arrives. The Worker SHALL log a change its object did not take.
+A page with a socket SHALL still ask for news now and then, within a minute, with
+a round open or without: the change it did not hear may be the round. It SHALL open its
+socket again after a tap that arrives, unless it is already waiting to try. The Worker SHALL log a change its object did not take.
 
 #### Scenario: how often it makes sure
 - **WHEN** the socket is open, with a round open and without
-- **THEN** the page asks again within a minute, and after five
-- *Verifies:* `sync.test.ts: with a socket the page still makes sure, sooner while a round is open`
+- **THEN** the page asks again within a minute
+- *Verifies:* `sync.test.ts: with a socket the page still makes sure within a minute, a round open or not`
 
 ### Requirement: Only this site's page listens, and only the Worker speaks
 

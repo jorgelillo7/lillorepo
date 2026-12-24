@@ -113,6 +113,9 @@ const REASONS = {
 let unsent = null;
 /** After this it is not sent by itself: the table has moved on, and only whoever tapped knows if it still holds. */
 const FRESH_TAP = 2 * 60 * 1000;
+let taps = 0;
+/** The last tap about each thing, by its number: one before it that fails late is not worth keeping. */
+const latest = new Map();
 let toastTimer = 0;
 
 function complain(reason) {
@@ -156,24 +159,27 @@ const say = (text) => {
 /**
  * Runs a request behind a button: the button waits with it, and a request that did not arrive
  * is offered again exactly as it was, so it can never count twice. `about` names what it
- * changes: a later request about the same thing takes the place of the one not sent.
+ * changes: a later request about the same thing takes the place of the one not sent. `again` is
+ * the tap being sent once more: when it was made, its number and the sheet it was made in.
  */
-async function run(button, request, then, about = "", since = Date.now(), view = undefined) {
+async function run(button, request, then, about = "", again = null) {
   if (button?.getAttribute("aria-busy") === "true") return;
   button?.setAttribute("aria-busy", "true");
   if (unsent?.about === about) hush();
-  const from = view === undefined ? sheetView : view;
+  const tap = again ?? { since: Date.now(), number: ++taps, view: sheetView };
+  if (!again) latest.set(about, tap.number);
   try {
     const answer = await request();
     if (!unsent) hush();
-    // Sent again later, it does not close whatever is open by then.
-    if (view === undefined || view === sheetView) then?.(answer);
+    // One made in a sheet and sent again later does not close whatever is open by then.
+    if (!again || !tap.view || tap.view === sheetView) then?.(answer);
   } catch (error) {
     if (!(error instanceof Failed)) throw error;
     if (error.reason === "table") return gone();
     if (error.reason === "not-seated") return renderJoin();
     if (["offline", "busy"].includes(error.reason)) {
-      unsent = { reason: error.reason, about, since, retry: (byHand) => run(button, request, then, about, byHand ? Date.now() : since, from) };
+      if (latest.get(about) !== tap.number) return;
+      unsent = { reason: error.reason, about, since: tap.since, retry: (byHand) => run(button, request, then, about, byHand ? { ...tap, since: Date.now() } : tap) };
       show(error.reason, true);
     } else complain(error.reason);
   } finally {
@@ -184,7 +190,8 @@ async function run(button, request, then, about = "", since = Date.now(), view =
 /** Sends one action of the table from the button that was pressed. */
 function send(event, type, more = {}, then) {
   const action = { id: crypto.randomUUID(), type, ...more };
-  return run(event?.currentTarget?.tagName === "BUTTON" ? event.currentTarget : event?.submitter, () => table.act(action), then, [type, more.round, more.person].join());
+  const about = [type, more.round, more.person, more.from, more.to, more.payment, more.put, more.bill, more.name].join();
+  return run(event?.currentTarget?.tagName === "BUTTON" ? event.currentTarget : event?.submitter, () => table.act(action), then, about);
 }
 
 /* ---- Pieces ---- */
@@ -1450,7 +1457,7 @@ function gone() {
 function remember() {
   const token = location.pathname.slice(3);
   const tables = storage.get("tables", []);
-  storage.set("tables", keep(tables, summary(token, state, Date.now(), tables.find((one) => one.token === token))));
+  storage.set("tables", keep(tables, { ...summary(token, state, Date.now(), tables.find((one) => one.token === token)), sat: Date.now() }));
 }
 
 function enter(token, then) {

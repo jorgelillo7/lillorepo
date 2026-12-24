@@ -151,7 +151,23 @@ def lost_taps(ana, beto):
     beto.page.wait_for_timeout(1000)
     if beto.order() != "cana":
         beto.problems.append(f"the order sent again did not arrive: {beto.order()}")
-    # The browser logs each of the two requests made to fail.
+    beto.tap("Cerrar", exact=True)
+    beto.page.get_by_role("button", name="Cambiar", exact=True).wait_for()
+
+    # One still on its way when the next is tapped, and that fails after it.
+    beto.tap("Cambiar", exact=True)
+    held = []
+    beto.page.route("**/api/m/*/act", held.append, times=1)
+    beto.drink("cana")
+    beto.drink("vermu")
+    beto.page.wait_for_timeout(1000)
+    held[0].abort()
+    beto.page.wait_for_timeout(1000)
+    if beto.page.get_by_role("button", name="Reintentar").count():
+        beto.problems.append("an order already replaced is offered again")
+    if beto.order() != "vermu":
+        beto.problems.append(f"the order that failed late won: {beto.order()}")
+    # The browser logs each of the requests made to fail.
     beto.problems[:] = [one for one in beto.problems if "ERR_FAILED" not in one]
 
 

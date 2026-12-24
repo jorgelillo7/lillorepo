@@ -113,12 +113,12 @@ When an action gets no answer the page SHALL say so, offer to send it again exac
 it was, and send it by itself with the next answer that does arrive, unless more than
 `FRESH_TAP` (2 min) has passed since the tap: from then on only by hand. It SHALL keep the last such
 action, through sheets and other messages. A later action about the same thing (the
-same person's order in the same round, who paid the same round) SHALL take its place,
-so an older tap never overwrites a newer one. A page whose first read found no network
+same person's order in the same round, the same debt) SHALL take its place, also when the
+older one fails after the newer was tapped, so it is not sent over it. A page whose first read found no network
 SHALL try again when the network or the page comes back.
 
-The page runs in a browser: `scripts/evening.py` plays the first two against a running
-site.
+The page runs in a browser: `scripts/evening.py` plays a lost tap, one that fails
+late and one sent again from a sheet against a running site.
 
 ### Requirement: Anyone orders, for themselves or for another
 
@@ -264,7 +264,7 @@ only the latest `MOST` (`web/tables.js`); one with money or a round pending SHAL
 newer ones. For
 each it SHALL keep whose table it is, its name if it has one, when it was first seen, how many people are
 still there, this browser's balance, whether a round is open and whether one is to be paid or a pot to be shared out, which count as pending. The start page SHALL
-show first the tables of today, the ones seen in the last 12 hours and the ones with something pending, and the settled
+show first the tables of today, the ones sat at in the last 12 hours and the ones with something pending, and the settled
 ones of other days apart, with the day as "Hoy", "Ayer" or a date by the calendar, and SHALL ask
 a few for their news once when it opens, the first ones and the ones not asked for
 longest; a table that no longer exists SHALL

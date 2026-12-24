@@ -124,7 +124,7 @@ again only every ten minutes, and goes on by itself when the answer comes back. 
 a Durable Objects limit the tables go on: a tap still counts (the Worker logs `live
 not told`), no socket opens, and the pages without one ask for news instead, which spends
 Worker requests at the pace of the second table below. A page whose socket was already
-open hears nothing until its next check, `CHECK_OPEN` with a round open.
+open hears nothing until its next check, `CHECK`.
 
 ### What a phone spends with a socket
 
@@ -134,7 +134,7 @@ hears each change as the Worker stores it. With the values in `web/sync.js` toda
 | What happens | Worker requests | Durable Object requests |
 |---|---|---|
 | The page comes to the screen: it asks, opens the socket and asks again once it is open | 3 | 1 |
-| On screen: it asks every `CHECK` (5 min) in case a change was lost, and every `CHECK_OPEN` (45 s) while a round is open | 12 an hour, 80 with a round open | 9 an hour at most: a `ping` every `PING` (20 s), counted 20 to 1 |
+| On screen: it asks every `CHECK` (45 s) in case a change was lost | 80 an hour | 9 an hour at most: a `ping` every `PING` (20 s), counted 20 to 1 |
 | A tap that changes the table | 1 | 1 |
 | The page is hidden: the socket is closed | 0 | 0 |
 
@@ -193,7 +193,7 @@ before the start page listed the tables:
 The middle row is the typical evening: 8 phones, each on the page while it answers
 and a little after, one or two lit at the bar until the round is paid, and about 112
 actions. With sockets the same evening is an estimate from the table above, not a
-model: 112 actions, 80 checks an hour, as if a round were always open, over 8 × 4 h × 12 % = 3.84
+model: 112 actions, 80 checks an hour over 8 × 4 h × 12 % = 3.84
 phone-hours, which is 307, and three requests each time a phone comes to the page. How often that is was
 not modelled; at 20 times a phone, 480.
 
@@ -237,7 +237,7 @@ It is not a ceiling on requests:
   its admin. `interactive_fiction` is files only and is not affected.
 
 What holds in every case is the refusal above: the worst day ends with taps that are
-not sent, never with a bill. Redo this when `pace`, `CHECK`, `CHECK_OPEN`, `PING` or `TABS_PER_DAY`
+not sent, never with a bill. Redo this when `pace`, `CHECK`, `PING` or `TABS_PER_DAY`
 changes; the test of `pace` pins its order (shorter with a round open, longer with
 quiet, then nothing), not its numbers.
 

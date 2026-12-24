@@ -57,10 +57,11 @@ test("past midnight the table of the evening is still at hand, with a round to p
   expect(summary("t", served, NOW, lastNight)).toMatchObject({ balance: 0, owing: true });
   expect(summary("t", { ...state, rounds: [], pot: { keeper: 1, puts: [] } }, NOW).owing).toBe(true);
   expect(summary("t", { ...state, rounds: [], pot: null }, NOW).owing).toBe(false);
-  const even = { ...lastNight, balance: 0, seen: NOW - 60_000 };
+  const even = { ...lastNight, balance: 0, sat: NOW - 60_000 };
   const unpaid = { ...lastNight, token: "u", balance: 0, owing: true, seen: NOW - 2 * DAY };
   expect(sorted([even, unpaid], NOW).current).toHaveLength(2);
-  expect(sorted([even], NOW + 2 * DAY).settled).toHaveLength(1);
+  // Read again from the start page, it is not sat at.
+  expect(sorted([summary("t", { ...state, rounds: [] }, NOW + 2 * DAY, even)], NOW + 2 * DAY).settled).toHaveLength(1);
 });
 
 test("a table is called by its name, or after whoever opened it", () => {
