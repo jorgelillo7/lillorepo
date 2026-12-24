@@ -214,6 +214,22 @@ describe("editing, hiding and deleting", () => {
     expect((await publicList()).gifts.map((g: { id: string }) => g.id)).toContain("whirly-derby");
   });
 
+  test("a claim on a gift of a switched-off recipient leaves the public state with the gift", async () => {
+    const reserved = await worker.fetch(
+      new Request(ORIGIN + "/api/reserve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: ORIGIN },
+        body: JSON.stringify({ id: "lobito-book" }),
+      }),
+      env,
+    );
+    expect(reserved.status).toBe(200);
+    sqlite.exec("UPDATE recipients SET active = 0");
+    expect((await publicList()).gifts).toEqual([]);
+    expect(await (await worker.fetch(new Request(ORIGIN + "/api/state"), env)).json()).toEqual([]);
+    expect(await (await admin("/admin/api/state")).json()).toHaveLength(1);
+  });
+
   test("a starred gift goes first on the list, and the star comes off again", async () => {
     const ids = async () => (await publicList()).gifts.map((g: { id: string }) => g.id);
     const before = await ids();

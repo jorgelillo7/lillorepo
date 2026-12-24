@@ -143,6 +143,11 @@ when the request says `force`, so a page that has not asked cannot delete it.
 - **THEN** it leaves the public list and state, cannot be reserved, still shows in `/admin`, and comes back when shown again
 - *Verifies:* `gifts.test.ts: a hidden gift leaves the public list and cannot be reserved, but keeps its claim`
 
+#### Scenario: a recipient switched off
+- **WHEN** a reserved gift's recipient is switched off
+- **THEN** its claim leaves the public state with the gift, and `/admin` still shows it
+- *Verifies:* `gifts.test.ts: a claim on a gift of a switched-off recipient leaves the public state with the gift`
+
 #### Scenario: deleting
 - **WHEN** a free gift is deleted, and when a claimed one is deleted without and then with `force`
 - **THEN** the free one goes with its photo, the claimed one gets 409 and stays until forced, and then claim and photo go too

@@ -1,6 +1,8 @@
-import { el, when, getJSON, post, showError } from "/common.js";
-import { Failure, canRetry, failureKind, messageFor } from "/failure.js";
-import { nameMatches } from "/match.js";
+import { el, when, getJSON, post, showError, wireCancel } from "/common.js";
+import { Failure, canRetry, failureKind, messageFor, refusal } from "/failure.js";
+import { knownFilter, nameMatches } from "/match.js";
+
+wireCancel();
 
 const grid = document.getElementById("gifts");
 const dialog = document.getElementById("reserveDialog");
@@ -30,11 +32,6 @@ const filter = {
   name: params.get("buscar") ?? "",
 };
 
-const FAILED = {
-  taken: "Alguien acaba de reservarlo. La lista ya está al día.",
-  "not-yours": "Esa reserva se hizo desde otro móvil u ordenador, así que solo se puede cambiar desde allí.",
-};
-
 function rememberedName() {
   try {
     return localStorage.getItem("wl-name") ?? "";
@@ -54,8 +51,21 @@ function clearNotice() {
   notice = "";
 }
 
-/** A change: it either says it was saved by showing the new state, or says why it was not. */
+/**
+ * One change at a time. A new browser gets its token with its first reservation, so a
+ * second one sent before that answer would belong to another token.
+ */
 async function act(path, body) {
+  grid.inert = true;
+  try {
+    await change(path, body);
+  } finally {
+    grid.inert = false;
+  }
+}
+
+/** A change: it either says it was saved by showing the new state, or says why it was not. */
+async function change(path, body) {
   let response;
   try {
     response = await post(path, body);
@@ -74,9 +84,10 @@ async function act(path, body) {
     return render();
   }
   const { error } = await response.json().catch(() => ({}));
-  showError(FAILED[error] ?? messageFor("save", "server"), { reveal: true });
+  const { message, reload } = refusal(error);
+  showError(message, { reveal: true });
   notice = "save";
-  await refresh();
+  await (reload ? open() : refresh());
 }
 
 function stateBlock(gift, claim) {
@@ -178,6 +189,8 @@ const currentStatus = () => (claimsKnown && STATUSES.find((s) => s.id === filter
 const searched = () => list.gifts.filter((gift) => nameMatches(gift.title, filter.name));
 
 function buttons(container, kind, options, selected, count, choose, dots = true, favourites = null) {
+  // The buttons are made anew on each change; the one in use keeps the keyboard's focus.
+  const focused = container.contains(document.activeElement) ? document.activeElement.dataset.id : null;
   container.replaceChildren(
     ...options.map((option) => {
       const button = el(
@@ -185,6 +198,7 @@ function buttons(container, kind, options, selected, count, choose, dots = true,
         {
           class: kind,
           type: "button",
+          "data-id": option.id,
           "aria-pressed": String(option.id === selected),
           "data-state": dots && kind === "chip" ? option.id || "todos" : null,
         },
@@ -197,6 +211,7 @@ function buttons(container, kind, options, selected, count, choose, dots = true,
       return button;
     }),
   );
+  if (focused != null) [...container.children].find((button) => button.dataset.id === focused)?.focus();
 }
 
 /** "★ 3" with a spoken label, or nothing when the filter has no favourites. */
@@ -378,6 +393,9 @@ async function open() {
     return;
   }
   if (notice === "list") clearNotice();
+  // An old link may name someone who is no longer on the list, with no filter on show to undo it.
+  filter.who = knownFilter(filter.who, list.recipients);
+  filter.kind = knownFilter(filter.kind, list.categories);
   document.getElementById("title").textContent = list.title;
   applyTheme(list.theme);
   document.getElementById("subtitle").textContent = list.subtitle ?? "";

@@ -5,6 +5,7 @@
 // and only /admin, behind Basic auth, ever shows them.
 
 import {
+  VISIBLE,
   addGift,
   adminList,
   deleteGift,
@@ -123,11 +124,11 @@ async function readGift(
   return { id: body.id, body };
 }
 
-/** Claims on gifts that exist; the public ones leave out hidden gifts. */
+/** Claims on gifts that exist; the public ones only on gifts the public sees. */
 async function claims(env: Env, withHidden: boolean): Promise<Claim[]> {
   const { results } = await env.DB.prepare(
     "SELECT c.gift_id, c.name, c.token_hash, c.reserved_at, c.bought_at FROM claims c " +
-      `JOIN gifts g ON g.id = c.gift_id ${withHidden ? "" : "WHERE g.hidden = 0"}`,
+      `JOIN gifts ON gifts.id = c.gift_id ${withHidden ? "" : `WHERE ${VISIBLE}`}`,
   )
     .bind()
     .all<Claim>();
@@ -150,17 +151,21 @@ async function publicState(request: Request, env: Env): Promise<Response> {
 async function reserve(request: Request, env: Env): Promise<Response> {
   const gift = await readGift(request, env, false);
   if (gift instanceof Response) return gift;
-  const existing = readToken(request);
-  const token = existing ?? crypto.randomUUID();
+  const token = readToken(request) ?? crypto.randomUUID();
   const { meta } = await env.DB.prepare(
-    "INSERT INTO claims (gift_id, name, token_hash, reserved_at) VALUES (?, ?, ?, ?) " +
+    // The gift is looked up again here: one deleted since the check must not leave a claim behind.
+    "INSERT INTO claims (gift_id, name, token_hash, reserved_at) " +
+      `SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM gifts WHERE id = ? AND ${VISIBLE}) ` +
       "ON CONFLICT (gift_id) DO NOTHING",
   )
-    .bind(gift.id, cleanName(gift.body.name), await sha256(token), new Date().toISOString())
+    .bind(gift.id, cleanName(gift.body.name), await sha256(token), new Date().toISOString(), gift.id)
     .run();
-  if (meta.changes === 0) return json({ error: "taken" }, 409);
+  if (meta.changes === 0) {
+    return (await giftExists(env, gift.id, false)) ? json({ error: "taken" }, 409) : json({ error: "gift" }, 400);
+  }
   const cookie = `${COOKIE}=${token}; Max-Age=${COOKIE_AGE}; Path=/api; HttpOnly; Secure; SameSite=Strict`;
-  return json({ ok: true }, 200, existing ? {} : { "Set-Cookie": cookie });
+  // Sent every time, so the 400 days run from the last reservation and not from the first.
+  return json({ ok: true }, 200, { "Set-Cookie": cookie });
 }
 
 /** Mark bought, undo it, or release a claim, only from the browser that made it. */

@@ -67,6 +67,16 @@ export async function postPhoto(url, blob) {
   return send(url, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob });
 }
 
+/**
+ * «Cancelar» in a sheet with a form. It is no submit button: the first one of those is
+ * what Enter presses, and Enter in a text field has to save.
+ */
+export function wireCancel() {
+  for (const button of document.querySelectorAll("[data-close]")) {
+    button.addEventListener("click", () => button.closest("dialog").close("cancel"));
+  }
+}
+
 export function plural(count, one, many) {
   return `${count} ${count === 1 ? one : many}`;
 }
