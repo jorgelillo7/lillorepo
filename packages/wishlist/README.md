@@ -68,7 +68,11 @@ their photos and the claims in D1, Cloudflare's SQLite. Node, outside Bazel, lik
   of the account's 100,000 daily Worker requests (`/api/list`, `/api/state`), plus one per
   uploaded photo the device has not kept yet, where it used to spend one per file. When
   the requests run out the page itself still opens, but without the gifts, which come
-  from the API; nothing on it says why yet.
+  from the API, and says so: Cloudflare answers 429 with a plain-text body to every
+  `/api/` call until 00:00 UTC, and `web/failure.js` turns that into «Hoy ha entrado
+  tanta gente a la lista…» with the hour it is back in the phone's own time. A lost
+  connection and a 5xx have their own messages and a button to try again. If only
+  `/api/state` fails the gifts show, but no card looks free and none can be reserved.
 - **The admin page is not a static file.** A file in `dist/` is public under every
   spelling Cloudflare accepts for its path (`/admin%2Ehtml` is read as `/admin.html`),
   and `run_worker_first` compares the path as sent. So `scripts/build.ts` keeps
