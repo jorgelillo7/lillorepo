@@ -26,7 +26,9 @@
     <p class="how">Elige un regalo y pulsa <strong>Lo regalo yo</strong>: así nadie más lo compra. Los que llevan <span class="fav-word">★ Favorito</span> son los que más ilusión les hacen; los demás también les gustan.</p>
     <p class="guide"><strong>La lista es solo una guía</strong>, por si no sabes qué regalar. No hace falta que sea la misma marca ni el mismo modelo: algo parecido vale igual. Solo si el regalo es de un personaje (Spidey, Toy Story…), mejor que sea ese personaje.</p>
   </header>
-  <search class="filters" aria-label="Filtros">
+  <p class="error" id="error" role="alert"></p>
+  <button class="button primary retry" id="retry" type="button" hidden>Probar otra vez</button>
+  <search class="filters" aria-label="Filtros" hidden>
     <div class="filter-level">
       <label class="visually-hidden" for="search">Buscar</label>
       <input class="search" id="search" type="search" placeholder="Nombre del regalo" autocomplete="off" enterkeyhint="search">
@@ -39,12 +41,11 @@
       <span class="filter-label">Tipo</span>
       <div class="chips" id="kindFilter" role="group" aria-label="Tipo de regalo"></div>
     </div>
-    <div class="filter-level">
+    <div class="filter-level" id="statusLevel">
       <span class="filter-label">Estado</span>
       <div class="chips" id="statusFilter" role="group" aria-label="Estado"></div>
     </div>
   </search>
-  <p class="error" id="error" role="alert" hidden></p>
   <p class="visually-hidden" id="shown" role="status"></p>
   <section class="grid" id="gifts" aria-label="Regalos"></section>
   <p class="empty" id="empty" hidden><strong>Ningún regalo encaja</strong> Prueba con otro nombre o quita algún filtro.</p>

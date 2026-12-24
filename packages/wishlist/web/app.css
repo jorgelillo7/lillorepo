@@ -153,7 +153,10 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 1.375rem; line-he
 .star { width: 1.75rem; height: 1.75rem; fill: var(--accent); }
 .hero.left .how { margin: 0.5rem 0 0; max-width: 44rem; color: var(--ink-2); }
 .counts { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
-.error { background: var(--reserved-soft); color: var(--reserved); border-radius: 0.75rem; padding: 0.75rem 1rem; font-weight: 600; }
+.error { background: var(--reserved-soft); color: var(--reserved); border-radius: 0.75rem; padding: 0.75rem 1rem; margin: 0 0 1rem; font-weight: 600; font-size: 1.0625rem; line-height: 1.4; }
+/* The alert stays rendered so a screen reader hears its text change (display: none would make it appear instead); empty, it has no height. */
+.error:empty { padding: 0; margin: 0; }
+.retry { margin: 0 0 1rem; }
 
 /* ---- Filters: one search and short rows of chips ---- */
 .filters { display: grid; gap: 0.625rem; margin: 0 0 1.25rem; }

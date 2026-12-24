@@ -70,12 +70,6 @@ Where a chapter stands: `npm run chapter`; the order of work is the package's [`
 | 🔨 | A queue for taps made without coverage: today only the latest unsent action is kept, sent again by itself when the server answers, and lost if the page is closed | Us · `web/app.js` (`unsent`); every action already carries an id, so a queued one sent twice counts once |
 | 🚧 | No code shared between the Node packages: `penultima` repeats `wishlist`'s response helpers, `sha256`, same-site check and D1-over-SQLite test harness, about 60 lines. The piece to extract then is those `http` and `d1` helpers | A third Worker, or a fix to the same-site check needed in both · [parked-work § Shared code for the Node packages](docs/technical/parked-work.md#shared-code-for-the-node-packages) |
 
-## wishlist
-
-| | What is missing | Waiting on |
-|---|---|---|
-| 🔨 | The list page opens empty, with no message, when the account's daily requests are spent: `web/list.js` awaits `/api/list` with nothing to catch a refusal. Say that the list is back at 00:00 UTC, as `penultima` does | Us · `packages/wishlist/web/list.js`; the refusal is a 429 on the free plan ([penultima's OPERATIONS](packages/penultima/OPERATIONS.md#the-free-plan-budget)) |
-
 ## Dependencies
 
 | | What is missing | Waiting on |

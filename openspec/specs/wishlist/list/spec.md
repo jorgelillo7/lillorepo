@@ -4,7 +4,7 @@ A public gift list where each gift is claimed by one person at most, changed onl
 the browser that claimed it, and whose claimers' names only the owner sees.
 
 - **Source:** `packages/wishlist/src/app.ts`, `packages/wishlist/src/http.ts`,
-  `packages/wishlist/web/`, `packages/wishlist/wrangler.toml`, `packages/wishlist/scripts/build.ts`,
+  `packages/wishlist/web/` (`failure.js` decides what a failure is called and said), `packages/wishlist/wrangler.toml`, `packages/wishlist/scripts/build.ts`,
   `packages/wishlist/scripts/photo.ts`, `packages/wishlist/src/jpeg.ts`
 - **Verified by:** `packages/wishlist/tests/*.test.ts` (Vitest; the Worker runs
   against Node's SQLite with the real migration)
@@ -37,6 +37,55 @@ SHALL be accepted, so the address cannot be used to fill the database.
 - **WHEN** the gift id is not on the list, the request comes from another origin, or it is not JSON
 - **THEN** it is refused and nothing is stored
 - *Verifies:* `worker.test.ts: a gift that is not on the list, or a request from another site, is refused`
+
+### Requirement: A page that cannot read the list says why
+
+When the list, who has reserved what, or a change cannot be read or saved, the list page
+and `/admin` SHALL say so in plain Spanish in their alert, instead of staying empty or
+failing silently. The alert SHALL be in the page from the start and only change its text.
+A refusal with status 429 is Cloudflare's, the day's free requests being spent (the
+Worker never answers 429 itself): the message SHALL say the list has had too many visits
+today and when it is back, which is 00:00 UTC in the phone's own time. A missing
+connection and a failing server SHALL each have their own message, and a list or
+reservations that failed this way SHALL offer a button to try again. A change that was
+not saved SHALL say so and SHALL NOT be shown as done. While the list is not loaded the
+page SHALL NOT show its filters or «Ningún regalo encaja».
+
+If only the reservations cannot be read, the gifts SHALL still show, but no gift SHALL
+look free: the page SHALL say the reservations could not be read, show no state filter,
+and give each card a line saying its state is unknown and a disabled reserve button.
+
+#### Scenario: the day's requests are spent
+- **WHEN** the list or the reservations answer 429
+- **THEN** the page says the list has had too many visits today and that it is back at the hour 00:00 UTC is on the visitor's clock, with no retry button
+- *Verifies:* `failure.test.ts: is 00:00 UTC in the phone's own time, said the way Spanish says an hour`,
+  `failure.test.ts: a 429 is the day's spent requests: the Worker never answers 429 itself`,
+  `failure.test.ts: a spent day says when the list is back, and does not blame the connection`,
+  `failure.test.ts: only a list or reservations that can load again offer a retry button`
+
+#### Scenario: no connection or a failing server
+- **WHEN** a request gets no answer, or a 5xx
+- **THEN** the page tells the two apart and offers to try again
+- *Verifies:* `failure.test.ts: no answer at all is no connection`,
+  `failure.test.ts: any other refusal is the server not answering well`,
+  `failure.test.ts: a lost connection and a failing server are told apart`
+
+#### Scenario: the reservations cannot be read
+- **WHEN** the gifts load and the reservations do not
+- **THEN** the page says no gift can be reserved for now
+- *Verifies:* `failure.test.ts: a gift list that cannot read the reservations says nothing can be reserved`
+
+#### Scenario: a change that was not saved
+- **WHEN** a reservation, a purchase or an admin change fails to reach the database
+- **THEN** the page says it was not saved
+- *Verifies:* `failure.test.ts: a failed save says it was not saved, never that it was`
+
+#### Scenario: the alert and the filters in the page
+- **WHEN** the page is first drawn
+- **THEN** the alert is already there, rendered and not hidden even when empty, and the filters are hidden until the list loads
+- *Verifies:* `page.test.ts: the alert is in the page from the start and not hidden, so a screen reader hears its text change`,
+  `page.test.ts: an empty alert takes no room but is still drawn, since a region that appears is not announced like one that changes`,
+  `page.test.ts: the filters stay hidden until the list has loaded, so nothing offers to filter nothing`
 
 ### Requirement: The list can be searched by a gift's name
 
