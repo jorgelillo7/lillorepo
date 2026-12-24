@@ -623,14 +623,9 @@ class BiwengerClient:
                 waiting = self.get_my_pending_bids()
             except requests.RequestException:
                 raise exc from None
-            data = next(
-                (
-                    bid
-                    for bid in waiting
-                    if bid.get("requestedPlayers") == payload["requestedPlayers"]
-                ),
-                None,
-            ) or self._post_offer(offers_url, payload)
+            asked = payload["requestedPlayers"]
+            mine = [b for b in waiting if b.get("requestedPlayers") == asked]
+            data = mine[0] if mine else self._post_offer(offers_url, payload)
         logger.info(
             "Market bid accepted.",
             extra={
