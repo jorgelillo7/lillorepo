@@ -47,9 +47,13 @@ _RAILS_BUDGET_S = 20.0
 
 
 def due(round_data: dict, now: datetime) -> int | None:
-    """The round whose clause freeze is `LEAD_BEFORE_FREEZE` away at this tick."""
+    """The round whose clause freeze is `LEAD_BEFORE_FREEZE` away at this tick
+    or was at the one before."""
     return kickoff_lineup.due(
-        round_data, now, lead=round_context.CLAUSE_FREEZE_BEFORE + LEAD_BEFORE_FREEZE
+        round_data,
+        now,
+        lead=round_context.CLAUSE_FREEZE_BEFORE + LEAD_BEFORE_FREEZE,
+        window=kickoff_lineup.RETRY_WINDOW,
     )
 
 
@@ -66,6 +70,13 @@ def claim(key: str, now: float) -> bool:
     return firestore.run_transaction(txn)
 
 
+def _release(key: str) -> None:
+    try:
+        firestore.delete_document(COLLECTION, key)
+    except Exception:
+        logger.exception("Clause proposal claim not released.", extra={"key": key})
+
+
 def format_proposal(target: dict, cash: int) -> str:
     """The proposal card, in Spanish, HTML-escaped."""
     return (
@@ -79,7 +90,7 @@ def format_proposal(target: dict, cash: int) -> str:
         f"({target['clause_gain_per_m']:.0f} por millón)\n"
         f"Tu cash: <b>{format_euros(cash)}</b>\n"
         "\n"
-        "<i>Las cláusulas se congelan en hora y media. Es irreversible: "
+        "<i>Las cláusulas se congelan en menos de hora y media. Es irreversible: "
         "solo se paga si pulsas.</i>"
     )
 
@@ -95,7 +106,15 @@ def run(round_data: dict, now: datetime) -> dict:
     key = f"{config.CURRENT_SEASON}-{round_id}"
     if not claim(key, time.time()):
         return {"round_id": round_id, "already": True}
+    try:
+        return _propose(round_id, key)
+    except Exception:
+        # A failed read or send must not spend the round: the next tick retries.
+        _release(key)
+        raise
 
+
+def _propose(round_id: int, key: str) -> dict:
     ctx = build_context()
     biwenger = ctx.biwenger
     my_squad = biwenger.get_manager_squad(config.USER_SQUAD_URL, biwenger.user_id)
