@@ -8,9 +8,9 @@ import type { Env, Later, Tab } from "./types.ts";
 
 const DAY = 24 * 60 * 60;
 /** New tables a day, for everybody: it keeps an ordinary day well inside the free plan. */
-export const TABS_PER_DAY = 60;
+export const TABS_PER_DAY = 100;
 /** With this many the owner is told, while there is still room. */
-export const MANY_TABS = 30;
+export const MANY_TABS = 50;
 const BODY_LIMIT = 2048;
 /** Two queries each, under the free plan's 50 queries a request. */
 const ATTEMPTS = 20;

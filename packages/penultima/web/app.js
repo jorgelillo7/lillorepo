@@ -1316,7 +1316,25 @@ function pasteForm() {
 
 /** How many tables are asked for their news when the start page opens: the first ones, and the ones not asked for longest. */
 const FRESH = 3;
+const VERSION = "1.6";
 const PRIVACY = "https://jorgelillo7.github.io/privacy/penultima/";
+const PLAY = "https://play.google.com/store/apps/details?id=com.jorgelillo.penultima";
+/** An iPad says it is a Mac, but no Mac has a touch screen. */
+const onApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+const outside = (href, text) => h("a", { class: "button wide", href, target: "_blank", rel: "noopener" }, text);
+
+const aboutSheet = () => ({
+  title: "La penúltima",
+  body: () => [
+    h("p", { class: "muted" }, `Versión ${VERSION}`),
+    h("p", {}, "Las rondas del bar entre amigos. Gratis, sin anuncios y sin rastreo. Hecha con cariño por Jorge Lillo."),
+    h("p", {}, h("strong", {}, "Gracias a Cristina Nuño Sáiz"), ", que tuvo la idea. 🍻"),
+    !onApple && outside(PLAY, "La app en Google Play"),
+    outside(PRIVACY, "Política de privacidad"),
+    h("p", { class: "muted" }, "Para mayores de edad. Bebe con moderación."),
+  ],
+});
 
 function renderStart() {
   const tables = storage.get("tables", []);
@@ -1346,9 +1364,9 @@ function renderStart() {
       h(
         "p",
         { class: "muted" },
-        "Sin cuentas ni instalar nada. Cada mesa se borra sola: a los 14 días si estáis en paz, a los 90 si alguien debe. ",
-        h("a", { href: PRIVACY, target: "_blank", rel: "noopener" }, "Política de privacidad"),
+        "Sin cuentas ni instalar nada. Cada mesa se borra sola: a los 14 días si estáis en paz, a los 90 si alguien debe.",
       ),
+      h("button", { type: "button", class: "link", key: "about", on: () => openSheet(aboutSheet()) }, "Información"),
     ),
   );
   const stale = [...tables].sort((a, b) => (a.seen ?? 0) - (b.seen ?? 0)).slice(0, FRESH);

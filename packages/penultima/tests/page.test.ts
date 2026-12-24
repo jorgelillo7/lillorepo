@@ -37,3 +37,8 @@ test("every file the page, the manifest and the service worker name is served", 
   expect(shown.length).toBeGreaterThan(0);
   expect([...page, ...icons, ...shown, "/sw.js"].filter((path) => !served(path))).toEqual([]);
 });
+
+test("the version in the information is the latest of the release notes", () => {
+  const [, latest] = readFileSync(new URL("../release-notes.md", WEB), "utf8").match(/^### \*\*v([\d.]+)/m)!;
+  expect(read("app.js")).toContain(`const VERSION = "${latest}"`);
+});

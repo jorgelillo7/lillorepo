@@ -213,9 +213,9 @@ first real evening**: the `Live` object's duration, in GB-s, next to the request
 
 `TABS_PER_DAY` in `src/app.ts` bounds how many tables are opened in any 24 hours, for
 everybody together, so a stranger who finds the address cannot open thousands. At the
-value there today, 60, a day of typical evenings is about 60 × 640 = 38,400 Worker
-requests with sockets, under half of the allowance. Without sockets it is
-60 × 2,280 = 136,800, over it: **if the switch is left off, or the day's Durable
+value there today, 100, a day of typical evenings is about 100 × 640 = 64,000 Worker
+requests with sockets, under two thirds of the allowance. Without sockets it is
+100 × 2,280 = 228,000, over twice it: **if the switch is left off, or the day's Durable
 Object duration proves to run out, lower `TABS_PER_DAY`** to what polling holds,
 about 43 such evenings. The owner is told on Telegram when the day reaches
 `MANY_TABS` tables and when it reaches `TABS_PER_DAY`.
