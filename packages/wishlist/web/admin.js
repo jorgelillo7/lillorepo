@@ -1,6 +1,8 @@
-import { el, when, getJSON, post, postPhoto, plural, showError } from "/common.js";
+import { el, when, getJSON, post, postPhoto, plural, showError, wireCancel } from "/common.js";
 import { Failure, canRetry, failureKind, messageFor } from "/failure.js";
 import { byPerson } from "/people.js";
+
+wireCancel();
 
 const rows = document.getElementById("rows");
 const dialog = document.getElementById("giftDialog");
@@ -73,14 +75,13 @@ for (const id of ["photoCamera", "photoLibrary"]) {
     const file = input.files[0];
     input.value = "";
     if (!file) return;
-    formError.hidden = true;
+    formError.textContent = "";
     try {
       chosen = await resize(file);
       showPreview(chosen);
     } catch {
       chosen = null;
       formError.textContent = "No se ha podido leer esa foto. Prueba con otra.";
-      formError.hidden = false;
     }
   });
 }
@@ -88,7 +89,7 @@ for (const id of ["photoCamera", "photoLibrary"]) {
 function openForm(gift) {
   editing = gift;
   chosen = null;
-  formError.hidden = true;
+  formError.textContent = "";
   document.getElementById("giftHeading").textContent = gift ? "Editar regalo" : "Añadir regalo";
   fields.recipient.replaceChildren(
     el("option", { value: "" }, "Sin destinatario"),
@@ -130,7 +131,7 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!form.reportValidity()) return;
   save.disabled = true;
-  formError.hidden = true;
+  formError.textContent = "";
   try {
     let photo = editing?.photo;
     if (chosen) {
@@ -157,7 +158,6 @@ form.addEventListener("submit", async (event) => {
     await refresh();
   } catch (error) {
     formError.textContent = wording(error);
-    formError.hidden = false;
   } finally {
     save.disabled = false;
   }
@@ -170,7 +170,7 @@ const occasionForm = document.getElementById("occasionForm");
 const occasionError = document.getElementById("occasionError");
 
 function openOccasion() {
-  occasionError.hidden = true;
+  occasionError.textContent = "";
   document.getElementById("occasionTitle").value = list.title ?? "";
   document.getElementById("occasionSubtitle").value = list.subtitle ?? "";
   const theme = document.getElementById("occasionTheme");
@@ -216,14 +216,12 @@ occasionForm.addEventListener("submit", async (event) => {
     });
   } catch (error) {
     occasionError.textContent = wording(error);
-    occasionError.hidden = false;
     return;
   }
   if (!response.ok) {
     occasionError.textContent = refused(response)
       ? await reason(response)
       : "No se ha podido guardar: revisa que el título y los nombres no estén vacíos.";
-    occasionError.hidden = false;
     return;
   }
   occasionDialog.close();

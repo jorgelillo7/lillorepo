@@ -51,15 +51,15 @@
   <p class="empty" id="empty" hidden><strong>Ningún regalo encaja</strong> Prueba con otro nombre o quita algún filtro.</p>
 </main>
 
-<dialog id="reserveDialog" class="sheet">
+<dialog id="reserveDialog" class="sheet" aria-labelledby="reserveTitle">
   <form method="dialog" id="reserveForm">
-    <h2>Lo regalo yo</h2>
+    <h2 id="reserveTitle">Lo regalo yo</h2>
     <p class="dialog-gift" id="reserveGift"></p>
     <label for="reserveName">Tu nombre <span class="optional">(opcional)</span></label>
     <input id="reserveName" name="name" maxlength="40" autocomplete="nickname" placeholder="Por ejemplo, tía Ana">
     <p class="hint">Solo lo ve quien organiza la lista; los demás ven «Reservado».</p>
     <div class="actions">
-      <button value="cancel" class="button ghost" formnovalidate>Cancelar</button>
+      <button type="button" class="button ghost" data-close>Cancelar</button>
       <button value="confirm" class="button primary">Reservar</button>
     </div>
   </form>
