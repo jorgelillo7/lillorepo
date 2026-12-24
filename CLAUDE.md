@@ -8,7 +8,7 @@ each with its own `npm` workflow (see their READMEs).
 
 A package that is not Python stays outside Bazel: its own toolchain and
 lockfile, its own job in `ci.yml` registered as a required check, and its own
-runbook (`penultima`'s job is not a required check yet: `PENDING.md`). It shares nothing with `core`, so Bazel would add a second dependency
+runbook. It shares nothing with `core`, so Bazel would add a second dependency
 graph and no caching worth having.
 
 Personal habits that hold in every repo — Spanish in the conversation and
@@ -95,7 +95,7 @@ If it's urgent, the fast path is the same path: branch, PR, wait for the
 required checks, merge.
 
 This is enforced, not just policy: `master` has branch protection (required
-status checks `Lint`, `Test`, `Interactive fiction` and `Wishlist` from `ci.yml` (its `Penultima` job runs on every PR and is not required yet), branches up to date with
+status checks `Lint`, `Test`, `Interactive fiction`, `Wishlist` and `Penultima` from `ci.yml`, branches up to date with
 `master` before merging, `enforce_admins` on, no force-pushes). A direct push is rejected by GitHub regardless of intent.
 
 Rationale:

@@ -40,6 +40,18 @@ test("every file the page, the manifest and the service worker name is served", 
   expect([...page, ...icons, ...shown, "/sw.js"].filter((path) => !served(path))).toEqual([]);
 });
 
+test("the page asks at once for every script it imports, and for no other", () => {
+  const asked = [...read("index.html").matchAll(/rel="modulepreload" href="\/([\w-]+\.js)"/g)].map(([, file]) => file);
+  const imported = new Set<string>();
+  const follow = (file: string) => {
+    for (const [, next] of read(file).matchAll(/^import .* from "\.\/([\w-]+\.js)"/gm)) {
+      if (!imported.has(next)) follow((imported.add(next), next));
+    }
+  };
+  follow("app.js");
+  expect(asked.sort()).toEqual([...imported].sort());
+});
+
 test("every script of the page loads: a name declared twice leaves the page blank", () => {
   const scripts = readdirSync(WEB).filter((file) => file.endsWith(".js"));
   expect(scripts).toContain("app.js");

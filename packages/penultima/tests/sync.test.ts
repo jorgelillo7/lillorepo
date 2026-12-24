@@ -10,9 +10,9 @@ test("the page asks often only while something is going on, and in the end stops
   expect(pace(true, 200 * MINUTE)).toBeNull();
 });
 
-test("with a socket the page still makes sure within a minute, a round open or not", () => {
-  expect(wait(true, 0, true)).toBeLessThanOrEqual(MINUTE);
-  expect(wait(false, 0, true)).toBeLessThanOrEqual(MINUTE);
+test("with a socket the page still makes sure within five minutes, a round open or not", () => {
+  expect(wait(true, 0, true)).toBeLessThanOrEqual(5 * MINUTE);
+  expect(wait(false, 0, true)).toBeLessThanOrEqual(5 * MINUTE);
   expect(wait(true, 0, false)).toBe(pace(true, 0));
   expect(wait(true, 200 * MINUTE, true)).toBeNull();
 });

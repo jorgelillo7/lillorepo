@@ -63,6 +63,8 @@ export interface LiveContext {
   acceptWebSocket(socket: LiveSocket): void;
   getWebSockets(): LiveSocket[];
   setWebSocketAutoResponse(pair: unknown): void;
+  /** What was last set, kept while the object sleeps. */
+  getWebSocketAutoResponse(): { response: string } | null;
   /** When a page last said "ping". */
   getWebSocketAutoResponseTimestamp(socket: LiveSocket): Date | null;
 }

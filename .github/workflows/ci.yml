@@ -1,8 +1,7 @@
 # CI gate for pull requests: lint + full test suite, no deploys.
 # Deploys stay exclusively in deploy.yml (push to master). Branch
-# protection on master requires the "Lint", "Test", "Interactive fiction" and
-# "Wishlist" checks below, so a red PR cannot be merged. "Penultima" runs on
-# every PR too and is not required yet.
+# protection on master requires the "Lint", "Test", "Interactive fiction",
+# "Wishlist" and "Penultima" checks below, so a red PR cannot be merged.
 name: CI
 
 on:

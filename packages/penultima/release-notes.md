@@ -5,7 +5,9 @@ What changed for whoever sits at a table, newest first. 🍻
 ### **v1.6.1 - The Last Tap Wins (24 December 2026)**
 
 * **📶 Poor signal**: an order that did not get out waits, also with a sheet open, and goes by itself when the signal is back. If you change your mind meanwhile, the last tap wins: the old one used to come back over it. After two minutes it asks you first.
-* **📡 A round is never missed for long**: a phone that stopped hearing the table without knowing finds out within a minute. It could take five.
+* **📡 A round is not missed**: a phone that did not hear a change finds out some twenty seconds later. It could take five minutes, which is still the most when the change never left the server.
+* **📱 iPhone, from the home screen**: the top of the page no longer hides under the blurred strip of the clock.
+* **🪶 Half the traffic**: an evening asks the server about half as often, so more tables fit in a day.
 * **🌙 Past midnight**: the table of the evening stays at the top of «Tus mesas», with «Queda por pagar» if a round or the pot is pending, instead of folded away as settled.
 * **🫙 A pot already shared out** stays as it was: its rounds can no longer be taken back or changed.
 

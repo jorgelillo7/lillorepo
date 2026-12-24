@@ -9,23 +9,45 @@ const pending: Promise<unknown>[] = [];
 export const ORIGIN = "https://penultima.test";
 const MIGRATIONS = new URL("../migrations/", import.meta.url);
 
-class AutoResponse {}
-Object.assign(globalThis, { WebSocketRequestResponsePair: AutoResponse });
+class AutoResponse {
+  request: string;
+  response: string;
+  constructor(request: string, response: string) {
+    this.request = request;
+    this.response = response;
+  }
+}
+class Pair {
+  0 = {};
+  1 = {};
+}
+Object.assign(globalThis, { WebSocketRequestResponsePair: AutoResponse, WebSocketPair: Pair });
+
+export const tokenHash = async (token: string) => Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))).toString("hex");
 
 /** The objects that hold each table's sockets. `page` opens one there and gives what it hears. */
 function lives() {
   const sockets = new Map<string, LiveSocket[]>();
+  const answers = new Map<string, { response: string }>();
   const of = (name: string) => sockets.get(name) ?? sockets.set(name, []).get(name)!;
   return {
     LIVE: {
       idFromName: (name: string) => name,
       get: (id: unknown) =>
-        new Live({ getWebSockets: () => of(id as string), acceptWebSocket: () => {}, setWebSocketAutoResponse: () => {}, getWebSocketAutoResponseTimestamp: () => null }),
+        // A new object each time, over what the runtime keeps: as after it has slept.
+        new Live({
+          getWebSockets: () => of(id as string),
+          acceptWebSocket: () => {},
+          setWebSocketAutoResponse: (pair) => void answers.set(id as string, pair as { response: string }),
+          getWebSocketAutoResponse: () => answers.get(id as string) ?? null,
+          getWebSocketAutoResponseTimestamp: () => null,
+        }),
     },
+    /** What a ping at a table is answered. */
+    pong: async (token: string) => answers.get(await tokenHash(token))?.response,
     async page(token: string, broken = false) {
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
       const heard: { v: number; rounds: unknown[] }[] = [];
-      of(Buffer.from(digest).toString("hex")).push({
+      of(await tokenHash(token)).push({
         send(message) {
           if (broken) throw new Error("closed");
           heard.push(JSON.parse(message));
@@ -59,8 +81,8 @@ export function environment() {
     };
     return statement;
   };
-  const { LIVE, page } = lives();
-  return { env: { DB: { prepare }, LIVE } as Env, sqlite, hooks, page };
+  const { LIVE, page, pong } = lives();
+  return { env: { DB: { prepare }, LIVE } as Env, sqlite, hooks, page, pong };
 }
 
 /** A browser: it keeps the cookie the Worker sets, as a real one would. */
