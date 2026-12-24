@@ -54,6 +54,24 @@ export function sorted(/** @type {Kept[]} */ list, /** @type {number} */ now) {
   return { current: list.filter(first), settled: list.filter((one) => !first(one)) };
 }
 
+/** A name's letters as they are seen: an accent or a whole emoji is one. */
+const letters = (/** @type {string} */ name) => ("Segmenter" in Intl ? [...new Intl.Segmenter("es").segment(name)].map(({ segment }) => segment) : [...name]);
+
+/**
+ * What stands for somebody in a circle: the first letter, and when others share it, the first
+ * later one that tells them apart: "An" and "Al", "Ee" and "Es" for Elena and Elsa.
+ * @param {string} name
+ * @param {string[]} names everybody's, this one included
+ */
+export function initials(name, names) {
+  const plain = (/** @type {string | undefined} */ letter) => letter?.toLocaleUpperCase("es");
+  const [first, ...rest] = letters(name);
+  const others = names.filter((other) => other !== name).map(letters).filter((other) => plain(other[0]) === plain(first));
+  if (!others.length) return first.toLocaleUpperCase("es");
+  const apart = rest.find((letter, i) => letter.trim() && others.every((other) => plain(other[i + 1]) !== plain(letter)));
+  return first.toLocaleUpperCase("es") + (apart ?? rest[0] ?? "").toLocaleLowerCase("es");
+}
+
 /** What a table is called. */
 export const titleOf = (/** @type {string | null | undefined} */ name, /** @type {string} */ host) => name || `La mesa de ${host}`;
 

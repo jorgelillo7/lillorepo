@@ -7,7 +7,7 @@ import { accounts, billShares, order, owing, potOf, settle, shares, usual } from
 import { allowed, canRing, forgetAddress, hushBell, needsHomeScreen, pushAddress, refused, rememberTable } from "./bell.js";
 import { euros, parseEuros } from "./euros.js";
 import { Failed, follow, glance, openTable } from "./sync.js";
-import { dayOf, keep, sorted, summary, titleOf } from "./tables.js";
+import { dayOf, initials, keep, sorted, summary, titleOf } from "./tables.js";
 
 const app = document.getElementById("app");
 const sheet = document.getElementById("sheet");
@@ -196,10 +196,8 @@ function send(event, type, more = {}, then) {
 
 /* ---- Pieces ---- */
 
-const firstLetter = (name) => ("Segmenter" in Intl ? [...new Intl.Segmenter("es").segment(name)][0].segment : [...name][0]).toLocaleUpperCase("es");
-
 const face = (person) => {
-  const circle = h("span", { class: "face", "aria-hidden": true }, firstLetter(person.name));
+  const circle = h("span", { class: "face", "aria-hidden": true }, initials(person.name, state.people.map(({ name }) => name)));
   circle.style.background = FACES[person.id % FACES.length];
   return circle;
 };
@@ -933,6 +931,20 @@ function shareButton(transfers) {
   return h("a", { class: "button", href: whatsApp(text), target: "_blank", rel: "noreferrer" }, "Enviar las cuentas por WhatsApp");
 }
 
+const peopleSheet = () => ({
+  title: "En la mesa",
+  body: () => [
+    h(
+      "ul",
+      { class: "rows" },
+      [...here(), ...state.people.filter((person) => person.gone)].map((person) =>
+        h("li", {}, h("span", { class: "who" }, face(person), h("span", {}, person.name, person.id === state.me ? h("small", {}, "Tú") : person.gone && h("small", {}, "Ya se ha ido")))),
+      ),
+    ),
+    h("button", { type: "button", class: "wide", key: "invite-3", on: () => openSheet(inviteSheet()) }, "Invitar a alguien más"),
+  ],
+});
+
 const nameSheet = () => ({
   title: "¿Cómo se llama la mesa?",
   keep: true,
@@ -1002,7 +1014,7 @@ function idleScreen(last) {
       "section",
       { class: "call-area" },
       callButton(lastNumber()),
-      here().length > 1 && h("p", { class: "faces" }, h("span", { class: "visually-hidden" }, `En la mesa: ${list(here().map((person) => person.name))}`), here().map(face)),
+      here().length > 1 && h("button", { type: "button", class: "faces", key: "people", on: () => openSheet(peopleSheet()) }, h("span", { class: "visually-hidden" }, `En la mesa: ${list(here().map((person) => person.name))}`), here().map(face)),
       bellOffer(),
       !last && h("p", {}, "Cuando alguien diga «¡otra ronda!», que lo pulse. A todos les saldrá para pedir."),
       !last && potButton(),
@@ -1345,7 +1357,7 @@ function pasteForm() {
 
 /** How many tables are asked for their news when the start page opens: the first ones, and the ones not asked for longest. */
 const FRESH = 3;
-const VERSION = "1.6.1";
+const VERSION = "1.6.2";
 const PRIVACY = "https://jorgelillo7.github.io/privacy/penultima/";
 const PLAY = "https://play.google.com/store/apps/details?id=com.jorgelillo.penultima";
 /** An iPad says it is a Mac, but no Mac has a touch screen. */

@@ -226,6 +226,17 @@ called "La mesa de" whoever opened it.
 - **THEN** it is called «Vermú» and «La mesa de Ana», and the start page's record keeps the name
 - *Verifies:* `tables.test.ts: a table is called by its name, or after whoever opened it`
 
+### Requirement: Who is at the table can be read
+
+The circles of the people at the table SHALL open the list of their names, those who left
+at the end and marked. A circle SHALL have the first letter of the name, and a second one
+that tells them apart when others at the table share the first.
+
+#### Scenario: two names with the same letter
+- **WHEN** Ana, Alba and Caro are at the table
+- **THEN** their circles say «An», «Al» and «C»
+- *Verifies:* `tables.test.ts: a circle has one letter, and a second one only to tell two people apart`
+
 ### Requirement: A payment between two people is noted once
 
 Noting a payment SHALL store it only if the bill still proposes that payment: the same

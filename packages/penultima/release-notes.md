@@ -2,6 +2,11 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.6.2 - Who Is Who (24 December 2026)**
+
+* **👥 Tap the circles** under the button to read the names of everybody at the table.
+* **🔤 Two people with the same letter** get a second one: «An» and «Al», where both were «A».
+
 ### **v1.6.1 - The Last Tap Wins (24 December 2026)**
 
 * **📶 Poor signal**: an order that did not get out waits, also with a sheet open, and goes by itself when the signal is back. If you change your mind meanwhile, the last tap wins: the old one used to come back over it. After two minutes it asks you first.

@@ -87,6 +87,10 @@ def evening(site, ana, beto, caro):
         phone.page.locator(".cap").wait_for()
     ana.page.get_by_text("Sois 3").wait_for()
     ana.shot("table")
+    ana.page.locator(".faces").click()
+    expect(ana.page.get_by_role("dialog").get_by_text("Caro")).to_be_visible()
+    ana.shot("people")
+    ana.tap("Cerrar")
 
     ana.tap("¿Ponéis bote?")
     ana.write("¿Cuánto pone cada uno?", "20")

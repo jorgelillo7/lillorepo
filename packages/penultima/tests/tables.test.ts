@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { dayOf, keep, sorted, summary, titleOf } from "../web/tables.js";
+import { dayOf, initials, keep, sorted, summary, titleOf } from "../web/tables.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date(2027, 0, 1, 0, 30).getTime();
@@ -73,4 +73,14 @@ test("the day of a table goes by the calendar: past midnight it was yesterday", 
   expect(dayOf(NOW, NOW)).toBe("Hoy");
   expect(dayOf(NOW - 60 * 60 * 1000, NOW)).toBe("Ayer");
   expect(dayOf(NOW - 3 * DAY, NOW)).toContain("dic");
+});
+
+test("a circle has one letter, and a second one only to tell two people apart", () => {
+  const all = (...names: string[]) => names.map((name) => initials(name, names));
+  expect(all("Ana", "Beto", "caro")).toEqual(["A", "B", "C"]);
+  expect(all("Ana", "alba", "Caro")).toEqual(["An", "Al", "C"]);
+  expect(all("Elena", "Elsa")).toEqual(["Ee", "Es"]);
+  expect(all("Ana", "Ana María")).toEqual(["An", "Am"]);
+  expect(all("A", "Ana")).toEqual(["A", "An"]);
+  expect(all("👨‍👩‍👧 Familia", "👨‍👩‍👧 Vecinos")).toEqual(["👨‍👩‍👧f", "👨‍👩‍👧v"]);
 });
