@@ -113,7 +113,7 @@ function quickPlay(series: Series, i: number, stories: string): NonNullable<Fact
   for (const code of tried) {
     const r = play(code, QUICK_STATES);
     for (const [passage, message] of Object.entries(r.errors)) errors.add(`[${passage}] ${message}`);
-    if (code !== undefined && !entryOf(series.stories[i], carry!, code, beyond, gameOver)) problems.push(`code ${code} of the previous chapter is treated like a wrong one`);
+    if (code !== undefined && !entryOf(series.stories[i], carry!, code, beyond, { gameOver })) problems.push(`code ${code} of the previous chapter is treated like a wrong one`);
     notes.push(`${code ?? "from the start"}: ${r.states} states${r.truncated ? " and more" : ""}, ${Object.keys(r.endCodes).length} end codes`);
   }
   problems.push(...errors);

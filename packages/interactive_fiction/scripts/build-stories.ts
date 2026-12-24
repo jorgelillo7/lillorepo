@@ -26,7 +26,7 @@ import { exploreSeriesCached } from "./explore-cache.ts";
 import { copyMedia, encodeImages } from "./images.ts";
 import type { SceneFile } from "../src/engine/scenes.ts";
 import { checkChapter, checkShared, loadScenes } from "./series-checks.ts";
-import { loadSeries, heldPictures, resourceFolders, seriesIds, servedGame, servedScenes, servedStory, storyVersion, type Series } from "./series.ts";
+import { loadSeries, publishedPictures, resourceFolders, seriesIds, servedGame, servedScenes, servedStory, storyVersion, type Series } from "./series.ts";
 import { publishProblems } from "./source-guard.ts";
 import { previewLockKey, publishWorlds, readLock } from "./worlds.ts";
 
@@ -51,8 +51,8 @@ function copySeriesMedia(series: Series, scenes: (SceneFile | null)[], outDir: s
     ...["resources", "scenes"].map((f): [string, string] => [join(series.dir, f), f]),
     ...resourceFolders(series, WITH_DRAFTS).map((from): [string, string] => [from, "resources"]),
   ];
-  const held = heldPictures(series, scenes, WITH_DRAFTS);
-  for (const [from, to] of copies) copyMedia(from, join(outDir, to), (src) => !held.has(join(to, relative(from, src))));
+  const published = publishedPictures(series, scenes, WITH_DRAFTS);
+  for (const [from, to] of copies) copyMedia(from, join(outDir, to), (src) => published(join(to, relative(from, src))));
 }
 
 /** Reads every check on a series that needs no exploring; what is wrong is printed and fails the build. */

@@ -122,6 +122,13 @@ test("a code refused at more length than nonsense is still refused", () => {
   expect(rejectedCodes(door, carry, ["KEY", "KEE"])).toEqual(["KEE"]);
 });
 
+test("a chapter that checks the code and sends the reader on by itself tells a refused one too", () => {
+  const door = parseTwee(
+    ':: Start\n(input: bind $previous)[[Give|Check]]\n\n:: Check\n(if: $previous is "KEY")[(go-to: "In")](else:)[(go-to: "No")]\n\n:: In\n(set:$code to "DONE")\n\n:: No\n[[Start]]\n\n:: Setup [startup]\n(set:$previous to "")(set:$code to "")',
+  );
+  expect(rejectedCodes(door, { from: "code", to: "previous" }, ["KEY", "GHOST"])).toEqual(["GHOST"]);
+});
+
 describe("codes carried into a chapter", () => {
   // Twelve codes, each carrying in a knife, a mood and a light; only one pair opens a passage.
   const knives = ["kept", "lost", "used"];

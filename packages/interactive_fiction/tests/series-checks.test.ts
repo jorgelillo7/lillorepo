@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import type { SceneFile } from "../src/engine/scenes.ts";
 import { parseTwee } from "../src/engine/source.ts";
 import { checkChapter } from "../scripts/series-checks.ts";
-import { heldPictures, resourceFolders, servedGame, type ChapterEntry, type Series } from "../scripts/series.ts";
+import { publishedPictures, resourceFolders, servedGame, type ChapterEntry, type Series } from "../scripts/series.ts";
 
 test("everything wrong in a chapter is listed at once", () => {
   const story = parseTwee(':: StoryTitle\nT\n\n:: StoryData\n{"start": "A", "format": "Harlowe"}\n\n:: A\n(nosuchmacro: 1)\n[[Go|Nowhere]]');
@@ -62,14 +62,17 @@ test("a draft's scene pictures, rooms, documents and stings stay out of the publ
       title: { image: "scenes/cover.jpg" },
       audio: { rooms: { hall: "hum", attic: "drip", spare: "hum" }, stings: [{ chapter: "01", passage: "A" }, { chapter: "02", passage: "A" }] },
       documents: [{ chapter: "02", passage: "A", title: "Diary" }],
+      inventory: { variable: "items", items: { key: { quote: { chapter: "01", passage: "A", text: "Text." } }, saw: { quote: { chapter: "02", passage: "A", text: "Text." } } } },
     },
   };
-  expect([...heldPictures(series, scenes, false)]).toEqual(["scenes/attic.jpg"]);
+  const pictures = ["scenes/hall.jpg", "scenes/attic.jpg", "scenes/cover.jpg", "scenes/nobody.jpg", "resources/map.jpg"];
+  expect(pictures.filter(publishedPictures(series, scenes, false))).toEqual(["scenes/hall.jpg", "scenes/cover.jpg", "resources/map.jpg"]);
   expect(servedGame(series, scenes, false)).toEqual({
     title: { image: "scenes/cover.jpg" },
     audio: { rooms: { hall: "hum", spare: "hum" }, stings: [{ chapter: "01", passage: "A" }] },
     documents: [],
+    inventory: { variable: "items", items: { key: { quote: { chapter: "01", passage: "A", text: "Text." } } } },
   });
-  expect(heldPictures(series, scenes, true).size).toBe(0);
+  expect(pictures.filter(publishedPictures(series, scenes, true))).toContain("scenes/attic.jpg");
   expect(servedGame(series, scenes, true)).toEqual(series.game);
 });

@@ -29,7 +29,7 @@ const MEDIA = /\.(png|jpe?g|webp|avif|gif|svg|mp3|ogg|webm|m4a)$/i;
  */
 export function copyMedia(from: string, to: string, wanted: (src: string) => boolean = () => true): void {
   if (!existsSync(from)) return;
-  cpSync(from, to, { recursive: true, dereference: true, filter: (src) => (!/\.[^/]+$/.test(src) || MEDIA.test(src)) && wanted(src) });
+  cpSync(from, to, { recursive: true, dereference: true, filter: (src) => !/\.[^/]+$/.test(src) || (MEDIA.test(src) && wanted(src)) });
 }
 
 /** The widths to encode for a picture `width` pixels wide: those below it, and its own. Never enlarged. */

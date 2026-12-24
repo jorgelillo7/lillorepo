@@ -23,7 +23,7 @@ export interface ExploreOptions {
   gameOver?: GameOverRule;
   /** Called with every distinct (passage, state) pair, before it is rendered. */
   onVisit?: (passage: string, vars: Vars) => void;
-  /** Ends the exploration at the first pair it says yes to; what the report then lacks says nothing. */
+  /** Ends the exploration at the first page it says yes to, by the passage landed on and the state it was entered with; what the report then lacks says nothing. */
   stopAt?: (passage: string, vars: Vars) => boolean;
 }
 
@@ -240,11 +240,11 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
     // Free what has been played; the queue only grows at its end.
     (queue as unknown[])[head] = undefined;
     options.onVisit?.(passage, clone(vars));
-    if (options.stopAt?.(passage, vars)) break;
     try {
       // Rendering is deterministic: one render gives the page and the state every choice starts from.
       const after = clone(vars);
       const first = rt.visit(after, passage);
+      if (options.stopAt?.(first.passage, vars)) break;
       reached.add(first.passage);
       if (first.actions.length === 0) {
         deadEnds[first.passage] = (deadEnds[first.passage] ?? 0) + 1;
@@ -340,10 +340,10 @@ export function rejectedIn(report: ExploreReport, previous: string[]): string[] 
  * `beyond` being those it does. Undefined when the chapter refuses the code. How many passages the
  * code reaches would not tell: a chapter may answer a near miss at more length than plain nonsense.
  */
-export function entryOf(story: Story, carry: Carry, code: string, beyond: ReadonlySet<string>, gameOver?: GameOverRule): Vars | undefined {
+export function entryOf(story: Story, carry: Carry, code: string, beyond: ReadonlySet<string>, options: Pick<ExploreOptions, "gameOver" | "preset"> = {}): Vars | undefined {
   let entry: Vars | undefined;
   explore(story, {
-    gameOver,
+    ...options,
     maxStates: PROBE_STATES,
     inputs: { [carry.to]: [code] },
     stopAt: (passage, vars) => {
@@ -377,7 +377,7 @@ export function exploreWithCodes(
   const beyond = new Set(wrong.reached);
   const entries = new Map<string, Vars>();
   for (const code of previous) {
-    const entry = entryOf(story, carry, code, beyond, rest.gameOver);
+    const entry = entryOf(story, carry, code, beyond, rest);
     if (entry) entries.set(code, entry);
   }
   const accepted = previous.filter((code) => entries.has(code));
