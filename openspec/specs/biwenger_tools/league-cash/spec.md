@@ -207,7 +207,7 @@ closing at 07:00 the day after settles once the round has started. When those
 bids, all won, would leave the balance below zero, it SHALL send the owner the
 balance and a plan to cover it from the offers already in the inbox
 (`cover_plan`): the fewest sales, largest offer first, each of one player
-outside the saved lineup, never a keeper, one offer per player, never taking
+bought outright, outside the saved lineup, never a keeper, one offer per player, never taking
 the squad below `TRADER_MIN_SQUAD`, saying whether they cover the gap. Each
 sale in the plan SHALL follow as its own card with the offer's own buttons
 (accept, reject, ignore), so the bot's offer handler settles it; the other
@@ -217,13 +217,16 @@ plan and the offers are listed as before; an offer with no id, or with no positi
 amount, is left out of the plan; a card that fails to send is
 logged and does not repeat the warning. A balance at or above zero sends
 nothing. It never sells: every sale is the owner's tap. Each lead is claimed once per round, so a duplicate tick stays quiet; a
-read or send that fails releases the claim, so the next tick retries it. The
+read or send that fails releases the claim, and the next tick, still inside the
+lead's window, retries it. The
 tick runs from 07:00 to 23:45, so a lead that falls overnight is skipped.
 
 #### Scenario: when it looks
 - **WHEN** a tick falls 48 h, 24 h or 3 h before the first kick-off
-- **THEN** it reads the balance; at any other tick it does not log in
+- **THEN** it reads the balance; the tick after it does only when that one failed;
+  at any other tick it does not log in
 - *Verifies:* `test_it_is_due_two_days_one_day_and_three_hours_before_the_first_kick_off`,
+  `test_the_next_tick_is_still_due_so_a_failed_lead_is_retried`,
   `test_a_tick_off_the_windows_never_logs_in`
 
 #### Scenario: negative after the waiting bids

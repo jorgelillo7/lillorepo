@@ -53,6 +53,15 @@ logarithmic axis would leave "muy fuerte" a sliver.
 - *Verifies:* `test_the_scale_mark_falls_inside_its_own_class_segment`,
   `test_each_class_has_its_own_tone_and_unknown_is_zero`
 
+### Requirement: A request that fails gets the site's own page
+
+A 400, a 403 or an unhandled failure SHALL show a page of the site, in Spanish, with a
+way back to the catalogue, and keep its status code.
+
+#### Scenario: a page whose data cannot be read
+- **WHEN** a request raises **THEN** the answer is a 500 with the site's page
+- *Verifies:* `test_an_unhandled_failure_gets_the_site_s_own_page`
+
 ### Requirement: An unknown address gets the site's own 404 page
 
 Any 404 SHALL render the site's page, inside the frame, with a link back to the

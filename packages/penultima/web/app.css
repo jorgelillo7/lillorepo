@@ -1042,6 +1042,7 @@ button.pick-one[aria-pressed="true"] {
   inset-block-start: max(0.75rem, env(safe-area-inset-top));
   z-index: 20;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
   max-inline-size: 30rem;
@@ -1058,7 +1059,7 @@ button.pick-one[aria-pressed="true"] {
 }
 
 .toast p {
-  flex: 1 1 0;
+  flex: 1 1 7rem;
 }
 
 .toast button {

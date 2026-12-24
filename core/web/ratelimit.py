@@ -10,6 +10,9 @@ from collections import deque
 
 from flask import request
 
+# Keys held before the ones whose window has passed are dropped.
+PRUNE_ABOVE = 10_000
+
 
 class RateLimiter:
     """Sliding-window counter: at most `max_events` per `window_seconds`
@@ -19,6 +22,7 @@ class RateLimiter:
         self.max_events = max_events
         self.window_seconds = window_seconds
         self._events: dict[str, deque] = {}
+        self._prune_at = PRUNE_ABOVE
 
     def allow(self, key: str) -> bool:
         """Record an attempt for `key`; False when the window is full."""
@@ -29,10 +33,15 @@ class RateLimiter:
         if len(window) >= self.max_events:
             return False
         window.append(now)
-        # Opportunistic pruning keeps the dict from growing unbounded on
-        # one-off keys (each entry is just a deque of floats).
-        if len(self._events) > 10_000:
-            self._events = {k: q for k, q in self._events.items() if q}
+        if len(self._events) > self._prune_at:
+            self._events = {
+                k: q
+                for k, q in self._events.items()
+                if q and now - q[-1] <= self.window_seconds
+            }
+            # Doubling from what is left keeps a busy window from rebuilding
+            # the whole dict on every call.
+            self._prune_at = max(PRUNE_ABOVE, 2 * len(self._events))
         return True
 
     def reset(self) -> None:

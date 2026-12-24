@@ -15,11 +15,19 @@ from packages.biwenger_tools.api.logic.projection_ledger import target_round
 
 LEAD = timedelta(minutes=30)
 TICK = timedelta(minutes=15)
+# Two ticks, for a step that claims its turn: the second is a retry when the
+# first failed and released the claim, and stays quiet otherwise.
+RETRY_WINDOW = 2 * TICK
 
 
-def due(round_data: dict, now: datetime, lead: timedelta = LEAD) -> int | None:
+def due(
+    round_data: dict,
+    now: datetime,
+    lead: timedelta = LEAD,
+    window: timedelta = TICK,
+) -> int | None:
     """The round id to set the lineup for if its first kick-off is within
-    (`lead` − `TICK`, `lead`] of `now`, else `None`. Other steps that fire a
+    (`lead` − `window`, `lead`] of `now`, else `None`. Other steps that fire a
     set time before a kick-off pass their own `lead`.
 
     The round is `target_round`'s: the current one before it starts, the next
@@ -38,4 +46,4 @@ def due(round_data: dict, now: datetime, lead: timedelta = LEAD) -> int | None:
     kickoff = round_context.first_kickoff(games)
     if kickoff is None:
         return None
-    return round_id if lead - TICK < kickoff - now <= lead else None
+    return round_id if lead - window < kickoff - now <= lead else None

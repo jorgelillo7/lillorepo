@@ -1002,6 +1002,29 @@ def test_auto_accept_takes_a_bench_player_s_accepted_offer():
     assert [s["offer_id"] for s in _picks([_offer_for(40)])] == [40]
 
 
+def test_auto_accept_never_takes_an_offer_that_is_not_one_player_sold():
+    assert _picks([{**_offer_for(40), "one_player_sale": False}]) == []
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        {"requestedPlayers": [99, 98], "type": "purchase"},
+        {"requestedPlayers": [99], "type": "loan"},
+    ],
+)
+def test_an_offer_for_two_players_or_a_loan_is_left_to_the_owner(asked):
+    """Its amount says nothing against the price of the first player alone."""
+    ctx = MagicMock()
+    ctx.biwenger_players = {99: {"name": "A", "price": 1_000_000, "position": 2}}
+    scored = offers._score_offer(
+        {"id": 1, "amount": 9_000_000, **asked}, ctx, {}, set()
+    )
+    assert scored["recommendation"] == offers.REC_DOUBTFUL
+    assert "mírala en la app" in scored["reasons"][0]
+    assert scored["one_player_sale"] is False
+
+
 def test_auto_accept_never_takes_a_starter_of_the_best_eleven():
     assert _picks([_offer_for(10)]) == []
 

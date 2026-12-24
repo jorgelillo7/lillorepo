@@ -272,6 +272,14 @@ leave the list. A table SHALL be taken off the list on request, after asking and
 saying what this browser owes, is owed or has open there, and SHALL go on for everybody else.
 Every table SHALL offer a way back to the start page.
 
+"Información", on the start page, SHALL say the page's version and who had the idea, and SHALL
+link to the privacy policy.
+
+#### Scenario: the version shown is the published one
+- **WHEN** the information is opened
+- **THEN** its version is the first of `release-notes.md`
+- *Verifies:* `page.test.ts: the version in the information is the latest of the release notes`
+
 #### Scenario: what is kept of a table
 - **WHEN** a table of three with one gone, where this browser owes half of a 6.00 € round, is summed up, and again when it was already kept
 - **THEN** it says whose it is, two people, a balance of minus 3.00 € and no round open, and the second time keeps the day it was first seen

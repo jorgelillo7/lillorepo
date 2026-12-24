@@ -70,11 +70,12 @@ permissions:
 # deploy` the same service — the slower image-build wins and the newer
 # code can be silently overwritten. Observed on the 2026-06-01
 # PR#124+#125 stack (api ended up at PR#124's commit even though #125
-# merged after). `cancel-in-progress: false` queues runs so no merge
-# loses its deploy.
+# merged after). `queue: max` keeps every waiting run: by default a new one
+# cancels the one already waiting, and since each run deploys only what its own
+# push changed, that merge would never ship.
 concurrency:
   group: deploy-master
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   # -------------------------------------------------------
@@ -278,7 +279,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: projects/319945089838/locations/global/workloadIdentityPools/github/providers/github-oidc
           service_account: biwenger-tools-sa@biwenger-tools.iam.gserviceaccount.com
@@ -360,7 +361,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: projects/319945089838/locations/global/workloadIdentityPools/github/providers/github-oidc
           service_account: biwenger-tools-sa@biwenger-tools.iam.gserviceaccount.com
@@ -433,7 +434,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: projects/319945089838/locations/global/workloadIdentityPools/github/providers/github-oidc
           service_account: biwenger-tools-sa@biwenger-tools.iam.gserviceaccount.com
@@ -564,7 +565,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: projects/319945089838/locations/global/workloadIdentityPools/github/providers/github-oidc
           service_account: biwenger-tools-sa@biwenger-tools.iam.gserviceaccount.com
@@ -625,7 +626,7 @@ jobs:
             --set-env-vars="\
           TEMPORADA_ACTUAL=${{ env.TEMPORADA_ACTUAL }},\
           DRAFT_APPLY_TO_BIWENGER=${{ vars.DRAFT_APPLY_TO_BIWENGER || 'false' }},\
-          LINEUP_SUB_STARTS_ABOVE=${{ vars.LINEUP_SUB_STARTS_ABOVE || '350' }},\
+          LINEUP_SUB_STARTS_ABOVE=${{ vars.LINEUP_SUB_STARTS_ABOVE || '300' }},\
           OFFERS_MUTE_REJECTED=${{ vars.OFFERS_MUTE_REJECTED || '1' }},\
           TRADER_MODE=${{ vars.TRADER_MODE || 'live' }},\
           AUTO_BID_PAUSED_UNTIL=${{ vars.AUTO_BID_PAUSED_UNTIL || '' }},\
@@ -657,7 +658,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: projects/319945089838/locations/global/workloadIdentityPools/github/providers/github-oidc
           service_account: biwenger-tools-sa@biwenger-tools.iam.gserviceaccount.com
@@ -760,7 +761,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: projects/319945089838/locations/global/workloadIdentityPools/github/providers/github-oidc
           service_account: biwenger-tools-sa@biwenger-tools.iam.gserviceaccount.com
@@ -851,7 +852,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: projects/319945089838/locations/global/workloadIdentityPools/github/providers/github-oidc
           service_account: biwenger-tools-sa@biwenger-tools.iam.gserviceaccount.com

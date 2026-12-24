@@ -306,7 +306,7 @@ A second fingerprint goes in the same list, for instance the upload key's (print
 from Play. A fingerprint is public: it is not a secret. The Android side of the check is in
 that app's `OPERATIONS.md`.
 
-The start page links to the privacy policy the store asks for,
+"Información", on the start page, links to the privacy policy the store asks for,
 `https://jorgelillo7.github.io/privacy/penultima/`, which lives in the `jorgelillo7.github.io`
 repo. It says what a table stores; change it when that changes.
 

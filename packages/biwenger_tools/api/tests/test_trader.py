@@ -386,6 +386,12 @@ def test_an_offer_for_several_players_is_never_taken():
     assert sale_offers(sells, [offer], min_share=0.95) == []
 
 
+def test_a_loan_of_a_planned_sell_is_never_taken():
+    sells = [Move(_player(40, 300, DEF, price=2_000_000), 2_000_000, -2)]
+    loan = {**_offer(1, 40, 5_000_000), "type": "loan"}
+    assert sale_offers(sells, [loan], min_share=0.95) == []
+
+
 def test_a_postponed_round_s_played_games_do_not_make_every_day_its_eve():
     """'Jornada 6 (aplazada)' stays pending with nine games played in
     September and one left: only the one left can start anything."""

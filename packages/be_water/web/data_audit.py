@@ -6,6 +6,7 @@ page, same pattern as photo_audit.
 """
 
 import re
+from dataclasses import replace
 
 from unidecode import unidecode
 
@@ -199,7 +200,14 @@ def merge_waters(keep: Water, drop: Water) -> None:
     for entry in repository.list_analyses(drop.id):
         if entry.get("analysis_date") in kept_dates:
             continue
-        repository.save_analysis(keep.with_analysis(entry))
+        # Moved as it was: whose it is, when it was added, and no bottle shot
+        # borrowed from `keep`.
+        moved = replace(
+            keep.with_analysis(entry),
+            photo_url=entry.get("photo_url"),
+            added_by=entry.get("added_by") or drop.added_by,
+        )
+        repository.save_analysis(moved, added_at=entry.get("added_at"))
     repository.save_water(keep)
     repository.delete_water(drop.id)
 

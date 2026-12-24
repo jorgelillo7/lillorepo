@@ -45,3 +45,8 @@ test("every script of the page loads: a name declared twice leaves the page blan
   expect(scripts).toContain("app.js");
   for (const file of scripts) execFileSync(process.execPath, ["--check", fileURLToPath(new URL(file, WEB))], { stdio: "pipe" });
 });
+
+test("the version in the information is the latest of the release notes", () => {
+  const [, latest] = readFileSync(new URL("../release-notes.md", WEB), "utf8").match(/^### \*\*v([\d.]+)/m)!;
+  expect(read("app.js")).toContain(`const VERSION = "${latest}"`);
+});

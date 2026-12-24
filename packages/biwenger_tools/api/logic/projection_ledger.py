@@ -662,9 +662,12 @@ def covering_round(round_id: int, matchday: list, documents: list) -> int | None
 def holder_misses(document: dict, round_id: int) -> bool:
     """Whether a holder's outcome was read over a matchday that did not yet
     include `round_id` (an "(aplazada)" id Biwenger added later), so its total
-    lacks that game. An outcome that does not record its matchday is trusted."""
+    lacks that game. An outcome that does not record its matchday is taken as
+    read over the holder's own round alone."""
     read = (document.get("actual") or {}).get("matchday")
-    return isinstance(read, list) and round_id not in read
+    if not isinstance(read, list):
+        read = [document.get("round_id")]
+    return round_id not in read
 
 
 def covered_outcome(covering: int, now: datetime) -> dict:

@@ -328,6 +328,7 @@ def auto_accept_picks(
         row = by_id.get(pid)
         if (
             s.get("recommendation") != REC_ACCEPT
+            or not s.get("one_player_sale", True)
             or s.get("floor_held")
             or s.get("is_starter")
             or row is None
@@ -776,10 +777,17 @@ def _score_offer(
         xi_loss=impact["xi_loss"],
         breaks_xi=bool(impact["breaks_xi"]),
     )
+    # Everything above weighs one player sold for good.
+    one_player_sale = trader.one_player_sale(offer)
+    if not one_player_sale:
+        what = f"pide {len(rp)} jugadores" if len(rp) > 1 else "no es una compra"
+        recommendation = REC_DOUBTFUL
+        reasons = [f"La oferta {what}: mírala en la app antes de decidir"]
 
     return {
         "offer_id": offer["id"],
         "player_id": player_id,
+        "one_player_sale": one_player_sale,
         "team_id": bw.get("teamID"),
         "name": name,
         "position": position,

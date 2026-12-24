@@ -252,3 +252,41 @@ def test_when_the_counter_cannot_be_used_the_call_is_refused():
 
     with patch.multiple(_FS, get_client=lambda: None, run_transaction=broken):
         assert repository.claim_paid_call("image", 5) is False
+
+
+@pytest.mark.parametrize(
+    ("write", "fields"),
+    [
+        (lambda: repository.toggle_favorite("ana", "bezoya"), ["favorites"]),
+        (lambda: repository.touch_user("ana"), ["last_seen"]),
+        (lambda: repository.set_user_blocked("ana", False), ["blocked"]),
+        (
+            lambda: repository.link_google_email("ana", "a@x.es"),
+            ["google_email", "last_seen"],
+        ),
+    ],
+)
+def test_a_write_on_a_user_touches_only_its_own_fields(write, fields):
+    """The document also holds the Google link, the block and the sign-up date:
+    a heart that replaced it left the nickname open to anyone typing it."""
+    stored = {
+        "favorites": [],
+        "google_email": "ana@x.es",
+        "blocked": True,
+        "created_at": "2026-01-01",
+    }
+    with patch(_FS) as fs:
+        fs.get_document.return_value = dict(stored)
+        write()
+    [call] = fs.set_document.call_args_list
+    assert sorted(call.args[2]) == fields
+    assert sorted(call.kwargs["merge"]) == fields
+
+
+def test_the_last_favourite_removed_is_still_written():
+    with patch(_FS) as fs:
+        fs.get_document.return_value = {"favorites": ["bezoya"]}
+        assert repository.toggle_favorite("ana", "bezoya") is False
+    fs.set_document.assert_called_once_with(
+        repository.USERS, "ana", {"favorites": []}, merge=["favorites"]
+    )
