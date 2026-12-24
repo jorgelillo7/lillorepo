@@ -317,6 +317,66 @@ describe("a covered chapter is never passed when the exact exploration would sto
     });
   });
 
+  const E = "(print:$nothing)";
+  const flips = (name: string) => `(link:"${name}")[(set:$${name} to not $${name})(goto:"Start")]`;
+  const twoMaps = '(set:$m to (dm:"p","off"))(set:$j to (dm:"p","off"))';
+  test.each<[string, string, string[]]>([
+    [
+      "a shown passage after a count whose range is another in each way of showing the page",
+      `:: Start\n(set:$n to (count:(dm-values:$m),"on"))(display:"P")(if:$g)[G]\n(link:"a")[(set:$m's a to "off")(goto:"Start")]\n(link:"f")[(set:$f to true)(goto:"Start")]\n${flips("g")}\n[[Out]]\n\n:: P\n(if:$n is 0)[(if:$f)[${E}]]` +
+        setup('(set:$m to (dm:"a","on","b","off"))(set:$f to false)(set:$g to false)'),
+      ["m" + SEP + "a", "f", "g"],
+    ],
+    [
+      "a shown passage that reads a temp variable set from a count",
+      `:: Start\n(set:_n to (count:(dm-values:$m),"on"))(display:"P")(if:$g)[G]\n(link:"a")[(set:$m's a to "on")(goto:"Start")]\n(link:"b")[(set:$m's b to "on")(goto:"Start")]\n(link:"f")[(set:$f to true)(goto:"Start")]\n${flips("g")}\n[[Out]]\n\n:: P\n(if:_n is 2)[(if:$f)[${E}]]` +
+        setup('(set:$m to (dm:"a","off","b","off"))(set:$f to false)(set:$g to false)'),
+      ["m" + SEP + "a", "m" + SEP + "b", "f", "g"],
+    ],
+    [
+      "a passage shown three times in a loop",
+      `:: Start\n(set:$z to 0)(for:each _i, 1, 2, 3)[(display:"P")]\n(link:"f")[(set:$f to true)(goto:"Start")]\n[[Out]]\n\n:: P\n(set:$z to it + 1)(if:$z is 3)[(if:$f)[${E}]]` + setup("(set:$f to false)(set:$z to 0)"),
+      ["f"],
+    ],
+    [
+      "a shown passage that shows another, which copies a map by a loose value",
+      `:: Start\n(display:"A")(if:$k's p is "on")[${E}]\n(link:"p")[(set:$m's p to "on")(goto:"Start")]\n${flips("f")}\n[[Out]]\n\n:: A\n(display:"B")\n\n:: B\n(if:$f)[(set:$k to $m)]` +
+        setup('(set:$m to (dm:"p","off"))(set:$k to (dm:"p","off"))(set:$f to false)'),
+      ["m" + SEP + "p", "f"],
+    ],
+    [
+      "a page that sets one key of a map to what it held, and a click that reads it",
+      `:: Start\n(if:$l)[(set:$m's a to 1)](link:"press")[(if:$m's a is 2)[${E}]]\n(link:"two")[(set:$m's a to 2)(goto:"Start")]\n${flips("l")}\n[[Out]]` + setup('(set:$m to (dm:"a",1))(set:$l to true)'),
+      ["m" + SEP + "a", "l"],
+    ],
+    [
+      "a page that sets a whole map to what it held, and a click that reads it",
+      `:: Start\n(if:$l)[(set:$m to (dm:"a",1))](link:"press")[(if:$m's a is 2)[${E}]]\n(link:"two")[(set:$m's a to 2)(goto:"Start")]\n${flips("l")}\n[[Out]]` + setup('(set:$m to (dm:"a",1))(set:$l to true)'),
+      ["m" + SEP + "a", "l"],
+    ],
+    [
+      "a temp variable a click reads, set from a loose value one way and from a number the other",
+      `:: Start\n(set:_t to 1)(if:$l)[(set:_t to $x)](link:"press")[(if:_t is 2)[${E}]]\n(link:"two")[(set:$x to 2)(goto:"Start")]\n${flips("l")}\n[[Out]]` + setup("(set:$x to 1)(set:$l to false)"),
+      ["x", "l"],
+    ],
+    [
+      "one map or another put inside a map, and a click that reads through it",
+      `:: Start\n(if:$l)[(set:$n's in to $m)](else:)[(set:$n's in to $j)](link:"press")[(if:$n's in's p is "on")[${E}]]\n(link:"p")[(set:$m's p to "on")(goto:"Start")]\n${flips("l")}\n[[Out]]` +
+        setup(twoMaps + '(set:$n to (dm:"in",(dm:"p","off")))(set:$l to false)'),
+      ["m" + SEP + "p", "j" + SEP + "p", "l"],
+    ],
+    [
+      "one map or another put in an array, and a click that reads through it",
+      `:: Start\n(if:$l)[(set:$r to (a:$m))](else:)[(set:$r to (a:$j))](link:"press")[(if:$r's 1st's p is "on")[${E}]]\n(link:"p")[(set:$m's p to "on")(goto:"Start")]\n${flips("l")}\n[[Out]]` +
+        setup(twoMaps + "(set:$r to (a:))(set:$l to false)"),
+      ["m" + SEP + "p", "j" + SEP + "p", "l"],
+    ],
+  ])("the error is found behind %s", (_name, twee, fixed) => {
+    const { exact, covered } = both(twee, fixed);
+    expect(exact.join()).toMatch(/runtime error in \[Start\]/);
+    expect(covered.join()).toMatch(/error in \[Start\]/);
+  });
+
   test("a counter with no end left out is cut off and reported so, not passed", () => {
     const counting = parseTwee(`:: Start\nTurn (print:$n).\n(link:"again")[(set:$n to it + 1)(goto:"Start")]\n[[Out]]` + setup("(set:$n to 0)"));
     expect(explore(counting, { ...options, maxStates: 500 }).truncated).toBe(true);
@@ -383,14 +443,35 @@ describe("generated stories", () => {
       }
     };
     const gadgets = Array.from({ length: 1 + int(3) }, (_, i) => gadget(i));
+    // A page of its own for what the two memories of the covering run must tell apart, so that a
+    // miss there is not hidden by the same fault found on the hub. `first` holds for the values
+    // the story starts with and `later` does not, which is the order the covering run tries them in.
+    const first = () => pick(["not $f", "$a is 0", "$b is 0", `$m's q is "off"`]);
+    const later = () => pick(["$f", "$a > 0", "$b > 0", `$m's q is "on"`]);
+    const lab = pick([
+      // Sets a value to what it already held, and a click reads it.
+      () => `(if:${first()})[(set:$x to 0)](link:"press")[(if:$x is ${1 + int(2)})[(print:$nothing)]]`,
+      // The same with a whole map.
+      () => `(if:${first()})[(set:$k to (dm:"p","off","q","off"))](link:"press")[(if:$k's p is "on")[(print:$nothing)]]`,
+      // A shown passage reads a count taken before it.
+      () => {
+        shown.push(`:: Counted\n(if:$x is ${1 + int(2)})[(if:${later()})[(print:$nothing)]]`);
+        return `(set:$x to (count:(dm-values:$m),"on"))(display:"Counted")`;
+      },
+      // A passage shown twice goes by how often.
+      () => {
+        shown.push(`:: Twice\n(set:$x to it + 1)(if:$x is 2)[(if:${later()})[(print:$nothing)]]`);
+        return `(set:$x to 0)(display:"Twice")(display:"Twice")`;
+      },
+    ])();
     const room = Array.from({ length: 1 + int(2) }, (_, i) => `(link:"leave${i}")[(if:${cond()})[(goto:"${pick(["Out", "Start"])}")]]`).join("\n");
     const out = pick([`(set:$code to "C" + (str:$a))`, `(if:${cond()})[(set:$code to "C" + (str:$b))]`, `(if:${cond()})[(set:$code to "ONE")](else:)[(set:$code to "TWO")]`]);
     const twee =
       `:: Start\nTurn (print:visits).\n${gadgets.join("\n")}\n` +
       `(if:$a < 2)[(link:"a+")[(set:$a to it + 1)(goto:"Start")]]\n(if:$b < 2)[(link:"b+")[(set:$b to it + 1)(goto:"Start")]]\n` +
       `(link:"f")[(set:$f to not $f)(goto:"Start")]\n(link:"p")[(set:$m's p to "on")(goto:"Start")]\n(link:"q")[(set:$m's q to "on")(goto:"Start")]\n` +
-      `(link:"x")[(set:$x to $a)(goto:"Start")]\n(link:"k")[(set:$k to $m)(goto:"Start")]\n[[Out]]\n[[Room]]\n\n` +
-      `:: Out\n${out}\n\n:: Room\n${room}\n\n:: Pit\nNothing here.\n\n${shown.join("\n\n")}\n\n` +
+      `(link:"x")[(set:$x to $a)(goto:"Start")]\n(link:"k")[(set:$k to $m)(goto:"Start")]\n[[Out]]\n[[Room]]\n[[Lab]]\n\n` +
+      `:: Out\n${out}\n\n:: Room\n${room}\n\n:: Lab\n${lab}\n[[Start]]\n\n:: Pit\nNothing here.\n\n${shown.join("\n\n")}\n\n` +
       `:: Setup [startup]\n(set:$a to 0)(set:$b to 0)(set:$f to false)(set:$x to 0)(set:$m to (dm:"p","off","q","off"))(set:$k to (dm:"p","off","q","off"))(set:$code to "")\n`;
     return { twee, leaves: ["a", "b", "f", "x", "m" + SEP + "p", "m" + SEP + "q", "k" + SEP + "p", "k", "#visits" + SEP + "Start"] };
   }
@@ -400,11 +481,19 @@ describe("generated stories", () => {
   test(
     "whatever the story and the leaves left out, the covering run stops what the exact one stops",
     () => {
-      let seed = Number(process.env.FUZZ_SEED ?? 11);
-      const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+      // mulberry32, in 32-bit integer steps: a multiplication in doubles loses bits and comes round after a few thousand draws.
+      let seed = Number(process.env.FUZZ_SEED ?? 11) | 0;
+      const random = () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+        return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+      };
+      const told = new Set<string>();
       let broken = 0;
       for (let i = 0; i < stories; i++) {
         const { twee, leaves } = generated(random);
+        told.add(twee);
         const story = parseTwee(twee);
         const exact = explore(story, { ...options, maxStates: 30_000 });
         expect(exact.truncated).toBe(false);
@@ -418,6 +507,8 @@ describe("generated stories", () => {
           }
         }
       }
+      // As many stories as were asked for, or the generator is going round.
+      expect(told.size).toBe(stories);
       // Both kinds must be among them, or the check says nothing.
       expect(broken).toBeGreaterThan(stories / 10);
       expect(broken).toBeLessThan(stories);

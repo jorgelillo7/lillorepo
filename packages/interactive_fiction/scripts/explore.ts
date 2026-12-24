@@ -54,7 +54,11 @@ for (const id of only ? [only] : seriesIds()) {
     const proof = report.proof;
     if (proof) {
       console.log(`  Too large to explore exactly. Covered in ${proof.covered} states, with these left out of the state: ${proof.loose.join(", ")}`);
-      console.log("  Proved, for each code played: no error page and no page with nothing to click and no code, but for what is listed below.");
+      console.log(
+        report.truncated
+          ? "  Nothing is proved: the covering run was cut off before it had played every state."
+          : "  Proved, for each code played: no error page and no page with nothing to click and no code, but for what is listed below.",
+      );
       console.log(`  Found by a real path: the ${report.visited.length} passages, the endings and the ${Object.keys(report.endCodes).length} end codes below. Possible only: ${proof.possibleCodes.length} more end codes.`);
       section("Found only in the covering run, which also plays states no reader may reach", proof.alarms.map((a) => `${a.kind} in ${a.passage} (${a.message}): ${a.path.join(" → ")}`));
       section("Passages the covering run reaches and no real path was found for", proof.coveredOnly);
