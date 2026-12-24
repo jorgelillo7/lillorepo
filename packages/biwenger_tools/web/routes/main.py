@@ -366,10 +366,16 @@ def _fetch_calendar_ics() -> bytes:
     response = retry_http_request(
         lambda: requests.get(CALENDAR_ICS_URL, timeout=10),
         label="league calendar ics fetch",
+        # Two tries of 10 s: the page has to answer before gunicorn's 30 s limit.
+        backoffs=(1,),
     )
     _calendar_cache["raw"] = response.content
     _calendar_cache["fetched_at"] = now
     return _calendar_cache["raw"]
+
+
+# A recurring event is expanded up to the month asked for, so the years are bounded.
+_CALENDAR_YEARS_EACH_WAY = 5
 
 
 def _month_events(year: int, month: int) -> dict[date, list[dict]]:
@@ -393,6 +399,7 @@ def _month_events(year: int, month: int) -> dict[date, list[dict]]:
             dtstart_date = local_start.date()
             event_time = local_start.strftime("%H:%M")
         else:
+            local_start = None
             dtstart_date = dtstart_raw
             event_time = None
 
@@ -407,9 +414,16 @@ def _month_events(year: int, month: int) -> dict[date, list[dict]]:
 
         rrule = component.get("RRULE")
         if rrule:
-            window_start = datetime.combine(month_start, datetime.min.time())
-            window_end = datetime.combine(month_end, datetime.max.time())
-            dtstart_dt = datetime.combine(dtstart_date, datetime.min.time())
+            # A timed rule ends in UTC (`UNTIL=…Z`), which dateutil only takes
+            # with an aware start; an all-day one is naive throughout.
+            zone = MADRID_TZ if local_start else None
+            window_start = datetime.combine(
+                month_start, datetime.min.time(), tzinfo=zone
+            )
+            window_end = datetime.combine(month_end, datetime.max.time(), tzinfo=zone)
+            dtstart_dt = local_start or datetime.combine(
+                dtstart_date, datetime.min.time()
+            )
             occurrence_dates = [
                 occurrence.date()
                 for occurrence in rrulestr(
@@ -441,6 +455,8 @@ def calendario(year: int | None = None, month: int | None = None) -> str:
     try:
         date(year, month, 1)
     except ValueError:
+        abort(404)
+    if abs(year - today.year) > _CALENDAR_YEARS_EACH_WAY:
         abort(404)
 
     error = None
