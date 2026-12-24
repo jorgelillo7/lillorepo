@@ -60,7 +60,8 @@ number, and none for a table that was refused.
 The bot SHALL answer the owner's chat with counts: `/ahora`, the tables in use in the
 last hour, their phones and how many have a round open; `/hoy`, the last 24 hours as in
 the daily message; `/semana`, the last seven days kept and the last 24 hours. Anything
-else SHALL be answered with the list of commands. A call without the password that
+else, `/start` and `/help` included, SHALL be answered with the list of commands. Every
+answer SHALL keep three buttons under the text box, one for each question. A call without the password that
 Telegram was given SHALL get 404, and a message from another chat SHALL get no answer.
 Every hour the Worker SHALL tell Telegram its address, that password and the commands,
 which SHALL be offered in the owner's chat only. When the figures cannot be read the owner
@@ -83,8 +84,13 @@ SHALL be told so, with a 200, and a day that cannot be kept SHALL NOT stop the d
 
 #### Scenario: something else
 - **WHEN** the owner writes anything that is no command
-- **THEN** the answer lists the three commands
+- **THEN** the answer lists the commands
 - *Verifies:* `bot.test.ts: anything else gets the list of what can be asked`
+
+#### Scenario: the buttons
+- **WHEN** the owner taps each of the three buttons
+- **THEN** each gives the answer of its command
+- *Verifies:* `bot.test.ts: every answer leaves the buttons in place, and each one asks what its command asks`
 
 #### Scenario: somebody else
 - **WHEN** another chat writes to the bot, somebody calls the address with a wrong password, and the bot is not set up

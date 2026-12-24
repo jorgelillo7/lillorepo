@@ -272,7 +272,7 @@ browsers counts twice.
 
 The owner can also ask the bot (`src/bot.ts`): `/ahora` (the last hour, and the tables
 with a round open), `/hoy` (the last 24 hours) and `/semana` (the last seven days, one
-by one). Telegram calls `/api/bot` with each message, which costs one Worker request, and
+by one), by command or with the buttons that stay under the text box. Telegram calls `/api/bot` with each message, which costs one Worker request, and
 the answer to that call is the bot's message. The call carries a password made from the
 bot's token; without it the address answers 404. A message from any other chat than
 `TELEGRAM_CHAT` gets no answer. Telegram is told the address (`SITE` in `wrangler.toml`)
