@@ -1,4 +1,23 @@
-# penultima
+<div align="center">
+
+<img src="web/icon-192.png" width="112" alt="">
+
+# La penúltima
+
+**Rounds at a bar, from everybody's phone.**
+
+[![Open the page](https://img.shields.io/badge/web-open-FF9F1C?logo=googlechrome&logoColor=white)](https://penultima.jorgelillo.workers.dev)
+[![On Google Play](https://img.shields.io/badge/Google_Play-install-34A853?logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=com.jorgelillo.penultima)
+[![CI](https://github.com/jorgelillo7/lillorepo/actions/workflows/ci.yml/badge.svg)](https://github.com/jorgelillo7/lillorepo/actions/workflows/ci.yml)
+
+![JavaScript, no framework](https://img.shields.io/badge/JavaScript-no_framework-F7DF1E?logo=javascript&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers_·_D1_·_Durable_Objects-F38020?logo=cloudflare&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white)
+
+<img src="docs/screens.png" width="760" alt="Four screens: the round button, the drinks to choose from, the list for the bar and the bill">
+
+</div>
 
 "La penúltima": rounds at a bar, from everybody's phone. Somebody says "¡Otra ronda!",
 each one at the table answers what they want, one list comes out to read at the bar,
@@ -10,6 +29,18 @@ free plan that answers only `/api/*`, the page as static assets, each table's st
 in D1, Cloudflare's SQLite, and one small Durable Object per table that passes each
 change on to the open pages. Node, outside Bazel, like `wishlist`. The page text is in
 Spanish.
+
+## Stack
+
+| Part | Made with | Why |
+|---|---|---|
+| Page | HTML, CSS and JavaScript modules, no framework and no build step | Loads fast on a bar's signal; what is in `web/` is what is served |
+| Server | TypeScript on Cloudflare Workers | Always on, with no machine to look after, inside the free plan |
+| Data | D1 (SQLite), one JSON document per table | A whole table is one row, so two taps at once cannot leave half a change |
+| News at once | WebSockets, one Durable Object per table | A round reaches the other phones without them asking |
+| Notifications | Web Push signed with VAPID | A standard: no Firebase and no server of its own |
+| Android app | Kotlin, a [Trusted Web Activity](#android) | The same page full screen: a deploy updates it too |
+| Tests | Vitest, with the Worker on Node's SQLite | The rules and the money run without the network |
 
 ## How it works
 
@@ -206,6 +237,7 @@ penultima/
 ├── scripts/icon.py       # Draws the icons from web/icons.js
 ├── tests/                # Vitest; the Worker runs against Node's SQLite
 ├── wrangler.toml         # Worker, assets, D1, the Durable Object, the cron and `LIVE_SWITCH`
+├── docs/screens.png      # The screens at the top of this page
 └── deploy/               # Pinned wrangler, kept apart from the test install
 ```
 
