@@ -86,7 +86,15 @@ three steps to add the page to the home screen.
 ## Layout
 
 - **The way in** is centred: three glasses, the name in orange, one field, one button.
-- **A table** is one column, 32rem wide at most: a sticky header (whose table, how many,
+  A browser that has sat at tables sees them first, under "Tus mesas": one row each
+  with its name, the day and how many, and at the right what this phone owes in
+  cherry, is owed in olive, or the red "¡Otra ronda!" tag while a round is open. A ✕
+  beside each takes it off the list. Today's and the ones with something pending are
+  in sight; the settled ones of other days are one folded line, "En paz" and how
+  many. The form to open another comes after, under "¿Otra mesa?".
+- **A table** is one column, 32rem wide at most: a sticky header (an arrow back to the
+  start page, the table's name, which is a button that opens the sheet to change it
+  and shows two lines at most, how many,
   "Invitar", and the bill button, which shows this phone's balance in olive or cherry),
   then exactly one of four screens: the cap; the drinks; who is missing; the ticket.
 - **The drinks** are a grid of coloured cards that fills the width; "Lo mismo" sits
@@ -94,8 +102,36 @@ three steps to add the page to the home screen.
   kinds opens a sheet of chips in that drink's colour, the usual ones first and a
   field for any other; a cubata takes two taps, the spirit and what goes with it.
 - **The footer** of the missing and ticket screens is sticky and holds their one main
-  action ("Voy a la barra", "¿Quién paga?"). On a phone held sideways neither it nor
-  the header stays: there is no height to spare.
+  action. On a phone held sideways neither it nor the header stays: there is no
+  height to spare.
+- **One phone has the main button.** "Voy a la barra" is the orange button only for
+  whoever called the round; "¿Quién paga?", or "Ya está pedida" when the bar charges
+  at the end, only for whoever closed it, with the other way of paying under it as a
+  quiet button. For everybody else going to the bar is a link, and so is noting the
+  payer, which is not offered at all while the bar charges at the end. Their one main
+  button is "¡Esperad, que yo también quiero!", at the top of the ticket, for
+  whoever has not ordered; whoever has is left with links.
+- **Folded parts** (`fold` in `web/app.js`, a `<details>`) keep what most people do not
+  need one tap away: who has ordered and who is missing, for those who did not call
+  the round, and the detail of the bill. A part somebody opened stays open through
+  the redraws.
+- **A payment** asks in the order it happens at the bar: the amount first, then two
+  halves, "Pago yo" and "Paga otra persona", which opens the faces of the others. The
+  line under them says the result in words as the amount is typed ("A partes iguales
+  entre los 3 que beben: 4,00 € cada uno"), or for a whole bill what comes to this
+  phone.
+- **The pot** never asks anything of a table that has none: it is a link until somebody
+  wants it. Its sheet has one question, how much each one puts in, with everybody
+  already marked. When it is open, "El bote" is the first way of paying and comes
+  pressed, and the line under it says what will be left, or who adds what is missing.
+- **La dolorosa** starts with this phone: the buttons for what is still to be noted
+  down ("¿Quién pagó la ronda 2?", "Ya tenemos la cuenta"), then "Estás en paz" or
+  its own debts, each with its "Hecho"; over `MANY` people owing it are one total
+  with the list folded. Then how the bill is shared, as one option that says
+  the way in use, and "Ver el detalle" for everything else.
+- **How the bill is shared** is two large options, "A partes iguales" and "Cada uno lo
+  suyo", each with one line saying what it means, the chosen one pressed. It is
+  reached from La dolorosa only.
 - **Sheets** rise from the bottom as a `<dialog>`: the invitation, the bill, who pays,
   a round to correct, prices. They close by the ✕, by a tap outside and by Esc.
 

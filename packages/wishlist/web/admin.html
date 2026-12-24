@@ -23,7 +23,8 @@
     <p class="how left-text">Solo tú ves esta página. Los nombres son los que cada uno escribió al reservar. Aquí también añades y quitas regalos. Pulsa <strong>★ Destacado</strong> en los favoritos: salen los primeros en la lista.</p>
     <p class="counts" id="counts"></p>
   </header>
-  <p class="error" id="error" role="alert" hidden></p>
+  <p class="error" id="error" role="alert"></p>
+  <button class="button primary retry" id="retry" type="button" hidden>Probar otra vez</button>
   <p class="toolbar">
     <button class="button primary" type="button" id="addGift">Añadir regalo</button>
     <button class="button secondary" type="button" id="byPerson">Por persona</button>
@@ -39,7 +40,7 @@
   </div>
 </main>
 
-<dialog id="giftDialog" class="sheet wide">
+<dialog id="giftDialog" class="sheet wide" aria-labelledby="giftHeading">
   <form method="dialog" id="giftForm">
     <h2 id="giftHeading">Añadir regalo</h2>
     <img class="preview" id="preview" alt="" hidden>
@@ -59,16 +60,16 @@
     <input id="giftDetail" maxlength="200" autocomplete="off">
     <label for="giftNote">Nota <span class="optional">(tienda, precio, modelo)</span></label>
     <textarea id="giftNote" maxlength="400"></textarea>
-    <p class="error" id="giftError" role="alert" hidden></p>
+    <p class="error" id="giftError" role="alert"></p>
     <div class="actions">
-      <button value="cancel" class="button ghost" formnovalidate>Cancelar</button>
+      <button type="button" class="button ghost" data-close>Cancelar</button>
       <button value="save" class="button primary" id="giftSave">Guardar</button>
     </div>
   </form>
 </dialog>
-<dialog id="occasionDialog" class="sheet wide">
+<dialog id="occasionDialog" class="sheet wide" aria-labelledby="occasionHeading">
   <form method="dialog" id="occasionForm">
-    <h2>Ocasión</h2>
+    <h2 id="occasionHeading">Ocasión</h2>
     <p class="hint">El título, el tema y quién aparece en la lista pública.</p>
     <label for="occasionTitle">Título</label>
     <input id="occasionTitle" maxlength="80" required autocomplete="off" placeholder="Por ejemplo, Cumpleaños de Leo">
@@ -80,9 +81,9 @@
       <legend>Para quién</legend>
     </fieldset>
     <p class="hint">Quien esté desactivado no sale en la lista, ni sus regalos; aquí los sigues viendo.</p>
-    <p class="error" id="occasionError" role="alert" hidden></p>
+    <p class="error" id="occasionError" role="alert"></p>
     <div class="actions">
-      <button value="cancel" class="button ghost" formnovalidate>Cancelar</button>
+      <button type="button" class="button ghost" data-close>Cancelar</button>
       <button value="save" class="button primary">Guardar</button>
     </div>
   </form>

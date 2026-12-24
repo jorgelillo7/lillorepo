@@ -1,6 +1,8 @@
-# The gift list: a Worker that serves web/ and the seed photos, and keeps the gifts, their
-# uploaded photos and who claimed what in D1. `npm run deploy` builds dist/, applies the
-# migrations and uploads both.
+# The gift list: the list page, its files and the seed photos are static files, served
+# without running the Worker. A visit spends two of the free plan's daily requests (the
+# list and who has what), plus one for each uploaded photo the phone does not have yet.
+# The Worker answers the API, /admin and the uploaded photos, and keeps the gifts and who
+# claimed what in D1. `npm run deploy` builds dist/, applies the migrations and uploads both.
 name = "wishlist"
 main = "src/worker.ts"
 compatibility_date = "2026-10-30"
@@ -10,8 +12,11 @@ preview_urls = false
 [assets]
 directory = "./dist"
 binding = "ASSETS"
-# The worker answers first, so /admin asks for credentials and stray .html paths 404.
-run_worker_first = true
+# What the Worker answers before any file is looked up. The admin page is not among the
+# files at all (scripts/build.ts keeps it out of dist/ and the Worker carries it), so no
+# spelling of its path can reach it without credentials. "/*.html" keeps a page's .html
+# path a 404. A path that matches no file also goes to the Worker.
+run_worker_first = ["/api/*", "/admin", "/admin/*", "/photos/u/*", "/*.html"]
 
 [[d1_databases]]
 binding = "DB"

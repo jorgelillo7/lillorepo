@@ -139,7 +139,7 @@ operational how-to; the specs are the single source of *what must be true*.
        secret.
     4. Redeploy be-water (any merge, or Actions → Deploy → Run workflow) so
        the new secret version binds.
-    5. Verify: the home shows the G button · sign in with
+    5. Verify: the profile shows the G button · sign in with
        jorge.lillo9@gmail.com · 🛡️ Admin appears in the nav (admin emails
        live in `BEWATER_ADMIN_EMAILS` in deploy.yml).
 

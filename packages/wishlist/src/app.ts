@@ -5,6 +5,7 @@
 // and only /admin, behind Basic auth, ever shows them.
 
 import {
+  VISIBLE,
   addGift,
   adminList,
   deleteGift,
@@ -20,6 +21,7 @@ import {
 } from "./gifts.ts";
 import { NO_STORE, SECURITY, fromThisSite, json, notFound, sha256 } from "./http.ts";
 import type { Env } from "./types.ts";
+import adminPage from "../web/admin.html";
 
 export type { Database, Env, Statement } from "./types.ts";
 
@@ -122,11 +124,11 @@ async function readGift(
   return { id: body.id, body };
 }
 
-/** Claims on gifts that exist; the public ones leave out hidden gifts. */
+/** Claims on gifts that exist; the public ones only on gifts the public sees. */
 async function claims(env: Env, withHidden: boolean): Promise<Claim[]> {
   const { results } = await env.DB.prepare(
     "SELECT c.gift_id, c.name, c.token_hash, c.reserved_at, c.bought_at FROM claims c " +
-      `JOIN gifts g ON g.id = c.gift_id ${withHidden ? "" : "WHERE g.hidden = 0"}`,
+      `JOIN gifts ON gifts.id = c.gift_id ${withHidden ? "" : `WHERE ${VISIBLE}`}`,
   )
     .bind()
     .all<Claim>();
@@ -149,17 +151,21 @@ async function publicState(request: Request, env: Env): Promise<Response> {
 async function reserve(request: Request, env: Env): Promise<Response> {
   const gift = await readGift(request, env, false);
   if (gift instanceof Response) return gift;
-  const existing = readToken(request);
-  const token = existing ?? crypto.randomUUID();
+  const token = readToken(request) ?? crypto.randomUUID();
   const { meta } = await env.DB.prepare(
-    "INSERT INTO claims (gift_id, name, token_hash, reserved_at) VALUES (?, ?, ?, ?) " +
+    // The gift is looked up again here: one deleted since the check must not leave a claim behind.
+    "INSERT INTO claims (gift_id, name, token_hash, reserved_at) " +
+      `SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM gifts WHERE id = ? AND ${VISIBLE}) ` +
       "ON CONFLICT (gift_id) DO NOTHING",
   )
-    .bind(gift.id, cleanName(gift.body.name), await sha256(token), new Date().toISOString())
+    .bind(gift.id, cleanName(gift.body.name), await sha256(token), new Date().toISOString(), gift.id)
     .run();
-  if (meta.changes === 0) return json({ error: "taken" }, 409);
+  if (meta.changes === 0) {
+    return (await giftExists(env, gift.id, false)) ? json({ error: "taken" }, 409) : json({ error: "gift" }, 400);
+  }
   const cookie = `${COOKIE}=${token}; Max-Age=${COOKIE_AGE}; Path=/api; HttpOnly; Secure; SameSite=Strict`;
-  return json({ ok: true }, 200, existing ? {} : { "Set-Cookie": cookie });
+  // Sent every time, so the 400 days run from the last reservation and not from the first.
+  return json({ ok: true }, 200, { "Set-Cookie": cookie });
 }
 
 /** Mark bought, undo it, or release a claim, only from the browser that made it. */
@@ -209,8 +215,7 @@ async function adminWrite(
 }
 
 async function route(request: Request, env: Env): Promise<Response> {
-  const url = new URL(request.url);
-  const { pathname: path } = url;
+  const { pathname: path } = new URL(request.url);
   const get = request.method === "GET";
   const post = request.method === "POST";
 
@@ -253,8 +258,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (path === "/admin" || path.startsWith("/admin/")) {
     if (!(await isAdmin(request, env))) return challenge();
     if (path === "/admin" && get) {
-      const page = await env.ASSETS.fetch(new Request(new URL("/admin", url), request));
-      return new Response(page.body, { status: page.status, headers: { ...Object.fromEntries(page.headers), ...NO_STORE } });
+      return new Response(adminPage, { headers: { "Content-Type": "text/html; charset=utf-8", ...NO_STORE } });
     }
     if (path === "/admin/api/state" && get) return adminState(env);
     if (path === "/admin/api/gifts" && get) return adminList(env);
@@ -285,22 +289,15 @@ async function route(request: Request, env: Env): Promise<Response> {
     return notFound();
   }
 
-  // The pages are served by their clean paths only, so admin.html cannot be reached
-  // around the credential check.
+  // A page has no .html path: wrangler.toml sends those here.
   if (path.endsWith(".html")) return notFound();
+  // Only a path with no file gets this far. The miss is answered here because web/_headers
+  // also applies to it, and would let a missing photo be cached for good.
   const asset = await env.ASSETS.fetch(request);
-  if (asset.ok && IMMUTABLE_ASSET.test(path)) {
-    const headers = new Headers(asset.headers);
-    headers.set("Cache-Control", "public, max-age=31536000, immutable");
-    return new Response(asset.body, { status: asset.status, headers });
-  }
-  return asset;
+  return asset.status === 404 ? notFound() : asset;
 }
 
-// The seed photos never change (their list is a one-time migration) and a new font
-// file takes a new name, so both can be kept by the browser for good.
-const IMMUTABLE_ASSET = /^\/(?:photos\/[a-z0-9-]+\.jpg|fonts\/[a-z0-9-]+\.woff2)$/;
-
+/** Answer a request; web/_headers puts the same SECURITY headers on the static files. */
 export async function handle(request: Request, env: Env): Promise<Response> {
   const response = await route(request, env);
   const headers = new Headers(response.headers);

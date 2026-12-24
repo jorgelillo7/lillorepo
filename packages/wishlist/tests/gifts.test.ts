@@ -139,16 +139,6 @@ describe("photos", () => {
     expect(response.body).toBeNull();
   });
 
-  test("seed photos and the font are cached for good; pages and scripts are not", async () => {
-    const cache = async (path: string) =>
-      (await worker.fetch(new Request(ORIGIN + path), env)).headers.get("Cache-Control");
-    expect(await cache("/photos/lobito-book.jpg")).toBe("public, max-age=31536000, immutable");
-    expect(await cache("/fonts/fredoka-latin.woff2")).toBe("public, max-age=31536000, immutable");
-    expect(await cache("/list.js")).toBeNull();
-    expect(await cache("/app.css")).toBeNull();
-    expect(await cache("/")).toBeNull();
-  });
-
   test("the stored bytes carry no EXIF, GPS, IPTC, comment or appended second picture", async () => {
     await addGift();
     const rows = sqlite.prepare("SELECT data, bytes FROM photos").all() as { data: string; bytes: number }[];
@@ -222,6 +212,22 @@ describe("editing, hiding and deleting", () => {
     expect((await (await admin("/admin/api/state")).json()).map((c: { id: string }) => c.id)).toEqual(["whirly-derby"]);
     await admin("/admin/api/gift/hide", { id: "whirly-derby", hidden: false });
     expect((await publicList()).gifts.map((g: { id: string }) => g.id)).toContain("whirly-derby");
+  });
+
+  test("a claim on a gift of a switched-off recipient leaves the public state with the gift", async () => {
+    const reserved = await worker.fetch(
+      new Request(ORIGIN + "/api/reserve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: ORIGIN },
+        body: JSON.stringify({ id: "lobito-book" }),
+      }),
+      env,
+    );
+    expect(reserved.status).toBe(200);
+    sqlite.exec("UPDATE recipients SET active = 0");
+    expect((await publicList()).gifts).toEqual([]);
+    expect(await (await worker.fetch(new Request(ORIGIN + "/api/state"), env)).json()).toEqual([]);
+    expect(await (await admin("/admin/api/state")).json()).toHaveLength(1);
   });
 
   test("a starred gift goes first on the list, and the star comes off again", async () => {

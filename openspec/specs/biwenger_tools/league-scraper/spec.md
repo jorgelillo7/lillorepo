@@ -41,6 +41,25 @@ non-competing cronista present in the user map SHALL be a first-class author.
   them, and the cronista is included
 - *Verifies:* `test_process_participation`
 
+### Requirement: Stored messages are never rewritten
+
+The scraper SHALL store only the board messages not stored yet, keyed by a hash
+of their date and text, and SHALL never delete or rewrite a stored one: a
+category fixed by hand stays fixed. It SHALL write them after the participation
+built from them, so a run cut half-way finds them new again. The collections it
+derives (`participacion`, `tabla_justicia`) SHALL be written first and only then
+lose the documents they no longer hold, so none is ever empty for a reader or an
+overlapping run (the Sunday cron, the bot and the web can each start one).
+
+#### Scenario: a new message, and a team that is gone
+- **WHEN** the board has one new message **THEN** only it is written, and the
+  participation counts it with the stored ones
+- **WHEN** a derived collection no longer holds a document **THEN** it is
+  deleted after the write
+- *Verifies:* `test_main_with_new_messages`,
+  `test_a_new_message_leaves_the_stored_ones_alone`,
+  `test_a_team_gone_from_the_justice_table_is_deleted_after_the_write`
+
 ### Requirement: Chronological ordering, invalid dates last
 
 `sort_messages` SHALL order messages newest-first by parsing the

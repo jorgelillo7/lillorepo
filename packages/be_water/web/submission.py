@@ -13,6 +13,7 @@ from typing import Mapping, Optional
 
 from unidecode import unidecode
 
+from core.constants import MADRID_TZ
 from packages.be_water.web import geo, provenance
 from packages.be_water.web.domain import MINERAL_FIELDS, Water, analysis_is_older
 
@@ -62,7 +63,9 @@ def similar_water(name: str, catalog: list[Water]) -> Optional[Water]:
 def disambiguated_id(water_id: str, spring: str) -> str:
     """A new water sharing an exact name gets its id disambiguated by the spring
     tokens the name doesn't already carry."""
-    extra = [t for t in _tokens(spring) if t not in water_id]
+    # In the spring's own order: a set's changes from one process to the next.
+    words = dict.fromkeys(_SLUG_RE.sub(" ", unidecode(spring).lower()).split())
+    extra = [t for t in words if t not in water_id]
     return f"{water_id}-{'-'.join(extra)}" if extra else water_id
 
 
@@ -105,9 +108,16 @@ def normalize_analysis_date(raw: Optional[str]) -> Optional[str]:
     """Label analysis date → "YYYY-MM", or "YYYY" when only a year is given.
 
     Accepts what the OCR and the form actually produce ("2025-02", "2025",
-    "Febrero 2025") and returns None for anything else — a malformed date is
-    worse than no date, since it would order wrongly against a real one.
+    "Febrero 2025") and returns None for anything else, a month still to come
+    included — a malformed date is worse than no date, since it would order
+    wrongly against a real one.
     """
+    date = _parse_analysis_date(raw)
+    now = f"{datetime.now(MADRID_TZ):%Y-%m}"
+    return date if date and date <= now[: len(date)] else None
+
+
+def _parse_analysis_date(raw: Optional[str]) -> Optional[str]:
     text = (raw or "").strip().lower()
     if not text:
         return None
@@ -260,7 +270,7 @@ def apply_existing(
     if merge_into:
         # Confirmed fuzzy match: the canonical display name stays.
         water.name = existing.name
-        water.retailer = existing.retailer
+    water.retailer = water.retailer or existing.retailer
     water.minerals = {**existing.minerals, **water.minerals}
     water.sparkling = water.sparkling or existing.sparkling
     water.spring = water.spring or existing.spring
@@ -272,6 +282,10 @@ def apply_existing(
         water.brand = existing.brand or water.brand
     water.photo_url = water.photo_url or existing.photo_url
     water.label_photo_url = water.label_photo_url or existing.label_photo_url
+    # A kept photo still waiting in `uploads/` keeps the ficha on the worklist.
+    water.photo_promotion_failed = existing.photo_promotion_failed and any(
+        "/uploads/" in (url or "") for url in (water.photo_url, water.label_photo_url)
+    )
     # A submission that declares no date inherits the one already on file:
     # dropping it would make the next comparison think the ficha is undated.
     water.analysis_date = water.analysis_date or existing.analysis_date

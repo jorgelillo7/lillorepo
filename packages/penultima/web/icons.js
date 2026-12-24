@@ -29,6 +29,14 @@ export function drinkIcon(id, className = "glass") {
 
 export const drinkColour = (/** @type {string} */ id) => (ART[id] ?? ART.otra)[0];
 
+export function backIcon() {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = `<path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return svg;
+}
+
 export function bellIcon() {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");

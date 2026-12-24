@@ -272,3 +272,23 @@ of its icon while its page loads (`ui-components/spinner.md`), so a cold start
 or a Sheets read no longer looks like a tap that did nothing. The page itself
 still arrives whole: out-of-order HTML streaming (`performance/out-of-order-html-streaming.md`)
 would let the frame render first, but it is not Baseline.
+
+## jorgelillo7.github.io home redesign, 2026-12
+
+The home opens with a launcher of the projects instead of the profile (that
+repo's #57, with every measurement and check in its description).
+
+- Contrast measured on the rendered page, 5.7:1 at the lowest (`visual-design/color.md`);
+  colours declared for `prefers-color-scheme` and for the pinned look
+  (`visual-design/dark-mode.md`).
+- Text at 200 % makes the grids drop columns, never widens the page
+  (`accessibility/respect-os-text-scale.md`, `css/responsive-design.md`).
+- Links say where they go, and targets are 24 px or more
+  (`accessibility/accessibility.md`); the one hover lift is off with reduced
+  motion (`ui-behaviors/motion.md`).
+- 563 to 405 kB; lazy images only below the first screen
+  (`performance/optimize-image-priority.md`).
+- **Against the guide, on purpose**: cards stay `<li>`, not `<article>`
+  (`ui-components/card.md`), because `scripts/site_share_images.py` reads that
+  markup.
+- Not measured again: the Lighthouse row in the table above is the old home's.

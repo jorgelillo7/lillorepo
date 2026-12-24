@@ -123,7 +123,7 @@ under the same name; pages, scripts and styles SHALL keep the default revalidati
 #### Scenario: static files
 - **WHEN** a seed photo, the font, a page, a script or a stylesheet is requested
 - **THEN** the seed photo and the font carry `Cache-Control: public, max-age=31536000, immutable`, and the rest carry none of their own
-- *Verifies:* `gifts.test.ts: seed photos and the font are cached for good; pages and scripts are not`
+- *Verifies:* `static.test.ts: seed photos and the font are cached for good; pages and scripts are not`
 
 ### Requirement: Gifts can be edited, hidden and deleted
 
@@ -142,6 +142,11 @@ when the request says `force`, so a page that has not asked cannot delete it.
 - **WHEN** a reserved gift is hidden
 - **THEN** it leaves the public list and state, cannot be reserved, still shows in `/admin`, and comes back when shown again
 - *Verifies:* `gifts.test.ts: a hidden gift leaves the public list and cannot be reserved, but keeps its claim`
+
+#### Scenario: a recipient switched off
+- **WHEN** a reserved gift's recipient is switched off
+- **THEN** its claim leaves the public state with the gift, and `/admin` still shows it
+- *Verifies:* `gifts.test.ts: a claim on a gift of a switched-off recipient leaves the public state with the gift`
 
 #### Scenario: deleting
 - **WHEN** a free gift is deleted, and when a claimed one is deleted without and then with `force`

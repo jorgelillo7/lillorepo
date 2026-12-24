@@ -17,8 +17,8 @@ the phone locked, and the push services learn nothing about the table.
 
 When a call opens a round, the Worker SHALL send a Web Push to the browsers that asked
 for it and sit as a person who is still there, has not answered that round and did not
-call it. It SHALL do so after answering the caller, and SHALL send at most `RINGS` for
-one round. A call that opens no round, and any other action, SHALL ring nobody.
+call it. It SHALL do so after answering the caller, SHALL ring an address once however
+many people it answers for, and SHALL send at most `RINGS` for one round. A call that opens no round, and any other action, SHALL ring nobody.
 
 #### Scenario: one calls, the other is rung
 - **WHEN** two people asked to be told and one calls a round, then the other calls again and orders
@@ -35,30 +35,47 @@ one round. A call that opens no round, and any other action, SHALL ring nobody.
 - **THEN** that address is rung once
 - *Verifies:* `push.test.ts: a phone is rung once a round, whoever it answers for`
 
+#### Scenario: one phone, two seats
+- **WHEN** two browsers that sit as different people gave the same push address and a third person calls a round
+- **THEN** that address is rung once
+- *Verifies:* `push.test.ts: a phone is rung once a round, whoever it answers for`
+
 ### Requirement: The message says nothing
 
-The push SHALL carry no body, so nothing about the table reaches a push service; the
+The push SHALL carry no Topic header, which Apple refuses, and no body, so nothing about the table reaches a push service; the
 phone SHALL ask the table what was called. It SHALL be signed with VAPID (RFC 8292):
 an ES256 token for that push service's origin, with the site as its subject, made with
 the private key in the `VAPID_KEY` secret and sent with the matching public key.
-Without the secret nobody SHALL be rung.
+Without the secret, or with one that is not such a key, nobody SHALL be rung, the
+round SHALL open all the same, and the secret's text SHALL NOT be logged.
 
 #### Scenario: what a push service receives
 - **WHEN** a round rings a phone
 - **THEN** the request has no body, and its token names the push service and the site and verifies against the key pair's public half, which is sent with it
 - *Verifies:* `push.test.ts: the notification is empty and signed for its push service`
 
+#### Scenario: a push that is refused
+- **WHEN** a push service refuses a push with a reason
+- **THEN** the log says which service, the status and the reason, and not the address
+- *Verifies:* `push.test.ts: a push refused is logged with its reason, not with the address`
+
 #### Scenario: a secret that is not a key
 - **WHEN** `VAPID_KEY` holds anything but a P-256 private key and a round is called
 - **THEN** the round opens, nobody is rung and the log does not repeat the secret
+- *Verifies:* `push.test.ts: a signing key that is not one rings nobody, and does not stop the round or reach the log`
+
+#### Scenario: a secret pasted wrong
+- **WHEN** `VAPID_KEY` holds something that is not a key and a round is called
+- **THEN** the round is open, nobody is rung, and the log does not hold the secret
 - *Verifies:* `push.test.ts: a signing key that is not one rings nobody, and does not stop the round or reach the log`
 
 ### Requirement: Only a push service is an address
 
 A browser SHALL give its push address with the `bell` action and take it back with an
 empty one. The Worker SHALL keep an address only if it is an `https` address, with no
-port and no credentials, on the push service of Google, Apple, Mozilla or Microsoft,
-and at most `LONGEST` characters; anything else SHALL be refused with `address`, so the
+port and no credentials, whose host is exactly `fcm.googleapis.com`,
+`web.push.apple.com` or `updates.push.services.mozilla.com`, or is under
+`notify.windows.com`, and at most `LONGEST` characters; anything else SHALL be refused with `address`, so the
 Worker cannot be made to call another host.
 
 #### Scenario: good and bad addresses
@@ -69,8 +86,10 @@ Worker cannot be made to call another host.
 ### Requirement: Addresses stay private and do not outlive their phone
 
 A read SHALL tell a browser whether it is rung and SHALL NOT carry any address. An
-address the push service answers 404 or 410 for SHALL be forgotten. A push that fails
-SHALL NOT fail the call that caused it.
+address the push service answers 404 or 410 for SHALL be forgotten, in one statement
+and only where it is still the address kept, so one sent since is not lost. A browser
+that turns the notifications off SHALL give its push address up, for every table. A
+push that fails SHALL NOT fail the call that caused it.
 
 #### Scenario: what a page sees
 - **WHEN** a browser that asked to be told reads the table
