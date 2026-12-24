@@ -25,6 +25,7 @@ from packages.be_water.web import (
 from packages.be_water.web.domain import MINERAL_FIELDS
 
 _NOT_AN_IMAGE = "Ese archivo no parece una foto — prueba con un JPG o PNG."
+_NOT_STORED = "No se ha podido guardar la foto — prueba otra vez en un momento."
 
 logger = get_logger(__name__)
 
@@ -81,34 +82,35 @@ def _promote_photos(
     `uploads/` is swept on a schedule, and a water pointing there would work
     for weeks and then not.
     """
-    photo_url = label_photo_url = None
-    photo_tmp = _tmp("photo_tmp") or ""
-    label_tmp = _tmp("label_tmp") or ""
     suffix = f"__{analysis_date}" if analysis_date else ""
-    stranded = False
-    if photo_tmp:
-        try:
-            photo_url = photos.promote_photo(photo_tmp, f"{water_id}{suffix}.jpg")
-        except requests.RequestException:
-            logger.error(
-                "Photo promotion failed — the water points into uploads/.",
-                extra={"water_id": water_id, "tmp": photo_tmp},
-            )
-            photo_url = photos.public_url(photo_tmp)
-            stranded = True
-    if label_tmp:
-        try:
-            label_photo_url = photos.promote_photo(
-                label_tmp, f"originals/{water_id}{suffix}.jpg"
-            )
-        except requests.RequestException:
-            logger.error(
-                "Label promotion failed — the water points into uploads/.",
-                extra={"water_id": water_id, "tmp": label_tmp},
-            )
-            label_photo_url = photos.public_url(label_tmp)
-            stranded = True
-    return photo_url, label_photo_url, stranded
+    photo_url, photo_stranded = _promote(
+        water_id, _tmp("photo_tmp"), f"{water_id}{suffix}.jpg"
+    )
+    label_photo_url, label_stranded = _promote(
+        water_id, _tmp("label_tmp"), f"originals/{water_id}{suffix}.jpg"
+    )
+    return photo_url, label_photo_url, photo_stranded or label_stranded
+
+
+def _promote(
+    water_id: str, tmp: Optional[str], final: str
+) -> tuple[Optional[str], bool]:
+    """One upload's `(url, stranded)`; no url when there was none to promote."""
+    if not tmp:
+        return None, False
+    try:
+        return photos.promote_photo(tmp, final), False
+    except requests.RequestException as exc:
+        if exc.response is not None and exc.response.status_code == 404:
+            # Already promoted: the same form sent twice. What the first save
+            # stored stands, and this object's url is dead.
+            logger.info("Upload already promoted.", extra={"water_id": water_id})
+            return None, False
+        logger.error(
+            "Photo promotion failed — the water points into uploads/.",
+            extra={"water_id": water_id, "tmp": tmp},
+        )
+        return photos.public_url(tmp), True
 
 
 def _resolve_add_target(name, water_id, existing, merge_into):
@@ -298,8 +300,9 @@ def add_water():
                 minerals=minerals,
                 verified_fields=verified_fields,
                 sources={k: v for k, v in water.sources.items() if k in minerals},
-                photo_url=photo_url,
-                label_photo_url=label_photo_url,
+                photo_url=photo_url or (replaced or {}).get("photo_url"),
+                label_photo_url=label_photo_url
+                or (replaced or {}).get("label_photo_url"),
             )
         )
         if replaced and replaced.get("minerals") != water.minerals:
@@ -456,19 +459,23 @@ def add_water_origin():
     """
     if not session.get("nickname") or helpers.nickname_blocked():
         return redirect(url_for("index"))
-    if not verify_csrf_token():
-        return _render_add_form(
-            error="La sesión ha caducado — recarga la página e inténtalo de nuevo."
-        )
-    if not helpers.PHOTO_LIMITER.allow(client_ip()):
-        return _render_add_form(
-            error="Demasiadas fotos en poco tiempo — espera un rato."
-        )
-
     prefill = _prefill_from_form(request.form)
     photo_tmp = _tmp("photo_tmp")
     label_tmp = _tmp("label_tmp")
     ocr_fields = request.form.get("ocr_fields") or ""
+    refusal = None
+    if not verify_csrf_token():
+        refusal = "La sesión ha caducado — recarga la página e inténtalo de nuevo."
+    elif not helpers.PHOTO_LIMITER.allow(client_ip()):
+        refusal = "Demasiadas fotos en poco tiempo — espera un rato."
+    if refusal:
+        return _render_add_form(
+            prefill=prefill,
+            photo_tmp=photo_tmp,
+            label_tmp=label_tmp,
+            ocr_fields=ocr_fields,
+            error=refusal,
+        )
 
     upload = request.files.get("origin")
     if upload is None or not upload.filename:
@@ -568,7 +575,11 @@ def add_water_photo():
     # promote a photo flags the water instead of leaving it there quietly. On
     # save the label shot is promoted to originals/ as the permanent proof.
     label_tmp = photos.upload_name(uid, label=True)
-    photos.upload_photo(label_tmp, processed)
+    try:
+        photos.upload_photo(label_tmp, processed)
+    except requests.RequestException:
+        logger.exception("Label upload failed.")
+        return _render_add_form(error=_NOT_STORED)
 
     # The display photo prefers the optional front shot — a composition
     # label is usually the ugly side of the bottle.
@@ -630,7 +641,11 @@ def add_water_photo():
                 )
 
     photo_tmp = photos.upload_name(uid)
-    photos.upload_photo(photo_tmp, display)
+    try:
+        photos.upload_photo(photo_tmp, display)
+    except requests.RequestException:
+        logger.exception("Display photo upload failed.")
+        return _render_add_form(error=_NOT_STORED)
 
     if ocr_error is not None:
         error = ocr_error

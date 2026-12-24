@@ -53,6 +53,11 @@
         document.getElementById('processing').hidden = false;
         this.querySelector('button').disabled = true;
     });
+    // Back from a failed read can restore this page as it was left.
+    addEventListener('pageshow', function () {
+        document.getElementById('processing').hidden = true;
+        document.querySelector('#photo-form button').disabled = false;
+    });
 </script>
 <p class="text-center text-sm text-ink-3 mb-4">O rellena la ficha a mano:</p>
 {% else %}
@@ -77,7 +82,8 @@
             </p>
             <label for="origin" class="sr-only">Foto del origen</label>
             <input id="origin" name="origin" type="file" accept="image/*" class="field mb-3">
-            <button type="submit" formaction="{{ url_for('add_water_origin') }}" formnovalidate
+            <button type="submit" formaction="{{ url_for('add_water_origin') }}"
+                    formenctype="multipart/form-data" formnovalidate
                     class="btn btn--warn btn--block">Leer esta cara</button>
         </div>
     </div>
@@ -159,8 +165,10 @@
     {% if stale_warning %}
     <p class="alert alert--warn">{{ icon('clock') }}<span>{{ stale_warning }}</span></p>
     {% if merge_into %}<input type="hidden" name="merge_into" value="{{ merge_into }}">{% endif %}
+    {% if prefill.get('force_new') %}<input type="hidden" name="force_new" value="1">{% endif %}
     <button name="confirm_stale" value="1" class="btn btn--warn btn--block">Guardar igualmente</button>
     {% elif similar %}
+    {% if prefill.get('confirm_stale') %}<input type="hidden" name="confirm_stale" value="1">{% endif %}
     <p class="alert alert--warn">{{ icon('info') }}<span>
         Se parece a <strong>{{ similar.name }}</strong> ({{ similar.province }}), que ya está en el catálogo.
         Ojo: las marcas de súper embotellan desde varios manantiales; si el manantial de tu etiqueta

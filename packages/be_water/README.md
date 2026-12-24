@@ -77,7 +77,7 @@ Two things the picture is meant to make obvious:
 ## Main pieces (under `web/`)
 
 - **App** (`app.py` factory + `routes/`) — catalog, water page, favorites, /comunidad (ranking +
-  achievements), recommender, photo + OCR add flow, /acerca, /admin (dormant).
+  achievements), recommender, photo + OCR add flow, /acerca, /admin (for admins signed in with Google).
 - **Data** — `domain.py` (`Water`, with **per-field provenance** in `sources`
   and `verified_fields`), `repository.py` (Firestore), `aesan_snapshot.py` +
   `eu_snapshot.py` (the EU list of recognised waters: Spain, and the rest),
@@ -158,8 +158,8 @@ at least one confirmed value).
   fragile per-label regex. A human reviews and corrects before saving; if Gemini
   fails, the form opens empty without losing the photo.
 - **Lightweight "auth".** Nickname login (no password), enough for use among
-  friends. Google Sign-In + /admin shipped dormant, ready to harden it when the
-  group grows (runbook in `OPERATIONS.md`).
+  friends. Google Sign-In protects a nickname that links it, and opens /admin to the
+  admins' accounts (runbook in `OPERATIONS.md`).
 
 ## Data sources
 

@@ -32,6 +32,9 @@ ACCEPTED_FORMATS = ("JPEG", "PNG", "WEBP")
 # Header-declared size past which a file is refused before any pixel is
 # decoded. A 48 MP phone photo is under it.
 MAX_PIXELS = 64_000_000
+# PNG and WebP have no reduced decode: every pixel is held in memory, some three
+# copies of three bytes, on an instance of 256 MiB.
+MAX_PIXELS_FULL_DECODE = 16_000_000
 Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 
 # Where a contributor's photos wait between the upload step and the save: the
@@ -110,13 +113,19 @@ def process_image(data: bytes) -> bytes:
     Pillow cannot decode, including a file truncated mid-upload."""
     try:
         img: Image.Image = Image.open(io.BytesIO(data), formats=ACCEPTED_FORMATS)
-        if img.width * img.height > MAX_PIXELS:
+        limit = (
+            MAX_PIXELS
+            if img.format == "JPEG"
+            else min(MAX_PIXELS, MAX_PIXELS_FULL_DECODE)
+        )
+        if img.width * img.height > limit:
             raise NotAnImage("image too large")
         # JPEG only: decode at a reduced scale, so a large photo never has to
         # exist in full in memory.
         img.draft("RGB", (MAX_SIDE * 2, MAX_SIDE * 2))
         img = ImageOps.exif_transpose(img)
-        img = img.convert("RGB")
+        if img.mode != "RGB":
+            img = img.convert("RGB")
     except (OSError, ValueError, Image.DecompressionBombError) as exc:
         raise NotAnImage(str(exc)) from exc
     img.thumbnail((MAX_SIDE, MAX_SIDE))
@@ -153,9 +162,11 @@ def studio_photo(raw_photo: bytes) -> bytes:
         # again is latency the add flow already budgets for.
         retries=2,
     )
-    img = _flatten_backdrop(
-        Image.open(io.BytesIO(cutout), formats=ACCEPTED_FORMATS).convert("RGB")
-    )
+    try:
+        opened = Image.open(io.BytesIO(cutout), formats=ACCEPTED_FORMATS).convert("RGB")
+    except (OSError, ValueError) as exc:
+        raise gemini.GeminiError("the studio answer is not a photo") from exc
+    img = _flatten_backdrop(opened)
     img.thumbnail((int(STUDIO_SIZE * 0.86), int(STUDIO_SIZE * 0.86)))
 
     canvas = Image.new("RGB", (STUDIO_SIZE, STUDIO_SIZE), "white")

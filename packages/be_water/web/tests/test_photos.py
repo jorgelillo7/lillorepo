@@ -208,6 +208,21 @@ def test_an_image_declaring_too_many_pixels_is_refused_unread(monkeypatch):
         photos.process_image(_img_bytes((100, 100)))
 
 
+def test_a_png_is_held_to_what_a_full_decode_can_hold(monkeypatch):
+    """Only JPEG decodes at a reduced scale; a flat PNG of a few hundred KB can
+    unpack to more memory than the instance has."""
+    monkeypatch.setattr(photos, "MAX_PIXELS_FULL_DECODE", 1000)
+    with pytest.raises(photos.NotAnImage, match="too large"):
+        photos.process_image(_img_bytes((100, 100), fmt="PNG"))
+    assert photos.process_image(_img_bytes((100, 100), fmt="JPEG"))
+
+
+def test_a_studio_answer_that_is_no_photo_falls_back_like_any_other_failure():
+    with patch(f"{_MOD}.gemini.generate_image", return_value=b"not an image"):
+        with pytest.raises(photos.gemini.GeminiError):
+            photos.studio_photo(b"raw")
+
+
 @pytest.mark.parametrize(
     "tmp",
     [
