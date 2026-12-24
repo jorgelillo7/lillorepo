@@ -102,6 +102,63 @@ describe("what must stop a chapter is found with leaves left out", () => {
   });
 });
 
+describe("a covered chapter is never passed when the exact exploration would stop it", () => {
+  const setup = (sets: string) => `\n\n:: Setup [startup]\n${sets}(set:$code to "")\n\n:: Out\n(set:$code to "OUT")\n`;
+  /** The problems of both explorations: the covered one must have some whenever the exact one has. */
+  const both = (twee: string, fixed: string[]) => {
+    const story = parseTwee(twee);
+    return { exact: shipProblems(explore(story, options)), covered: shipProblems(exploreCovered(story, options, { fixed })) };
+  };
+
+  test("a click one way of showing the page plays with a value it set is played again where that value is loose", () => {
+    const { exact, covered } = both(
+      `:: Start\n(if:$l)[(set:$x to 1)](link:"press")[(if:$x is 2)[(print:$nothing)]]\n(link:"two")[(set:$x to 2)(goto:"Start")]\n` +
+        `(link:"flip")[(set:$l to not $l)(goto:"Start")]\n[[Out]]` +
+        setup("(set:$x to 1)(set:$l to true)"),
+      ["x", "l"],
+    );
+    expect(exact.join()).toMatch(/runtime error in \[Start\]/);
+    expect(covered.join()).toMatch(/error in \[Start\]/);
+  });
+
+  test("a shown passage is tried again for each count a map with loose keys can give", () => {
+    const { exact, covered } = both(
+      `:: Start\n(set:$n to (count:(dm-values:$m),"on"))(display:"P")\n(link:"a")[(set:$m's a to "on")(goto:"Start")]\n(link:"f")[(set:$f to true)(goto:"Start")]\n[[Out]]\n\n` +
+        `:: P\n(if:$n > 0)[(if:$f)[(print:$nothing)]]` +
+        setup('(set:$m to (dm:"a","off","b","off"))(set:$f to false)(set:$n to 0)'),
+      ["m" + SEP + "a", "f"],
+    );
+    expect(exact.join()).toMatch(/runtime error in \[Start\]/);
+    expect(covered.join()).toMatch(/error in \[Start\]/);
+  });
+
+  test("an ending without a code stops the chapter when a code is only possible", () => {
+    const { exact, covered } = both(
+      `:: Start\n(if:$a < 3)[(link:"inc")[(set:$a to $a + 1)(goto:"Start")]]\n[[End]]\n\n:: End\n(if:$a is 3)[(set:$code to "WIN")]The end.` +
+        `\n\n:: Setup [startup]\n(set:$a to 0)(set:$code to "")\n`,
+      ["a"],
+    );
+    expect(exact).toEqual(["3 of 4 ways to a page with nothing to click end without a code"]);
+    expect(covered.join()).toMatch(/without a code/);
+  });
+
+  test("the variable the end code is read from is never left out", () => {
+    const twee = `:: Start\n(link:"good")[(set:$code to "OK")(goto:"End")]\n(link:"bad")[(goto:"End")]\n\n:: End\nThe end.\n\n:: Setup [startup]\n(set:$code to "")\n`;
+    const { exact, covered } = both(twee, ["code"]);
+    expect(exact).toEqual(["1 of 2 ways to a page with nothing to click end without a code"]);
+    expect(covered).toEqual(exact);
+    expect(exploreCovered(parseTwee(twee), options, { fixed: ["code"] }).proof!.loose).toEqual([]);
+  });
+
+  test("a counter with no end left out is cut off and reported so, not passed", () => {
+    const counting = parseTwee(`:: Start\nTurn (print:$n).\n(link:"again")[(set:$n to it + 1)(goto:"Start")]\n[[Out]]` + setup("(set:$n to 0)"));
+    expect(explore(counting, { ...options, maxStates: 500 }).truncated).toBe(true);
+    const report = exploreCovered(counting, options, { fixed: ["n"] });
+    expect(report.truncated).toBe(true);
+    expect(shipProblems(report).join()).toMatch(/the results are incomplete/);
+  });
+});
+
 test("whatever leaves are left out, the covering run covers the exact exploration", () => {
   let seed = 7;
   const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;

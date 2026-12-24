@@ -60,18 +60,14 @@ export class Run {
   readonly T: Tracking;
   readonly script: number[];
   readonly choices: Map<string, Value>;
-  /** The choices it began with, and those of them it came to read. */
-  readonly base: Map<string, Value>;
-  readonly used: Set<string>;
   /** Loose leaves whose domain it looked at without choosing one value. */
   readonly touched = new Set<string>();
   /** Set while a shown passage is tried on its own. */
   local = false;
-  constructor(T: Tracking, script: number[], base: Map<string, Value>, used: Set<string>) {
+  /** `base` are the values already given: the ones of the page, when a click of it is played. */
+  constructor(T: Tracking, script: number[], base: ReadonlyMap<string, Value>) {
     this.T = T;
     this.script = script;
-    this.base = base;
-    this.used = used;
     this.choices = new Map(base);
   }
   pick(n: number): number {
@@ -82,10 +78,7 @@ export class Run {
     return i;
   }
   choose(path: string): Value {
-    if (this.choices.has(path)) {
-      if (this.base.has(path)) this.used.add(path);
-      return this.choices.get(path)!;
-    }
+    if (this.choices.has(path)) return this.choices.get(path)!;
     const d = this.T.dom.get(path);
     if (!d || !d.values.length) throw new Error(`no domain for ${path}`);
     const v = d.values[this.pick(d.values.length)];
@@ -95,10 +88,10 @@ export class Run {
 }
 
 /** Every way `fn` can go, one run per combination of the choices it turns out to make. */
-export function forks(T: Tracking, base: Map<string, Value>, fn: (run: Run) => void, used: Set<string> = new Set()): void {
+export function forks(T: Tracking, base: ReadonlyMap<string, Value>, fn: (run: Run) => void): void {
   let script: number[] = [];
   for (;;) {
-    const run = new Run(T, script, base, used);
+    const run = new Run(T, script, base);
     fn(run);
     T.played++;
     let i = run.taken.length - 1;
@@ -113,9 +106,10 @@ export interface Working {
   vars: Vars;
   /** Top-level names written in this frame. */
   written: Set<string>;
-  /** While the page itself is shown: what trying each shown passage on its own gave, by where it is and what was chosen before it. */
-  asides?: Map<string, { alike: boolean; read: string[] }>;
 }
+
+/** The meta of a datamap made in the frame, with nothing from the incoming state. */
+const ALL: Meta = { base: null };
 
 let active: { run: Run; w: Working } | null = null;
 let derived = new WeakMap<object, Meta>();
@@ -212,8 +206,6 @@ export function trackedWith(container: Value, key: string, v: Value): Value | un
   return handle(raw, meta);
 }
 
-const ALL: Meta = { base: null };
-
 /**
  * A value with no handle left in it, as it is stored at path `at`. With `force`, a datamap that
  * came from another path of the incoming state is read whole, so its loose leaves are chosen.
@@ -263,6 +255,38 @@ export function peek(w: Working): Vars {
   const out: Vars = { ...w.vars };
   for (const k of w.written) if (out[k] !== undefined) out[k] = clean(out[k], k, false);
   return out;
+}
+
+/**
+ * Where the datamaps in `v` take their keys from, as text: two values that look alike and differ
+ * here are read differently, one from the incoming state (loose leaves and all), one from what
+ * the frame wrote. Empty for a value that is all the frame's own.
+ */
+export function provenanceOf(v: Value): string {
+  if (typeof v !== "object" || v === null) return "";
+  if (Array.isArray(v)) {
+    const parts = v.map(provenanceOf);
+    return parts.some(Boolean) ? `[${parts.join(",")}]` : "";
+  }
+  const h = info.get(v);
+  const raw = h ? h.raw : v;
+  if (!isRawMap(raw)) return "";
+  const meta = h ? h.meta : (derived.get(raw) ?? ALL);
+  const keys = meta.base === null ? Object.keys(raw.entries) : [...(meta.over ?? [])];
+  const parts = keys.sort().flatMap((k) => {
+    const under = provenanceOf(raw.entries[k]);
+    return meta.base !== null || under ? [`${JSON.stringify(k)}:${under}`] : [];
+  });
+  if (meta.base === null) return parts.length ? `{${parts.join(",")}}` : "";
+  return `<${meta.base}|${parts.join(",")}>`;
+}
+
+/** {@link provenanceOf} for the whole working state: only what the frame wrote can differ from the incoming one. */
+export function provenance(w: Working): string {
+  return [...w.written]
+    .sort()
+    .map((k) => `${JSON.stringify(k)}=${w.vars[k] === undefined ? "" : provenanceOf(w.vars[k])}`)
+    .join(";");
 }
 
 /** A value with no handle left in it; nothing is chosen. */

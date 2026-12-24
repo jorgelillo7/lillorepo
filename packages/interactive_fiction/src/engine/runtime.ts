@@ -3,7 +3,7 @@
 import { valueAt } from "./address.ts";
 import type { Expr } from "./expr.ts";
 import { REPLACE_ONLY } from "./macros.ts";
-import { Run, bumpVisit, forks, keysOf, peekValue, readVisits, tracker, withRun, type Working } from "./track.ts";
+import { Run, bumpVisit, forks, keysOf, peekValue, provenance, provenanceOf, readVisits, tracker, withRun, type Working } from "./track.ts";
 import { parseMarkup, parseLink, type Node } from "./markup.ts";
 import type { Passage, Story } from "./source.ts";
 import {
@@ -819,19 +819,12 @@ export class Runtime {
    */
   private aside(ctx: Ctx, t: { run: Run; w: Working }, body: () => string): string {
     const { run, w } = t;
-    const where = `${ctx.displayed.length}\u0000${ctx.displayed.at(-1)}\u0000${JSON.stringify([...run.choices])}`;
-    const known = w.asides?.get(where);
-    if (known && !known.alike) return body();
     const base = new Map(run.choices);
     const once = (): string => {
-      const local = new Run(run.T, [], base, run.used);
+      const local = new Run(run.T, [], base);
       local.local = true;
       return withRun(local, w, body);
     };
-    if (known) {
-      for (const k of known.read) run.touched.add(k);
-      return once();
-    }
     const scopes: Scope[] = [];
     for (let s: Scope | undefined = ctx.temps; s; s = s.parent) scopes.push(s);
     const snap = {
@@ -867,12 +860,13 @@ export class Runtime {
     const effects = (threw: unknown): string => {
       const parts: unknown[] = [];
       for (const k of new Set([...Object.keys(w.vars), ...Object.keys(snap.vars)])) if (w.vars[k] !== snap.vars[k]) parts.push([k, w.vars[k] === undefined ? null : peekValue(w.vars[k])]);
-      parts.push([...w.written].sort());
+      // Alike is what will also be read alike: the same values taken from the same places.
+      parts.push(provenance(w));
       scopes.forEach((s, i) => {
-        for (const k of Object.keys(s.own)) if (s.own[k] !== snap.temps[i][k]) parts.push([i, k, peekValue(s.own[k])]);
+        for (const k of Object.keys(s.own)) if (s.own[k] !== snap.temps[i][k]) parts.push([i, k, peekValue(s.own[k]), provenanceOf(s.own[k])]);
       });
       for (const a of ctx.actions.slice(snap.actions)) {
-        parts.push(a.kind === "link" ? [a.label, a.target, a.hooks] : [a.label, bodyId(a.body), Object.entries(a.temps).map(([k, v]) => [k, peekValue(v)]), a.hooks]);
+        parts.push(a.kind === "link" ? [a.label, a.target, a.hooks] : [a.label, bodyId(a.body), Object.entries(a.temps).map(([k, v]) => [k, peekValue(v), provenanceOf(v)]), a.hooks]);
       }
       parts.push(ctx.inputs.slice(snap.inputs), ctx.page.named.slice(snap.named.length).map((h) => h.name), ctx.page.named.slice(0, snap.named.length).map((h) => h.html === ""), [...ctx.page.emptied].sort(), ctx.page.hidden);
       if (threw !== undefined) parts.push(threw instanceof Goto ? ["goto", threw.target] : threw instanceof Restart ? "restart" : ["error", (threw as Error).message]);
@@ -899,8 +893,7 @@ export class Runtime {
       else if (did !== first) alike = false;
       for (const k of local.choices.keys()) if (!base.has(k)) read.add(k);
       for (const k of local.touched) read.add(k);
-    }, run.used);
-    w.asides?.set(where, { alike, read: [...read] });
+    });
     for (const k of read) run.touched.add(k);
     // Tried once only: it read nothing loose, and what it did stands.
     if (tries === 1) {

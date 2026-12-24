@@ -349,9 +349,11 @@ export function shipProblems(report: ExploreReport, shared: ReadonlySet<string> 
   const ends = Object.values(report.deadEnds).reduce((a, b) => a + b, 0);
   if (!ends) problems.push("no path reaches an ending");
   const coded = Object.values(report.endCodes).reduce((a, b) => a + b, 0);
-  if (coded && coded < ends) problems.push(`${ends - coded} of ${ends} ways to a page with nothing to click end without a code`);
+  // A chapter ends with codes if one was found, or if its covering run gives one that may exist.
+  const codes = coded > 0 || (report.proof?.possibleCodes.length ?? 0) > 0;
+  if (codes && coded < ends) problems.push(`${ends - coded} of ${ends} ways to a page with nothing to click end without a code`);
   for (const alarm of report.proof?.alarms ?? []) {
-    if (alarm.kind === "end without a code" && !coded) continue;
+    if (alarm.kind === "end without a code" && !codes) continue;
     const what = alarm.kind === "error" ? `meets an error in [${alarm.passage}] (${alarm.message})` : `ends in [${alarm.passage}] without a code`;
     problems.push(
       `the covering run ${what}, and no real path to it was found: it may be one no reader reaches. ` +
@@ -414,7 +416,8 @@ export function exploreWithCodes(
   const whole = wholeWith(story, { store, progress });
   const run = (code: string, at: string) => whole(`code ${code}`, { ...rest, onVisit, endVar: carry.from, inputs: { [carry.to]: [code] } }, at);
   const wrong = run(WRONG_CODE, "a wrong code");
-  const beyond = new Set(wrong.reached);
+  // Where a wrong code may get to, real path or not: a code is let in only past all of it.
+  const beyond = new Set([...wrong.reached, ...(wrong.proof?.coveredOnly ?? [])]);
   const entries = new Map<string, Vars>();
   for (const code of previous) {
     const entry = entryOf(story, carry, code, beyond, rest);

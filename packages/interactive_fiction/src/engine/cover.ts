@@ -17,7 +17,7 @@ import { Runtime, VISITS, destinationOf, remaining, type Action, type Rendered, 
 import { PAGE_STATES, VISITS_EXPLORED, answersFor, digest, fingerprint, inputCombos, type ExploreOptions, type ExploreReport } from "./explore.ts";
 import { isDataMap, toText, type Value } from "./values.ts";
 import type { Story } from "./source.ts";
-import { SEP, addToDomain, at, beginFrame, forks, newTracking, peek, peekValue, sanitize, trackVars, withRun, type Run, type Tracking, type Working } from "./track.ts";
+import { SEP, addToDomain, at, beginFrame, forks, newTracking, peek, peekValue, provenance, provenanceOf, sanitize, trackVars, withRun, type Run, type Tracking, type Working } from "./track.ts";
 
 /** Something the covering run found that must not be there. */
 export interface Alarm {
@@ -52,6 +52,8 @@ const WITNESSES = [1, 4, 16];
 const MEASURED = 60_000;
 /** A leaf read by more than this share of the pages is not worth leaving out: each read multiplies the page. */
 const READ_OFTEN = 0.35;
+/** Values a loose leaf may hold before the covering run gives up: a counter with no end would never stop adding one. */
+const LEAF_VALUES = 100;
 
 type Mode = "cover" | "witness" | "measure";
 
@@ -111,14 +113,11 @@ function stateKey(passage: string, vars: Vars, loose: ReadonlySet<string>, prefi
   return digest(passage + "\u0000" + parts.join(","));
 }
 
-/** As the exact explorer's, over temp variables that may be read through a handle. */
+/** As the exact explorer's, over temp variables that may be read through a handle: two that look alike and are read differently are two choices. */
 function choiceKey(action: Action): string {
   if (action.kind === "link") return JSON.stringify([action.label, action.target, action.hooks]);
-  return JSON.stringify([action.label, fingerprint(action.body as never), Object.entries(action.temps).map(([k, v]) => [k, JSON.stringify(peekValue(v))]), action.hooks]);
+  return JSON.stringify([action.label, fingerprint(action.body as never), Object.entries(action.temps).map(([k, v]) => [k, JSON.stringify(peekValue(v)), provenanceOf(v)]), action.hooks]);
 }
-
-/** What a choice already played read of the page's values, and whether it only showed text. */
-type Memo = Map<string, { on: [string, string][]; idle: boolean }[]>;
 
 function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, more: PlayOptions): Played {
   const rt = new Runtime(story, { gameOver: options.gameOver });
@@ -145,6 +144,8 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
   const errors: Record<string, string> = {};
   const alarms = new Map<string, Alarm>();
   let truncated = false;
+  /** A loose leaf holds more values than can be covered: the run stops there. */
+  let overflow = false;
   let inPage = 0;
   let renders = 0;
   let frames = 0;
@@ -165,8 +166,11 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
   const enqueue = (passage: string, vars: Vars, path: string[]) => {
     for (const p of domains) {
       const v = at(vars, p);
-      if (v !== undefined) addToDomain(T, p, v);
+      if (v === undefined) continue;
+      addToDomain(T, p, v);
+      if (T.dom.get(p)!.values.length > LEAF_VALUES) overflow = truncated = true;
     }
+    if (overflow) return;
     let key = stateKey(passage, vars, loose, prefixes);
     if (witnesses > 1) {
       // The first state of a key goes by the key; the next ones by their exact key as well.
@@ -188,21 +192,16 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
   };
 
   /** `fn` once on the plain runtime, or once for every combination of the loose values it reads. */
-  const each = (base: ReadonlyMap<string, Value>, fn: (run: Run | undefined) => void, used?: Set<string>) => {
+  const each = (base: ReadonlyMap<string, Value>, fn: (run: Run | undefined) => void) => {
     if (!tracked) return fn(undefined);
-    forks(
-      runT,
-      base as Map<string, Value>,
-      (run) => {
-        try {
-          fn(run);
-        } finally {
-          for (const k of run.choices.keys()) frameReads.add(k);
-          for (const k of run.touched) frameReads.add(k);
-        }
-      },
-      used,
-    );
+    forks(runT, base, (run) => {
+      try {
+        fn(run);
+      } finally {
+        for (const k of run.choices.keys()) frameReads.add(k);
+        for (const k of run.touched) frameReads.add(k);
+      }
+    });
   };
   const inRun = <R>(run: Run | undefined, w: Working, fn: (vars: Vars) => R): R => (run ? withRun(run, w, () => fn(trackVars(w))) : fn(w.vars));
   const plain = (run: Run | undefined, w: Working): Vars => (run ? withRun(run, w, () => sanitize(w)) : w.vars);
@@ -210,75 +209,58 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
 
   /**
    * Every way off a rendered page, as the exact explorer leaves it. `choices` are the loose values
-   * the page was shown with: its clicks go on with the same ones. In a covering run the same page
-   * shown with other values shares `memo` and `tried`, so a click is played again only when one
-   * of the values it read is another.
+   * the page was shown with: its clicks go on with the same ones, each played for every value of
+   * what else it reads.
    */
-  const leave = (page: Rendered, w0: Working, path0: string[], choices0: ReadonlyMap<string, Value>, memo: Memo | undefined, sig: string, tried: Set<string>) => {
+  const leave = (page: Rendered, w0: Working, path0: string[], choices0: ReadonlyMap<string, Value>) => {
     const steps = [{ diverted: page.diverted, w: w0, actions: page.actions, path: path0, choices: choices0 }];
+    const tried = new Set<string>();
     for (const step of steps) {
       const idle: string[] = [];
-      for (const [index, action] of step.actions.entries()) {
+      for (const action of step.actions) {
         const here = [...step.path, action.label];
         const to = destinationOf(step, action);
-        const slot = sig + "\u0000" + index;
-        const known = memo && step === steps[0] ? (memo.get(slot) ?? memo.set(slot, []).get(slot)!) : undefined;
-        const hit = known?.find((k) => k.on.every(([p, print]) => step.choices.has(p) && JSON.stringify(step.choices.get(p)) === print));
-        if (hit) {
-          if (hit.idle) idle.push(action.label);
-          continue;
-        }
-        const used = new Set<string>();
-        const remember = (isIdle: boolean) => known?.push({ on: [...used].map((p) => [p, JSON.stringify(step.choices.get(p))]), idle: isIdle });
         if (to !== undefined || action.kind === "link") {
-          each(step.choices, (run) => enqueue(to!, plain(run, copy(step.w)), here), used);
-          remember(false);
+          each(step.choices, (run) => enqueue(to!, plain(run, copy(step.w)), here));
           continue;
         }
         let allIdle = true;
-        let stays = false;
-        each(
-          step.choices,
-          (run) => {
-            const b = copy(step.w);
-            let out;
-            renders++;
-            try {
-              out = inRun(run, b, (vars) => rt.reveal(vars, action));
-            } catch (e) {
-              allIdle = false;
-              failed(page.passage, e, here);
-              return;
-            }
-            if (out.restart || out.goto) {
-              allIdle = false;
-              if (out.restart) enqueue(story.start, { ...initial }, here);
-              else enqueue(out.goto!, plain(run, b), here);
-              return;
-            }
-            const diverted = out.diverted ?? step.diverted;
-            const same = diverted === step.diverted && Object.keys(b.vars).every((k) => b.vars[k] === step.w.vars[k]) && (!run || run.choices.size === step.choices.size);
-            if (same && !out.actions.length && !out.emptied) return;
+        each(step.choices, (run) => {
+          const b = copy(step.w);
+          let out;
+          renders++;
+          try {
+            out = inRun(run, b, (vars) => rt.reveal(vars, action));
+          } catch (e) {
             allIdle = false;
-            stays = true;
-            const choices = run ? run.choices : NONE;
-            const actions = [...remaining(step.actions.filter((a) => a !== action), out.emptied), ...out.actions];
-            const state = stateKey("", run ? peek(b) : b.vars, NO_PATHS, NO_PATHS);
-            const chosen = [...choices].map(([k, v]) => k + "=" + JSON.stringify(v)).sort().join(",");
-            const key = `${sig}\u0000${diverted}\u0000${actions.map(choiceKey).sort().join("\u0000")}\u0000${state}\u0000${chosen}`;
-            if (tried.has(key)) return;
-            if (tried.size >= pageStates || inPage >= maxStates * (cover ? 20 : 1)) {
-              truncated = true;
-              return;
-            }
-            tried.add(key);
-            inPage++;
-            steps.push({ diverted, w: b, actions, path: here, choices });
-          },
-          used,
-        );
-        // A choice that stays on the page is played from each state it leaves, so it is not remembered.
-        if (!stays) remember(allIdle);
+            failed(page.passage, e, here);
+            return;
+          }
+          if (out.restart || out.goto) {
+            allIdle = false;
+            if (out.restart) enqueue(story.start, { ...initial }, here);
+            else enqueue(out.goto!, plain(run, b), here);
+            return;
+          }
+          const diverted = out.diverted ?? step.diverted;
+          const same = diverted === step.diverted && Object.keys(b.vars).every((k) => b.vars[k] === step.w.vars[k]) && (!run || run.choices.size === step.choices.size);
+          if (same && !out.actions.length && !out.emptied) return;
+          allIdle = false;
+          const choices = run ? run.choices : NONE;
+          const actions = [...remaining(step.actions.filter((a) => a !== action), out.emptied), ...out.actions];
+          const state = stateKey("", run ? peek(b) : b.vars, NO_PATHS, NO_PATHS);
+          const chosen = [...choices].map(([k, v]) => k + "=" + JSON.stringify(v)).sort().join(",");
+          // What tells two states of the page apart: what they hold, where it is read from, and the values given so far.
+          const key = `${diverted}\u0000${actions.map(choiceKey).sort().join("\u0000")}\u0000${state}\u0000${run ? provenance(b) : ""}\u0000${chosen}`;
+          if (tried.has(key)) return;
+          if (tried.size >= pageStates || inPage >= maxStates * (cover ? 20 : 1)) {
+            truncated = true;
+            return;
+          }
+          tried.add(key);
+          inPage++;
+          steps.push({ diverted, w: b, actions, path: here, choices });
+        });
         if (allIdle) idle.push(action.label);
       }
       if (idle.length === step.actions.length) {
@@ -301,11 +283,8 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
     more.onState?.(passage, vars);
     if (mode === "witness") options.onVisit?.(passage, { ...vars });
     beginFrame();
-    const memo: Memo = new Map();
-    const tried = new Set<string>();
-    const asides = new Map<string, { alike: boolean; read: string[] }>();
     each(NONE, (run) => {
-      const w: Working = { vars: { ...vars }, written: new Set(), asides };
+      const w: Working = { vars: { ...vars }, written: new Set() };
       let first: Rendered;
       renders++;
       try {
@@ -327,13 +306,10 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
           } else alarm("end without a code", first.passage, "nothing to click and no code", path);
           return;
         }
-        w.asides = undefined;
-        const shared = run && !first.inputs.length;
-        const sig = run ? `${first.passage}\u0000${first.diverted}\u0000${first.actions.map(choiceKey).join("\u0000")}\u0000${stateKey("", peek(w), NO_PATHS, NO_PATHS)}` : "";
         for (const preset of inputCombos(first.inputs, inputValues)) {
           const typed = Object.values(preset).map((v) => `«${toText(v)}»`);
           const typedIn: Working = { vars: { ...w.vars, ...preset }, written: new Set([...w.written, ...Object.keys(preset)]) };
-          leave(first, typedIn, [...path, ...typed], run ? run.choices : NONE, shared ? memo : undefined, sig, shared ? tried : new Set());
+          leave(first, typedIn, [...path, ...typed], run ? run.choices : NONE);
         }
       } catch (e) {
         failed(passage, e, path);
@@ -344,12 +320,13 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
   enqueue(story.start, initial, []);
   let head = 0;
   for (;;) {
-    for (; head < queue.length; head++) frame(head);
+    for (; head < queue.length && !overflow; head++) frame(head);
     if (!cover || truncated) break;
     // A page that read a loose leaf before all its values were known is played again with all of them.
     let again = 0;
     for (let i = 0; i < head; i++) {
       const item = queue[i];
+      if (overflow) break;
       for (const p of item.reads!) {
         if ((T.grewAt.get(p) ?? 0) > item.at!) {
           again++;
@@ -514,7 +491,9 @@ export interface CoverOptions {
  * covering run was cut off, which leaves nothing proved.
  */
 export function exploreCovered(story: Story, options: ExploreOptions = {}, more: CoverOptions = {}): ExploreReport {
-  const loose = more.fixed ?? chooseLoose(story, options, more.loose);
+  // The end code is read at each ending as it is: its variable stays in the key.
+  const kept = (path: string) => path.split(SEP)[0] !== options.endVar;
+  const loose = (more.fixed ?? chooseLoose(story, options, more.loose)).filter(kept);
   if (more.loose) more.loose.splice(0, more.loose.length, ...loose);
   const tracking = () => newTracking(loose, VISITS_EXPLORED + 1);
   const cover = more.witnessOnly ? undefined : play(story, options, "cover", tracking(), { maxStates: COVER_STATES, tick: more.tick });
@@ -525,7 +504,8 @@ export function exploreCovered(story: Story, options: ExploreOptions = {}, more:
     if (!cover || (cover.reached.every((p) => witness.reached.includes(p)) && cover.alarms.every(confirmed(witness)))) break;
   }
   const { alarms: _alarms, renders: _renders, ...report } = witness;
-  if (!cover) return { ...report, truncated: false };
+  // A few real states for each key are never all of the chapter.
+  if (!cover) return { ...report, truncated: true };
   return {
     ...report,
     truncated: cover.truncated,
