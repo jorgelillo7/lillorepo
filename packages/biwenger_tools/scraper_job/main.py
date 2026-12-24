@@ -148,17 +148,19 @@ def _clausulazo_doc_id(c: Clausulazo) -> str:
 
 
 def _write_collection(collection: str, pairs: list[tuple[str, dict]]) -> None:
-    """Wipe + bulk-write a Firestore collection.
+    """Make a derived collection hold exactly `pairs`.
 
-    Matches the contract the backfill script uses, so deletions on
-    Biwenger propagate (a board message removed upstream disappears from
-    Firestore on the next run).
+    Writes first and deletes only the documents that are no longer in it, so a
+    reader, an overlapping run or a crash half-way never finds it empty.
     """
-    deleted = firestore.delete_collection(collection)
     written = firestore.batch_write(collection, pairs)
+    keep = {doc_id for doc_id, _ in pairs}
+    stale = [d for d, _ in firestore.list_documents(collection) if d not in keep]
+    for doc_id in stale:
+        firestore.delete_document(collection, doc_id)
     logger.info(
         "Firestore collection rewritten.",
-        extra={"collection": collection, "deleted": deleted, "written": written},
+        extra={"collection": collection, "deleted": len(stale), "written": written},
     )
 
 
@@ -472,14 +474,16 @@ def main() -> None:
         if new_messages:
             logger.info("New messages found.", extra={"count": new_count})
             all_messages = sort_messages(_existing_messages(season) + new_messages)
-            _write_collection(
-                f"comunicados/{season}/messages",
-                [(m.id_hash, m.to_firestore()) for m in all_messages if m.id_hash],
-            )
             participaciones = process_participation(all_messages, user_map)
             _write_collection(
                 f"participacion/{season}/authors",
                 [(p.doc_id, p.to_firestore()) for p in participaciones if p.autor],
+            )
+            # Last, and only the new ones: a run cut before this line finds
+            # them new again, and a stored message is never touched.
+            firestore.batch_write(
+                f"comunicados/{season}/messages",
+                [(m.id_hash, m.to_firestore()) for m in new_messages],
             )
         else:
             logger.info("No new messages found.")

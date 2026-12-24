@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test } from "vitest";
 import { NAME_LIMIT, cleanName, type Env } from "../src/app.ts";
 import worker from "../src/worker.ts";
@@ -119,6 +120,30 @@ describe("claims", () => {
   });
 });
 
+describe("claims that outlast something", () => {
+  test("every reservation renews the cookie with the same token", async () => {
+    const ana = visitor();
+    const first = (await ana("/api/reserve", { id: GIFT })).headers.get("Set-Cookie") ?? "";
+    const second = (await ana("/api/reserve", { id: OTHER_GIFT })).headers.get("Set-Cookie") ?? "";
+    expect(second).toMatch(/Max-Age=\d+/);
+    expect(second.split(";")[0]).toBe(first.split(";")[0]);
+  });
+
+  test("a gift deleted between the check and the reservation leaves no claim", async () => {
+    const { db, sqlite } = database();
+    const prepare = db.prepare.bind(db);
+    db.prepare = (sql: string) => {
+      if (sql.startsWith("INSERT INTO claims")) sqlite.prepare("DELETE FROM gifts WHERE id = ?").run(GIFT);
+      return prepare(sql);
+    };
+    env = environment(db, served);
+    const response = await visitor()("/api/reserve", { id: GIFT, name: "Ana" });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "gift" });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM claims").get()).toEqual({ n: 0 });
+  });
+});
+
 describe("admin", () => {
   test("asks for credentials, and stays closed while they are unset", async () => {
     const guest = visitor();
@@ -139,8 +164,10 @@ describe("admin", () => {
     await ana("/api/reserve", { id: OTHER_GIFT });
     const admin = visitor();
     const auth = { Authorization: ADMIN };
-    expect((await admin("/admin", undefined, auth)).status).toBe(200);
-    expect(served).toEqual(["/admin"]);
+    const page = await admin("/admin", undefined, auth);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toBe(readFileSync(new URL("../web/admin.html", import.meta.url), "utf8"));
+    expect(served).toEqual([]);
     const state = await (await admin("/admin/api/state", undefined, auth)).json();
     expect(state.map((c: { name: string | null }) => c.name).sort()).toEqual(["Ana", null]);
     expect((await admin("/admin/api/bought", { id: GIFT }, auth)).status).toBe(200);
@@ -228,5 +255,14 @@ describe("pages", () => {
     expect((await guest("/api/nothing")).status).toBe(404);
     expect(served).toEqual(["/", "/admin.webmanifest"]);
     expect((await guest("/api/list")).status).toBe(200);
+  });
+
+  test("a path with no file is a 404 that is never cached", async () => {
+    env.ASSETS = { fetch: async () => new Response(null, { status: 404, headers: { "Cache-Control": "public, immutable" } }) };
+    for (const path of ["/photos/nothing.jpg", "/nothing", "/%61dmin"]) {
+      const response = await visitor()(path);
+      expect(response.status).toBe(404);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+    }
   });
 });

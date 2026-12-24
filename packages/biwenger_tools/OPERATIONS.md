@@ -301,7 +301,7 @@ ID token whose service account has `roles/run.invoker` on `biwenger-api`.
     | `POST` | `/emergency/clausulazo/preview` · `/execute` | Emergency clausulazo: plan, then buy on confirmation |
     | `POST` | `/emergency/rebuild/execute` | Execute a stored squad-rebuild plan |
     | `POST` | `/offers/inbox` · `/offers/decide` | Score the received offers — bot's `/ofertas` — and accept or reject one |
-    | `GET`/`POST` | `/draft/managers` · `/register` · `/state` · `/pick` · `/pick/confirm` · `/undo` · `/export` | The annual draft, driven from the group (see "Annual draft") |
+    | `GET`/`POST` | `/draft/managers` · `/register` · `/state` · `/pick` · `/pick/confirm` · `/undo` · `/release` · `/situation` · `/export` | The annual draft, driven from the group (see "Annual draft") |
     | `POST` | `/periodico/portada` | Publish a front page sent to the bot (see "League front pages") |
     | `POST` | `/digests/daily` | Cron (Scheduler only) — squad + market images, auto-bid, clause-protection alert, trader, lineup, offers scored ACEPTAR |
     | `POST` | `/league/compare` | Every squad ranked by value and projection — bot's `/comparar`, owner's chat only |

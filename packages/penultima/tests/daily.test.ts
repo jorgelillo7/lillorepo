@@ -1,0 +1,80 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { MANY_TABS, TABS_PER_DAY } from "../src/app.ts";
+import { report, type Row } from "../src/daily.ts";
+import worker from "../src/worker.ts";
+import { environment, phone } from "./support.ts";
+
+const DAY = 24 * 60 * 60;
+const TUESDAY = Date.UTC(2026, 11, 29, 9) / 1000;
+const sent = vi.fn(async (_address: string, _init: RequestInit) => new Response("{}"));
+
+beforeEach(() => void vi.stubGlobal("fetch", sent));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sent.mockClear();
+});
+
+const row = (more: Partial<Row>): Row => ({ created_at: 0, touched_at: 0, rounds: 0, seats: "[]", ...more });
+const messages = () => sent.mock.calls.map(([, init]) => JSON.parse(init.body as string).text as string);
+function bot(env: ReturnType<typeof environment>["env"]) {
+  env.TELEGRAM_TOKEN = "123:secret";
+  env.TELEGRAM_CHAT = "42";
+}
+
+test("the day's figures count tables, phones and rounds, and how many tables a phone has", () => {
+  const recent = TUESDAY - 3600;
+  const text = report(
+    [
+      row({ created_at: recent, touched_at: recent, rounds: 4, seats: '["a","b","c"]' }),
+      row({ created_at: 1, touched_at: recent, rounds: 1, seats: '["a"]' }),
+      row({ created_at: 1, touched_at: 1, rounds: 9, seats: '["a","d"]' }),
+    ],
+    TUESDAY,
+  );
+  expect(text).toBe(
+    ["🍻 La penúltima, últimas 24 horas", "1 mesa nueva, 2 en uso", "3 móviles, 5 rondas", "Mesas por móvil: 1,5 de media, 3 el que más", "Guardadas: 3"].join("\n"),
+  );
+});
+
+test("a day without anybody says nothing, but a Monday does, so silence is never a doubt", () => {
+  const old = [row({ created_at: 1, touched_at: 1, seats: '["a"]' })];
+  expect(report(old, TUESDAY)).toBeNull();
+  expect(report(old, TUESDAY - DAY)).toContain("0 mesas nuevas");
+  expect(report([], TUESDAY - DAY)).toContain("0 de media");
+});
+
+test("every day the tables past their time go and the figures are sent, without a name", async () => {
+  const { env, sqlite } = environment();
+  bot(env);
+  const ana = phone(env);
+  const old = (await (await ana.send("/api/m", { name: "Ana" })).json()).token;
+  sqlite.exec("UPDATE tabs SET expires_at = 1");
+  await ana.send("/api/m", { name: "Ana" });
+  await worker.scheduled({ scheduledTime: Date.now() + 1000 }, env);
+  expect(sqlite.prepare("SELECT COUNT(*) AS n FROM tabs").get()).toEqual({ n: 1 });
+  expect((await ana.send(`/api/m/${old}`)).status).toBe(404);
+  expect(messages()).toHaveLength(1);
+  expect(messages()[0]).toContain("Guardadas: 1");
+  expect(messages()[0]).not.toContain("Ana");
+});
+
+test("the owner is told when the day fills up, once at each mark", async () => {
+  const { env } = environment();
+  bot(env);
+  for (let i = 0; i <= TABS_PER_DAY; i++) await phone(env).send("/api/m", { name: "Ana" });
+  expect(messages().map((text) => text.slice(0, 2))).toEqual(["🍻", "🚨"]);
+  expect(messages()[0]).toContain(String(MANY_TABS));
+});
+
+test("without a bot nothing is sent, and a bot that fails says so without its token", async () => {
+  const { env } = environment();
+  await worker.scheduled({ scheduledTime: (TUESDAY - DAY) * 1000 }, env);
+  expect(sent).not.toHaveBeenCalled();
+  bot(env);
+  const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+  sent.mockRejectedValueOnce(new Error("https://api.telegram.org/bot123:secret/sendMessage"));
+  await worker.scheduled({ scheduledTime: (TUESDAY - DAY) * 1000 }, env);
+  expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
+  expect(log).toHaveBeenCalledOnce();
+  log.mockRestore();
+});

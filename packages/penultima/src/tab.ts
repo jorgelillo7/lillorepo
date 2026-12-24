@@ -2,10 +2,10 @@
 // Pure, so two actions at once are settled by applying them one after the other.
 
 import { COUNTS_AS, DRINK, OTHER, PASS } from "../web/drinks.js";
-import { settle } from "../web/money.js";
+import { accounts, owing, settle, usual } from "../web/money.js";
 import type { Person, Pick, Round, Tab } from "./types.ts";
 
-export const LIMITS = { name: 20, drink: 32, people: 30, rounds: 60, payments: 200, cents: 200_000, seats: 6 };
+export const LIMITS = { name: 20, tab: 30, drink: 32, people: 30, rounds: 60, payments: 200, bills: 20, puts: 120, cents: 200_000, seats: 6 };
 const REMEMBERED = 60;
 
 export class Refused extends Error {}
@@ -26,6 +26,14 @@ export function clean(value: unknown, limit: number): string {
   }
   return kept.trim();
 }
+
+/** Days without a change before a table is deleted: with everybody even, and with money pending. */
+export const KEPT_DAYS = { even: 14, pending: 90 };
+
+const potOpen = (tab: Tab) => tab.pot !== undefined && !tab.pot.closed;
+
+/** Whether somebody still owes, a round has nobody to say who paid it or a pot is not shared out. */
+export const unsettled = (tab: Tab) => potOpen(tab) || tab.rounds.some(owing) || [...accounts(tab).values()].some(({ balance }) => balance !== 0);
 
 export const newTab = (): Tab => ({ people: [], rounds: [], payments: [], prices: {}, done: [], next: 1 });
 
@@ -68,6 +76,18 @@ function amount(value: unknown): number {
   return value as number;
 }
 
+/** Who pays: a person or, with `pot`, the open pot, noted under whoever keeps it. */
+function payerOf(tab: Tab, body: Body): { payer: number; pot?: true } {
+  if (body.pot !== true) return { payer: person(tab, body.payer).id };
+  if (!tab.pot || !potOpen(tab)) throw new Refused("pot-closed");
+  return { payer: tab.pot.keeper, pot: true };
+}
+
+/** Closing the pot settles it: what it paid and what was put in stay as they are after that. */
+function potStays(tab: Tab, touched?: { pot?: boolean }): void {
+  if (touched?.pot && !potOpen(tab)) throw new Refused("pot-closed");
+}
+
 function pickOf(body: Body): Pick {
   if (body.d === PASS) return { d: PASS };
   const text = clean(body.t, LIMITS.drink);
@@ -91,13 +111,32 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
     const one = round(tab, body.round);
     const who = person(tab, body.person);
     const pick = pickOf(body);
-    const late = one.state === "closed" && one.payer === null && pick.d !== PASS;
+    const late = one.state === "closed" && one.payer === null && !one.served && one.bill === undefined && pick.d !== PASS;
     one.picks[who.id] = late ? { ...pick, late } : pick;
     if (one.state === "open") who.gone = false;
   },
-  close(tab, body) {
+  /** The usual for everybody still to answer, in one go. Whoever has answered keeps what they said. */
+  same(tab, body) {
+    const one = round(tab, body.round);
+    if (one.state !== "open") return;
+    for (const { id, gone } of tab.people) {
+      const pick = gone || one.picks[id] ? null : usual(tab, id, one.n);
+      if (pick) one.picks[id] = pick;
+    }
+  },
+  /** The first to close it is the one at the bar. */
+  close(tab, body, me) {
+    const one = round(tab, body.round);
+    if (one.state === "closed") return;
+    one.state = "closed";
+    one.closer = me.id;
+  },
+  /** The round is on the table and its bill comes at the end, like the ones after it. */
+  serve(tab, body) {
     const one = round(tab, body.round);
     one.state = "closed";
+    one.served = true;
+    tab.atEnd = true;
   },
   void(tab, body) {
     round(tab, body.round).state = "void";
@@ -105,9 +144,57 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
   /** Also corrects a round paid before. No `cents` leaves it on the approximate prices. */
   pay(tab, body) {
     const one = round(tab, body.round);
-    one.payer = person(tab, body.payer).id;
-    one.cents = body.cents === null || body.cents === undefined ? null : amount(body.cents);
+    if (one.bill !== undefined) throw new Refused("billed");
+    potStays(tab, one);
+    const { payer, pot } = payerOf(tab, body);
+    const cents = body.cents === null || body.cents === undefined ? null : amount(body.cents);
+    // Paying the round just served, and not an old one put right, is paying as they go.
+    if (one.payer === null && one === tab.rounds.at(-1)) tab.atEnd = false;
+    one.payer = payer;
+    one.cents = cents;
+    if (pot) one.pot = true;
+    else delete one.pot;
     one.state = "closed";
+  },
+  /** One bill for every round nobody has paid yet; the ones after it wait for the next. */
+  bill(tab, body) {
+    const paid = payerOf(tab, body);
+    const cents = amount(body.cents);
+    const rounds = tab.rounds.filter(owing);
+    if (!rounds.length) throw new Refused("no-rounds");
+    tab.bills ??= [];
+    if (tab.bills.length >= LIMITS.bills) throw new Refused("bills");
+    const id = tab.next++;
+    tab.bills.push({ id, ...paid, cents });
+    for (const one of rounds) one.bill = id;
+  },
+  unbill(tab, body) {
+    potStays(tab, tab.bills?.find((bill) => bill.id === body.bill));
+    tab.bills = tab.bills?.filter((bill) => bill.id !== body.bill);
+    for (const one of tab.rounds) if (one.bill === body.bill) delete one.bill;
+  },
+  /** Each of `people` puts `cents` in, and whoever notes the first keeps it all. `after` is how many had been noted: two phones noting the same note it once. */
+  put(tab, body, me) {
+    if (tab.pot && !potOpen(tab)) throw new Refused("pot-closed");
+    if ((tab.pot?.puts.length ?? 0) !== body.after) throw new Refused("pot-changed");
+    const cents = amount(body.cents);
+    if (!Array.isArray(body.people) || !body.people.length || body.people.length > LIMITS.people) throw new Refused("people");
+    const people = [...new Set(body.people)].map((id) => person(tab, id).id);
+    const pot = tab.pot ?? { keeper: me.id, puts: [] };
+    if (pot.puts.length + people.length > LIMITS.puts) throw new Refused("puts");
+    pot.puts.push(...people.map((id) => ({ id: tab.next++, person: id, cents })));
+    tab.pot = pot;
+  },
+  /** Taking back the last one of a pot that has paid nothing leaves the table without a pot. */
+  unput(tab, body) {
+    if (!tab.pot || !tab.pot.puts.some(({ id }) => id === body.put)) return;
+    potStays(tab, { pot: true });
+    tab.pot.puts = tab.pot.puts.filter(({ id }) => id !== body.put);
+    if (!tab.pot.puts.length && !tab.rounds.some((one) => one.pot) && !tab.bills?.some((bill) => bill.pot)) delete tab.pot;
+  },
+  /** What is left becomes ordinary debts, for good. */
+  share(tab) {
+    if (tab.pot) tab.pot.closed = true;
   },
   add(tab, body) {
     addPerson(tab, body.name);
@@ -126,6 +213,17 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
   },
   unsettle(tab, body) {
     tab.payments = tab.payments.filter((payment) => payment.id !== body.payment);
+  },
+  /** An empty name goes back to "La mesa de…". */
+  name(tab, body) {
+    const name = clean(body.name, LIMITS.tab);
+    if (name) tab.name = name;
+    else delete tab.name;
+  },
+  /** Holds for every round of the table, those already paid included. */
+  split(tab, body) {
+    if (typeof body.byDrink !== "boolean") throw new Refused("split");
+    tab.byDrink = body.byDrink;
   },
   prices(tab, body) {
     const given = body.prices;

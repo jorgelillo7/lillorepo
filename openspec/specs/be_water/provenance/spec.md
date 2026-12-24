@@ -172,7 +172,8 @@ declares, normalised to `"YYYY-MM"` or `"YYYY"` when the label prints only a
 year. `normalize_analysis_date` SHALL accept what the OCR and the form
 produce (`2025-02`, `2025-2`, `2023`, `Febrero 2025`, `febrero de 2025`) and
 SHALL return `None` for anything it cannot read, rather than guess — a
-malformed date would sort wrongly against a real one. It is not a mineral: it
+malformed date would sort wrongly against a real one, and a month still to come
+(a misread `2052`) would keep every real label out of the ficha. It is not a mineral: it
 dates the block, so it stays out of `MINERAL_FIELDS` and the similarity vector.
 
 Labels are not required to carry it (RD 1798/2010 art. 9.2.b mandates the
@@ -189,6 +190,7 @@ already on file.
 - **THEN** the stored date survives; a dated submission keeps its own
 - *Verifies:* `test_normalize_analysis_date_accepts_what_labels_and_ocr_produce`,
   `test_normalize_analysis_date_rejects_rather_than_guesses`,
+  `test_an_analysis_date_still_to_come_is_no_date`,
   `test_a_dateless_submission_inherits_the_date_on_file`,
   `test_a_dated_submission_keeps_its_own_date`
 

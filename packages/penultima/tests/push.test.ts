@@ -45,6 +45,8 @@ test("the notification is empty and signed for its push service", async () => {
   await ana.act(token, "call", { after: 0 });
   const [, init] = rung.mock.calls[0];
   expect(init.body).toBeUndefined();
+  // Apple refuses a push with a Topic.
+  expect(Object.keys(init.headers as object)).not.toContain("Topic");
   const [, jwt, key] = (init.headers as Record<string, string>).Authorization.match(/^vapid t=(.+), k=(.+)$/)!;
   const [head, claims, signature] = jwt.split(".");
   expect(JSON.parse(Buffer.from(claims, "base64url").toString())).toMatchObject({ aud: "https://web.push.apple.com", sub: ORIGIN });
@@ -78,6 +80,14 @@ test("a page is told whether it is rung, never the address of anybody", async ()
   const body = await (await beto.send(`/api/m/${token}`)).text();
   expect(JSON.parse(body).bell).toBe(true);
   expect(body).not.toContain("push.apple.com");
+});
+
+test("a push refused is logged with its reason, not with the address", async () => {
+  const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+  rung.mockResolvedValueOnce(new Response('{"reason":"BadWebPushTopic"}', { status: 400 }));
+  await ana.act(token, "call", { after: 0 });
+  expect(log.mock.calls).toEqual([["push refused", "web.push.apple.com", 400, '{"reason":"BadWebPushTopic"}']]);
+  log.mockRestore();
 });
 
 test("a phone is rung once a round, whoever it answers for", async () => {

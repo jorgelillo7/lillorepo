@@ -290,7 +290,7 @@ def favorite(water_id: str):
     if not verify_csrf_token():
         return redirect(request.referrer or url_for("water_detail", water_id=water_id))
     nickname = session.get("nickname")
-    if nickname:
+    if nickname and not helpers.nickname_blocked():
         repository.toggle_favorite(nickname, water_id)
         repository.touch_user(nickname)
     return redirect(request.referrer or url_for("water_detail", water_id=water_id))

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { KEPT_DAYS, TABS_PER_DAY } from "../src/app.ts";
+import { TABS_PER_DAY } from "../src/app.ts";
+import { KEPT_DAYS } from "../src/tab.ts";
 import { environment, phone } from "./support.ts";
 
 let world: ReturnType<typeof environment>;
@@ -145,6 +146,49 @@ describe("rounds", () => {
     expect((await ana.act(token, "call", { after: 1 })).rounds.at(-1)).toMatchObject({ n: 2, state: "open" });
   });
 
+  test("anyone names the table, and an empty name takes it back", async () => {
+    expect((await state()).name).toBeNull();
+    expect((await beto.act(token, "name", { name: "  Vermú  del 31 " })).name).toBe("Vermú del 31");
+    expect((await ana.act(token, "name", { name: " " })).name).toBeNull();
+  });
+
+  test("a table starts sharing in equal parts, and anyone changes it for everybody", async () => {
+    expect((await state()).byDrink).toBe(false);
+    await beto.act(token, "split", { byDrink: true });
+    expect((await state()).byDrink).toBe(true);
+    expect(await beto.act(token, "split", { byDrink: "yes" })).toEqual({ error: "split" });
+  });
+
+  test("the bar charges at the end: one bill for the rounds nobody paid, and the next ones wait for another", async () => {
+    const drink = async (round: number) => {
+      await ana.act(token, "call", { after: round - 1 });
+      await ana.act(token, "pick", { round, person: ANA, d: "cana" });
+      await beto.act(token, "pick", { round, person: BETO, d: "cana" });
+      return beto.act(token, "close", { round });
+    };
+    expect((await drink(1)).rounds[0].closer).toBe(BETO);
+    expect((await beto.act(token, "serve", { round: 1 })).atEnd).toBe(true);
+    await drink(2);
+    const billed = await ana.act(token, "bill", { payer: ANA, cents: 2000 });
+    expect(billed.bills).toEqual([{ id: expect.any(Number), payer: ANA, cents: 2000 }]);
+    expect(billed.rounds.map((one: { bill: number }) => one.bill)).toEqual([billed.bills[0].id, billed.bills[0].id]);
+    expect(await ana.act(token, "bill", { payer: ANA, cents: 2000 })).toEqual({ error: "no-rounds" });
+    expect(await ana.act(token, "pay", { round: 1, payer: ANA, cents: 100 })).toEqual({ error: "billed" });
+    expect((await drink(3)).rounds[2].bill).toBeUndefined();
+    const undone = await ana.act(token, "unbill", { bill: billed.bills[0].id });
+    expect([undone.bills, undone.rounds[0].bill]).toEqual([[], undefined]);
+  });
+
+  test("paying the round just served goes back to paying as they go; putting an old one right does not", async () => {
+    await ana.act(token, "call", { after: 0 });
+    await ana.act(token, "pick", { round: 1, person: ANA, d: "cana" });
+    await ana.act(token, "serve", { round: 1 });
+    await ana.act(token, "call", { after: 1 });
+    await ana.act(token, "pick", { round: 2, person: ANA, d: "cana" });
+    expect((await ana.act(token, "pay", { round: 1, payer: ANA, cents: 100 })).atEnd).toBe(true);
+    expect((await ana.act(token, "pay", { round: 2, payer: ANA, cents: 100 })).atEnd).toBe(false);
+  });
+
   test("who paid and how much can be corrected afterwards", async () => {
     await ana.act(token, "call", { after: 0 });
     await ana.act(token, "pay", { round: 1, payer: ANA, cents: 1200 });
@@ -184,6 +228,7 @@ describe("limits", () => {
       ["settle", { from: ANA, to: BETO, cents: -100 }],
       ["constructor", {}],
       ["add", { name: "" }],
+      ["bill", { payer: ANA, cents: 100 }],
     ] as const) {
       expect(await ana.act(token, type, more), type).toHaveProperty("error");
     }
@@ -191,10 +236,21 @@ describe("limits", () => {
     expect((await ana.send(`/api/m/${token}/act`, { id: "x".repeat(3000) })).status).toBe(413);
   });
 
-  test("a table is deleted a month after its last change", async () => {
-    world.sqlite.exec(`UPDATE tabs SET touched_at = touched_at - ${KEPT_DAYS * 86400 + 60}`);
-    await ana.send("/api/m", { name: "Ana" });
-    expect((await ana.send(`/api/m/${token}`)).status).toBe(404);
+  test("a table goes two weeks after its last change, or three months if somebody still owes", async () => {
+    const later = async (days: number) => {
+      world.sqlite.exec(`UPDATE tabs SET expires_at = expires_at - ${days * 86400}`);
+      return (await ana.send(`/api/m/${token}`)).status;
+    };
+    expect(await later(KEPT_DAYS.even - 1)).toBe(200);
+    await ana.act(token, "call", { after: 0 });
+    await ana.act(token, "pick", { round: 1, person: BETO, d: "cana" });
+    await ana.act(token, "close", { round: 1 });
+    expect(await later(KEPT_DAYS.pending - 1)).toBe(200);
+    await ana.act(token, "pay", { round: 1, payer: ANA, cents: 250 });
+    expect(await later(KEPT_DAYS.pending - 1)).toBe(200);
+    await ana.act(token, "settle", { from: BETO, to: ANA, cents: 250 });
+    expect(await later(KEPT_DAYS.even + 1)).toBe(404);
+    expect(await ana.act(token, "call", { after: 1 })).toEqual({ error: "table" });
   });
 
   test("a day has room for so many new tables and no more", async () => {

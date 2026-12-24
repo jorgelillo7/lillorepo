@@ -2,11 +2,12 @@
 // typed reaches the page as text nodes, never as HTML.
 
 import { COUNTS_AS, DRINK, DRINKS, OTHER, OTHERS, PASS, mixed } from "./drinks.js";
-import { bellIcon, capArt, drinkColour, drinkIcon } from "./icons.js";
-import { accounts, nextPayer, order, settle, shares, usual } from "./money.js";
+import { backIcon, bellIcon, capArt, drinkColour, drinkIcon } from "./icons.js";
+import { accounts, billShares, order, owing, potOf, settle, shares, usual } from "./money.js";
 import { allowed, canRing, forgetAddress, hushBell, needsHomeScreen, pushAddress, refused, rememberTable } from "./bell.js";
 import { euros, parseEuros } from "./euros.js";
-import { Failed, follow, openTable } from "./sync.js";
+import { Failed, follow, glance, openTable } from "./sync.js";
+import { dayOf, keep, sorted, summary, titleOf } from "./tables.js";
 
 const app = document.getElementById("app");
 const sheet = document.getElementById("sheet");
@@ -21,6 +22,8 @@ const FACES = ["#ffb627", "#5cc8ff", "#ff9fbe", "#c5e04a", "#cbbcff", "#ff8a6b",
 let table = null;
 let state = null;
 let link = "";
+/** The folded parts that are open, which a redraw must not close. */
+const unfolded = new Set();
 /** Whether I am choosing again although I have already answered. */
 let changing = false;
 let sheetView = null;
@@ -37,7 +40,7 @@ function h(tag, props = {}, ...children) {
     else if (name === "key") element.dataset.key = value;
     else element.setAttribute(name, value === true ? "" : value);
   }
-  element.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+  element.append(...children.flat(Infinity).filter((child) => child !== null && child !== undefined && child !== false));
   return element;
 }
 
@@ -61,11 +64,10 @@ const storage = {
 /* ---- What is known about the table ---- */
 
 const nameOf = (id) => state.people.find((person) => person.id === id)?.name ?? "";
-const host = () => state.people[0]?.name ?? "";
+const title = () => titleOf(state.name, state.people[0]?.name ?? "");
 const here = () => state.people.filter((person) => !person.gone);
 const liveRounds = () => state.rounds.filter((round) => round.state !== "void");
 const current = () => liveRounds().at(-1);
-const unpaid = (round) => round.state === "closed" && round.payer === null && order(round).length > 0;
 const drinkName = (pick) => (pick.d === PASS ? "Pasa" : (pick.t ?? DRINK.get(pick.d)?.one ?? "Otra cosa"));
 const lineText = (round) => order(round).map(({ count, name }) => `${count} ${name}`).join(", ");
 const list = (names) => new Intl.ListFormat("es", { type: "conjunction" }).format(names);
@@ -90,10 +92,18 @@ const REASONS = {
   rounds: "Más rondas no, que mañana madrugas. Abrid otra mesa.",
   drink: "Escribe qué quieres.",
   cents: "Revisa el importe.",
+  payer: "Di quién paga.",
+  billed: "Esa ronda ya está en una cuenta. Deshaz la cuenta para cambiarla.",
+  "no-rounds": "No hay rondas por pagar.",
+  people: "Di quién pone.",
+  puts: "En el bote no caben más apuntes.",
+  "pot-closed": "El bote ya está repartido.",
+  "pot-changed": "Alguien acaba de apuntar dinero en el bote. Mira cómo ha quedado.",
+  link: "Ese no es el enlace de una mesa.",
   bell: "Este móvil no deja activar los avisos ahora.",
   address: "Este navegador no sirve para avisarte.",
   "day-over": `Hoy hemos llegado al tope. Vuelve a funcionar a ${backAt()}.`,
-  "too-many-tables": "Hoy ya no caben más mesas nuevas. Prueba mañana.",
+  "too-many-tables": "Hoy ya no caben más mesas nuevas. Si alguien del grupo ya tiene una, entra con su enlace.",
 };
 
 /** What did not reach the server, to be sent again by hand or as soon as it answers. */
@@ -171,6 +181,13 @@ function drinkButton(id, label, pressed, on) {
   const button = h("button", { type: "button", class: "drink", key: `drink-${id}`, "aria-pressed": String(pressed), on }, drinkIcon(id), h("span", {}, label));
   button.style.background = drinkColour(id);
   return button;
+}
+
+/** A part kept folded until somebody wants it. */
+function fold(key, title, ...children) {
+  const part = h("details", { class: "fold", open: unfolded.has(key) }, h("summary", { key: `fold-${key}` }, title), h("div", { class: "stack" }, children));
+  part.addEventListener("toggle", () => (part.open ? unfolded.add(key) : unfolded.delete(key)));
+  return part;
 }
 
 const stickerOf = (pick) => (pick.d === PASS ? null : drinkIcon(pick.d, "glass sticker"));
@@ -339,7 +356,7 @@ const whichSheet = (id, round, person, then) => ({
           },
         },
         h("div", { class: "field" }, h("label", { for: "other" }, "O escríbelo"), h("div", { class: "write" }, input, h("button", { class: "main" }, "Pedir"))),
-        id === OTHER && [h("p", { class: "label", id: "like" }, "Cuesta más o menos como…"), h("div", { class: "chips", role: "group", "aria-labelledby": "like" }, likes)],
+        id === OTHER && state.byDrink && [h("p", { class: "label", id: "like" }, "Cuesta más o menos como…"), h("div", { class: "chips", role: "group", "aria-labelledby": "like" }, likes)],
       ),
       id !== OTHER && h("button", { type: "button", class: "link", on: (event) => choose(event, {}) }, "Me da igual"),
     ];
@@ -350,7 +367,13 @@ const whichSheet = (id, round, person, then) => ({
 const orderFor = (n, person, back) => ({
   title: `¿Qué quiere ${nameOf(person)}?`,
   live: true,
-  body: () => drinkMenu(state.rounds.find((round) => round.n === n), person, back ? () => openSheet(back()) : closeSheet),
+  body() {
+    const round = state.rounds.find((one) => one.n === n);
+    return [
+      ...drinkMenu(round, person, back ? () => openSheet(back()) : closeSheet),
+      person !== state.me && round.state === "open" && h("button", { type: "button", class: "link", key: "went", on: (event) => send(event, "gone", { person, gone: true }, closeSheet) }, "Se ha ido"),
+    ];
+  },
 });
 
 const addSheet = (n) => ({
@@ -415,51 +438,150 @@ function bellOffer() {
   return null;
 }
 
-const paySheet = (n, back) => ({
-  title: "¿Quién paga?",
-  keep: true,
+/* ---- How the bill is shared ---- */
+
+/** In words, how `round` is shared; with `cents`, what comes to each one. */
+function splitText(round, cents) {
+  const { parts, total } = shares(state, cents === undefined ? round : { ...round, cents });
+  const passing = state.people.filter((person) => round.picks[person.id]?.d === PASS).map((person) => person.name);
+  const others = passing.length === 0 ? "" : passing.length === 1 ? ` ${passing[0]} pasa y no paga.` : ` ${list(passing)} pasan y no pagan.`;
+  if (parts.size === 1) return `Solo bebe ${nameOf([...parts.keys()][0])}.${others}`;
+  if (state.byDrink) {
+    return `Cada uno según lo que bebe: ${list([...parts].map(([id, part]) => `${nameOf(id)}, ${euros(part)}`))}.${others}`;
+  }
+  return `A partes iguales entre los ${parts.size} que beben: ${total % parts.size ? "unos " : ""}${euros(Math.floor(total / parts.size))} cada uno.${others}`;
+}
+
+const PAID_WARNING = "Ojo: cambia también el reparto de las rondas anteriores, y ya hay pagos hechos.";
+
+const splitSheet = (back) => ({
+  title: "¿Cómo repartimos?",
+  live: true,
   body() {
-    const round = state.rounds.find((one) => one.n === n);
-    const { estimate } = shares(state, round);
-    let payer = round.payer ?? nextPayer(state) ?? state.me;
-    const people = state.people.map((person) =>
+    const option = (byDrink, title, text) =>
       h(
         "button",
-        {
-          type: "button",
-          class: "pick-one",
-          "aria-pressed": String(person.id === payer),
-          on(event) {
-            payer = person.id;
-            for (const chip of people) chip.setAttribute("aria-pressed", String(chip === event.currentTarget));
-          },
-        },
-        face(person),
-        h("span", {}, person.name),
-      ),
-    );
-    const input = h("input", { id: "total", inputmode: "decimal", autocomplete: "off", enterkeyhint: "done", placeholder: euros(estimate, false), "aria-describedby": "total-help" });
-    if (round.cents !== null) input.value = euros(round.cents, false);
+        { type: "button", class: "option", key: `split-${byDrink}`, "aria-pressed": String(state.byDrink === byDrink), on: (event) => send(event, "split", { byDrink }) },
+        h("strong", {}, title),
+        h("span", {}, text),
+      );
     return [
-      h("p", { class: "muted" }, `Ronda ${place(round)}: ${lineText(round)}`),
-      h(
-        "form",
-        {
-          on(event) {
-            event.preventDefault();
-            const cents = parseEuros(input.value);
-            if (Number.isNaN(cents)) return complain("cents");
-            send(event, "pay", { round: n, payer, cents }, () => (back ? openSheet(back()) : closeSheet()));
-          },
-        },
-        h("div", { class: "chips", role: "group", "aria-labelledby": "sheet-title" }, people),
-        h("div", { class: "field" }, h("label", { for: "total" }, "¿Cuánto ha sido?"), h("div", { class: "amount" }, input, h("span", { "aria-hidden": true }, "€"))),
-        h("p", { class: "muted", id: "total-help" }, `Si lo dejas vacío, cuenta como ${euros(estimate)}, a ojo.`),
-        h("button", { class: "main" }, "Pagado"),
-      ),
+      option(false, "A partes iguales", "Cada ronda, entre los que beben."),
+      option(true, "Cada uno lo suyo", "El cubata paga más que el refresco."),
+      state.payments.length > 0 && h("p", { class: "down" }, PAID_WARNING),
+      state.byDrink && h("button", { type: "button", class: "wide", key: "prices", on: () => openSheet(pricesSheet(() => splitSheet(back))) }, "Precios a ojo"),
+      h("button", { type: "button", class: "main", key: "split-done", on: () => (back ? openSheet(back()) : closeSheet()) }, "Listo"),
     ];
   },
 });
+
+const POT = "pot";
+const potOpen = () => state.pot !== null && !state.pot.closed;
+/** What the server takes for the payer chosen in a form. */
+const paidBy = (payer) => (payer === POT ? { pot: true } : { payer });
+
+/** What is left in the pot, in words, after paying `cents` more. */
+function leftText(cents = 0) {
+  const { left, estimated } = potOf(state);
+  const after = left - cents;
+  if (after < 0) return `El bote no llega: ${state.pot.keeper === state.me ? "pones tú" : `pone ${nameOf(state.pot.keeper)}`} ${euros(-after)}.`;
+  return `Quedan ${estimated ? "unos " : ""}${euros(after)} en el bote.`;
+}
+
+/** Who pays: the pot, me in one tap, or somebody else from the list. `get` is null until it is said. */
+function payerField(initial, onChange) {
+  let payer = initial;
+  const others = state.people.filter((person) => person.id !== state.me);
+  const chips = others.map((person) =>
+    h("button", { type: "button", class: "pick-one", "aria-pressed": String(person.id === payer), on: () => choose(person.id) }, face(person), h("span", {}, person.name)),
+  );
+  const list = h("div", { class: "chips", role: "group", "aria-label": "Quién paga" }, chips);
+  const me = h("button", { type: "button", class: "pick-one half", on: () => choose(state.me) }, "Pago yo");
+  const pot = potOpen() && h("button", { type: "button", class: "pick-one half", on: () => choose(POT) }, "El bote");
+  const other = h("button", { type: "button", class: "pick-one half", on: () => (choose(null), (list.hidden = false), other.setAttribute("aria-pressed", "true")) }, "Paga otra persona");
+  function choose(id) {
+    payer = id;
+    me.setAttribute("aria-pressed", String(id === state.me));
+    if (pot) pot.setAttribute("aria-pressed", String(id === POT));
+    other.setAttribute("aria-pressed", String(id !== null && id !== state.me && id !== POT));
+    list.hidden = id === null || id === state.me || id === POT;
+    chips.forEach((chip, i) => chip.setAttribute("aria-pressed", String(others[i].id === id)));
+    onChange?.();
+  }
+  choose(initial);
+  return { node: h("div", { class: "stack" }, h("div", { class: "halves", role: "group", "aria-label": "Quién paga" }, pot, me, others.length > 0 && other), list), get: () => payer };
+}
+
+/** An amount and who paid it. `explain` says in words what comes of the amount typed so far. */
+function moneyForm({ cents, payer, optional, explain, submit }) {
+  const input = h("input", { id: "total", inputmode: "decimal", autocomplete: "off", enterkeyhint: "done", "aria-describedby": "how" });
+  if (cents !== null) input.value = euros(cents, false);
+  const how = h("p", { class: "muted", id: "how", role: "status" });
+  const typed = () => parseEuros(input.value);
+  let who = null;
+  const tell = () => how.replaceChildren(explain(Number.isNaN(typed()) ? null : typed(), who?.get() === POT));
+  input.addEventListener("input", tell);
+  who = payerField(payer, tell);
+  tell();
+  return h(
+    "form",
+    {
+      on(event) {
+        event.preventDefault();
+        if (Number.isNaN(typed()) || (typed() === null && !optional)) return complain("cents");
+        if (who.get() === null) return complain("payer");
+        submit(event, { ...paidBy(who.get()), cents: typed() });
+      },
+    },
+    h("div", { class: "field" }, h("label", { for: "total" }, "¿Cuánto ha sido?"), h("div", { class: "amount" }, input, h("span", { "aria-hidden": true }, "€"))),
+    who.node,
+    how,
+    h("div", { class: "bar" }, h("button", { class: "main" }, "Pagado")),
+  );
+}
+
+const paySheet = (n, back) => {
+  const round = state.rounds.find((one) => one.n === n);
+  return {
+    title: round.payer === null && round !== current() ? `¿Quién pagó la ronda ${place(round)}?` : "¿Quién paga?",
+    keep: true,
+    body: () => [
+      moneyForm({
+        cents: round.cents,
+        payer: round.pot || (round.payer === null && potOpen()) ? POT : round.payer ?? (round === current() && round.closer === state.me ? state.me : null),
+        optional: true,
+        explain(cents, fromPot) {
+          const { total, estimate } = shares(state, round);
+          if (fromPot) return leftText((cents ?? estimate) - (round.pot ? total : 0));
+          return cents === null ? `Si no lo sabes, déjalo vacío: contará ${euros(estimate)}, a ojo.` : splitText(round, cents);
+        },
+        submit: (event, paid) => send(event, "pay", { round: n, ...paid }, () => (back ? openSheet(back()) : closeSheet())),
+      }),
+    ],
+  };
+};
+
+/** One bill for every round nobody has paid. */
+const wholeBillSheet = (back) => {
+  const rounds = liveRounds().filter(owing);
+  return {
+    title: "La cuenta",
+    keep: true,
+    body: () => [
+      h("p", {}, rounds.length === 1 ? "De una ronda." : `De las ${rounds.length} rondas que faltan por pagar.`),
+      moneyForm({
+        cents: null,
+        payer: potOpen() ? POT : null,
+        explain(cents, fromPot) {
+          if (fromPot) return leftText(cents ?? 0);
+          const rule = state.byDrink ? "Cada uno paga según lo que ha bebido" : "Cada uno paga según las rondas que ha bebido";
+          return cents === null ? `${rule}.` : `${rule}. A ti te tocan ${euros(billShares(state, rounds, cents).get(state.me) ?? 0)}.`;
+        },
+        submit: (event, paid) => send(event, "bill", paid, () => (back ? openSheet(back()) : closeSheet())),
+      }),
+    ],
+  };
+};
 
 const pricesSheet = (back) => ({
   title: "Precios a ojo",
@@ -471,8 +593,8 @@ const pricesSheet = (back) => ({
       return { id, one, input };
     });
     return [
-      h("p", {}, "Sirven para repartir: si un cubata cuesta el triple que un refresco, paga el triple. El total es siempre el de la cuenta."),
-      state.payments.length > 0 && h("p", { class: "down" }, "Ojo: cambia también el reparto de las rondas anteriores, y ya hay pagos hechos."),
+      h("p", {}, "Si un cubata cuesta el triple que un refresco, paga el triple. El total es siempre el de la cuenta."),
+      state.payments.length > 0 && h("p", { class: "down" }, PAID_WARNING),
       h(
         "form",
         {
@@ -497,6 +619,17 @@ const pricesSheet = (back) => ({
 /** The number people see: rounds taken back leave no gap. */
 const place = (round) => liveRounds().indexOf(round) + 1;
 
+/** Who paid a round or a bill. */
+const payerName = ({ pot, payer }) => (pot ? "el bote" : nameOf(payer));
+
+/** How a round was paid, in words. */
+function paidText(round) {
+  if (round.payer !== null) return `pagó ${payerName(round)}, ${euros(shares(state, round).total)}`;
+  const bill = state.bills.find(({ id }) => id === round.bill);
+  if (bill) return `en la cuenta que pagó ${payerName(bill)}`;
+  return round.served ? "se paga al final" : "sin pagar";
+}
+
 const roundSheet = (n) => ({
   title: `Ronda ${place(state.rounds.find((round) => round.n === n))}`,
   live: true,
@@ -504,10 +637,12 @@ const roundSheet = (n) => ({
     const round = state.rounds.find((one) => one.n === n);
     if (round.state === "void") return [h("p", {}, "Esta ronda se ha anulado.")];
     const { total, estimated, parts } = shares(state, round);
+    const alone = round.bill === undefined;
     const back = () => roundSheet(n);
     return [
-      h("p", {}, round.payer ? `Pagó ${nameOf(round.payer)}: ${euros(total)}${estimated ? ", a ojo" : ""}.` : "Todavía no se ha apuntado quién paga."),
-      h("button", { type: "button", class: "main", on: () => openSheet(paySheet(n, back)) }, round.payer ? "Cambiar quién paga" : "¿Quién paga?"),
+      h("p", {}, round.payer !== null ? `Pagó ${payerName(round)}: ${euros(total)}${estimated ? ", a ojo" : ""}.` : !alone ? `Va ${paidText(round)}.` : round.served ? "Se paga al final, con la cuenta." : "Todavía no se ha apuntado quién paga."),
+      alone && round.payer !== null && parts.size > 0 && h("p", { class: "muted" }, splitText(round)),
+      alone && !(round.pot && !potOpen()) && h("button", { type: "button", class: "wide", on: () => openSheet(paySheet(n, back)) }, round.payer ? "Cambiar quién paga" : "Apuntar quién paga"),
       h("h2", {}, "¿Quién pidió qué?"),
       h(
         "ul",
@@ -523,7 +658,7 @@ const roundSheet = (n) => ({
               (pick && stickerOf(pick)) ?? face(person),
               h("span", {}, person.name, h("small", {}, pick ? drinkName(pick) : "No pidió")),
             ),
-            parts.has(person.id) && h("span", { class: "muted" }, euros(parts.get(person.id))),
+            alone && round.payer !== null && pick && h("span", { class: "muted" }, parts.has(person.id) ? euros(parts.get(person.id)) : "No paga"),
             h("span", { class: "muted", "aria-hidden": true }, "✎"),
           );
         }),
@@ -554,84 +689,212 @@ function cancelButton(round, then) {
   );
 }
 
+/** One payment that leaves somebody even, with its "Hecho". */
+const debtRow = ({ from, to, cents }) =>
+  h(
+    "li",
+    { class: "debt" },
+    h(
+      "span",
+      { class: "who" },
+      from === state.me
+        ? h("span", {}, "Debes a ", h("strong", {}, nameOf(to)))
+        : to === state.me
+          ? h("span", {}, h("strong", {}, nameOf(from)), " te debe")
+          : h("span", {}, h("strong", {}, nameOf(from)), " paga a ", h("strong", {}, nameOf(to))),
+    ),
+    h("span", { class: "sum" }, euros(cents)),
+    h("button", { type: "button", key: `paid-${from}-${to}`, "aria-label": `Hecho: ${nameOf(from)} ha pagado ${euros(cents)} a ${nameOf(to)}`, on: (event) => send(event, "settle", { from, to, cents }) }, "Hecho"),
+  );
+
+/** What is still to be noted down: one button per round, or one for all when the bar charges at the end. */
+function toPay() {
+  const rounds = liveRounds().filter(owing);
+  if (!rounds.length) return null;
+  const whole = (kind) => h("button", { type: "button", class: kind, key: "whole", on: () => openSheet(wholeBillSheet(billSheet)) }, rounds.length === 1 ? "Ya tenemos la cuenta" : `Ya tenemos la cuenta (${rounds.length} rondas)`);
+  if (state.atEnd || rounds.every((round) => round.served)) return whole("main");
+  return [
+    rounds.map((round) => h("button", { type: "button", class: "main", key: `unpaid-${round.n}`, on: () => openSheet(paySheet(round.n, billSheet)) }, `¿Quién pagó la ronda ${place(round)}?`)),
+    rounds.length > 1 && whole("wide"),
+  ];
+}
+
+/** Money put in by several at once: one amount, the same for everybody marked. */
+const putSheet = (back) => {
+  const chosen = new Set(here().map(({ id }) => id));
+  const after = state.pot?.puts.length ?? 0;
+  return {
+    title: after ? "Poner más" : "¿Ponéis bote?",
+    keep: true,
+    body() {
+      const input = h("input", { id: "put", inputmode: "decimal", autocomplete: "off", enterkeyhint: "done", "aria-describedby": "in-all" });
+      const all = h("p", { class: "muted", id: "in-all", role: "status" });
+      const tell = () => {
+        const cents = parseEuros(input.value);
+        all.textContent = cents && chosen.size ? `${after ? "Entran" : "En total,"} ${euros(cents * chosen.size)}.` : "";
+      };
+      input.addEventListener("input", tell);
+      const chips = here().map((person) =>
+        h(
+          "button",
+          {
+            type: "button",
+            class: "pick-one",
+            "aria-pressed": "true",
+            on(event) {
+              if (!chosen.delete(person.id)) chosen.add(person.id);
+              event.currentTarget.setAttribute("aria-pressed", String(chosen.has(person.id)));
+              tell();
+            },
+          },
+          face(person),
+          h("span", {}, person.name),
+        ),
+      );
+      return [
+        !after && h("p", {}, "Lo guardas tú. Si lo va a guardar otra persona, que lo apunte desde su móvil."),
+        h(
+          "form",
+          {
+            on(event) {
+              event.preventDefault();
+              const cents = parseEuros(input.value);
+              if (!cents) return complain("cents");
+              if (!chosen.size) return complain("people");
+              send(event, "put", { cents, people: [...chosen], after }, () => (back ? openSheet(back()) : closeSheet()));
+            },
+          },
+          h("div", { class: "field" }, h("label", { for: "put" }, "¿Cuánto pone cada uno?"), h("div", { class: "amount" }, input, h("span", { "aria-hidden": true }, "€"))),
+          h("div", { class: "chips", role: "group", "aria-label": "Quién pone" }, chips),
+          all,
+          h("div", { class: "bar" }, h("button", { class: "main" }, after ? "Añadir al bote" : "Hacer bote")),
+        ),
+      ];
+    },
+  };
+};
+
+/** Closing it cannot be taken back, so it is asked first. */
+const shareSheet = () => ({
+  title: "¿Repartir el bote?",
+  live: true,
+  body: () => [
+    h("p", {}, `${leftText()} Con lo que ha puesto y bebido cada uno, saldrá quién le da cuánto a quién.`),
+    h("p", { class: "muted" }, "Después ya no se puede pagar con él."),
+    h("button", { type: "button", class: "main", on: (event) => send(event, "share", {}, () => openSheet(billSheet())) }, "Repartirlo"),
+    h("button", { type: "button", class: "wide", on: () => openSheet(billSheet()) }, "Todavía no"),
+  ],
+});
+
+/** The pot in the accounts: what is left in it while it is open. */
+function potCard() {
+  if (!potOpen()) return null;
+  return h(
+    "section",
+    { class: "card" },
+    h("h2", {}, "El bote"),
+    h("p", {}, leftText(), ` Lo ${state.pot.keeper === state.me ? "guardas tú" : `guarda ${nameOf(state.pot.keeper)}`}.`),
+    h("div", { class: "halves" }, h("button", { type: "button", key: "put", on: () => openSheet(putSheet(billSheet)) }, "Poner más"), h("button", { type: "button", key: "share", on: () => openSheet(shareSheet()) }, "Repartirlo")),
+  );
+}
+
+const potButton = (back) => state.pot === null && here().length > 1 && h("button", { type: "button", class: "link", key: "pot", on: () => openSheet(putSheet(back)) }, "¿Ponéis bote?");
+
+/** Over this many people owing me, one total and the list folded. */
+const MANY = 3;
+
 const billSheet = () => ({
   title: "La dolorosa",
   live: true,
   body() {
     const all = accounts(state);
     const transfers = settle(state);
+    const mine = transfers.filter(({ from, to }) => from === state.me || to === state.me);
+    const others = transfers.filter((transfer) => !mine.includes(transfer));
     const rounds = liveRounds().filter((round) => round.state === "closed" && order(round).length);
-    const guesses = rounds.filter((round) => round.payer !== null && round.cents === null).length;
-    const missing = rounds.filter(unpaid).length;
+    const settled = rounds.filter((round) => !owing(round));
+    const guesses = settled.filter((round) => round.payer !== null && round.cents === null).length;
+    const uneven = !state.byDrink && settled.some((round) => shares(state, round).uneven);
     const me = state.people.find((person) => person.id === state.me);
     return [
-      !rounds.length && h("p", {}, "Todavía no hay nada que pagar. ¡Pedid algo!"),
-      missing > 0 && h("p", { class: "down" }, missing === 1 ? "Falta apuntar quién pagó una ronda." : `Falta apuntar quién pagó ${missing} rondas.`),
-      guesses > 0 && h("p", { class: "muted" }, guesses === 1 ? "Una ronda va con precios a ojo." : `${guesses} rondas van con precios a ojo.`),
-      rounds.length > 0 && [
-        h("h2", {}, transfers.length ? "Para quedar en paz" : "Estáis en paz"),
-        transfers.length > 0 &&
+      !rounds.length && !potOpen() && h("p", {}, "Todavía no hay nada que pagar. ¡Pedid algo!"),
+      potCard(),
+      toPay(),
+      settled.length > 0 && [
+        mine.length === 0
+          ? !potOpen() && h("p", { class: "even" }, "Estás en paz")
+          : mine.length > MANY && mine.every(({ to }) => to === state.me)
+            ? [h("p", { class: "even" }, `Te deben ${euros(mine.reduce((sum, { cents }) => sum + cents, 0))} entre ${mine.length}`), fold("owed", "Quién te debe", h("ul", { class: "rows" }, mine.map(debtRow)))]
+            : h("ul", { class: "rows" }, mine.map(debtRow)),
+        transfers.length > 0 && shareButton(transfers),
+      ],
+      rounds.length > 0 &&
+        h(
+          "button",
+          { type: "button", class: "option", key: "split", on: () => openSheet(splitSheet(billSheet)) },
+          h("strong", {}, state.byDrink ? "Cada uno paga lo suyo" : "A partes iguales"),
+          h("span", {}, uneven ? "Hay copas caras y baratas. ¿Lo cambiamos?" : "Toca para cambiar cómo se reparte."),
+        ),
+      potButton(billSheet),
+      (rounds.length > 0 || state.pot !== null) &&
+        fold(
+          "bill",
+          "Ver el detalle",
+          others.length > 0 && [h("h2", {}, "Los demás, para quedar en paz"), h("ul", { class: "rows" }, others.map(debtRow))],
+          guesses > 0 && h("p", { class: "muted" }, guesses === 1 ? "Una ronda va con precios a ojo." : `${guesses} rondas van con precios a ojo.`),
+          h("h2", {}, "Cómo va cada uno"),
           h(
             "ul",
             { class: "rows" },
-            transfers.map(({ from, to, cents }) =>
+            state.people.map((person) => {
+              const { paid, drank, balance } = all.get(person.id);
+              return h(
+                "li",
+                {},
+                h("span", { class: "who" }, face(person), h("span", {}, person.name, h("small", {}, `Le toca ${euros(drank)} · ha puesto ${euros(paid)}`))),
+                h("span", { class: `balance ${balance > 0 ? "up" : balance < 0 ? "down" : "muted"}` }, balance > 0 ? `Le deben ${euros(balance)}` : balance < 0 ? `Debe ${euros(-balance)}` : potOpen() ? "" : "En paz"),
+              );
+            }),
+          ),
+          state.pot !== null && [
+            h("h2", {}, "En el bote"),
+            h(
+              "ul",
+              { class: "rows" },
+              state.pot.puts.map(({ id, person, cents }) =>
+                h("li", {}, h("span", { class: "who" }, h("span", {}, `${nameOf(person)}: ${euros(cents)}`)), potOpen() && h("button", { type: "button", key: `unput-${id}`, "aria-label": `Quitar del bote ${euros(cents)} de ${nameOf(person)}`, on: (event) => send(event, "unput", { put: id }) }, "Quitar")),
+              ),
+            ),
+          ],
+          (state.payments.length > 0 || state.bills.length > 0) && [
+            h("h2", {}, "Ya pagado"),
+            h(
+              "ul",
+              { class: "rows" },
+              state.bills.map(({ id, payer, cents, pot }) =>
+                h("li", {}, h("span", { class: "who" }, h("span", {}, `La cuenta: ${payerName({ pot, payer })}, ${euros(cents)}`)), !(pot && !potOpen()) && h("button", { type: "button", key: `unbill-${id}`, on: (event) => send(event, "unbill", { bill: id }) }, "Deshacer")),
+              ),
+              state.payments.map(({ id, from, to, cents }) =>
+                h("li", {}, h("span", { class: "who" }, h("span", {}, `${nameOf(from)} a ${nameOf(to)}: ${euros(cents)}`)), h("button", { type: "button", key: `undo-${id}`, on: (event) => send(event, "unsettle", { payment: id }) }, "Deshacer")),
+              ),
+            ),
+          ],
+          h("h2", {}, "Rondas"),
+          h(
+            "ul",
+            { class: "rows" },
+            rounds.map((round) =>
               h(
                 "li",
-                { class: "debt" },
-                h("span", { class: "who" }, h("span", {}, h("strong", {}, nameOf(from)), " paga a ", h("strong", {}, nameOf(to)))),
-                h("span", { class: "sum" }, euros(cents)),
-                h("button", { type: "button", key: `paid-${from}-${to}`, "aria-label": `Hecho: ${nameOf(from)} ha pagado ${euros(cents)} a ${nameOf(to)}`, on: (event) => send(event, "settle", { from, to, cents }) }, "Hecho"),
+                {},
+                h("button", { type: "button", class: "who", key: `round-${round.n}`, on: () => openSheet(roundSheet(round.n)) }, h("span", {}, `Ronda ${place(round)} · ${paidText(round)}`, h("small", {}, lineText(round)))),
+                h("span", { class: "muted", "aria-hidden": true }, "✎"),
               ),
             ),
           ),
-        transfers.length > 0 && shareButton(transfers),
-        h("h2", {}, "Cómo va cada uno"),
-        h(
-          "ul",
-          { class: "rows" },
-          state.people.map((person) => {
-            const { paid, drank, balance } = all.get(person.id);
-            return h(
-              "li",
-              {},
-              h("span", { class: "who" }, face(person), h("span", {}, person.name, h("small", {}, `Bebe ${euros(drank)} · paga ${euros(paid)}`))),
-              h("span", { class: `balance ${balance > 0 ? "up" : balance < 0 ? "down" : "muted"}` }, balance > 0 ? `Le deben ${euros(balance)}` : balance < 0 ? `Debe ${euros(-balance)}` : "En paz"),
-            );
-          }),
         ),
-      ],
-      state.payments.length > 0 && [
-        h("h2", {}, "Ya pagado"),
-        h(
-          "ul",
-          { class: "rows" },
-          state.payments.map(({ id, from, to, cents }) =>
-            h("li", {}, h("span", { class: "who" }, h("span", {}, `${nameOf(from)} a ${nameOf(to)}: ${euros(cents)}`)), h("button", { type: "button", key: `undo-${id}`, on: (event) => send(event, "unsettle", { payment: id }) }, "Deshacer")),
-          ),
-        ),
-      ],
-      rounds.length > 0 && [
-        h("h2", {}, "Rondas"),
-        h(
-          "ul",
-          { class: "rows" },
-          rounds.map((round) =>
-            h(
-              "li",
-              {},
-              h(
-                "button",
-                { type: "button", class: "who", key: `round-${round.n}`, on: () => openSheet(roundSheet(round.n)) },
-                h("span", {}, `Ronda ${place(round)} · ${round.payer ? `pagó ${nameOf(round.payer)}, ${euros(shares(state, round).total)}` : "sin pagar"}`, h("small", {}, lineText(round))),
-              ),
-              h("span", { class: "muted", "aria-hidden": true }, "✎"),
-            ),
-          ),
-        ),
-      ],
-      h("button", { type: "button", class: "wide", key: "prices", on: () => openSheet(pricesSheet(billSheet)) }, "Precios a ojo"),
+      h("button", { type: "button", class: "wide", key: "leave", on: (event) => send(event, "gone", { person: state.me, gone: !me.gone }) }, me.gone ? "He vuelto" : "Me voy ya: no me esperéis"),
       state.bell && h("button", { type: "button", class: "link", key: "bell-off", on: stopRinging }, "No me avises de las rondas"),
-      h("button", { type: "button", class: "link", key: "leave", on: (event) => send(event, "gone", { person: state.me, gone: !me.gone }) }, me.gone ? "He vuelto" : "Me voy ya: no me esperéis"),
     ];
   },
 });
@@ -641,6 +904,29 @@ function shareButton(transfers) {
   return h("a", { class: "button", href: whatsApp(text), target: "_blank", rel: "noreferrer" }, "Enviar las cuentas por WhatsApp");
 }
 
+const nameSheet = () => ({
+  title: "¿Cómo se llama la mesa?",
+  keep: true,
+  body() {
+    const input = h("input", { id: "tab-name", maxlength: 30, autocomplete: "off", enterkeyhint: "done", placeholder: "Vermú del 31" });
+    input.value = state.name ?? "";
+    return [
+      h("p", {}, "Para reconocerla luego en «Tus mesas». La verá todo el mundo."),
+      h(
+        "form",
+        {
+          on(event) {
+            event.preventDefault();
+            send(event, "name", { name: input.value }, closeSheet);
+          },
+        },
+        h("div", { class: "field" }, h("label", { for: "tab-name" }, "Nombre"), input),
+        h("button", { class: "main" }, "Guardar"),
+      ),
+    ];
+  },
+});
+
 /* ---- The table ---- */
 
 function header() {
@@ -649,7 +935,8 @@ function header() {
   return h(
     "header",
     { class: "top" },
-    h("h1", {}, `La mesa de ${host()}`, h("small", {}, count === 1 ? "De momento, tú" : `Sois ${count}`)),
+    h("a", { class: "button back", href: "/", key: "home", "aria-label": "Tus mesas" }, backIcon()),
+    h("h1", {}, h("button", { type: "button", class: "title", key: "name", "aria-description": "Cambiar el nombre de la mesa", on: () => openSheet(nameSheet()) }, h("span", { class: "called" }, title()), h("small", {}, count === 1 ? "De momento, tú" : `Sois ${count}`))),
     h("button", { type: "button", key: "invite", on: () => openSheet(inviteSheet()) }, "Invitar"),
     h(
       "button",
@@ -657,10 +944,10 @@ function header() {
         type: "button",
         key: "bill",
         class: balance > 0 ? "owed" : balance < 0 ? "owes" : undefined,
-        "aria-label": balance > 0 ? `Cuentas: te deben ${euros(balance)}` : balance < 0 ? `Cuentas: debes ${euros(-balance)}` : undefined,
+        "aria-label": balance > 0 ? `Cuentas: te deben ${euros(balance)}` : balance < 0 ? `Cuentas: debes ${euros(-balance)}` : potOpen() ? `Cuentas. ${leftText()}` : undefined,
         on: () => openSheet(billSheet()),
       },
-      balance === 0 ? "Cuentas" : `${balance > 0 ? "+" : "−"}${euros(Math.abs(balance))}`,
+      balance === 0 ? (potOpen() ? `Bote ${Math.max(0, Math.floor(potOf(state).left / 100))} €` : "Cuentas") : `${balance > 0 ? "+" : "−"}${euros(Math.abs(balance))}`,
     ),
   );
 }
@@ -671,35 +958,33 @@ const callButton = (after) =>
 /** `after` for the next call counts the rounds taken back too. */
 const lastNumber = () => state.rounds.at(-1)?.n ?? 0;
 
-function debts(except) {
-  return liveRounds()
-    .filter((round) => round !== except && unpaid(round))
-    .map((round) => h("button", { type: "button", class: "wide", key: `unpaid-${round.n}`, on: () => openSheet(paySheet(round.n)) }, `Ronda ${place(round)}: falta saber quién pagó`));
-}
+/** Rounds left without a payer, for whoever pays as they go: the ones waiting for a bill are no loose end. */
+const looseEnds = () =>
+  liveRounds()
+    .filter((round) => owing(round) && !round.served)
+    .map((round) => h("button", { type: "button", class: "wide loose", key: `unpaid-${round.n}`, on: () => openSheet(paySheet(round.n)) }, `¿Quién pagó la ronda ${place(round)}?`));
 
 function idleScreen(last) {
-  const turn = nextPayer(state);
   return [
     here().length === 1 &&
       h("section", { class: "card" }, h("h2", {}, "Aquí falta gente"), h("p", {}, "Pasa el enlace y cada uno pide desde su móvil."), h("button", { type: "button", class: "wide", key: "invite-2", on: () => openSheet(inviteSheet()) }, "Invitar a la mesa")),
+    ...looseEnds(),
     h(
       "section",
       { class: "call-area" },
-      turn !== null && h("p", { class: "turn" }, "Le toca pagar a ", h("strong", {}, turn === state.me ? "ti, no te escaquees" : nameOf(turn))),
       callButton(lastNumber()),
       here().length > 1 && h("p", { class: "faces" }, h("span", { class: "visually-hidden" }, `En la mesa: ${list(here().map((person) => person.name))}`), here().map(face)),
       bellOffer(),
       !last && h("p", {}, "Cuando alguien diga «¡otra ronda!», que lo pulse. A todos les saldrá para pedir."),
+      !last && potButton(),
     ),
     last && order(last).length > 0 &&
       h(
         "section",
         { class: "card" },
-        h("p", {}, h("strong", {}, `Ronda ${place(last)}: `), lineText(last), last.payer !== null && `. Pagó ${nameOf(last.payer)}, ${euros(shares(state, last).total)}.`),
-        h("button", { type: "button", key: "fix", on: () => openSheet(roundSheet(last.n)) }, "Ver o corregir"),
+        h("p", {}, h("strong", {}, `Ronda ${place(last)}: `), lineText(last), last.payer !== null && `. Pagó ${payerName(last)}, ${euros(shares(state, last).total)}.`, last.served && last.bill === undefined && last.payer === null && ". Se paga al final."),
+        h("button", { type: "button", key: "fix", on: () => openSheet(roundSheet(last.n)) }, "Corregir algo"),
       ),
-    ...debts(last),
-    !last && h("button", { type: "button", class: "link", key: "prices", on: () => openSheet(pricesSheet()) }, "Poner precios a ojo antes de empezar"),
   ];
 }
 
@@ -735,7 +1020,10 @@ function waitScreen(round) {
   const mine = round.picks[state.me];
   const missing = here().filter((person) => !round.picks[person.id]);
   const done = state.people.filter((person) => round.picks[person.id] && person.id !== state.me);
-  const favourites = missing.some((person) => usual(state, person.id, round.n));
+  /** One phone carries the round: the one that called it. The others have nothing left to do. */
+  const leads = round.by === state.me;
+  const favourites = missing.filter((person) => usual(state, person.id, round.n)).length;
+  const group = (key, title, ...children) => (leads ? h("section", { class: `card ${key}` }, h("h2", {}, title), children) : h("section", { class: `card ${key}` }, fold(key, title, children)));
   const close = (event) => send(event, "close", { round: round.n }, closeSheet);
   return [
     h(
@@ -746,10 +1034,9 @@ function waitScreen(round) {
       h("button", { type: "button", key: "change", on: () => ((changing = true), draw()) }, "Cambiar"),
     ),
     missing.length > 0 &&
-      h(
-        "section",
-        { class: "card missing" },
-        h("h2", {}, missing.length === 1 ? "Falta 1" : `Faltan ${missing.length}`),
+      group(
+        "missing",
+        `Aún no han pedido: ${missing.length}`,
         h("p", { class: "muted" }, favourites ? "¿Sin móvil a mano? Toca su bebida para pedirle lo mismo." : "Si alguien no tiene el móvil a mano, pide tú en su lugar."),
         h(
           "ul",
@@ -766,13 +1053,13 @@ function waitScreen(round) {
             );
           }),
         ),
+        favourites > 1 && h("button", { type: "button", class: "wide", key: "same-all", on: (event) => send(event, "same", { round: round.n }) }, favourites === missing.length ? "Lo mismo para todos" : `Lo mismo para ${favourites}`),
         h("a", { class: "button", href: whatsApp(`🍻 ¡Otra ronda! Di qué quieres: ${link}`), target: "_blank", rel: "noreferrer" }, "Avisar por WhatsApp"),
       ),
     done.length > 0 &&
-      h(
-        "section",
-        { class: "card" },
-        h("h2", {}, "Ya han pedido"),
+      group(
+        "done",
+        `Ya han pedido: ${done.length}`,
         h(
           "ul",
           { class: "rows" },
@@ -791,7 +1078,7 @@ function waitScreen(round) {
         ),
       ),
     h("button", { type: "button", class: "wide", key: "add", on: () => openSheet(addSheet(round.n)) }, "+ Alguien sin móvil"),
-    cancelButton(round),
+    leads && cancelButton(round),
     h(
       "div",
       { class: "bar" },
@@ -799,7 +1086,7 @@ function waitScreen(round) {
         "button",
         {
           type: "button",
-          class: "main",
+          class: leads ? "main" : "link",
           key: "bar",
           on: (event) =>
             missing.length === 0
@@ -813,7 +1100,7 @@ function waitScreen(round) {
                   ],
                 }),
         },
-        "Voy a la barra",
+        leads ? "Voy a la barra" : "Voy yo a la barra",
       ),
     ),
   ];
@@ -822,7 +1109,11 @@ function waitScreen(round) {
 function ticketScreen(round) {
   const lines = order(round);
   const mine = round.picks[state.me];
+  const carries = (round.closer ?? round.by) === state.me;
+  const pay = () => openSheet(paySheet(round.n));
+  const serve = (event) => send(event, "serve", { round: round.n });
   return [
+    !mine && h("button", { type: "button", class: "main", key: "late", on: () => ((changing = true), draw()) }, "¡Esperad, que yo también quiero!"),
     h(
       "section",
       { class: "ticket", "aria-labelledby": "ticket" },
@@ -844,14 +1135,17 @@ function ticketScreen(round) {
             ),
           ),
     ),
-    !mine && h("button", { type: "button", class: "wide", key: "late", on: () => ((changing = true), draw()) }, "¡Esperad, que yo también quiero!"),
     h("button", { type: "button", class: "link", key: "fix", on: () => openSheet(roundSheet(round.n)) }, "Corregir algo"),
-    ...debts(round),
     h(
       "div",
       { class: "bar" },
-      lines.length > 0 && h("button", { type: "button", class: "main", key: "pay", on: () => openSheet(paySheet(round.n)) }, "¿Quién paga?"),
-      h("button", { type: "button", class: lines.length ? "link" : "main", key: "call", on: (event) => send(event, "call", { after: lastNumber() }) }, "¡Otra ronda!"),
+      lines.length > 0 &&
+        carries && [
+          state.atEnd ? h("button", { type: "button", class: "main", key: "serve", on: serve }, "Ya está pedida") : h("button", { type: "button", class: "main", key: "pay", on: pay }, "¿Quién paga?"),
+          state.atEnd ? h("button", { type: "button", class: "link", key: "pay", on: pay }, "Esta la pagamos ahora") : h("button", { type: "button", class: "wide", key: "serve", on: serve }, "Nos lo cobran todo al final"),
+        ],
+      lines.length > 0 && !carries && !state.atEnd && h("button", { type: "button", class: "link", key: "pay", on: pay }, "Apuntar quién paga"),
+      (!carries || lines.length === 0) && h("button", { type: "button", class: lines.length ? "link" : "main", key: "call", on: (event) => send(event, "call", { after: lastNumber() }) }, "¡Otra ronda!"),
     ),
   ];
 }
@@ -861,14 +1155,14 @@ function screen() {
   if (!last) return idleScreen();
   const mine = last.picks[state.me];
   if (last.state === "open") return !mine || changing ? askScreen(last) : waitScreen(last);
-  if (last.payer === null) return changing ? askScreen(last) : ticketScreen(last);
+  if (atTheBar()) return changing ? askScreen(last) : ticketScreen(last);
   return idleScreen(last);
 }
 
 /** Redraws a part of the page and leaves the focus on the same control, if it is still there. */
 function keepFocus(parent, children) {
   const key = parent.contains(document.activeElement) ? document.activeElement.dataset.key : undefined;
-  parent.replaceChildren(...children.flat().filter(Boolean));
+  parent.replaceChildren(...children.flat(Infinity).filter(Boolean));
   if (key) parent.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 }
 
@@ -876,10 +1170,10 @@ function keepFocus(parent, children) {
 let shown = "";
 
 function draw() {
-  document.title = `La mesa de ${host()} · La penúltima`;
+  document.title = `${title()} · La penúltima`;
   keepFocus(app, [header(), h("main", { class: "table", tabindex: "-1" }, ...screen())]);
   const round = current();
-  const now = `${round?.n}-${round?.state}-${round?.payer !== null}-${Boolean(round?.picks[state.me])}-${changing}`;
+  const now = `${round?.n}-${round?.state}-${atTheBar()}-${Boolean(round?.picks[state.me])}-${changing}`;
   if (now !== shown) {
     window.scrollTo({ top: 0 });
     if (document.activeElement === document.body) app.querySelector("main").focus({ preventScroll: true });
@@ -888,7 +1182,11 @@ function draw() {
   keepAwake(atTheBar());
 }
 
-const atTheBar = () => current()?.state === "closed" && current().payer === null;
+/** The last round is closed and still on its way: not paid, not served, not in a bill. */
+function atTheBar() {
+  const last = current();
+  return last?.state === "closed" && last.payer === null && !last.served && last.bill === undefined;
+}
 // The phone drops the lock when the page is left: it is asked for again on coming back.
 document.addEventListener("visibilitychange", () => !document.hidden && state?.me && keepAwake(atTheBar()));
 
@@ -919,7 +1217,7 @@ function onState(next) {
   if (state.me === null) return renderJoin();
   const last = current();
   const isNew = last?.state === "open" && last.n !== lastRound;
-  if (last?.n !== lastRound || (last.state === "closed" && last.payer !== null)) changing = false;
+  if (last?.n !== lastRound || (last.state === "closed" && !atTheBar())) changing = false;
   if (isNew) {
     if (sheet.open && !sheetView?.keep) closeSheet();
     if (!first || !last.picks[state.me]) announce(last);
@@ -957,15 +1255,83 @@ function nameForm(label, submit) {
   );
 }
 
+/** One of my tables on the start page. */
+function tableCard(one) {
+  const { token, since, people, balance = 0, open } = one;
+  const called = titleOf(one.name, one.host);
+  const facts = [since && dayOf(since, Date.now()), people && (people === 1 ? "1 persona" : `${people} personas`)].filter(Boolean).join(" · ");
+  return h(
+    "li",
+    {},
+    h(
+      "a",
+      { class: "mesa", href: `/m/${token}` },
+      h("span", { class: "who" }, h("span", {}, h("strong", {}, called), h("small", {}, facts))),
+      open
+        ? h("span", { class: "late" }, "¡Otra ronda!")
+        : people && h("span", { class: `balance ${balance > 0 ? "up" : balance < 0 ? "down" : "muted"}` }, balance > 0 ? `Te deben ${euros(balance)}` : balance < 0 ? `Debes ${euros(-balance)}` : "En paz"),
+    ),
+    h("button", { type: "button", class: "close", key: `hide-${token}`, "aria-label": `Quitar de la lista: ${called}`, on: () => openSheet(hideSheet(one)) }, "✕"),
+  );
+}
+
+/** Off this browser's list only: the table goes on, and its link brings it back. */
+function hideTable(token) {
+  storage.set("tables", storage.get("tables", []).filter((kept) => kept.token !== token));
+  if (sheet.open) closeSheet();
+  renderStart();
+  app.querySelector("main").focus({ preventScroll: true });
+}
+
+const hideSheet = ({ token, name, host, balance = 0, open }) => ({
+  title: `¿Quitar «${titleOf(name, host)}»?`,
+  body: () => [
+    balance !== 0 && h("p", { class: "down" }, balance > 0 ? `Todavía te deben ${euros(balance)}.` : `Todavía debes ${euros(-balance)}.`),
+    open && h("p", { class: "down" }, "Hay una ronda en marcha."),
+    h("p", { class: "muted" }, "Solo desaparece de tu lista. Los demás la siguen viendo, y vuelve si abres su enlace."),
+    h("button", { type: "button", class: "main", on: closeSheet }, "Dejarla"),
+    h("button", { type: "button", class: "wide", on: () => hideTable(token) }, "Quitarla de mi lista"),
+  ],
+});
+
+/** Whether this is the page kept on the home screen, where a link from a chat does not open. */
+const onHomeScreen = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+function pasteForm() {
+  const input = h("input", { id: "pasted", inputmode: "url", autocomplete: "off", autocapitalize: "off", enterkeyhint: "go", placeholder: "https://…" });
+  return h(
+    "form",
+    {
+      on(event) {
+        event.preventDefault();
+        const token = input.value.match(/\/m\/([\w-]{22})(?![\w-])/)?.[1];
+        if (token) location.assign(`/m/${token}`);
+        else complain("link");
+      },
+    },
+    h("h2", {}, "¿Te han pasado un enlace?"),
+    h("div", { class: "field" }, h("label", { for: "pasted" }, "Pégalo aquí"), h("div", { class: "write" }, input, h("button", { class: "main" }, "Entrar"))),
+  );
+}
+
+/** How many tables are asked for their news when the start page opens: the first ones, and the ones not asked for longest. */
+const FRESH = 3;
+const PRIVACY = "https://jorgelillo7.github.io/privacy/penultima/";
+
 function renderStart() {
   const tables = storage.get("tables", []);
+  const cards = new Map(tables.map((one) => [one.token, tableCard(one)]));
+  const rows = (list) => h("ul", { class: "rows" }, list.map(({ token }) => cards.get(token)));
+  const { current: now, settled } = sorted(tables, Date.now());
   app.replaceChildren(
     h(
       "main",
-      { class: "door" },
+      { class: "door", tabindex: "-1" },
       cheers(),
       h("h1", {}, "La penúltima"),
-      h("p", { class: "line" }, "Cada uno pide desde su móvil. Tú solo lees la lista en la barra, y al final salen las cuentas."),
+      tables.length > 0
+        ? h("section", { class: "stack", "aria-labelledby": "mine" }, h("h2", { id: "mine" }, "Tus mesas"), now.length > 0 && rows(now), settled.length > 0 && fold("settled", `En paz: ${settled.length}`, rows(settled)), h("h2", {}, "¿Otra mesa?"))
+        : h("p", { class: "line" }, "Cada uno pide desde su móvil. Tú solo lees la lista en la barra, y al final salen las cuentas."),
       nameForm("Abrir mesa", (button, name) =>
         run(
           button,
@@ -976,10 +1342,30 @@ function renderStart() {
           },
         ),
       ),
-      tables.length > 0 && h("div", { class: "chips" }, tables.map(({ token, host: whose }) => h("a", { class: "button", href: `/m/${token}` }, `Volver a la mesa de ${whose}`))),
-      h("p", { class: "muted" }, "Sin cuentas ni instalar nada. Cada mesa se borra sola a los 30 días."),
+      onHomeScreen() && pasteForm(),
+      h(
+        "p",
+        { class: "muted" },
+        "Sin cuentas ni instalar nada. Cada mesa se borra sola: a los 14 días si estáis en paz, a los 90 si alguien debe. ",
+        h("a", { href: PRIVACY, target: "_blank", rel: "noopener" }, "Política de privacidad"),
+      ),
     ),
   );
+  const stale = [...tables].sort((a, b) => (a.seen ?? 0) - (b.seen ?? 0)).slice(0, FRESH);
+  for (const one of new Set([...tables.slice(0, FRESH), ...stale])) refresh(one, cards.get(one.token));
+}
+
+/** Brings one card up to date, or takes it away if its table no longer exists. */
+async function refresh(one, card) {
+  let now = null;
+  try {
+    now = summary(one.token, await glance(one.token), Date.now(), one);
+  } catch (error) {
+    if (error.reason !== "table") return;
+  }
+  storage.set("tables", storage.get("tables", []).flatMap((kept) => (kept.token !== one.token ? [kept] : now ? [now] : [])));
+  if (now) card.replaceWith(tableCard(now));
+  else card.remove();
 }
 
 function renderJoin() {
@@ -991,7 +1377,7 @@ function renderJoin() {
       "main",
       { class: "door" },
       cheers(),
-      h("h1", {}, `La mesa de ${host()}`),
+      h("h1", {}, title()),
       h("p", { class: "line" }, "Ya te están esperando."),
       nameForm("Entrar", (button, name) => run(button, () => table.join({ name }))),
       alreadyHere(),
@@ -1035,14 +1421,14 @@ function alreadyHere() {
 function gone() {
   storage.set("tables", storage.get("tables", []).filter(({ token }) => !location.pathname.endsWith(token)));
   app.replaceChildren(
-    h("main", { class: "door" }, cheers(), h("h1", {}, "Esta mesa ya no está"), h("p", { class: "line" }, "Las mesas se borran solas a los 30 días. ¿Abrimos otra?"), h("a", { class: "button main", href: "/" }, "Abrir mesa")),
+    h("main", { class: "door" }, cheers(), h("h1", {}, "Esta mesa ya no está"), h("p", { class: "line" }, "Las mesas se borran solas cuando pasa un tiempo sin usarlas. ¿Abrimos otra?"), h("a", { class: "button main", href: "/" }, "Abrir mesa")),
   );
 }
 
 function remember() {
   const token = location.pathname.slice(3);
-  const others = storage.get("tables", []).filter((one) => one.token !== token);
-  storage.set("tables", [{ token, host: host() }, ...others].slice(0, 3));
+  const tables = storage.get("tables", []);
+  storage.set("tables", keep(tables, summary(token, state, Date.now(), tables.find((one) => one.token === token))));
 }
 
 function enter(token, then) {
@@ -1063,3 +1449,5 @@ const address = location.pathname.match(/^\/m\/([\w-]{22})$/);
 if (address) enter(address[1]);
 else renderStart();
 window.addEventListener("popstate", () => location.reload());
+// Coming back to the start page shows it as it was left: its tables are read again.
+window.addEventListener("pageshow", (event) => event.persisted && document.getElementById("mine") && renderStart());

@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""An evening with three phones: a pot, two rounds paid from it, and the pot shared out.
+
+Fails on a step that does not happen, a console error or a page that scrolls
+sideways, and leaves a screenshot of each screen in --out. Each run opens one table,
+which on the live site counts towards the day's new tables (`TABS_PER_DAY`) and is
+deleted by itself.
+
+  python3 scripts/evening.py                                          # `npm run dev`
+  python3 scripts/evening.py --site https://penultima.jorgelillo.workers.dev --width 320
+
+Needs Playwright: pip3 install playwright && python3 -m playwright install chromium
+"""
+
+import argparse
+import sys
+import tempfile
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+
+class Phone:
+    def __init__(self, browser, name, width, out, problems):
+        context = browser.new_context(
+            viewport={"width": width, "height": 780},
+            device_scale_factor=2,
+            has_touch=True,
+            is_mobile=True,
+            locale="es-ES",
+        )
+        self.page = context.new_page()
+        self.page.set_default_timeout(20_000)
+        self.page.on(
+            "console",
+            lambda m: (
+                problems.append(f"{name}: {m.text}") if m.type == "error" else None
+            ),
+        )
+        self.page.on("pageerror", lambda error: problems.append(f"{name}: {error}"))
+        self.out, self.problems = out, problems
+
+    def tap(self, label, exact=False):
+        self.page.get_by_role("button", name=label, exact=exact).first.click()
+
+    def write(self, label, text):
+        self.page.get_by_label(label).fill(text)
+
+    def drink(self, kind):
+        self.page.locator(f'[data-key="drink-{kind}"]').click()
+
+    def call(self):
+        self.tap("¡Otra ronda!")
+        self.page.wait_for_timeout(1700)  # The shout covers the drinks meanwhile.
+
+    def shot(self, name):
+        self.page.wait_for_timeout(450)
+        if self.page.evaluate("document.documentElement.scrollWidth > innerWidth"):
+            self.problems.append(f"{name}: scrolls sideways")
+        self.page.screenshot(
+            path=self.out / f"{len(list(self.out.glob('*.png'))):02d}_{name}.png"
+        )
+
+
+def evening(site, ana, beto, caro):
+    ana.page.goto(site)
+    ana.write("Tu nombre", "Ana")
+    ana.tap("Abrir mesa")
+    ana.page.locator(".qr").wait_for()
+    ana.tap("Cerrar")
+    for phone, name in ((beto, "Beto"), (caro, "Caro")):
+        phone.page.goto(ana.page.url)
+        phone.write("Tu nombre", name)
+        phone.tap("Entrar", exact=True)
+        phone.page.locator(".cap").wait_for()
+    ana.page.get_by_text("Sois 3").wait_for()
+    ana.shot("table")
+
+    ana.tap("¿Ponéis bote?")
+    ana.write("¿Cuánto pone cada uno?", "20")
+    ana.shot("pot")
+    ana.tap("Hacer bote")
+    expect(beto.page.get_by_role("button", name="Quedan 60,00")).to_be_visible()
+
+    ana.call()
+    ana.shot("drinks")
+    for phone, kind in ((ana, "cana"), (beto, "cana"), (caro, "vermu")):
+        phone.drink(kind)
+    ana.page.get_by_text("Ya han pedido: 2").wait_for()
+    ana.tap("Voy a la barra")
+    ana.shot("ticket")
+    ana.tap("¿Quién paga?")
+    ana.write("¿Cuánto ha sido?", "9")
+    ana.shot("pay")
+    ana.tap("Pagado")
+
+    ana.call()
+    ana.page.locator('[data-key="same"]').click()
+    ana.tap("Lo mismo para todos")
+    ana.page.get_by_text("Ya han pedido: 2").wait_for()
+    ana.shot("same_for_all")
+    ana.tap("Voy a la barra")
+    ana.tap("¿Quién paga?")
+    ana.write("¿Cuánto ha sido?", "10,50")
+    ana.tap("Pagado")
+
+    caro.tap("Quedan 40,50")
+    caro.shot("bill")
+    caro.tap("Repartirlo")
+    caro.tap("Repartirlo")
+    caro.page.get_by_text("te debe").first.wait_for()
+    expect(caro.page.locator("#sheet")).to_contain_text("13,50")
+    caro.shot("shared")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--site", default="http://localhost:8787")
+    parser.add_argument("--width", type=int, default=390)
+    parser.add_argument(
+        "--out",
+        type=Path,
+        help="folder for the screenshots (a new temporary one by default)",
+    )
+    args = parser.parse_args()
+    out = args.out or Path(tempfile.mkdtemp(prefix="penultima-evening-"))
+    out.mkdir(parents=True, exist_ok=True)
+    problems = []
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        evening(
+            args.site,
+            *(
+                Phone(browser, name, args.width, out, problems)
+                for name in ("Ana", "Beto", "Caro")
+            ),
+        )
+        browser.close()
+    print(f"screens in {out}")
+    print("\n".join(problems) or "no problems")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

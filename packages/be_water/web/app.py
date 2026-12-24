@@ -93,6 +93,15 @@ def not_found(_error):
     return render_template("not_found.html"), 404
 
 
+@app.errorhandler(400)
+@app.errorhandler(403)
+@app.errorhandler(500)
+def failed(error):
+    """The site's own page for a request that cannot be answered; Flask has
+    already logged an unhandled exception by the time it gets here."""
+    return render_template("failed.html"), error.code
+
+
 main.register(app)
 add.register(app)
 session.register(app)

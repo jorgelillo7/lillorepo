@@ -114,8 +114,9 @@ def analysis_id(water_id: str, analysis_date: str) -> str:
     return f"{water_id}__{analysis_date}"
 
 
-def save_analysis(water: Water) -> str:
-    """Store this water's composition as the analysis of its `analysis_date`.
+def save_analysis(water: Water, added_at: str | None = None) -> str:
+    """Store this water's composition as the analysis of its `analysis_date`,
+    added now unless `added_at` says when it first was.
 
     Only ever called for a dated composition — an undated one has no place on a
     timeline and the caller decides that (see `submission.analysis_outcome`).
@@ -141,7 +142,7 @@ def save_analysis(water: Water) -> str:
             "label_photo_url": water.label_photo_url,
             "photo_url": water.photo_url,
             "added_by": water.added_by,
-            "added_at": _now_iso(),
+            "added_at": added_at or _now_iso(),
         },
     )
     clear_cache()
@@ -238,11 +239,16 @@ def ensure_user(nickname: str) -> dict:
     return user
 
 
+def _update_user(nickname: str, **fields) -> None:
+    """Write only these fields: the document also holds the Google link and the
+    block, which a whole-document write would erase or bring back stale."""
+    firestore.set_document(USERS, nickname, fields, merge=list(fields))
+
+
 def touch_user(nickname: str) -> None:
     """Record activity (last_seen) — called on login and contributions."""
-    user = ensure_user(nickname)
-    user["last_seen"] = _now_iso()
-    firestore.set_document(USERS, nickname, user)
+    ensure_user(nickname)
+    _update_user(nickname, last_seen=_now_iso())
 
 
 def find_nickname_by_google_email(email: str) -> str | None:
@@ -255,18 +261,15 @@ def find_nickname_by_google_email(email: str) -> str | None:
 
 def link_google_email(nickname: str, email: str) -> None:
     """Bind a nickname to a Google account; only it can sign in as that nickname."""
-    user = ensure_user(nickname)
-    user["google_email"] = email
-    user["last_seen"] = _now_iso()
-    firestore.set_document(USERS, nickname, user)
+    ensure_user(nickname)
+    _update_user(nickname, google_email=email, last_seen=_now_iso())
     logger.info("Nickname linked to Google.", extra={"nickname": nickname})
 
 
 def set_user_blocked(nickname: str, blocked: bool) -> None:
     """Blocked users can't log in or contribute (enforced in the routes)."""
-    user = ensure_user(nickname)
-    user["blocked"] = blocked
-    firestore.set_document(USERS, nickname, user)
+    ensure_user(nickname)
+    _update_user(nickname, blocked=blocked)
     logger.info("User block toggled.", extra={"nickname": nickname, "blocked": blocked})
 
 
@@ -280,7 +283,7 @@ def toggle_favorite(nickname: str, water_id: str) -> bool:
     else:
         favorites.append(water_id)
         is_favorite = True
-    firestore.set_document(USERS, nickname, {"favorites": favorites})
+    _update_user(nickname, favorites=favorites)
     return is_favorite
 
 

@@ -16,5 +16,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["src", "tests", "web/money.js", "web/drinks.js"]
+  "include": ["src", "tests", "web/money.js", "web/drinks.js", "web/tables.js"]
 }

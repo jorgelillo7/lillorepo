@@ -12,10 +12,20 @@ test("the page's policy takes scripts, styles and requests from this site only",
     "default-src": "'none'",
     "script-src": "'self'",
     "style-src": "'self'",
-    "connect-src": "'self'",
+    "connect-src": "'self' wss://penultima.jorgelillo.workers.dev",
     "frame-ancestors": "'none'",
   });
   expect(policy).not.toMatch(/unsafe|https?:|\*/);
+});
+
+test("the page names its Android app, with whole certificate fingerprints", () => {
+  const statements = JSON.parse(read(".well-known/assetlinks.json"));
+  expect(statements).toHaveLength(1);
+  const [{ relation, target }] = statements;
+  expect(relation).toEqual(["delegate_permission/common.handle_all_urls"]);
+  expect(target).toMatchObject({ namespace: "android_app", package_name: "com.jorgelillo.penultima" });
+  // 32 bytes as upper-case hex pairs with colons: what Play Console and keytool print.
+  expect(target.sha256_cert_fingerprints.filter((print: string) => !/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(print))).toEqual([]);
 });
 
 test("every file the page, the manifest and the service worker name is served", () => {

@@ -71,6 +71,12 @@ No all-caps labels anywhere, the admin table's headers included.
 - Nothing moves on its own; nothing lifts on hover.
 - Text is sized for older readers: body 17 px, nothing under 13 px, chips 44 px tall and
   buttons 48 px. The page opts into the system's text size (`<meta name="text-scale">`).
+- A failure is said in the one alert (`#error`, `role="alert"`) between the banner and the
+  filters, in the page's own plain words; it stays in the page and only its text changes,
+  and a button to try again sits beside it, never inside it. A list that did not load shows
+  no filters and no «Ningún regalo encaja». Gifts whose reservations could not be read show
+  «Ahora no se sabe si alguien lo ha reservado.» and a disabled «Lo regalo yo» where a state
+  would be, and the Estado row is left out: a clean photo means free only when it was read.
 - Marking bought, undoing it and releasing each ask first, in a sheet with the gift's
   photo and two full-width answers; the safe one («No, volver») has the focus.
 

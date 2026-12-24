@@ -7,8 +7,9 @@ name, calls rounds and answers them, and no write from one phone is lost to anot
   `packages/penultima/migrations/`, `packages/penultima/web/sync.js`,
   `packages/penultima/web/app.js`
 - **Verified by:** `packages/penultima/tests/worker.test.ts` (Vitest; the Worker runs
-  against Node's SQLite with the real migration), `tests/sync.test.ts` (`pace`) and
-  `tests/page.test.ts` (the page's files). The page runs in a browser and is not covered by the tests: its screens, the shout, the
+  against Node's SQLite with the real migrations), `tests/sync.test.ts` (`pace`) and
+  `tests/page.test.ts` (the page's files) and `tests/tables.test.ts` (the start page's
+  list). The page runs in a browser and is not covered by the tests: its screens, the shout, the
   screen kept lit, and an unsent action sent again when the server answers.
 
 ---
@@ -113,8 +114,8 @@ An order SHALL be one of the drinks of `web/drinks.js`, a pass, or free text of 
 drink that has kinds SHALL keep the name it was ordered by, cleaned and cut to the same
 length; any other drink SHALL drop a name sent with it. Any
 seated person SHALL be able to order for any person at the table and to add a person by
-name. An order for a round that is closed and not yet paid SHALL be kept and marked
-late, unless it is a pass.
+name. An order for a round that is closed and still on its way (no payer, not served
+and in no bill) SHALL be kept and marked late, unless it is a pass.
 
 #### Scenario: a late order
 - **WHEN** somebody orders after the round was closed
@@ -131,16 +132,80 @@ late, unless it is a pass.
 - **THEN** the refresco keeps «Fanta limón» and nothing else, and the caña has no name
 - *Verifies:* `worker.test.ts: a soft drink keeps which one it is; a beer takes no name`
 
+### Requirement: The usual for everybody in one go
+
+In an open round, one action SHALL order for each person still at the table who has not
+answered their latest real drink. An answer already given SHALL stay, and whoever has no
+earlier drink SHALL stay among those missing.
+
+#### Scenario: the same for everybody
+- **WHEN** one person has answered, another drank a caña in the round before and a third has never ordered
+- **THEN** the first keeps their answer, the second has a caña and the third is still missing
+- *Verifies:* `pot.test.ts: the same for everybody fills in the usual of whoever has not answered, and nobody else's`
+
 ### Requirement: Who paid can be said and corrected
 
 Paying SHALL record who paid a round and, optionally, its amount in whole cents, and
 SHALL close the round. Paying again SHALL replace both, and no amount SHALL leave the
-round on the table's approximate prices.
+round on the table's approximate prices. A round that is in a bill SHALL NOT be paid
+on its own: the write is refused with `billed`.
 
 #### Scenario: the wrong payer
 - **WHEN** a round is paid by one person with an amount, then by another with none
 - **THEN** the round is closed, paid by the second, with no amount
 - *Verifies:* `worker.test.ts: who paid and how much can be corrected afterwards`
+
+### Requirement: One person carries a round, and a bar may charge at the end
+
+Closing a round SHALL record who closed it (`closer`), and closing a closed round SHALL
+change nothing. The `serve` action SHALL close a round as served with nobody paying it
+and SHALL mark the table as charged at the end (`atEnd`), which every page is sent.
+Paying a round that had no payer and is the table's last SHALL take that mark off;
+paying an earlier one SHALL leave it. The `bill` action SHALL record one amount and
+its payer for every closed round with a drinker, no payer and no bill, each of which
+is then in that bill; it SHALL be refused with `no-rounds` when there is none and
+with `bills` past `LIMITS.bills`. A round closed afterwards SHALL be in no bill.
+`unbill` SHALL remove a bill and free its rounds. How a bill is shared is the `bill`
+capability's.
+
+#### Scenario: one bill, then another bar
+- **WHEN** a round closed by its second person is served, a second round is closed, one bill is noted, noted again, the first round is paid on its own, a third round is closed and the bill is undone
+- **THEN** the first round names who closed it and the table is charged at the end; the bill holds both rounds; the second bill is refused with `no-rounds` and the payment with `billed`; the third round is in no bill; and undoing leaves no bill and the first round free
+- *Verifies:* `worker.test.ts: the bar charges at the end: one bill for the rounds nobody paid, and the next ones wait for another`
+
+#### Scenario: back to paying as they go
+- **WHEN** a table charged at the end pays its first round with a second one open, and then pays the second
+- **THEN** it is still charged at the end after the first payment and no longer after the second
+- *Verifies:* `worker.test.ts: paying the round just served goes back to paying as they go; putting an old one right does not`
+
+### Requirement: The table chooses how its rounds are shared
+
+A table SHALL start sharing each round in equal parts. Any seated person SHALL be able
+to change it to sharing by drink, and back, with the `split` action; the choice SHALL
+be the table's, sent to every page, and anything but true or false SHALL be refused
+with `split`. What each way costs each person is the `bill` capability's.
+
+#### Scenario: one person changes it for all
+- **WHEN** a new table is read, somebody other than its opener chooses to share by drink, and then sends a word in place of the choice
+- **THEN** the table shares in equal parts at first and by drink afterwards, and the word is refused with `split`
+- *Verifies:* `worker.test.ts: a table starts sharing in equal parts, and anyone changes it for everybody`
+
+### Requirement: A table can have a name
+
+Any seated person SHALL be able to name the table with the `name` action: the name is
+cleaned like a person's, cut to `LIMITS.tab` characters and sent to every page. An
+empty name SHALL remove it, and a table without one SHALL be sent `null` and be
+called "La mesa de" whoever opened it.
+
+#### Scenario: named and unnamed
+- **WHEN** a new table is read, somebody other than its opener names it «  Vermú  del 31 », and the opener sends a blank name
+- **THEN** it has no name at first, then «Vermú del 31», then none again
+- *Verifies:* `worker.test.ts: anyone names the table, and an empty name takes it back`
+
+#### Scenario: what a table is called
+- **WHEN** a table has the name «Vermú», and when it has none and Ana opened it
+- **THEN** it is called «Vermú» and «La mesa de Ana», and the start page's record keeps the name
+- *Verifies:* `tables.test.ts: a table is called by its name, or after whoever opened it`
 
 ### Requirement: A payment between two people is noted once
 
@@ -171,16 +236,58 @@ that is not a drink SHALL be refused and SHALL leave the table as it was.
 - **THEN** each is refused, the last with 413, and the version has not moved
 - *Verifies:* `worker.test.ts: odd values are refused and change nothing`
 
+### Requirement: The start page lists this browser's tables
+
+The page SHALL keep, in the browser only, the tables it has sat at, the latest first
+and each once, and SHALL leave out one not seen for longer than the longest a table
+is kept. Of the tables where this browser is even and no round is open it SHALL keep
+only the latest `MOST` (`web/tables.js`); one with money or a round pending SHALL NOT be pushed out by
+newer ones. For
+each it SHALL keep whose table it is, its name if it has one, when it was first seen, how many people are
+still there, this browser's balance and whether a round is open. The start page SHALL
+show first the tables of today and the ones with something pending, and the settled
+ones of other days apart, with the day as "Hoy", "Ayer" or a date by the calendar, and SHALL ask
+a few for their news once when it opens, the first ones and the ones not asked for
+longest; a table that no longer exists SHALL
+leave the list. A table SHALL be taken off the list on request, after asking and
+saying what this browser owes, is owed or has open there, and SHALL go on for everybody else.
+Every table SHALL offer a way back to the start page.
+
+#### Scenario: what is kept of a table
+- **WHEN** a table of three with one gone, where this browser owes half of a 6.00 € round, is summed up, and again when it was already kept
+- **THEN** it says whose it is, two people, a balance of minus 3.00 € and no round open, and the second time keeps the day it was first seen
+- *Verifies:* `tables.test.ts: the start page says of a table whose it is, how many are there and what I owe`
+
+#### Scenario: the order of the list
+- **WHEN** a table already on the list is visited again, and another was last seen 91 days ago
+- **THEN** the visited one goes first and appears once, the old one is gone, and one kept without a date stays
+- *Verifies:* `tables.test.ts: the latest table goes first, once, and the ones long gone are left out`
+
+#### Scenario: forty settled tables and one that is owed
+- **WHEN** a table where this browser is owed 5.00 € is followed on the list by forty newer settled ones, and another table is visited
+- **THEN** the owed one is still on the list, which holds fewer than 25
+- *Verifies:* `tables.test.ts: a table with money or a round pending is not pushed off the list by newer ones`
+
+#### Scenario: what comes first
+- **WHEN** the list holds a table of today, and three of five days ago: one where this browser owes, one with a round open and one settled
+- **THEN** the first three are shown at once, in that order, and the settled one apart
+- *Verifies:* `tables.test.ts: the start page puts first what is of today or has something pending, and the settled ones apart`
+
+#### Scenario: the day, half an hour past midnight
+- **WHEN** a table was first seen now, an hour ago, and three days ago
+- **THEN** it says "Hoy", "Ayer" and the date
+- *Verifies:* `tables.test.ts: the day of a table goes by the calendar: past midnight it was yesterday`
+
 ### Requirement: The page takes nothing from elsewhere
 
 The page's Content-Security-Policy SHALL start from `default-src 'none'` and allow
-scripts, styles and requests from the site itself only, with no inline or remote
-source, and SHALL forbid framing. Every file the page, the manifest and the service
+scripts, styles and requests from the site itself only, plus the site's own address
+as a socket (`wss:`), with no inline or remote source, and SHALL forbid framing. Every file the page, the manifest and the service
 worker name SHALL be among the files served.
 
 #### Scenario: the policy
 - **WHEN** the page's headers are read
-- **THEN** scripts, styles and requests are `'self'`, the default is `'none'`, framing is refused, and no rule names another origin or an unsafe source
+- **THEN** scripts and styles are `'self'`, requests are `'self'` and the site's own `wss:` address, the default is `'none'`, framing is refused, and no rule names an `http` or `https` origin, a wildcard or an unsafe source
 - *Verifies:* `page.test.ts: the page's policy takes scripts, styles and requests from this site only`
 
 #### Scenario: nothing missing
@@ -188,10 +295,24 @@ worker name SHALL be among the files served.
 - **THEN** each exists, the service worker included
 - *Verifies:* `page.test.ts: every file the page, the manifest and the service worker name is served`
 
+### Requirement: The page names its Android app
+
+The site SHALL serve `/.well-known/assetlinks.json` naming the Android app
+`com.jorgelillo.penultima` and the certificates its builds are signed with, so that the
+phone's browser shows the page to that app without an address bar, hands it the page's
+notifications, and Android opens a table's link in it. Each fingerprint SHALL be a whole
+SHA-256 as Play Console prints it.
+
+#### Scenario: the statement
+- **WHEN** the file is read
+- **THEN** it holds one statement, for that package, with the relation that lets it handle the site's addresses, and every fingerprint in it is 32 bytes in upper-case hex with colons
+- *Verifies:* `page.test.ts: the page names its Android app, with whole certificate fingerprints`
+
 ### Requirement: Asking for news is cheap
 
 A read SHALL take the version the page already has and SHALL answer 204 with no body
-when the table is still at that version. The page SHALL ask only while it is on
+when the table is still at that version. A page without a socket (the `live`
+capability) SHALL ask only while it is on
 screen, most often while a round is open, less often the longer nothing changes, and
 SHALL stop after some hours with no change (`pace` in `web/sync.js`).
 
@@ -207,15 +328,18 @@ SHALL stop after some hours with no change (`pace` in `web/sync.js`).
 
 ### Requirement: Tables expire, and a day has room for only so many
 
-Opening a table SHALL first delete every table whose last change is more than
-`KEPT_DAYS` days old. A new table SHALL be stored only if fewer than `TABS_PER_DAY`
+Every stored change SHALL set when the table expires: `KEPT_DAYS.even` days later
+when nobody owes anything, `KEPT_DAYS.pending` days later when a round has neither
+payer nor bill or somebody's balance is not zero (`unsettled`). A table past that
+time SHALL answer 404 to a read, to a write and to a socket, whether or not it has
+been deleted yet; deleting it is the `daily` capability's. A new table SHALL be stored only if fewer than `TABS_PER_DAY`
 were created in the last 24 hours, counted for everybody together and in the same
 statement as the insert; otherwise the answer SHALL be 429 `too-many-tables`.
 
-#### Scenario: an old table
-- **WHEN** a table's last change is older than `KEPT_DAYS` days and somebody opens a new table
-- **THEN** the old table's address answers 404
-- *Verifies:* `worker.test.ts: a table is deleted a month after its last change`
+#### Scenario: an old table, settled or not
+- **WHEN** a new table is left one day short of `KEPT_DAYS.even`; then has a round closed with nobody paying, and later paid by one person for another, each time left one day short of `KEPT_DAYS.pending`; and then the debt is noted as paid and it is left a day over `KEPT_DAYS.even`
+- **THEN** it answers 200 the first three times and 404 the last, and a write to it is refused with `table`
+- *Verifies:* `worker.test.ts: a table goes two weeks after its last change, or three months if somebody still owes`
 
 #### Scenario: a full day
 - **WHEN** `TABS_PER_DAY` tables exist from the last 24 hours and one more is opened

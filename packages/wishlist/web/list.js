@@ -1,5 +1,8 @@
-import { el, when, getJSON, post, showError } from "/common.js";
-import { nameMatches } from "/match.js";
+import { el, when, getJSON, post, showError, wireCancel } from "/common.js";
+import { Failure, canRetry, failureKind, messageFor, refusal } from "/failure.js";
+import { knownFilter, nameMatches } from "/match.js";
+
+wireCancel();
 
 const grid = document.getElementById("gifts");
 const dialog = document.getElementById("reserveDialog");
@@ -7,6 +10,10 @@ const form = document.getElementById("reserveForm");
 const nameInput = document.getElementById("reserveName");
 let list = null;
 let claims = new Map();
+// False while the last read of who has what failed: no card may then look free.
+let claimsKnown = false;
+// What the alert is about, so a good read of the claims clears its own message and no other.
+let notice = "";
 let pending = null;
 
 // The filters live in the address (?para=older&estado=libres&buscar=lego), so a link
@@ -25,11 +32,6 @@ const filter = {
   name: params.get("buscar") ?? "",
 };
 
-const FAILED = {
-  taken: "Alguien acaba de reservarlo. La lista ya está al día.",
-  "not-yours": "Esa reserva se hizo desde otro móvil u ordenador, así que solo se puede cambiar desde allí.",
-};
-
 function rememberedName() {
   try {
     return localStorage.getItem("wl-name") ?? "";
@@ -38,18 +40,63 @@ function rememberedName() {
   }
 }
 
+function say(what, error, retry = null) {
+  const kind = error instanceof Failure ? error.kind : "server";
+  showError(messageFor(what, kind), { retry: canRetry(what, kind) ? retry : null, reveal: what === "save" });
+  notice = what;
+}
+
+function clearNotice() {
+  showError("");
+  notice = "";
+}
+
+/**
+ * One change at a time. A new browser gets its token with its first reservation, so a
+ * second one sent before that answer would belong to another token.
+ */
 async function act(path, body) {
-  const response = await post(path, body);
-  if (!response.ok) {
-    const { error } = await response.json().catch(() => ({}));
-    showError(FAILED[error] ?? "No se ha podido guardar. Prueba otra vez en un momento.");
-  } else {
-    showError("");
+  grid.inert = true;
+  try {
+    await change(path, body);
+  } finally {
+    grid.inert = false;
   }
-  await refresh();
+}
+
+/** A change: it either says it was saved by showing the new state, or says why it was not. */
+async function change(path, body) {
+  let response;
+  try {
+    response = await post(path, body);
+  } catch (error) {
+    say("save", error);
+    return render();
+  }
+  if (response.ok) {
+    clearNotice();
+    return refresh();
+  }
+  // Cloudflare's refusals (429, 5xx) carry no JSON and nothing changed: the cards only
+  // need drawing again so their buttons work. The Worker's own answers mean the list is stale.
+  if (response.status === 429 || response.status >= 500) {
+    say("save", new Failure(failureKind(response.status)));
+    return render();
+  }
+  const { error } = await response.json().catch(() => ({}));
+  const { message, reload } = refusal(error);
+  showError(message, { reveal: true });
+  notice = "save";
+  await (reload ? open() : refresh());
 }
 
 function stateBlock(gift, claim) {
+  if (!claimsKnown) {
+    return [
+      el("span", { class: "when" }, "Ahora no se sabe si alguien lo ha reservado."),
+      el("button", { class: "button primary", type: "button", disabled: true }, "Lo regalo yo"),
+    ];
+  }
   if (!claim) {
     const button = el("button", { class: "button primary", type: "button" }, "Lo regalo yo");
     button.addEventListener("click", () => {
@@ -136,10 +183,14 @@ const recipientLabel = (id) => list.recipients?.find((recipient) => recipient.id
 const forWho = (gift) => !filter.who || gift.for === filter.who;
 const ofKind = (gift) => !filter.kind || gift.category === filter.kind;
 const inStatus = (gift, status) => !status.test || Boolean(status.test(claims.get(gift.id)));
+// Without the claims every gift would count as free, so the state filter is set aside.
+const currentStatus = () => (claimsKnown && STATUSES.find((s) => s.id === filter.status)) || STATUSES[0];
 // Every count and every card goes through the name search first.
 const searched = () => list.gifts.filter((gift) => nameMatches(gift.title, filter.name));
 
 function buttons(container, kind, options, selected, count, choose, dots = true, favourites = null) {
+  // The buttons are made anew on each change; the one in use keeps the keyboard's focus.
+  const focused = container.contains(document.activeElement) ? document.activeElement.dataset.id : null;
   container.replaceChildren(
     ...options.map((option) => {
       const button = el(
@@ -147,6 +198,7 @@ function buttons(container, kind, options, selected, count, choose, dots = true,
         {
           class: kind,
           type: "button",
+          "data-id": option.id,
           "aria-pressed": String(option.id === selected),
           "data-state": dots && kind === "chip" ? option.id || "todos" : null,
         },
@@ -159,6 +211,7 @@ function buttons(container, kind, options, selected, count, choose, dots = true,
       return button;
     }),
   );
+  if (focused != null) [...container.children].find((button) => button.dataset.id === focused)?.focus();
 }
 
 /** "★ 3" with a spoken label, or nothing when the filter has no favourites. */
@@ -173,7 +226,8 @@ function favouriteCount(n) {
 }
 
 function renderFilters() {
-  const status = STATUSES.find((s) => s.id === filter.status) ?? STATUSES[0];
+  const status = currentStatus();
+  document.getElementById("statusLevel").hidden = !claimsKnown;
   const recipients = list.recipients ?? [];
   const gifts = searched();
   document.getElementById("whoLevel").hidden = recipients.length < 2;
@@ -288,7 +342,7 @@ function card(gift, index) {
 }
 
 function render() {
-  const status = STATUSES.find((s) => s.id === filter.status) ?? STATUSES[0];
+  const status = currentStatus();
   const shown = searched().filter((gift) => forWho(gift) && ofKind(gift) && inStatus(gift, status));
   grid.replaceChildren(...shown.map(card));
   document.getElementById("empty").hidden = shown.length > 0;
@@ -301,10 +355,14 @@ async function refresh() {
   try {
     const state = await getJSON("/api/state");
     claims = new Map(state.map((claim) => [claim.id, claim]));
-    render();
-  } catch {
-    showError("No se ha podido cargar quién regala qué. Recarga la página en un momento.");
+    claimsKnown = true;
+    if (notice === "claims") clearNotice();
+  } catch (error) {
+    claims = new Map();
+    claimsKnown = false;
+    say("claims", error, refresh);
   }
+  render();
 }
 
 form.addEventListener("submit", (event) => {
@@ -327,9 +385,23 @@ search.addEventListener("keydown", (event) => {
   if (event.key === "Enter") search.blur();
 });
 
-list = await getJSON("/api/list");
-document.getElementById("title").textContent = list.title;
-applyTheme(list.theme);
-document.getElementById("subtitle").textContent = list.subtitle ?? "";
-document.title = list.title;
-await refresh();
+async function open() {
+  try {
+    list = await getJSON("/api/list");
+  } catch (error) {
+    say("list", error, open);
+    return;
+  }
+  if (notice === "list") clearNotice();
+  // An old link may name someone who is no longer on the list, with no filter on show to undo it.
+  filter.who = knownFilter(filter.who, list.recipients);
+  filter.kind = knownFilter(filter.kind, list.categories);
+  document.getElementById("title").textContent = list.title;
+  applyTheme(list.theme);
+  document.getElementById("subtitle").textContent = list.subtitle ?? "";
+  document.title = list.title;
+  document.querySelector(".filters").hidden = false;
+  await refresh();
+}
+
+await open();

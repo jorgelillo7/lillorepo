@@ -2,6 +2,18 @@
 
 What changed for whoever opens the list, newest first. 🎁
 
+### **v1.7 - When the List Is Out of Visits (24 December 2026)**
+
+* **💬 The list says why it is empty**: when too many people have opened it in a day, the page says so and at what hour it works again, in the phone's own time, instead of showing nothing.
+* **📶 No connection, or the list not answering, each have their own message** and a «Probar otra vez» button.
+* **🔒 Never a gift that looks free by mistake**: if the page cannot read who has reserved what, it still shows the gifts, says it cannot, and does not let anyone reserve one for now.
+* **✋ A tap that was not saved says so**: reserving, marking bought and the admin's changes tell you when they did not go through.
+
+### **v1.6 - The List Opens Without the Server (23 December 2026)**
+
+* **⚡ The page, its photos and its font come straight from Cloudflare's files**, without running the list's program: a visit spends two of the day's free requests where it spent one per file.
+* **🔒 The admin page is no longer a file anyone could ask for**: only the program hands it over, after the password, whatever way its address is written.
+
 ### **v1.5 - The Admin Fits a Phone (2 December 2026)**
 
 * **📱 `/admin` on a phone shows one card per gift**, with every button on screen: no more sliding the table sideways to mark a gift bought.

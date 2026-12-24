@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.jorgelillo.penultima",
+      "sha256_cert_fingerprints": [
+        "57:8C:5A:50:02:7F:BC:0B:48:1C:20:A2:29:65:AE:C5:E8:54:4C:1A:60:FF:69:CB:A2:87:1E:2E:D5:F6:0F:CA"
+      ]
+    }
+  }
+]

@@ -4,7 +4,7 @@ A public gift list where each gift is claimed by one person at most, changed onl
 the browser that claimed it, and whose claimers' names only the owner sees.
 
 - **Source:** `packages/wishlist/src/app.ts`, `packages/wishlist/src/http.ts`,
-  `packages/wishlist/web/`, `packages/wishlist/scripts/build.ts`,
+  `packages/wishlist/web/` (`failure.js` decides what a failure is called and said), `packages/wishlist/wrangler.toml`, `packages/wishlist/scripts/build.ts`,
   `packages/wishlist/scripts/photo.ts`, `packages/wishlist/src/jpeg.ts`
 - **Verified by:** `packages/wishlist/tests/*.test.ts` (Vitest; the Worker runs
   against Node's SQLite with the real migration)
@@ -37,6 +37,79 @@ SHALL be accepted, so the address cannot be used to fill the database.
 - **WHEN** the gift id is not on the list, the request comes from another origin, or it is not JSON
 - **THEN** it is refused and nothing is stored
 - *Verifies:* `worker.test.ts: a gift that is not on the list, or a request from another site, is refused`
+
+#### Scenario: the gift goes while the page is open
+- **WHEN** a guest reserves a gift the owner has hidden or deleted since the page was opened, or deletes between the Worker's check and its insert
+- **THEN** no claim is stored, the page says the gift is no longer on the list, and it reads the list again
+- *Verifies:* `worker.test.ts: a gift deleted between the check and the reservation leaves no claim`,
+  `failure.test.ts: a gift that left the list says so and asks for the list again; the rest only for who has what`
+
+### Requirement: Enter saves, and an old link still shows gifts
+
+In every sheet with a text field, Enter SHALL save, as the phone keyboard's key does:
+«Cancelar» SHALL NOT be a submit button, because Enter presses a form's first one. Each
+sheet SHALL have a name for a screen reader. A filter in the address that the list no
+longer has SHALL be ignored.
+
+#### Scenario: typing a name and pressing Enter
+- **WHEN** a guest types their name and presses Enter
+- **THEN** the gift is reserved, as with «Reservar»
+- *Verifies:* `page.test.ts: Enter in a sheet's text field saves: its first submit button is never the one that cancels`,
+  `page.test.ts: every sheet has a name for a screen reader`
+
+#### Scenario: a link to someone switched off
+- **WHEN** the page opens with `?para=` of a recipient no longer on the list
+- **THEN** it shows the whole list
+- *Verifies:* `match.test.ts: is kept only while the list has that option`
+
+### Requirement: A page that cannot read the list says why
+
+When the list, who has reserved what, or a change cannot be read or saved, the list page
+and `/admin` SHALL say so in plain Spanish in their alert, instead of staying empty or
+failing silently. The alert SHALL be in the page from the start and only change its text.
+A refusal with status 429 is Cloudflare's, the day's free requests being spent (the
+Worker never answers 429 itself): the message SHALL say the list has had too many visits
+today and when it is back, which is 00:00 UTC in the phone's own time. A missing
+connection and a failing server SHALL each have their own message, and a list or
+reservations that failed this way SHALL offer a button to try again. A change that was
+not saved SHALL say so and SHALL NOT be shown as done. While the list is not loaded the
+page SHALL NOT show its filters or «Ningún regalo encaja».
+
+If only the reservations cannot be read, the gifts SHALL still show, but no gift SHALL
+look free: the page SHALL say the reservations could not be read, show no state filter,
+and give each card a line saying its state is unknown and a disabled reserve button.
+
+#### Scenario: the day's requests are spent
+- **WHEN** the list or the reservations answer 429
+- **THEN** the page says the list has had too many visits today and that it is back at the hour 00:00 UTC is on the visitor's clock, with no retry button
+- *Verifies:* `failure.test.ts: is 00:00 UTC in the phone's own time, said the way Spanish says an hour`,
+  `failure.test.ts: a 429 is the day's spent requests: the Worker never answers 429 itself`,
+  `failure.test.ts: a spent day says when the list is back, and does not blame the connection`,
+  `failure.test.ts: only a list or reservations that can load again offer a retry button`
+
+#### Scenario: no connection or a failing server
+- **WHEN** a request gets no answer, or a 5xx
+- **THEN** the page tells the two apart and offers to try again
+- *Verifies:* `failure.test.ts: no answer at all is no connection`,
+  `failure.test.ts: any other refusal is the server not answering well`,
+  `failure.test.ts: a lost connection and a failing server are told apart`
+
+#### Scenario: the reservations cannot be read
+- **WHEN** the gifts load and the reservations do not
+- **THEN** the page says no gift can be reserved for now
+- *Verifies:* `failure.test.ts: a gift list that cannot read the reservations says nothing can be reserved`
+
+#### Scenario: a change that was not saved
+- **WHEN** a reservation, a purchase or an admin change fails to reach the database
+- **THEN** the page says it was not saved
+- *Verifies:* `failure.test.ts: a failed save says it was not saved, never that it was`
+
+#### Scenario: the alert and the filters in the page
+- **WHEN** the page is first drawn
+- **THEN** the alert is already there, rendered and not hidden even when empty, and the filters are hidden until the list loads
+- *Verifies:* `page.test.ts: the alert is in the page from the start and not hidden, so a screen reader hears its text change`,
+  `page.test.ts: an empty alert takes no room but is still drawn, since a region that appears is not announced like one that changes`,
+  `page.test.ts: the filters stay hidden until the list has loaded, so nothing offers to filter nothing`
 
 ### Requirement: The list can be searched by a gift's name
 
@@ -76,6 +149,11 @@ sheet that shows the gift, before marking bought, undoing a purchase or releasin
 - **WHEN** a gift marked bought by mistake is set back
 - **THEN** only the claimer's browser can, and the gift is reserved again with no time of purchase
 - *Verifies:* `worker.test.ts: only the browser that marked a gift bought can undo it, and it is reserved again`
+
+#### Scenario: a guest who comes back next year
+- **WHEN** a browser that already has the cookie reserves another gift
+- **THEN** it gets the same token again with its full life, counted from this reservation
+- *Verifies:* `worker.test.ts: every reservation renews the cookie with the same token`
 
 #### Scenario: the cookie
 - **WHEN** a gift is reserved for the first time from a browser
@@ -140,7 +218,8 @@ and SHALL be able to release any claim, mark any reserved gift bought, or take a
 gift back to reserved. The admin page SHALL also show the claims grouped by the name each
 guest typed (case and spaces ignored, no name as «Sin nombre»), each person with what they
 bought and what they only reserved, those who bought more first. Pages SHALL
-be served only by their clean paths, so `admin.html` cannot be fetched around the check.
+be served only by their clean paths, and the admin page SHALL be served by the Worker
+alone, never as a static file, so no spelling of its path can fetch it around the check.
 Because the browser sends Basic credentials without being asked, every write under
 `/admin` SHALL be refused unless it names this site as its `Origin` and does not
 declare itself cross-site in `Sec-Fetch-Site`. Every response SHALL forbid framing,
@@ -153,7 +232,7 @@ and the admin page SHALL NOT be cached.
 
 #### Scenario: with credentials
 - **WHEN** the owner opens the admin API
-- **THEN** names are shown, and any claim can be marked bought or released
+- **THEN** the admin page comes from the Worker itself, names are shown, and any claim can be marked bought or released
 - *Verifies:* `worker.test.ts: shows the names and can release or mark any claim`
 
 #### Scenario: a purchase marked by mistake
@@ -180,6 +259,41 @@ and the admin page SHALL NOT be cached.
 - **WHEN** a page is requested by its `.html` path or an unknown API path is requested
 - **THEN** the answer is 404, while `/admin.webmanifest` is served without credentials so a home-screen shortcut to `/admin` keeps its name, icon and start page
 - *Verifies:* `worker.test.ts: serves the list and its files, the admin manifest without credentials, and no page by its .html path`
+
+### Requirement: A visit does not run the Worker for the page's files
+
+The list page, its scripts, styles, font, icons and the seed photos SHALL be static
+files, served without running the Worker, so that visits do not spend the free plan's
+daily Worker requests. The Worker SHALL
+answer, before any file is looked up, `/admin` and everything under it, `/api/*`,
+`/photos/u/*` and every `.html` path, and SHALL answer any path that has no file with a
+404 that is not cached. A static file SHALL carry the same headers the Worker puts on
+its own answers.
+
+#### Scenario: the admin page
+- **WHEN** the static files are built
+- **THEN** `admin.html` is not among them, and the list is the only page that is
+- *Verifies:* `static.test.ts: the admin page is never a static file, and the list is the only page that is`
+
+#### Scenario: what the Worker answers first
+- **WHEN** `/admin`, `/admin/…`, `/api/…`, `/photos/u/…` or any `.html` path is requested
+- **THEN** the Worker answers it before any file is looked up
+- *Verifies:* `static.test.ts: the Worker answers the admin, the API, uploaded photos and every .html path before any file`
+
+#### Scenario: the page's files
+- **WHEN** the list page, one of its files or a seed photo is requested
+- **THEN** it is served without the Worker
+- *Verifies:* `static.test.ts: the list page, its files and the seed photos are served without the Worker`
+
+#### Scenario: headers of a static file
+- **WHEN** a static file is served
+- **THEN** it carries `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff` and `Referrer-Policy: same-origin`, as the Worker's answers do
+- *Verifies:* `static.test.ts: a static file carries the headers the Worker puts on its own answers`
+
+#### Scenario: no file
+- **WHEN** a path with no file is requested, a missing photo or another spelling of the admin page among them
+- **THEN** the Worker answers 404 with `no-store`
+- *Verifies:* `worker.test.ts: a path with no file is a 404 that is never cached`
 
 ### Requirement: The list and its photos are safe to publish
 

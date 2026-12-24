@@ -3,6 +3,9 @@ route so the slug/duplicate/merge/verification rules are testable without a
 request. Route wiring (CSRF, limits, form re-render) stays in test_routes.py.
 """
 
+from datetime import datetime
+from unittest.mock import patch
+
 from packages.be_water.web import submission
 from packages.be_water.web.domain import Water
 
@@ -130,6 +133,43 @@ def test_build_water_leaves_an_unknown_province_without_a_community():
 
 
 # --- merge semantics --------------------------------------------------------
+
+
+def test_the_disambiguated_id_follows_the_spring_s_own_order():
+    """The same label sent to another process has to find the same water."""
+    assert (
+        submission.disambiguated_id("font-vella", "Fuente del Val Sigüenza")
+        == "font-vella-fuente-del-val-siguenza"
+    )
+
+
+def test_an_analysis_date_still_to_come_is_no_date():
+    """A misread 2052 would keep every real label out of the ficha."""
+    with patch("packages.be_water.web.submission.datetime") as clock:
+        clock.now.return_value = datetime(2026, 12, 24)
+        assert submission.normalize_analysis_date("2052") is None
+        assert submission.normalize_analysis_date("2027-01") is None
+        assert submission.normalize_analysis_date("2026-12") == "2026-12"
+        assert submission.normalize_analysis_date("2026") == "2026"
+
+
+def test_apply_existing_keeps_the_retailer_and_a_photo_still_waiting():
+    existing = _water(
+        photo_url="https://s/b/uploads/a.jpg",
+        retailer="Lidl",
+        photo_promotion_failed=True,
+    )
+
+    def submitted(photo_url):
+        water = _water(photo_url=photo_url)
+        submission.apply_existing(
+            water, existing, merge_into=False, form_has_brand=False
+        )
+        return water
+
+    assert submitted(None).retailer == "Lidl"
+    assert submitted(None).photo_promotion_failed is True
+    assert submitted("https://s/b/w.jpg").photo_promotion_failed is False
 
 
 def test_apply_existing_form_wins_but_preserves_uncarried_fields():

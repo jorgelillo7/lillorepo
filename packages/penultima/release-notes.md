@@ -2,13 +2,46 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.5 - The Pot (24 December 2026)**
+
+* **🫙 ¿Ponéis bote?**: write what each one puts in and pay the rounds from it. The page says what is left before you pay and, at the end, «Repartirlo» works out who gets how much back.
+* **🔁 Lo mismo para todos**: whoever called the round orders the usual for everybody who has not answered, in one tap. Each one can still change theirs.
+
+### **v1.4 - A Table With a Name (24 December 2026)**
+
+* **🏷️ Name the table**: tap its title and call it «Vermú del 31». Optional, for everybody to see.
+* **⚡ Live**: a round, an order or a payment shows on every phone at once, instead of some seconds later. Where the connection does not hold, the page goes on asking as before.
+* **📋 «Tus mesas» in order**: today's and the ones with money or a round pending come first, and none with money pending drops off the list; the settled ones wait folded below.
+* **🧹 How long a table lasts**: two weeks after its last change if everybody is even, three months if somebody still owes. It was a month for all.
+
+### **v1.3 - Less Is More (23 December 2026)**
+
+* **🧾 One bill at the end**: when the bar charges everything together, press «Nos lo cobran todo al final» at the first round. Nobody is asked about money again until «Ya tenemos la cuenta»: how much and who paid, shared by the rounds each one drank in. Another bar, another bill.
+* **🙋 One phone carries the round**: «Voy a la barra» is big only on the phone that called it. For everybody else, ordering is the end of it.
+* **💶 Paying in three taps**: first how much, then «Pago yo» or somebody else.
+* **⏰ Late for the round**: «¡Esperad, que yo también quiero!» is the first thing on the screen.
+* **😌 La dolorosa starts with you**: what you owe or are owed, and the rest folded under «Ver el detalle». How the bill is shared is chosen there and nowhere else.
+* **👋 Se ha ido**: take somebody who left without a word off the next rounds.
+* Gone: «Le toca pagar a…», which kept pointing at whoever never pays.
+
+### **v1.2 - Off the List (23 December 2026)**
+
+* **✕ Hide a table**: each one in «Tus mesas» can be taken off the list. It asks first, and says if there is money or a round pending; the table goes on for the others, and its link brings it back.
+* **📱 On the iPhone's home screen**: notifications reach it, and a link somebody sent can be pasted on the start page.
+
+### **v1.1 - Your Tables, and Equal Parts (23 December 2026)**
+
+* **🏠 Tus mesas**: an arrow at the top of every table goes back to the start, where the tables you have sat at are listed with what you owe or are owed, and a mark on the one with a round open.
+* **⚖️ Equal parts first**: a round is now shared equally among those who drink in it; whoever passes pays nothing. «Cada uno lo suyo» makes the cubata pay more than the refresco, for the whole table.
+* **🧮 Said in words**: when you write who paid, the page says how that round is shared and how much comes to each, and offers «cada uno lo suyo» when there are dear and cheap drinks in it.
+
 ### **v1.0 - The First Round (23 December 2026)**
 
 * **🍻 ¡Otra ronda!**: anyone at the table presses the bottle cap and every phone asks its owner what they want. One tap answers, and «Lo mismo» repeats your last drink.
 * **🥤 Which one?**: a refresco asks whether it is a Coca-Cola or a Fanta, a cubata what spirit and what mixer, and so do wine, water and coffee; or write your own.
 * **🧾 One list for the bar**: «Voy a la barra» turns the answers into a ticket to read out, drinks grouped and counted. Whoever answers late is added and marked.
 * **📱 For those without a phone**: anyone orders for anyone, and somebody with no phone at all is added by name.
-* **💶 La dolorosa**: say who paid each round and, if you like, how much. The bill is split by what each one drank, a cubata weighing more than a refresco, and the page proposes the payments that leave everybody even.
+* **💶 La dolorosa**: say who paid each round and, if you like, how much. The bill is split among those who drank, and the page proposes the payments that leave everybody even.
 * **🔗 A link is the table**: no accounts and nothing to install. Send the link or show its QR code; a table deletes itself a month after its last change.
 * **🔔 Avísame de las rondas**: the phone rings when somebody calls a round, even locked or with the page closed. On Android and on a computer it is one tap; on an iPhone, add the page to the home screen first.
 * **📶 Poor coverage**: an order that did not get through is sent again by itself when the signal is back, and never counts twice.

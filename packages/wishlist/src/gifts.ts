@@ -61,7 +61,7 @@ interface Recipient {
 }
 
 /** A gift the public sees: not hidden, and for nobody or for an active recipient. */
-const VISIBLE =
+export const VISIBLE =
   "hidden = 0 AND (recipient IS NULL OR recipient IN " +
   "(SELECT id FROM recipients WHERE recipients.event = gifts.event AND active = 1))";
 

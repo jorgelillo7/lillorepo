@@ -1,5 +1,8 @@
-import { el, when, getJSON, post, postPhoto, plural, showError } from "/common.js";
+import { el, when, getJSON, post, postPhoto, plural, showError, wireCancel } from "/common.js";
+import { Failure, canRetry, failureKind, messageFor } from "/failure.js";
 import { byPerson } from "/people.js";
+
+wireCancel();
 
 const rows = document.getElementById("rows");
 const dialog = document.getElementById("giftDialog");
@@ -72,14 +75,13 @@ for (const id of ["photoCamera", "photoLibrary"]) {
     const file = input.files[0];
     input.value = "";
     if (!file) return;
-    formError.hidden = true;
+    formError.textContent = "";
     try {
       chosen = await resize(file);
       showPreview(chosen);
     } catch {
       chosen = null;
       formError.textContent = "No se ha podido leer esa foto. Prueba con otra.";
-      formError.hidden = false;
     }
   });
 }
@@ -87,7 +89,7 @@ for (const id of ["photoCamera", "photoLibrary"]) {
 function openForm(gift) {
   editing = gift;
   chosen = null;
-  formError.hidden = true;
+  formError.textContent = "";
   document.getElementById("giftHeading").textContent = gift ? "Editar regalo" : "Añadir regalo";
   fields.recipient.replaceChildren(
     el("option", { value: "" }, "Sin destinatario"),
@@ -112,17 +114,24 @@ const FAILED = {
   title: "Falta el nombre del regalo.",
 };
 
+/** Cloudflare's refusals (429, 5xx) are no answer of the Worker's, and carry no JSON. */
+const refused = (response) => response.status === 429 || response.status >= 500;
+
 async function reason(response) {
+  if (refused(response)) return messageFor("save", failureKind(response.status));
   const { error } = await response.json().catch(() => ({}));
   return FAILED[error] ?? "No se ha podido guardar. Prueba otra vez.";
 }
+
+/** What to tell the owner when a write threw: no answer at all, or an error already worded. */
+const wording = (error) => (error instanceof Failure ? messageFor("save", error.kind) : error.message);
 
 form.addEventListener("submit", async (event) => {
   if (event.submitter?.value !== "save") return;
   event.preventDefault();
   if (!form.reportValidity()) return;
   save.disabled = true;
-  formError.hidden = true;
+  formError.textContent = "";
   try {
     let photo = editing?.photo;
     if (chosen) {
@@ -148,8 +157,7 @@ form.addEventListener("submit", async (event) => {
     dialog.close();
     await refresh();
   } catch (error) {
-    formError.textContent = error.message;
-    formError.hidden = false;
+    formError.textContent = wording(error);
   } finally {
     save.disabled = false;
   }
@@ -162,7 +170,7 @@ const occasionForm = document.getElementById("occasionForm");
 const occasionError = document.getElementById("occasionError");
 
 function openOccasion() {
-  occasionError.hidden = true;
+  occasionError.textContent = "";
   document.getElementById("occasionTitle").value = list.title ?? "";
   document.getElementById("occasionSubtitle").value = list.subtitle ?? "";
   const theme = document.getElementById("occasionTheme");
@@ -198,15 +206,22 @@ occasionForm.addEventListener("submit", async (event) => {
     label: row.querySelector('input[type="text"]').value,
     active: row.querySelector('input[type="checkbox"]').checked,
   }));
-  const response = await post("/admin/api/occasion", {
-    title: document.getElementById("occasionTitle").value,
-    subtitle: document.getElementById("occasionSubtitle").value,
-    theme: document.getElementById("occasionTheme").value,
-    recipients,
-  });
+  let response;
+  try {
+    response = await post("/admin/api/occasion", {
+      title: document.getElementById("occasionTitle").value,
+      subtitle: document.getElementById("occasionSubtitle").value,
+      theme: document.getElementById("occasionTheme").value,
+      recipients,
+    });
+  } catch (error) {
+    occasionError.textContent = wording(error);
+    return;
+  }
   if (!response.ok) {
-    occasionError.textContent = "No se ha podido guardar: revisa que el título y los nombres no estén vacíos.";
-    occasionError.hidden = false;
+    occasionError.textContent = refused(response)
+      ? await reason(response)
+      : "No se ha podido guardar: revisa que el título y los nombres no estén vacíos.";
     return;
   }
   occasionDialog.close();
@@ -264,23 +279,39 @@ function renderPeople() {
   );
 }
 
+/** POST a change and say how it went; `answered` is true when the Worker replied, so the page may need reading again. A reply of `askAgainOn` is left for the caller to word. */
+async function write(path, body, failed, askAgainOn = 0) {
+  let response;
+  try {
+    response = await post(path, body);
+  } catch (error) {
+    showError(wording(error), { reveal: true });
+    return { response: null, answered: false };
+  }
+  if (refused(response)) {
+    showError(await reason(response), { reveal: true });
+    return { response, answered: false };
+  }
+  showError(response.ok || response.status === askAgainOn ? "" : failed, { reveal: true });
+  return { response, answered: true };
+}
+
 async function change(path, body, question) {
   if (question && !confirm(question)) return;
-  const response = await post(path, body);
-  showError(response.ok ? "" : "No se ha podido guardar. Recarga y prueba otra vez.");
-  await refresh();
+  const { answered } = await write(path, body, "No se ha podido guardar. Recarga y prueba otra vez.");
+  if (answered) await refresh();
 }
 
 async function remove(gift, claim) {
   if (!confirm(`¿Borrar «${gift.title}»? No se puede deshacer.`)) return;
-  let response = await post("/admin/api/gift/delete", { id: gift.id });
-  if (response.status === 409) {
+  const failed = "No se ha podido borrar. Recarga y prueba otra vez.";
+  let { response, answered } = await write("/admin/api/gift/delete", { id: gift.id }, failed, 409);
+  if (response?.status === 409) {
     const who = claim?.name ? ` por ${claim.name}` : "";
     if (!confirm(`«${gift.title}» está reservado${who}. ¿Borrarlo de todos modos? Se pierde la reserva.`)) return;
-    response = await post("/admin/api/gift/delete", { id: gift.id, force: true });
+    ({ answered } = await write("/admin/api/gift/delete", { id: gift.id, force: true }, failed));
   }
-  showError(response.ok ? "" : "No se ha podido borrar. Recarga y prueba otra vez.");
-  await refresh();
+  if (answered) await refresh();
 }
 
 function button(label, kind, handler) {
@@ -380,13 +411,20 @@ function render(state) {
   ].join(" · ");
 }
 
+// Set while the alert holds a failed load, so only a good load clears it.
+let loadFailed = false;
+
 async function refresh() {
   try {
     [list, state] = await Promise.all([getJSON("/admin/api/gifts"), getJSON("/admin/api/state")]);
     document.documentElement.dataset.theme = list.theme ?? "navidad";
+    if (loadFailed) showError("");
+    loadFailed = false;
     render(state);
-  } catch {
-    showError("No se ha podido cargar el estado. Recarga la página.");
+  } catch (error) {
+    loadFailed = true;
+    const kind = error instanceof Failure ? error.kind : "server";
+    showError(messageFor("list", kind), { retry: canRetry("list", kind) ? refresh : null });
   }
 }
 

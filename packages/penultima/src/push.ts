@@ -55,7 +55,10 @@ async function signingKey(secret: string): Promise<{ key: CryptoKey; publicKey: 
 
 const bytesOf = (text = "") => Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
 
-/** Rings every address; returns the ones that no longer exist. One that fails is let go. */
+/**
+ * Rings every address; returns the ones that no longer exist. One that fails is let go. The push
+ * has no Topic header, since Apple refuses one that carries it.
+ */
 export async function ring(env: Env, addresses: string[], site: string, time: number): Promise<string[]> {
   if (!env.VAPID_KEY || !addresses.length) return [];
   const signing = await signingKey(env.VAPID_KEY);
@@ -65,11 +68,14 @@ export async function ring(env: Env, addresses: string[], site: string, time: nu
   const dead = await Promise.all(
     addresses.map(async (address) => {
       try {
-        const { status } = await fetch(address, {
+        const answer = await fetch(address, {
           method: "POST",
           redirect: "manual",
-          headers: { Authorization: signed.get(new URL(address).origin)!, TTL: String(TTL_SECONDS), Urgency: "high", Topic: "ronda" },
+          headers: { Authorization: signed.get(new URL(address).origin)!, TTL: String(TTL_SECONDS), Urgency: "high" },
         });
+        const { status } = answer;
+        // Which service and why, never whose: the address stays out of the log.
+        if (!answer.ok) console.warn("push refused", new URL(address).hostname, status, (await answer.text()).slice(0, 100));
         return status === 404 || status === 410 ? address : null;
       } catch {
         return null;

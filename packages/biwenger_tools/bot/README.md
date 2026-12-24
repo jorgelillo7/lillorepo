@@ -38,7 +38,7 @@ is only noted by the api, so the owner can authorize it from `/publico`.
    with a Google-signed ID token.
 
 ```
-/menu        →  sends an inline-keyboard menu (no api call)
+/menu        →  sends the persistent reply keyboard (no api call)
 /analizar    →  opens the manager picker (GET /managers, then /teams?manager=<id|all>)
 /mercado     →  GET  /market
 /alinear     →  POST /lineups/auto-pick
