@@ -17,12 +17,23 @@ export class Live {
 
   constructor(context: LiveContext) {
     this.#context = context;
-    // Answered by the runtime, without waking this object.
-    context.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    // Answered by the runtime, without waking this object. This runs again on every wake: a
+    // version already there is kept.
+    if (!context.getWebSocketAutoResponse()) this.#answer("pong");
   }
 
-  /** A page that wants to listen (an upgrade), or the Worker with a change to pass on (a POST). */
+  #answer(text: string): void {
+    this.#context.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", text));
+  }
+
+  /** A ping is answered with the table's version. It only goes up: changes can get here out of order. */
+  #raise(version: number): void {
+    if (version > (Number(this.#context.getWebSocketAutoResponse()?.response) || 0)) this.#answer(String(version));
+  }
+
+  /** A page that wants to listen (an upgrade), or the Worker with a change to pass on (a POST). Both bring the version, `v`. */
   async fetch(request: Request): Promise<Response> {
+    const version = Number(new URL(request.url).searchParams.get("v")) || 0;
     if (request.method === "POST" && !request.headers.has("Upgrade")) {
       const change = await request.text();
       for (const socket of this.#context.getWebSockets()) {
@@ -32,11 +43,13 @@ export class Live {
           // Already gone: its page asks again when it comes back.
         }
       }
+      this.#raise(version);
       return new Response(null, { status: 204 });
     }
     if (this.#room() <= 0) return new Response(null, { status: 503 });
     const { 0: page, 1: ours } = new WebSocketPair();
     this.#context.acceptWebSocket(ours);
+    this.#raise(version);
     return new Response(null, { status: 101, webSocket: page } as ResponseInit);
   }
 

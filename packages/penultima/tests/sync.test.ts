@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { merge, pace } from "../web/sync.js";
+import { merge, pace, wait } from "../web/sync.js";
 
 const MINUTE = 60_000;
 
@@ -8,6 +8,13 @@ test("the page asks often only while something is going on, and in the end stops
   const waits = [0, 6 * MINUTE, 31 * MINUTE].map((quiet) => pace(false, quiet)!);
   expect(waits).toEqual([...waits].sort((a, b) => a - b));
   expect(pace(true, 200 * MINUTE)).toBeNull();
+});
+
+test("with a socket the page still makes sure within five minutes, a round open or not", () => {
+  expect(wait(true, 0, true)).toBeLessThanOrEqual(5 * MINUTE);
+  expect(wait(false, 0, true)).toBeLessThanOrEqual(5 * MINUTE);
+  expect(wait(true, 0, false)).toBe(pace(true, 0));
+  expect(wait(true, 200 * MINUTE, true)).toBeNull();
 });
 
 const table = (v: number, more = {}) => ({ v, rounds: [], ...more });

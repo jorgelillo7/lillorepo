@@ -1,6 +1,7 @@
 // The API of a table. Anyone with its link is at the table: there are no accounts, and the
 // random token in the address is the only key. A browser is remembered by an HttpOnly cookie.
 
+import { talk } from "./bot.ts";
 import { telegram } from "./daily.ts";
 import { KEPT_DAYS, LIMITS, Refused, act, addPerson, clean, newTab, seated, sit, unsettled } from "./tab.ts";
 import { pushAddress, ring, toRing } from "./push.ts";
@@ -8,11 +9,11 @@ import type { Env, Later, Tab } from "./types.ts";
 
 const DAY = 24 * 60 * 60;
 /** New tables a day, for everybody: it keeps an ordinary day well inside the free plan. */
-export const TABS_PER_DAY = 60;
+export const TABS_PER_DAY = 100;
 /** With this many the owner is told, while there is still room. */
-export const MANY_TABS = 30;
+export const MANY_TABS = 50;
 const BODY_LIMIT = 2048;
-/** Two queries each, under the free plan's 50 queries a request. */
+/** Two queries each, far under the free plan's 1,000 a request. */
 const ATTEMPTS = 20;
 const MAX_WAIT_MS = 250;
 const COOKIE = "lp";
@@ -102,18 +103,19 @@ const live = (env: Env, key: string) => env.LIVE.get(env.LIVE.idFromName(key));
 async function tell(env: Env, key: string, tab: Tab, version: number): Promise<void> {
   if (env.LIVE_SWITCH === "off") return;
   try {
-    await live(env, key).fetch(new Request("https://live/", { method: "POST", body: JSON.stringify(shared(tab, version)) }));
+    const { ok, status } = await live(env, key).fetch(new Request(`https://live/?v=${version}`, { method: "POST", body: JSON.stringify(shared(tab, version)) }));
+    if (!ok) console.warn("live not told", status);
   } catch (error) {
     console.warn("live not told", error instanceof Error ? error.message : "");
   }
 }
 
-/** Opens the socket of a page of this site at a table that exists. */
+/** Opens the socket of a page of this site at a table that exists. Its object learns the version, in case a change did not get there. */
 async function listen(request: Request, env: Env, key: string): Promise<Response> {
   if (request.headers.get("Origin") !== new URL(request.url).origin) return refuse("origin", 403);
   if (env.LIVE_SWITCH === "off") return refuse("off", 503);
-  const { results } = await env.DB.prepare("SELECT 1 AS found FROM tabs WHERE token_hash = ? AND expires_at > ?").bind(key, now()).all();
-  return results.length ? live(env, key).fetch(request) : refuse("table", 404);
+  const { results } = await env.DB.prepare("SELECT version FROM tabs WHERE token_hash = ? AND expires_at > ?").bind(key, now()).all<{ version: number }>();
+  return results.length ? live(env, key).fetch(new Request(`https://live/?v=${results[0].version}`, request)) : refuse("table", 404);
 }
 
 const expiry = (tab: Tab, time: number) => time + (unsettled(tab) ? KEPT_DAYS.pending : KEPT_DAYS.even) * DAY;
@@ -250,6 +252,7 @@ export async function handle(request: Request, env: Env, later: Later): Promise<
   const post = request.method === "POST";
   try {
     if (pathname === "/api/m" && post) return await create(request, env, later);
+    if (pathname === "/api/bot" && post) return (await talk(request, env, now(), TABS_PER_DAY)) ?? refuse("not-found", 404);
     const match = pathname.match(/^\/api\/m\/([\w-]{22})(\/join|\/act|\/live)?$/);
     if (match) {
       const key = await sha256(match[1]);

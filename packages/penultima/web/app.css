@@ -18,6 +18,9 @@
   --guinda: #ff7a6b;
   --cartel: "Lilita One", "Arial Rounded MT Bold", system-ui, sans-serif;
   --edge: max(1rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  /* An iPhone's home-screen app draws the page under the status bar and blurs a strip below it too. */
+  --bar: env(safe-area-inset-top, 0px);
+  --roof: calc(var(--bar) + min(var(--bar), 1.5rem));
   --floor: max(1.25rem, env(safe-area-inset-bottom, 0px));
 }
 
@@ -34,7 +37,7 @@
 
 html {
   background: var(--barra);
-  scroll-padding-block: 5rem 7rem;
+  scroll-padding-block: calc(5rem + var(--roof)) 7rem;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -183,7 +186,8 @@ button.link:hover {
   flex-direction: column;
   justify-content: center;
   gap: 1.25rem;
-  padding: max(1.5rem, env(safe-area-inset-top)) var(--edge) max(1.5rem, env(safe-area-inset-bottom));
+  /* The drinks stand a little above their place. */
+  padding: max(1.5rem, calc(var(--roof) + 1rem)) var(--edge) max(1.5rem, env(safe-area-inset-bottom));
   overflow-wrap: anywhere;
 }
 
@@ -286,7 +290,7 @@ form {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  padding: max(0.6rem, env(safe-area-inset-top)) var(--edge) 0.6rem;
+  padding: max(0.6rem, var(--roof)) var(--edge) 0.6rem;
   background: var(--barra);
 }
 
@@ -906,6 +910,12 @@ button.kind:hover {
   outline-offset: 2px;
 }
 
+/* The chosen one already has a ring: with the focus on it, a wider, dashed one. */
+:is(.drink, .kind)[aria-pressed="true"]:focus-visible {
+  outline: 4px dashed var(--crema);
+  outline-offset: 5px;
+}
+
 .write {
   display: flex;
   gap: 0.5rem;
@@ -1033,7 +1043,7 @@ button.pick-one[aria-pressed="true"] {
 .toast {
   position: fixed;
   inset-inline: var(--edge);
-  inset-block-start: max(0.75rem, env(safe-area-inset-top));
+  inset-block-start: max(0.75rem, var(--roof));
   z-index: 20;
   display: flex;
   flex-wrap: wrap;
@@ -1053,7 +1063,7 @@ button.pick-one[aria-pressed="true"] {
 }
 
 .toast p {
-  flex: 1 1 10rem;
+  flex: 1 1 7rem;
 }
 
 .toast button {
@@ -1118,5 +1128,14 @@ button.pick-one[aria-pressed="true"] {
   from {
     scale: 0.3;
     opacity: 0;
+  }
+}
+
+/* Forced colours drop the backgrounds that say what is chosen. */
+@media (forced-colors: active) {
+  button[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
   }
 }

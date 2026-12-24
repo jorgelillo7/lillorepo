@@ -27,9 +27,9 @@ const MEDIA = /\.(png|jpe?g|webp|avif|gif|svg|mp3|ogg|webm|m4a)$/i;
  * anything under it — is copied as what it points at, never as a link: the build encodes pictures
  * beside the copies, and through a link it would write them into the story's own folder.
  */
-export function copyMedia(from: string, to: string): void {
+export function copyMedia(from: string, to: string, wanted: (src: string) => boolean = () => true): void {
   if (!existsSync(from)) return;
-  cpSync(from, to, { recursive: true, dereference: true, filter: (src) => !/\.[^/]+$/.test(src) || MEDIA.test(src) });
+  cpSync(from, to, { recursive: true, dereference: true, filter: (src) => !/\.[^/]+$/.test(src) || (MEDIA.test(src) && wanted(src)) });
 }
 
 /** The widths to encode for a picture `width` pixels wide: those below it, and its own. Never enlarged. */

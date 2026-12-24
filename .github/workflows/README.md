@@ -21,7 +21,7 @@ everything, so nothing reaches production having been tested selectively.
 
 Five parallel jobs: `Lint`, `Test`, and one per Node package outside Bazel,
 `Interactive fiction`, `Wishlist` and `Penultima`. Branch protection requires
-the first four; `Penultima` is not required yet. The Node
+all five. The Node
 jobs always run and succeed; their steps (`npm ci`, typecheck, `npm test`, and the story verifier for
 `interactive_fiction`) run
 only when the pull request touches the package.
@@ -215,7 +215,7 @@ with `gh secret set <NAME> --app dependabot`. Not a required check.
 ## Branch protection on `master`
 
 Configured via `gh api` (not visible in any repo file): required status checks
-`Lint`, `Test`, `Interactive fiction` and `Wishlist` (from `ci.yml`; its `Penultima` job is not among them yet), `enforce_admins` enabled, force-pushes and
+`Lint`, `Test`, `Interactive fiction`, `Wishlist` and `Penultima` (from `ci.yml`), `enforce_admins` enabled, force-pushes and
 branch deletion blocked. A direct push to `master` is rejected by GitHub for
 everyone, admins included — every change goes branch → PR → green checks → merge.
 

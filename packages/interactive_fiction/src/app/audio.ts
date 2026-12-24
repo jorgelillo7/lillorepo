@@ -139,6 +139,9 @@ function build(c: AudioContext, name: Ambience, out: GainNode): AudioScheduledSo
 function scheduleDrips(c: AudioContext, out: GainNode, alive: () => boolean): void {
   const drip = () => {
     if (!alive()) return;
+    setTimeout(drip, 1500 + Math.random() * 4000);
+    // Its clock stands still while the tab is hidden: all of them would sound at once on the way back.
+    if (c.state !== "running") return;
     const t = c.currentTime;
     const o = osc(c, "sine", 1400 + Math.random() * 600);
     o.frequency.exponentialRampToValueAtTime(420, t + 0.09);
@@ -155,7 +158,6 @@ function scheduleDrips(c: AudioContext, out: GainNode, alive: () => boolean): vo
     fb.connect(out);
     o.start(t);
     o.stop(t + 0.15);
-    setTimeout(drip, 1500 + Math.random() * 4000);
   };
   setTimeout(drip, 800);
 }
@@ -251,7 +253,7 @@ export function sting(): void {
 }
 
 function beat(): void {
-  if (!ctx) return;
+  if (ctx?.state !== "running") return;
   burst(ctx, "lowpass", 90, 0.9, 0.12);
   burst(ctx, "lowpass", 80, 0.6, 0.12, 0.22);
 }

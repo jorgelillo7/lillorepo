@@ -163,7 +163,9 @@ Spanish.
   time later, and meanwhile asks for the state with the version it has, getting an
   empty 204 while nothing has changed. How often is `pace` in `web/sync.js`: quickly
   while a round is open, more slowly the longer nothing changes, and not at all after
-  some hours. With a socket it still asks every `CHECK`, in case a change was lost.
+  some hours. With a socket, the answer to each ping is the table's version, set by the
+  object and sent by Cloudflare without waking it: a page that is behind asks once.
+  It still asks every `CHECK`, for a change that never got to the object.
   A hidden page neither listens nor asks; coming back does both at once. If the
   Durable Object fails, the tap still counts and the pages find out by asking.
   `LIVE_SWITCH = "off"` in `wrangler.toml` turns the sockets off for everybody
@@ -183,7 +185,8 @@ Spanish.
   `wrangler.toml`) sends the owner one Telegram message with the day's counts:
   tables, phones, rounds. No name, drink or amount leaves the site. A day nobody used
   the page says nothing, except on Mondays. The owner is also told when the day's new
-  tables reach `MANY_TABS` and `TABS_PER_DAY`. Without the bot's two secrets nothing
+  tables reach `MANY_TABS` and `TABS_PER_DAY`, and can ask the bot at any time: `/ahora`,
+  `/hoy` and `/semana` (`src/bot.ts`). It answers that one chat. Without the bot's two secrets nothing
   is sent.
 - **The free plan** is the budget: what a night costs, and what happens at the limit,
   is in [OPERATIONS.md](OPERATIONS.md#the-free-plan-budget).
@@ -230,6 +233,7 @@ penultima/
 ├── src/app.ts            # Routes, the browser cookie, optimistic writes, the two caps
 ├── src/live.ts           # The Durable Object of a table: its open pages' sockets, no data
 ├── src/daily.ts          # The daily task: old tables deleted, the owner's figures by Telegram
+├── src/bot.ts            # What the owner can ask the bot
 ├── src/push.ts           # Who to ring for a round, and the signed Web Push
 ├── src/tab.ts            # The rules of a table: one pure function per action, `LIMITS`
 ├── src/worker.ts         # Only exports the Worker, its daily task and the Durable Object
@@ -237,7 +241,7 @@ penultima/
 ├── scripts/icon.py       # Draws the icons from web/icons.js
 ├── scripts/evening.py    # Plays an evening with three phones in a browser, here or on the live site
 ├── tests/                # Vitest; the Worker runs against Node's SQLite
-├── wrangler.toml         # Worker, assets, D1, the Durable Object, the cron and `LIVE_SWITCH`
+├── wrangler.toml         # Worker, assets, D1, the Durable Object, the crons and `LIVE_SWITCH`
 ├── docs/screens.png      # The screens at the top of this page
 └── deploy/               # Pinned wrangler, kept apart from the test install
 ```
@@ -306,7 +310,7 @@ A second fingerprint goes in the same list, for instance the upload key's (print
 from Play. A fingerprint is public: it is not a secret. The Android side of the check is in
 that app's `OPERATIONS.md`.
 
-The start page links to the privacy policy the store asks for,
+"Información", on the start page, links to the privacy policy the store asks for,
 `https://jorgelillo7.github.io/privacy/penultima/`, which lives in the `jorgelillo7.github.io`
 repo. It says what a table stores; change it when that changes.
 

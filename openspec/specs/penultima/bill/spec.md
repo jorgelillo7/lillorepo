@@ -92,7 +92,8 @@ A table SHALL have at most one pot: money several people put in, the same amount
 a time, kept by whoever noted the first. A round or a bill paid from it SHALL change no
 balance while the pot is open. Sharing it out SHALL credit each person what they put in,
 charge each what they drank from it, and leave its keeper owing what is left, or owed
-what they had to add; after that nothing SHALL go in or come out of it. A table with an
+what they had to add; after that nothing SHALL go in or come out of it, and the rounds it
+paid SHALL keep their orders and SHALL NOT be taken back. A table with an
 open pot SHALL count as pending.
 
 #### Scenario: an evening from the pot
@@ -124,6 +125,11 @@ open pot SHALL count as pending.
 - **WHEN** 300 random evenings mix rounds from the pot and from people's pockets
 - **THEN** the balances always add up to zero, and once it is shared out each one has paid what they drank
 - *Verifies:* `pot.test.ts: whatever happens, nobody's money is lost or made up`
+
+#### Scenario: a round it paid, once shared out
+- **WHEN** somebody takes back a round the pot paid, by itself or in a bill, or changes an order in it
+- **THEN** it is refused with `pot-closed`; a round in a bill somebody else paid can still be taken back
+- *Verifies:* `pot.test.ts: a round in a bill the pot paid stays as it was once shared out, and one in another bill does not`
 
 ### Requirement: The payments leave everybody even
 

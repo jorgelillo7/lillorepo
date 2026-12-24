@@ -53,8 +53,7 @@ master`) **before** merging this one.
 gh pr checks <pr>
 ```
 
-`Lint`, `Test`, `Interactive fiction` and `Wishlist` passing, and `Penultima`, which branch protection does
-not require yet, so look at it by hand. If a check never appeared, `ci.yml` may not have
+`Lint`, `Test`, `Interactive fiction`, `Wishlist` and `Penultima` passing. If a check never appeared, `ci.yml` may not have
 fired — re-push or use `gh workflow run`.
 
 `master` requires the branch to be up to date before merging. If another PR

@@ -292,3 +292,32 @@ repo's #57, with every measurement and check in its description).
   (`ui-components/card.md`), because `scripts/site_share_images.py` reads that
   markup.
 - Not measured again: the Lighthouse row in the table above is the old home's.
+
+## La penúltima, 2026-12
+
+Source reviewed against the guides, and played by `packages/penultima/scripts/evening.py`
+in Chromium at 390 and 320 px. No Lighthouse row yet.
+
+Done with the review: a focus ring of its own on the chosen drink, which hid it
+(`accessibility/accessibility.md`); the pasted link without autocorrection
+(`forms/forms.md`); the whole site in the installed app's scope
+(`pwa/install-web-app.md`); what is chosen, kept visible in forced colours
+(`visual-design/color.md`); `Permissions-Policy` and `Cross-Origin-Opener-Policy`
+(`security/security.md`); every module asked for at once with `modulepreload`
+(`performance/performance.md`).
+
+Open, none of them in the way of using it:
+
+- `ui-components/persistent-toast-notifications.md`, `accessibility/accessible-error-announcement.md`:
+  a refused amount or name is said only in the toast, with no `aria-invalid`, and
+  the toast moves into the open sheet. Inline text in the form would read better.
+- `accessibility/accessibility.md`: the `role="status"` line under an amount is
+  announced at every digit.
+- `security/trusted-types.md`: `web/icons.js` builds SVG with `innerHTML` from
+  constants. The `__Host-` prefix would unseat every browser: never in an evening.
+- `ui-components/copy-button.md`: "Copiado" never goes back to its first text.
+- `privacy/privacy.md`: `web/bell.js` reads the user agent, and an iPad says Macintosh.
+
+**Against the guides, on purpose** (`packages/penultima/DESIGN.md`): dark only
+(`visual-design/dark-mode.md`), and focus returned by code when a sheet closes
+(`ui-components/dialog.md`), because the control that opened it has been drawn again.

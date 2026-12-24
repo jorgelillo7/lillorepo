@@ -122,8 +122,9 @@ the page still loads, since its files are static, and says "Hoy hemos llegado al
 Vuelve a funcionar a la 1:00", with 00:00 UTC in the phone's own time. It then asks
 again only every ten minutes, and goes on by itself when the answer comes back. Past
 a Durable Objects limit the tables go on: a tap still counts (the Worker logs `live
-not told`), no socket opens, and the pages ask for news instead, which spends Worker
-requests at the pace of the second table below.
+not told`), no socket opens, and the pages without one ask for news instead, which spends
+Worker requests at the pace of the second table below. A page whose socket was already
+open hears nothing until its next check, `CHECK`.
 
 ### What a phone spends with a socket
 
@@ -132,20 +133,24 @@ hears each change as the Worker stores it. With the values in `web/sync.js` toda
 
 | What happens | Worker requests | Durable Object requests |
 |---|---|---|
-| The page comes to the screen: it asks, opens the socket and asks again once it is open | 3 | 1 |
-| On screen, whatever goes on at the table: it asks every `CHECK` (5 min) in case a change was lost | 12 an hour | 9 an hour at most: a `ping` every `PING` (20 s), counted 20 to 1 |
+| The page comes to the screen: it asks and opens the socket | 2 | 1 |
+| On screen: it asks every `CHECK` (5 min) in case a change never got to the object | 12 an hour | 9 an hour at most: a `ping` every `PING` (20 s), counted 20 to 1 |
 | A tap that changes the table | 1 | 1 |
 | The page is hidden: the socket is closed | 0 | 0 |
 
 The pings are answered by Cloudflare without waking the object
-(`setWebSocketAutoResponse`); its pricing page says they "will not incur additional
+(`setWebSocketAutoResponse`), with the table's version: a page that is behind asks once,
+which costs one request only when something was missed. The object learns the version from
+each change and from each page that opens a socket, so a change it was not told is
+noticed when the next person comes, or at the next `CHECK`. The object keeps the answer
+while it sleeps; one that has lost it says "pong", and the page asks when its socket
+opens. Cloudflare's pricing page says they "will not incur additional
 wall-clock time, and so they will not be charged", under duration, and does not say
 whether they count as requests. The table takes the dearer reading. The screen kept
 lit at the bar, while the last round is closed and still on its way (not paid, not
 served, not in a bill), costs 12 requests an hour instead of 450, and 240 after
-five quiet minutes. The periodic check
-does not stop with time as polling does: a page left on screen for a whole day spends
-288 Worker requests.
+five quiet minutes. After three
+hours with no change the page closes its socket and stops, as it does when polling.
 
 A table's object takes `SOCKETS` pages at most (`src/live.ts`); the next one is
 answered 503 and asks for news instead. When it is full, pages silent for over
@@ -192,30 +197,34 @@ before the start page listed the tables:
 The middle row is the typical evening: 8 phones, each on the page while it answers
 and a little after, one or two lit at the bar until the round is paid, and about 112
 actions. With sockets the same evening is an estimate from the table above, not a
-model: 112 actions, 12 checks an hour over 8 × 4 h × 12 % = 3.84 phone-hours, which
-is 46, and three requests each time a phone comes to the page. How often that is was
-not modelled; at 20 times a phone, 480.
+model: 112 actions, 12 checks an hour over 8 × 4 h × 12 % = 3.84
+phone-hours, which is 46, and two requests each time a phone comes to the page. How often that is was
+not modelled; at 20 times a phone, 320. It is the figure that decides: at 45 times a
+phone the evening is about 880. Left out are opening the table, the start page's
+questions and the one the notification makes to say who calls: some 70 more.
 
 | The typical evening with sockets (estimated) | It spends | Such evenings in a day |
 |---|---|---|
-| Worker requests | about 640 | about 150 in 98,000, leaving 2,000 for the other sites |
+| Worker requests | about 480, or 550 with what is left out | about 178 in 98,000, leaving 2,000 for the other sites |
 | Durable Object requests | about 310: 112 changes, 160 sockets opened, 35 for the pings | about 320 |
 | Durable Object duration, if every change, every socket opened and every socket closed kept the object awake 10 s on its own | 432 × 10 s × 0.128 GB = about 550 GB-s | about 23 |
 | D1 rows written | about 230 | about 430 |
 
-The duration row is the worst reading, not an expectation: orders come in bursts,
-and the events of one burst share the same seconds awake. It is under
-`TABS_PER_DAY` all the same, and it is also the row nobody can
-work out from the code, so it is **the figure to read on the dashboard after the
+The duration row is the worst reading, not an expectation, and it holds fewer evenings
+than `TABS_PER_DAY`. The pricing page says that an idle object that qualifies for
+hibernation incurs no duration charges, not even in the moments before it hibernates, and
+`src/live.ts` keeps no timer and no work pending; then only the handlers' own time counts,
+a small part of this. It is the row nobody can work out from the code, so it is **the figure to read on the dashboard after the
 first real evening**: the `Live` object's duration, in GB-s, next to the requests.
 
 ### What the cap does and does not guarantee
 
 `TABS_PER_DAY` in `src/app.ts` bounds how many tables are opened in any 24 hours, for
 everybody together, so a stranger who finds the address cannot open thousands. At the
-value there today, 60, a day of typical evenings is about 60 × 640 = 38,400 Worker
-requests with sockets, under half of the allowance. Without sockets it is
-60 × 2,280 = 136,800, over it: **if the switch is left off, or the day's Durable
+value there today, 100, a day of typical evenings is about 100 × 550 = 55,000 Worker
+requests with sockets, a little over half the allowance. With ten big evenings among
+them and twenty tables of earlier days it comes to between 80,000 and 90,000. Without sockets it is
+100 × 2,280 = 228,000, over twice it: **if the switch is left off, or the day's Durable
 Object duration proves to run out, lower `TABS_PER_DAY`** to what polling holds,
 about 43 such evenings. The owner is told on Telegram when the day reaches
 `MANY_TABS` tables and when it reaches `TABS_PER_DAY`.
@@ -247,8 +256,10 @@ database's for rows, the Durable Object's for requests and duration.
 
 Every day at 09:00 UTC (`crons` in `wrangler.toml`) the Worker deletes the tables
 past their time and sends the owner one Telegram message (`src/daily.ts`): tables
-opened and in use in the last 24 hours, phones, rounds, tables per phone and tables
-stored. Only counts leave the site: no name, no drink, no amount. A day nobody used
+opened and in use in the last 24 hours, phones, rounds, how many new tables still fit,
+tables per phone and tables stored. The figures of each day are kept in the `days` table,
+one row a day, from 09:00 to 09:00 UTC. A round keeps no time, so the rounds are all
+those of the tables in use. Only counts leave the site: no name, no drink, no amount. A day nobody used
 the page sends nothing, except on Mondays, so a silent week is never a doubt. Two
 more messages come from opening tables: one when the last 24 hours reach `MANY_TABS`
 new tables, one when they reach `TABS_PER_DAY` and no more fit.
@@ -258,6 +269,16 @@ inside the free plan's 10 ms of CPU; with that many the message says "o más". T
 deletion runs first, so a count that ran out of time would lose the message and not
 the clean-up. A phone is a browser's hash at a table, so the same person on two
 browsers counts twice.
+
+The owner can also ask the bot (`src/bot.ts`): `/ahora` (the last hour, and the tables
+with a round open), `/hoy` (the last 24 hours) and `/semana` (the last seven days, one
+by one). Telegram calls `/api/bot` with each message, which costs one Worker request, and
+the answer to that call is the bot's message. The call carries a password made from the
+bot's token; without it the address answers 404. A message from any other chat than
+`TELEGRAM_CHAT` gets no answer. Telegram is told the address (`SITE` in `wrangler.toml`)
+and the commands every hour at half past, so a new bot starts answering by itself within
+the hour. While that is set, `getUpdates` is refused by Telegram: to read a chat id
+again, call `deleteWebhook` first.
 
 The bot, once:
 
