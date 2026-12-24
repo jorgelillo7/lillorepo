@@ -15,9 +15,37 @@ describe("the list page", () => {
     // A live region that is shown rather than changed is not announced reliably.
     for (const file of ["index.html", "admin.html"]) {
       const html = readFileSync(new URL(`../web/${file}`, import.meta.url), "utf8");
-      const alert = html.match(/<p class="error"[^>]*>/)![0];
-      expect(alert).toContain('role="alert"');
-      expect(alert).not.toContain("hidden");
+      const alerts = html.match(/<p class="error"[^>]*>/g)!;
+      expect(alerts.length).toBeGreaterThan(0);
+      for (const alert of alerts) {
+        expect(alert).toContain('role="alert"');
+        expect(alert).not.toContain("hidden");
+      }
+    }
+  });
+
+  test("Enter in a sheet's text field saves: its first submit button is never the one that cancels", () => {
+    // Enter presses a form's first submit button, whatever it says.
+    let checked = 0;
+    for (const file of ["index.html", "admin.html"]) {
+      const html = readFileSync(new URL(`../web/${file}`, import.meta.url), "utf8");
+      for (const [form] of html.matchAll(/<form method="dialog"[\s\S]*?<\/form>/g)) {
+        if (!/<input (?![^>]*type="(?:file|checkbox)")/.test(form)) continue;
+        const submit = form.match(/<button(?![^>]*type="button")[^>]*>/)![0];
+        expect(submit).toMatch(/value="(confirm|save)"/);
+        checked++;
+      }
+    }
+    expect(checked).toBe(3);
+  });
+
+  test("every sheet has a name for a screen reader", () => {
+    for (const file of ["index.html", "admin.html"]) {
+      const html = readFileSync(new URL(`../web/${file}`, import.meta.url), "utf8");
+      for (const [dialog] of html.matchAll(/<dialog[^>]*>/g)) {
+        const id = dialog.match(/aria-labelledby="([^"]+)"/)![1];
+        expect(html).toContain(`id="${id}"`);
+      }
     }
   });
 

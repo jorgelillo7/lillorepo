@@ -633,6 +633,27 @@ def test_admin_login_post_fail(client):
         assert "admin_logged_in" not in sess
 
 
+@patch("packages.biwenger_tools.web.app.config.ADMIN_PASSWORD", "contraseña")
+def test_admin_login_takes_accents_on_either_side(client):
+    """A non-ASCII password is compared, not a 500, wrong or right."""
+    token = _seed_csrf(client)
+    response = client.post("/admin", data={"password": "señal", "csrf_token": token})
+    assert "Contraseña incorrecta" in response.get_data(as_text=True)
+    client.post("/admin", data={"password": "contraseña", "csrf_token": token})
+    with client.session_transaction() as sess:
+        assert sess["admin_logged_in"] is True
+
+
+@pytest.mark.parametrize("unset", ["", None])
+def test_admin_login_never_opens_without_a_configured_password(client, unset):
+    """A missing secret closes the panel; it does not match an empty form."""
+    token = _seed_csrf(client)
+    with patch("packages.biwenger_tools.web.app.config.ADMIN_PASSWORD", unset):
+        client.post("/admin", data={"password": "", "csrf_token": token})
+    with client.session_transaction() as sess:
+        assert "admin_logged_in" not in sess
+
+
 @patch("packages.biwenger_tools.web.app.config.ADMIN_PASSWORD", "test_password")
 def test_admin_login_rate_limited_after_burst(client):
     """The 11th attempt in the window bounces even with the right password."""
@@ -996,6 +1017,20 @@ def test_calendario_network_failure_renders_empty_grid(client):
     assert "No se ha podido cargar el calendario." in response.get_data(as_text=True)
 
 
+def test_calendario_fetch_fits_in_the_web_worker_s_time(client):
+    """A calendar host that hangs ends in the error banner, not in gunicorn
+    killing the worker at 30 s."""
+    with patch.object(
+        main_routes, "retry_http_request", side_effect=requests.Timeout("slow")
+    ) as fetch:
+        client.get("/calendario")
+    backoffs = fetch.call_args.kwargs["backoffs"]
+    with patch.object(main_routes.requests, "get") as get:
+        fetch.call_args.args[0]()
+    seconds = get.call_args.kwargs["timeout"]
+    assert (len(backoffs) + 1) * seconds + sum(backoffs) < 30
+
+
 def test_calendario_navigates_to_requested_month(client):
     """/calendario/<year>/<month> shows that month, not the current one."""
     ics = _ics_calendar(
@@ -1023,6 +1058,32 @@ def test_calendario_invalid_month_returns_404(client):
     """An out-of-range month in the URL 404s instead of crashing."""
     response = client.get("/calendario/2026/13")
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize("path", ["/calendario/9999/12", "/calendario/1/1"])
+def test_calendario_a_year_far_away_returns_404(client, path):
+    """The month links stop somewhere, and the last year does not crash."""
+    assert client.get(path).status_code == 404
+
+
+def test_calendario_expands_a_timed_event_with_an_end(client):
+    """A timed rule ends in UTC, as Google exports it, and still renders."""
+    now = main_routes.datetime.now(main_routes.MADRID_TZ)
+    ics = _ics_calendar(
+        "BEGIN:VEVENT\r\n"
+        "UID:4@test\r\n"
+        "DTSTART:20200106T190000Z\r\n"
+        f"RRULE:FREQ=WEEKLY;UNTIL={now.year + 1}0101T190000Z\r\n"
+        "SUMMARY:Cena semanal\r\n"
+        "END:VEVENT"
+    )
+    with patch.object(
+        main_routes, "retry_http_request", return_value=MagicMock(content=ics)
+    ):
+        body = client.get("/calendario").get_data(as_text=True)
+
+    assert "Cena semanal" in body
+    assert "No se ha podido cargar" not in body
 
 
 def test_calendario_event_detail_data_is_embedded_for_the_click_modal(client):

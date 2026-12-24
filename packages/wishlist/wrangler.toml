@@ -1,5 +1,6 @@
 # The gift list: the list page, its files and the seed photos are static files, served
-# without running the Worker, so a visit spends none of the free plan's daily requests.
+# without running the Worker. A visit spends two of the free plan's daily requests (the
+# list and who has what), plus one for each uploaded photo the phone does not have yet.
 # The Worker answers the API, /admin and the uploaded photos, and keeps the gifts and who
 # claimed what in D1. `npm run deploy` builds dist/, applies the migrations and uploads both.
 name = "wishlist"

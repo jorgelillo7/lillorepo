@@ -48,6 +48,15 @@ def _trigger_scraper_job() -> tuple[bool, str]:
         return False, f"Error al lanzar el job: {exc}"
 
 
+def _password_matches(given: str) -> bool:
+    """Constant-time check. An unconfigured password matches nothing."""
+    expected = config.ADMIN_PASSWORD
+    if not expected:
+        return False
+    # Bytes, not str: `compare_digest` raises on a non-ASCII str.
+    return hmac.compare_digest(given.encode(), expected.encode())
+
+
 @bp.route("/admin", methods=["GET", "POST"])
 def admin() -> ResponseReturnValue:
     """Admin panel: login form or scraper-trigger dashboard."""
@@ -78,10 +87,7 @@ def admin() -> ResponseReturnValue:
             logger.warning("Admin login rate-limited.", extra={"ip": client_ip()})
             flash("Demasiados intentos — espera unos minutos.", "error")
             return redirect(url_for("admin.admin"))
-        # compare_digest: a plain == leaks the match length through timing.
-        if hmac.compare_digest(
-            request.form.get("password") or "", config.ADMIN_PASSWORD or ""
-        ):
+        if _password_matches(request.form.get("password") or ""):
             session["admin_logged_in"] = True
             return redirect(url_for("admin.admin"))
         flash("Contraseña incorrecta. Inténtalo de nuevo.", "error")
