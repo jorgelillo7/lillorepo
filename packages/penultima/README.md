@@ -93,6 +93,13 @@ Spanish.
   edit sends only the prices that were changed, so two people editing do not undo
   each other. Nothing about money is stored: `web/money.js` works the balances
   out again, in the page, from the rounds and the payments.
+- **The pot.** "¿Ponéis bote?" (`put`), before the first round or in La dolorosa, takes
+  what each one puts in and from whom; whoever notes it keeps the money. While it is
+  open it is offered first in "¿Quién paga?", it is nobody's debt, and the header shows
+  what is left. "Repartirlo" (`share`) closes it for good and turns it into ordinary
+  debts: to its keeper it is money received, and its rounds are money they paid, so what
+  is left over or was missing comes out of the same sums (`accounts`, `potOf`).
+- **Lo mismo para todos** (`same`) orders the usual for everybody who has not answered.
 - **Getting even.** The bill proposes the payments that leave everybody at zero, at
   most one fewer than people; "Hecho" records one, only while that debt is still
   owed, so two people noting the same payment note it once, and it can be undone.

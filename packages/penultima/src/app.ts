@@ -87,6 +87,7 @@ function shared(tab: Tab, version: number) {
     byDrink: tab.byDrink === true,
     atEnd: tab.atEnd === true,
     bills: tab.bills ?? [],
+    pot: tab.pot ?? null,
   };
 }
 

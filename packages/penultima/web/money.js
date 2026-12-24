@@ -7,11 +7,12 @@ import { DRINK, DRINKS, OTHER, PASS } from "./drinks.js";
 /**
  * @typedef {{ d: string, t?: string, as?: string, late?: boolean }} Pick
  * @typedef {{ n: number, by: number, state: "open" | "closed" | "void", payer: number | null,
- *   cents: number | null, picks: Record<string, Pick>, closer?: number, served?: boolean, bill?: number }} Round
- * @typedef {{ id: number, payer: number, cents: number }} Bill
+ *   cents: number | null, picks: Record<string, Pick>, closer?: number, served?: boolean, bill?: number, pot?: boolean }} Round
+ * @typedef {{ id: number, payer: number, cents: number, pot?: boolean }} Bill
+ * @typedef {{ keeper: number, puts: { id: number, person: number, cents: number }[], closed?: boolean }} Pot
  * @typedef {{ id: number, from: number, to: number, cents: number }} Payment
  * @typedef {{ people: { id: number }[], rounds: Round[], payments: Payment[],
- *   prices: Record<string, number>, byDrink?: boolean, bills?: Bill[] }} Tab
+ *   prices: Record<string, number>, byDrink?: boolean, bills?: Bill[], pot?: Pot | null }} Tab
  */
 
 /**
@@ -90,35 +91,59 @@ export function billShares(tab, rounds, cents) {
   return new Map(tab.people.map(({ id }, index) => /** @type {[number, number]} */ ([id, parts[index]])).filter(([, part]) => part > 0));
 }
 
+/** The rounds of a bill that still count. */
+const roundsOf = (/** @type {Tab} */ tab, /** @type {Bill} */ bill) => tab.rounds.filter((round) => round.bill === bill.id && round.state === "closed");
+
 /**
- * Per person: what they paid at the bar, what they drank and their balance, payments between
- * them included. The balances always add up to zero.
+ * What was put in the pot, what it has paid and what is left, below zero when whoever keeps it
+ * has had to add their own. `estimated` when some round it paid has no bill typed.
+ * @param {Tab} tab
+ */
+export function potOf(tab) {
+  const put = (tab.pot?.puts ?? []).reduce((sum, { cents }) => sum + cents, 0);
+  const rounds = tab.rounds.filter((round) => round.pot && round.state === "closed");
+  const bills = (tab.bills ?? []).filter((bill) => bill.pot && billShares(tab, roundsOf(tab, bill), bill.cents).size > 0);
+  const spent = rounds.reduce((sum, round) => sum + shares(tab, round).total, 0) + bills.reduce((sum, { cents }) => sum + cents, 0);
+  return { put, spent, left: put - spent, estimated: rounds.some((round) => round.cents === null) };
+}
+
+/**
+ * Per person: what they put in, at the bar or in the pot, what they drank and their balance,
+ * payments between them included. The balances always add up to zero. An open pot is nobody's
+ * debt yet; once closed, whoever keeps it owes what was put in and is owed what it paid.
  * @param {Tab} tab
  */
 export function accounts(tab) {
+  const { pot } = tab;
+  const held = pot != null && !pot.closed;
   /** @type {Map<number, { paid: number, drank: number, balance: number }>} */
   const all = new Map(tab.people.map((person) => [person.id, { paid: 0, drank: 0, balance: 0 }]));
   const of = (/** @type {number} */ id) => /** @type {{ paid: number, drank: number, balance: number }} */ (all.get(id));
+  /** @type {(payer: number, total: number, parts: Map<number, number>, fromPot?: boolean) => void} */
+  const charge = (payer, total, parts, fromPot) => {
+    if (!fromPot) of(payer).paid += total;
+    const counts = !(fromPot && held);
+    if (counts) of(fromPot && pot ? pot.keeper : payer).balance += total;
+    for (const [id, part] of parts) {
+      of(id).drank += part;
+      if (counts) of(id).balance -= part;
+    }
+  };
   for (const round of tab.rounds) {
     if (round.state !== "closed" || round.payer === null) continue;
     const { total, parts } = shares(tab, round);
-    of(round.payer).paid += total;
-    of(round.payer).balance += total;
-    for (const [id, part] of parts) {
-      of(id).drank += part;
-      of(id).balance -= part;
-    }
+    charge(round.payer, total, parts, round.pot);
   }
   for (const bill of tab.bills ?? []) {
-    const parts = billShares(tab, tab.rounds.filter((round) => round.bill === bill.id && round.state === "closed"), bill.cents);
+    const parts = billShares(tab, roundsOf(tab, bill), bill.cents);
     // Every one of its rounds may have been changed to nobody drinking: then it moves no money.
-    if (parts.size === 0) continue;
-    of(bill.payer).paid += bill.cents;
-    of(bill.payer).balance += bill.cents;
-    for (const [id, part] of parts) {
-      of(id).drank += part;
-      of(id).balance -= part;
-    }
+    if (parts.size > 0) charge(bill.payer, bill.cents, parts, bill.pot);
+  }
+  for (const { person, cents } of pot?.puts ?? []) {
+    of(person).paid += cents;
+    if (held || !pot) continue;
+    of(person).balance += cents;
+    of(pot.keeper).balance -= cents;
   }
   for (const { from, to, cents } of tab.payments) {
     of(from).balance += cents;
