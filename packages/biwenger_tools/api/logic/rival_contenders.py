@@ -60,8 +60,9 @@ def contenders(
 
 def latest(today: date, *, fs=firestore) -> tuple[dict, dict]:
     """`(squads, cash)` from the newest `league_snapshots` that has each,
-    today or the day before: the squads are written by the morning's capture,
-    the cash only after the money steps. `({}, {})` when neither is there."""
+    today or the day before: the morning's capture and cash are both written
+    after the bids, so the first pass reads yesterday's. `({}, {})` when
+    neither is there."""
     squads: dict = {}
     cash: dict = {}
     for day in (today, today - timedelta(days=1)):

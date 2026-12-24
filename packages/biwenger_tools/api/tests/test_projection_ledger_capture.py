@@ -3,6 +3,8 @@ stores."""
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from packages.biwenger_tools.api.logic import projection_ledger_capture as cap
 
 
@@ -517,7 +519,11 @@ def test_a_sibling_of_a_collected_matchday_is_covered_without_a_read():
         {"id": 5176, "name": "Jornada 6 (aplazada)", "status": "finished"},
     ]
     docs = [
-        {"round_id": 5125, "season": "26-27", "actual": {"applied_total": 46}},
+        {
+            "round_id": 5125,
+            "season": "26-27",
+            "actual": {"applied_total": 46, "matchday": [5125, 5176]},
+        },
         {"round_id": 5176, "season": "26-27", "captured_at": "2026-10-21T09:00"},
     ]
     result, written, outcome_calls = _collect_matchday(docs, rounds)
@@ -529,7 +535,8 @@ def test_a_sibling_of_a_collected_matchday_is_covered_without_a_read():
     assert "player_points" not in written[0][1]
 
 
-def test_a_holder_read_before_its_matchday_grew_is_read_again_over_all_of_it():
+@pytest.mark.parametrize("read_over", [{"matchday": [4899]}, {}])
+def test_a_holder_read_before_its_matchday_grew_is_read_again_over_all_of_it(read_over):
     """J1 and J6 gained an "(aplazada)" id after their main id was collected;
     covered blindly, the holder kept a total that lacked the replayed game."""
     rounds = [
@@ -541,7 +548,7 @@ def test_a_holder_read_before_its_matchday_grew_is_read_again_over_all_of_it():
             "round_id": 4899,
             "season": "26-27",
             "players": [{"bw_id": 3, "slug": "three"}],
-            "actual": {"applied_total": 38, "matchday": [4899]},
+            "actual": {"applied_total": 38, **read_over},
         },
         {"round_id": 5001, "season": "26-27", "captured_at": "2026-10-21T09:00"},
     ]

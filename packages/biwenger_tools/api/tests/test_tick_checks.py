@@ -29,7 +29,8 @@ def _round():
 
 def test_the_proposal_is_due_ninety_minutes_before_the_freeze():
     assert clause_offence.due(_round(), FREEZE - timedelta(minutes=90)) == 5000
-    assert clause_offence.due(_round(), FREEZE - timedelta(minutes=75)) is None
+    assert clause_offence.due(_round(), FREEZE - timedelta(minutes=75)) == 5000
+    assert clause_offence.due(_round(), FREEZE - timedelta(minutes=60)) is None
     assert clause_offence.due(_round(), FREEZE - timedelta(minutes=105)) is None
 
 
@@ -119,6 +120,18 @@ def test_a_second_delivery_of_the_due_tick_proposes_nothing():
     result = _run(patches)
     assert result == {"round_id": 5000, "already": True}
     assert sent == []
+
+
+def test_a_failed_proposal_releases_the_round_for_the_next_tick():
+    released = []
+    with (
+        patch.object(clause_offence, "claim", return_value=True),
+        patch.object(clause_offence, "build_context", side_effect=RuntimeError("down")),
+        patch.object(clause_offence, "_release", released.append),
+        pytest.raises(RuntimeError),
+    ):
+        clause_offence.run(_round(), FREEZE - timedelta(minutes=90))
+    assert released == [f"{clause_offence.config.CURRENT_SEASON}-5000"]
 
 
 def test_the_proposal_never_pays_anything():

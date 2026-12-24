@@ -253,7 +253,7 @@ outcome SHALL record the ids it was read over (`matchday`); when the holder's
 `matchday` lacks the round (an id Biwenger added after the holder was
 collected), the holder SHALL be read again over the whole matchday before the
 round is covered, so its total does not miss the replayed game. A holder that
-does not record its matchday is trusted.
+does not record its matchday is taken as read over its own round alone.
 
 #### Scenario: J6, split three ways
 - **WHEN** a postponed round is named after J6 **THEN** it belongs to J6's

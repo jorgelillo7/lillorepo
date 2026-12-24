@@ -62,6 +62,15 @@ def test_it_is_due_two_days_one_day_and_three_hours_before_the_first_kick_off():
     assert kickoff_cash.due(_round(), KICKOFF - timedelta(hours=10)) is None
 
 
+def test_the_next_tick_is_still_due_so_a_failed_lead_is_retried():
+    first = KICKOFF - timedelta(hours=3)
+    later = [first + timedelta(minutes=m) for m in (15, 30)]
+    assert [kickoff_cash.due(_round(), t) for t in later] == [
+        (4925, timedelta(hours=3)),
+        None,
+    ]
+
+
 def test_a_tick_off_the_windows_never_logs_in():
     with patch.object(kickoff_cash, "build_biwenger_session") as session:
         assert kickoff_cash.run(_round(), KICKOFF - timedelta(hours=10)) == {}
@@ -187,6 +196,11 @@ def test_the_plan_keeps_the_minimum_squad_and_one_offer_per_player():
         squad=17,
     )
     assert [p["id"] for p in picks] == [2]
+
+
+def test_a_loan_is_never_a_sale_in_the_plan():
+    picks, covered = _plan([{**_offer(1, 5, 9_000_000), "type": "loan"}], gap=1)
+    assert (picks, covered) == ([], False)
 
 
 def test_an_offer_for_several_players_is_left_to_the_owner():
