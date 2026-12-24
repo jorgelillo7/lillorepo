@@ -272,6 +272,27 @@ goes over. It only reports — nothing prunes versions automatically, so step 2
 is on you. The Telegram config secret once accumulated three versions this
 way before anyone noticed.
 
+#### A bot's Telegram token
+
+A token changed in BotFather stops the old one at once, so the bot is deaf until the
+last step here. One bot at a time: with the free versions nearly all taken, the second
+one waits until the first one's old version is destroyed.
+
+| Bot | Secret (project `biwenger-tools`) | Deploy inputs to leave on | Local `.env` that hold it |
+|---|---|---|---|
+| Biwenger | `biwenger-telegram` | `deploy_api`, `deploy_bot`, `deploy_scraper` | `packages/biwenger_tools/` `api`, `bot`, `scraper_job` |
+| Chuck Norris | `chucknorris-secrets` | `deploy_chucknorris_bot` | `packages/chucknorris_bot/bot` |
+
+1. BotFather, `/revoke`, choose the bot: it answers with the new token.
+2. [Add the version](#updating-a-secret), changing only `bot_token` in the JSON.
+3. `gh workflow run deploy.yml` with every other input set to `false`
+   (`-f deploy_web=false …`). The new revisions read the new version, and the bot's job
+   registers its commands and webhook with the new token.
+4. Write to the bot: `/start` to Chuck, the menu to the Biwenger one. It answers.
+5. Destroy the old version, and put the new token in the local `.env` files.
+
+`be_water`'s and `penultima`'s notices go through bots of their own.
+
 ## 💅 Linter and Auto-formatter
 
 `scripts/lint.sh` — Ruff (formatter, linter and import sorter), mypy and the
