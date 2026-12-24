@@ -821,7 +821,7 @@ export class Runtime {
     const { run, w } = t;
     const base = new Map(run.choices);
     const once = (): string => {
-      const local = new Run(run.T, [], base);
+      const local = new Run(run.T, [], base, run.used);
       local.local = true;
       return withRun(local, w, body);
     };
@@ -893,7 +893,7 @@ export class Runtime {
       else if (did !== first) alike = false;
       for (const k of local.choices.keys()) if (!base.has(k)) read.add(k);
       for (const k of local.touched) read.add(k);
-    });
+    }, run.used);
     for (const k of read) run.touched.add(k);
     // Tried once only: it read nothing loose, and what it did stands.
     if (tries === 1) {

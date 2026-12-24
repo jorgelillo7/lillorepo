@@ -64,11 +64,14 @@ export class Run {
   readonly touched = new Set<string>();
   /** Set while a shown passage is tried on its own. */
   local = false;
+  /** The values it began with, to which every given one it reads is added. */
+  readonly used: Set<string>;
   /** `base` are the values already given: the ones of the page, when a click of it is played. */
-  constructor(T: Tracking, script: number[], base: ReadonlyMap<string, Value>) {
+  constructor(T: Tracking, script: number[], base: ReadonlyMap<string, Value>, used: Set<string>) {
     this.T = T;
     this.script = script;
     this.choices = new Map(base);
+    this.used = used;
   }
   pick(n: number): number {
     const at = this.taken.length;
@@ -78,7 +81,10 @@ export class Run {
     return i;
   }
   choose(path: string): Value {
-    if (this.choices.has(path)) return this.choices.get(path)!;
+    if (this.choices.has(path)) {
+      this.used.add(path);
+      return this.choices.get(path)!;
+    }
     const d = this.T.dom.get(path);
     if (!d || !d.values.length) throw new Error(`no domain for ${path}`);
     const v = d.values[this.pick(d.values.length)];
@@ -88,10 +94,10 @@ export class Run {
 }
 
 /** Every way `fn` can go, one run per combination of the choices it turns out to make. */
-export function forks(T: Tracking, base: ReadonlyMap<string, Value>, fn: (run: Run) => void): void {
+export function forks(T: Tracking, base: ReadonlyMap<string, Value>, fn: (run: Run) => void, used: Set<string> = new Set()): void {
   let script: number[] = [];
   for (;;) {
-    const run = new Run(T, script, base);
+    const run = new Run(T, script, base, used);
     fn(run);
     T.played++;
     let i = run.taken.length - 1;

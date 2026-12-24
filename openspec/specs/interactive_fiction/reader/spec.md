@@ -462,7 +462,10 @@ the state key:
 - a **covering run**, where every read of a leaf left out is answered with each
   value that leaf ever holds. It plays every state a reader can be in, and
   some no reader can, so what it does not find is not there: an error page, a
-  page with nothing to click and no code. This is what is proved.
+  page with nothing to click and no code. This is what is proved, and only
+  when the run ends: one cut off proves nothing and SHALL fail the gate as an
+  exploration cut off does. It is cut off at its state limit, and when a leaf
+  left out holds more than 100 values, as a counter with no end does.
 - a **witness run** of real states only, a few for each key, which gives what
   is reported as found: passages reached, dead ends, end codes, each with the
   clicks that lead to it.
@@ -470,18 +473,30 @@ the state key:
 Which leaves are left out SHALL be chosen by measuring the chapter, never
 named in a setting: the ones whose absence merges most states and that few
 pages read. The choice changes the time taken and how much the covering run
-overstates, never whether it covers. The leaves chosen for a chapter SHALL be
+overstates, never whether it covers. The variable the end code is read from
+SHALL never be left out: the code of an ending is read as it is.
+
+Whatever the covering run does not play again SHALL be something it has
+played with the same values in the same places: two ways of showing a page
+that look alike and read a value from different places (one from what the
+page set, one from a leaf left out) are two pages. A click that only shows
+text for some value of what it reads SHALL count as one that only shows text,
+so a page whose every click may do nothing is a possible dead end. The leaves chosen for a chapter SHALL be
 kept for its other entry codes, each of which starts from them and adds only
 what it still needs to fit. With no leaf left out, the two runs SHALL give
 exactly the exact exploration.
 
 The report SHALL keep the three apart: proved (nothing the covering run found),
-found by a real path, and possible only (end codes and passages the covering
-run gives and no real path was found for). What the covering run finds and no
-real path confirms SHALL fail the gate, with its clicks and a message that it
-may be one no reader reaches. A passage with no real path SHALL count as
+found by a real path, and possible only (end codes, passages and endings the
+covering run gives and no real path was found for). What the covering run finds
+and no real path confirms SHALL fail the gate, with its clicks and a message
+that it may be one no reader reaches. A chapter SHALL count as one that ends
+with codes when a code was found or is only possible, so an ending without a
+code fails it in both cases. A passage with no real path SHALL count as
 unreached. Only an end code with a real path MAY fail the chapter that
-follows; a possible-only code that chapter refuses SHALL be listed.
+follows; a possible-only code that chapter refuses SHALL be listed. Where a
+wrong code gets to, which is what tells a code let in from one refused, SHALL
+count what only the covering run reaches.
 
 An exploration that fits SHALL be exact, with the result it has always had;
 once one of a chapter is cut off, that chapter's later ones are covered without
@@ -503,7 +518,8 @@ proved for the entry codes played: across codes the pairwise sample stands.
   `cover.test.ts: every real code and passage is among the ones the covering run gives`,
   `cover.test.ts: what it reports as real is real, with clicks that lead there`,
   `cover.test.ts: the leaves are chosen by measuring when the chapter does not fit`,
-  `cover.test.ts: whatever leaves are left out, the covering run covers the exact exploration`
+  `cover.test.ts: whatever leaves are left out, the covering run covers the exact exploration`,
+  `cover.test.ts: whatever the story and the leaves left out, the covering run stops what the exact one stops`
 
 #### Scenario: a broken chapter, covered
 - **WHEN** a page with nothing to click, or an error page, hides behind two values at once, or behind a visit count and a value
@@ -512,13 +528,44 @@ proved for the entry codes played: across codes the pairwise sample stands.
   `cover.test.ts: an error page behind a visit count and a value: found, and confirmed`,
   `cover.test.ts: what only the covering run finds stops the chapter too, and is said to be perhaps unreal`
 
+#### Scenario: the same page shown in more than one way
+- **WHEN** a click, or a passage shown inside the page, was played in one way of showing the page, and in another way it reads a value from another place
+- **THEN** it is played again there, and the error or dead end behind it is found by the covering run alone
+- *Verifies:* `cover.test.ts: a click one way of showing the page plays with a value it set is played again where that value is loose`,
+  `cover.test.ts: a shown passage is tried again for each count a map with loose keys can give`,
+  `cover.test.ts: a page that counted over a map before all its values were known is played again once they are`,
+  `cover.test.ts: a shown passage that sets something by a loose value is not taken to do the same for all of them`,
+  `cover.test.ts: each try of a shown passage starts from the page as it was before it`,
+  `cover.test.ts: a shown passage that copies one map or another by a loose value is played for both`,
+  `cover.test.ts: a map copied to another variable takes every value its loose keys can hold with it`,
+  `cover.test.ts: a key written on the page is read back as written, not as every value it could hold`,
+  `cover.test.ts: two states of a page that hold the same and read it from different places are both played`,
+  `cover.test.ts: two clicks alike but for where a temp variable of theirs is read from are both played`,
+  `cover.test.ts: when a passage it shows reads the value that tells the two apart`,
+  `cover.test.ts: when it changes the page, and what it leaves there reads that value`,
+  `cover.test.ts: when something else was typed in`
+
+#### Scenario: endings and codes of a covered chapter
+- **WHEN** an ending has no code and the only coded ending has no real path; or the end code's variable is asked to be left out; or a page's only click does nothing for one value
+- **THEN** the gate fails with "end without a code", the variable is kept, and the page is reported as a dead end
+- *Verifies:* `cover.test.ts: an ending without a code stops the chapter when a code is only possible`,
+  `cover.test.ts: the variable the end code is read from is never left out`,
+  `cover.test.ts: a page whose only click does nothing for one count of a map with loose keys is a dead end`
+
+#### Scenario: what is not proved is not passed
+- **WHEN** a counter with no end is left out, or only real states are played
+- **THEN** the report says it is incomplete
+- *Verifies:* `cover.test.ts: a counter with no end left out is cut off and reported so, not passed`,
+  `cover.test.ts: real states alone are never reported as the whole chapter`
+
 #### Scenario: from exact to covered, by itself
 - **WHEN** a chapter's exploration with one entry code is cut off
 - **THEN** that code and the ones after it are covered with the same leaves left out, each is kept as it ends, a second run plays nothing, and a possible-only code the chapter refuses is listed, not failed
 - *Verifies:* `cover.test.ts: exactly while it fits; then covered, with the loose leaves kept for the next code`,
   `cover.test.ts: an exploration with too many states waiting to be played is cut off as one with too many states is`,
   `cover.test.ts: a second run reads what the first one kept and plays nothing`,
-  `cover.test.ts: a code the previous chapter may only give is tried for its way in, and listed when refused`
+  `cover.test.ts: a code the previous chapter may only give is tried for its way in, and listed when refused`,
+  `cover.test.ts: where a wrong code gets to counts what only its covering run reaches`
 
 ### Requirement: One command says where a chapter stands
 

@@ -52,6 +52,12 @@ const WITNESS_STATES = 1_500_000;
 const WITNESSES = [1, 4, 16];
 /** States a measuring run plays before the leaves are chosen. */
 const MEASURED = 60_000;
+/**
+ * What a click did from a page, by the values the page was shown with that it read: asked again
+ * with the same ones from a page that is the same, it does the same.
+ */
+type Memo = Map<string, { on: [string, string][]; idle: boolean }[]>;
+
 /** A leaf read by more than this share of the pages is not worth leaving out: each read multiplies the page. */
 const READ_OFTEN = 0.35;
 /** Values a loose leaf may hold before the covering run gives up: a counter with no end would never stop adding one. */
@@ -194,16 +200,21 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
   };
 
   /** `fn` once on the plain runtime, or once for every combination of the loose values it reads. */
-  const each = (base: ReadonlyMap<string, Value>, fn: (run: Run | undefined) => void) => {
+  const each = (base: ReadonlyMap<string, Value>, fn: (run: Run | undefined) => void, used?: Set<string>) => {
     if (!tracked) return fn(undefined);
-    forks(runT, base, (run) => {
-      try {
-        fn(run);
-      } finally {
-        for (const k of run.choices.keys()) frameReads.add(k);
-        for (const k of run.touched) frameReads.add(k);
-      }
-    });
+    forks(
+      runT,
+      base,
+      (run) => {
+        try {
+          fn(run);
+        } finally {
+          for (const k of run.choices.keys()) frameReads.add(k);
+          for (const k of run.touched) frameReads.add(k);
+        }
+      },
+      used,
+    );
   };
   const inRun = <R>(run: Run | undefined, w: Working, fn: (vars: Vars) => R): R => (run ? withRun(run, w, () => fn(trackVars(w))) : fn(w.vars));
   const plain = (run: Run | undefined, w: Working): Vars => (run ? withRun(run, w, () => sanitize(w)) : w.vars);
@@ -213,20 +224,37 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
    * Every way off a rendered page, as the exact explorer leaves it. `choices` are the loose values
    * the page was shown with: its clicks go on with the same ones, each played for every value of
    * what else it reads.
+   *
+   * A covering run shows one page many ways, and most of its clicks read few of the values that
+   * tell those ways apart. `memo` holds what each click of the page as first shown did, under
+   * `sig`: all that the page holds, and where each value in it is read from. A click is not played
+   * again from a page with the same `sig` and the same values for what the click read of them.
    */
-  const leave = (page: Rendered, w0: Working, path0: string[], choices0: ReadonlyMap<string, Value>) => {
+  const leave = (page: Rendered, w0: Working, path0: string[], choices0: ReadonlyMap<string, Value>, memo?: Memo, sig?: string) => {
     const steps = [{ diverted: page.diverted, w: w0, actions: page.actions, path: path0, choices: choices0 }];
     const tried = new Set<string>();
     for (const step of steps) {
       const idle: string[] = [];
-      for (const action of step.actions) {
+      for (const [index, action] of step.actions.entries()) {
         const here = [...step.path, action.label];
         const to = destinationOf(step, action);
-        if (to !== undefined || action.kind === "link") {
-          each(step.choices, (run) => enqueue(to!, plain(run, copy(step.w)), here));
+        const slot = `${sig}\u0000${index}`;
+        const known = memo && step === steps[0] ? (memo.get(slot) ?? memo.set(slot, []).get(slot)!) : undefined;
+        const hit = known?.find((k) => k.on.every(([p, print]) => JSON.stringify(step.choices.get(p)) === print));
+        if (hit) {
+          if (hit.idle) idle.push(action.label);
           continue;
         }
-        let allIdle = true;
+        const used = new Set<string>();
+        const remember = (isIdle: boolean) => known?.push({ on: [...used].filter((p) => step.choices.has(p)).map((p) => [p, JSON.stringify(step.choices.get(p))]), idle: isIdle });
+        if (to !== undefined || action.kind === "link") {
+          each(step.choices, (run) => enqueue(to!, plain(run, copy(step.w)), here), used);
+          remember(false);
+          continue;
+        }
+        // Whether it only shows text for some value of what it reads: enough for the page to be a possible dead end.
+        let anyIdle = false;
+        let stays = false;
         each(step.choices, (run) => {
           const b = copy(step.w);
           let out;
@@ -236,20 +264,21 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
           } catch (e) {
             // A real page that fails is given up, as the exact explorer gives it up; a covered one goes on with its other values.
             if (!tracked) throw e;
-            allIdle = false;
             failed(page.passage, e, here);
             return;
           }
           if (out.restart || out.goto) {
-            allIdle = false;
             if (out.restart) enqueue(story.start, { ...initial }, here);
             else enqueue(out.goto!, plain(run, b), here);
             return;
           }
           const diverted = out.diverted ?? step.diverted;
           const same = diverted === step.diverted && Object.keys(b.vars).every((k) => b.vars[k] === step.w.vars[k]) && (!run || run.choices.size === step.choices.size);
-          if (same && !out.actions.length && !out.emptied) return;
-          allIdle = false;
+          if (same && !out.actions.length && !out.emptied) {
+            anyIdle = true;
+            return;
+          }
+          stays = true;
           const choices = run ? run.choices : NONE;
           const actions = [...remaining(step.actions.filter((a) => a !== action), out.emptied), ...out.actions];
           const state = stateKey("", run ? peek(b) : b.vars, NO_PATHS, NO_PATHS);
@@ -264,8 +293,10 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
           tried.add(key);
           inPage++;
           steps.push({ diverted, w: b, actions, path: here, choices });
-        });
-        if (allIdle) idle.push(action.label);
+        }, used);
+        // A click that changes the page is played from each state it leaves, so it is not remembered.
+        if (!stays) remember(anyIdle);
+        if (anyIdle) idle.push(action.label);
       }
       if (idle.length === step.actions.length) {
         deadEnds[page.passage] = (deadEnds[page.passage] ?? 0) + 1;
@@ -287,6 +318,7 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
     more.onState?.(passage, vars);
     if (mode === "witness") options.onVisit?.(passage, { ...vars });
     beginFrame();
+    const memo: Memo = new Map();
     each(NONE, (run) => {
       const w: Working = { vars: { ...vars }, written: new Set() };
       let first: Rendered;
@@ -310,10 +342,15 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
           } else alarm("end without a code", first.passage, "nothing to click and no code", path);
           return;
         }
+        // With something typed in, the page is not the one first shown.
+        const sig =
+          run && !first.inputs.length
+            ? [first.passage, first.diverted, ...first.actions.map(choiceKey), stateKey("", peek(w), NO_PATHS, NO_PATHS), provenance(w)].join("\u0000")
+            : undefined;
         for (const preset of inputCombos(first.inputs, inputValues)) {
           const typed = Object.values(preset).map((v) => `«${toText(v)}»`);
           const typedIn: Working = { vars: { ...w.vars, ...preset }, written: new Set([...w.written, ...Object.keys(preset)]) };
-          leave(first, typedIn, [...path, ...typed], run ? run.choices : NONE);
+          leave(first, typedIn, [...path, ...typed], run ? run.choices : NONE, sig === undefined ? undefined : memo, sig);
         }
       } catch (e) {
         failed(passage, e, path);

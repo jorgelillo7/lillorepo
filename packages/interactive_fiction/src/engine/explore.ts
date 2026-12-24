@@ -374,6 +374,14 @@ export function rejectedIn(report: ExploreReport, previous: string[]): string[] 
 }
 
 /**
+ * Where an exploration may get to, by a real path or not. A code is let in only past all a wrong
+ * code reaches: leaving out what only its covering run reaches would let in a code the chapter refuses.
+ */
+export function reachOf(report: ExploreReport): Set<string> {
+  return new Set([...report.reached, ...(report.proof?.coveredOnly ?? [])]);
+}
+
+/**
  * The state a code lets the reader in with: the first one in a passage a wrong code never reaches,
  * `beyond` being those it does. Undefined when the chapter refuses the code. How many passages the
  * code reaches would not tell: a chapter may answer a near miss at more length than plain nonsense.
@@ -416,8 +424,7 @@ export function exploreWithCodes(
   const whole = wholeWith(story, { store, progress });
   const run = (code: string, at: string) => whole(`code ${code}`, { ...rest, onVisit, endVar: carry.from, inputs: { [carry.to]: [code] } }, at);
   const wrong = run(WRONG_CODE, "a wrong code");
-  // Where a wrong code may get to, real path or not: a code is let in only past all of it.
-  const beyond = new Set([...wrong.reached, ...(wrong.proof?.coveredOnly ?? [])]);
+  const beyond = reachOf(wrong);
   const entries = new Map<string, Vars>();
   for (const code of previous) {
     const entry = entryOf(story, carry, code, beyond, rest);

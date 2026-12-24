@@ -449,7 +449,11 @@ the build with the passage name, so nothing renders silently wrong.
   passages, endings and codes with the clicks to each. The report keeps apart
   what is proved, what was found by a real path and what is only possible.
   Something only the covering run finds fails the gate, and says it may be
-  unreal: there is no way to tell but to play its clicks. It is proved for the
+  unreal: there is no way to tell but to play its clicks. A covering run that
+  is cut off proves nothing and fails as any exploration cut short: at its
+  limit of states, or when a value left out turns out to hold more than a
+  hundred values, as a counter with no end does. The variable the end code is
+  read from is never left out. It is proved for the
   entry codes played, the same pairwise sample as before. It takes a few
   minutes and up to 2 GB of memory for each entry code, hours for a chapter entered
   with dozens; each code is kept as it ends, so a run cut short goes on, and

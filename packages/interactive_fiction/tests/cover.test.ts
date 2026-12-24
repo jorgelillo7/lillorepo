@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { chooseLoose, coverAlone, exploreCovered } from "../src/engine/cover.ts";
-import { EXACT, explore, exploreWithCodes, shipProblems, type ExploreReport, type ExploreStore } from "../src/engine/explore.ts";
+import { EXACT, explore, exploreWithCodes, reachOf, shipProblems, type ExploreReport, type ExploreStore } from "../src/engine/explore.ts";
 import { parseTwee } from "../src/engine/source.ts";
 import { SEP } from "../src/engine/track.ts";
 
@@ -265,6 +265,48 @@ describe("a covered chapter is never passed when the exact exploration would sto
     expect(report.truncated).toBe(true);
   });
 
+  test("a page whose only click does nothing for one count of a map with loose keys is a dead end", () => {
+    const { exact, covered } = both(
+      `:: Start\n(link:"a")[(set:$m's a to "on")(goto:"Start")]\n(link:"b")[(set:$m's b to "on")(goto:"Start")]\n[[Room]]\n\n:: Room\n(link:"go")[(if:(count:(dm-values:$m),"on") > 0)[(goto:"Out")]]` +
+        setup('(set:$m to (dm:"a","off","b","off"))'),
+      ["m" + SEP + "a", "m" + SEP + "b"],
+    );
+    expect(exact).toEqual(["1 of 4 ways to a page with nothing to click end without a code"]);
+    expect(covered.join()).toMatch(/without a code/);
+    // The same when for the other counts the click changes the page.
+    const changing = both(
+      `:: Start\n(link:"a")[(set:$m's a to "on")(goto:"Start")]\n[[Room]]\n\n:: Room\n(link:"go")[(if:(count:(dm-values:$m),"on") > 0)[(link:"on")[(goto:"Out")]]]` +
+        setup('(set:$m to (dm:"a","off","b","off"))'),
+      ["m" + SEP + "a", "m" + SEP + "b"],
+    );
+    expect(changing.covered.join()).toMatch(/without a code/);
+  });
+
+  describe("a click played in one way of showing a page is played again in another", () => {
+    /** A page that reads `$q`, left out, so it is shown once for each of its values. */
+    const page = (clicks: string, rest = "") =>
+      `:: Start\n(if:$q)[Lit.](else:)[Dark.]\n${clicks}\n(link:"q")[(set:$q to true)(goto:"Start")]\n[[Out]]${rest}` + setup("(set:$q to false)");
+
+    test("when a passage it shows reads the value that tells the two apart", () => {
+      const { exact, covered } = both(page(`(link:"look")[(display:"D")]`, `\n\n:: D\n(if:$q)[(print:$nothing)]`), ["q"]);
+      expect(exact.join()).toMatch(/runtime error in \[Start\]/);
+      expect(covered.join()).toMatch(/error in \[Start\]/);
+    });
+
+    test("when it changes the page, and what it leaves there reads that value", () => {
+      const { exact, covered } = both(page(`(link:"open")[(link:"in")[(if:$q)[(print:$nothing)]]]`), ["q"]);
+      expect(exact.join()).toMatch(/runtime error in \[Start\]/);
+      expect(covered.join()).toMatch(/error in \[Start\]/);
+    });
+
+    test("when something else was typed in", () => {
+      const story = parseTwee(page(`(input: bind $word)\n(link:"say")[(if:$word is "b")[(print:$nothing)]]`));
+      const typing = { ...options, inputs: { word: ["a", "b"] } };
+      expect(Object.keys(explore(story, typing).errors)).toEqual(["Start"]);
+      expect(coverAlone(story, typing, ["q"]).alarms.map((a) => a.kind + " in " + a.passage)).toContain("error in Start");
+    });
+  });
+
   test("a counter with no end left out is cut off and reported so, not passed", () => {
     const counting = parseTwee(`:: Start\nTurn (print:$n).\n(link:"again")[(set:$n to it + 1)(goto:"Start")]\n[[Out]]` + setup("(set:$n to 0)"));
     expect(explore(counting, { ...options, maxStates: 500 }).truncated).toBe(true);
@@ -325,13 +367,14 @@ describe("generated stories", () => {
       }
     };
     const gadgets = Array.from({ length: 1 + int(3) }, (_, i) => gadget(i));
+    const room = Array.from({ length: 1 + int(2) }, (_, i) => `(link:"leave${i}")[(if:${cond()})[(goto:"${pick(["Out", "Start"])}")]]`).join("\n");
     const out = pick([`(set:$code to "C" + (str:$a))`, `(if:${cond()})[(set:$code to "C" + (str:$b))]`, `(if:${cond()})[(set:$code to "ONE")](else:)[(set:$code to "TWO")]`]);
     const twee =
       `:: Start\nTurn (print:visits).\n${gadgets.join("\n")}\n` +
       `(if:$a < 2)[(link:"a+")[(set:$a to it + 1)(goto:"Start")]]\n(if:$b < 2)[(link:"b+")[(set:$b to it + 1)(goto:"Start")]]\n` +
       `(link:"f")[(set:$f to not $f)(goto:"Start")]\n(link:"p")[(set:$m's p to "on")(goto:"Start")]\n(link:"q")[(set:$m's q to "on")(goto:"Start")]\n` +
-      `(link:"x")[(set:$x to $a)(goto:"Start")]\n(link:"k")[(set:$k to $m)(goto:"Start")]\n[[Out]]\n\n` +
-      `:: Out\n${out}\n\n:: Pit\nNothing here.\n\n${shown.join("\n\n")}\n\n` +
+      `(link:"x")[(set:$x to $a)(goto:"Start")]\n(link:"k")[(set:$k to $m)(goto:"Start")]\n[[Out]]\n[[Room]]\n\n` +
+      `:: Out\n${out}\n\n:: Room\n${room}\n\n:: Pit\nNothing here.\n\n${shown.join("\n\n")}\n\n` +
       `:: Setup [startup]\n(set:$a to 0)(set:$b to 0)(set:$f to false)(set:$x to 0)(set:$m to (dm:"p","off","q","off"))(set:$k to (dm:"p","off","q","off"))(set:$code to "")\n`;
     return { twee, leaves: ["a", "b", "f", "x", "m" + SEP + "p", "m" + SEP + "q", "k" + SEP + "p", "k", "#visits" + SEP + "Start"] };
   }
@@ -412,6 +455,13 @@ describe("an exploration cut off goes on covered, by itself", () => {
       EXACT.waiting = 500_000;
     }
   }, 30_000);
+
+  test("where a wrong code gets to counts what only its covering run reaches", () => {
+    const report = exploreCovered(lamps, options, { fixed: [] });
+    const onlyCovered = { ...report, reached: ["Door"], proof: { ...report.proof!, coveredOnly: ["Check"] } };
+    expect([...reachOf(onlyCovered)].sort()).toEqual(["Check", "Door"]);
+    expect([...reachOf(explore(lamps, options))].sort()).toEqual([...explore(lamps, options).reached].sort());
+  });
 
   test("a second run reads what the first one kept and plays nothing", () => {
     const writes: string[] = [];
