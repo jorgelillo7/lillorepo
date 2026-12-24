@@ -895,7 +895,7 @@ def test_run_auto_bid_continues_when_biwenger_rejects_a_bid(run_env):
         _jp_with_sf("Vinicius", 620),  # T2 → bid 1.08M
         _jp_with_sf("Lewa", 620),  # T2 → bid 1.08M
     ]
-    err = requests.HTTPError("409 conflict")
+    err = requests.HTTPError("409 conflict", response=MagicMock(status_code=409))
     biwenger, _ = run_env(
         market_players=market,
         biwenger_players=biwenger_players,
@@ -910,6 +910,27 @@ def test_run_auto_bid_continues_when_biwenger_rejects_a_bid(run_env):
     assert result["skipped_count"] == 1
     # Cash only decremented by the successful 1.08M bid (jitter pinned to 0
     # in run_env, so the math is exact here).
+    assert result["remaining_cash_eur"] == 30_000_000 - 1_080_000
+
+
+@pytest.mark.parametrize(
+    "lost",
+    [
+        requests.exceptions.ReadTimeout(),
+        requests.HTTPError("503", response=MagicMock(status_code=503)),
+    ],
+)
+def test_a_bid_with_no_answer_keeps_its_money_aside(run_env, lost):
+    """It may have gone in: the next one must not count on that cash."""
+    run_env(
+        market_players=[_sale(1)],
+        biwenger_players={1: _bw(1, "Vinicius", 1_000_000)},
+        jp_players=[_jp_with_sf("Vinicius", 620)],
+        cash=30_000_000,
+        bid_side_effect=[lost],
+    )
+    result = auto_bid.run_auto_bid()
+    assert result["bid_count"] == 0
     assert result["remaining_cash_eur"] == 30_000_000 - 1_080_000
 
 

@@ -489,7 +489,7 @@ def test_a_player_whose_game_was_postponed_is_scored_from_the_sibling_round():
     assert outcome["player_points"][1] > 0
 
 
-def _collect_matchday(documents, season_rounds):
+def _collect_matchday(documents, season_rounds, outcome=({"applied_total": 1}, [])):
     ctx = MagicMock()
     ctx.biwenger.get_round.return_value = {"season": {"rounds": season_rounds}}
     written, outcome_calls = [], []
@@ -498,16 +498,44 @@ def _collect_matchday(documents, season_rounds):
         patch.object(
             cap,
             "_outcome_for",
-            lambda *a, **k: outcome_calls.append((a, k)) or ({"applied_total": 1}, []),
+            lambda *a, **k: outcome_calls.append((a, k)) or outcome,
         ),
         patch.object(
             cap.projection_ledger_store,
             "write_actual",
             lambda season, rid, actual: written.append((rid, actual)),
         ),
+        patch.object(
+            cap.projection_ledger_store,
+            "write_refused_since",
+            lambda season, rid, at: written.append((rid, "refused_since")),
+        ),
     ):
         result = cap.collect(ctx)
     return result, written, outcome_calls
+
+
+@pytest.mark.parametrize(
+    ("refused_since", "result", "written"),
+    [
+        (None, {"skipped": "incomplete", "round_id": 4899}, [5001]),
+        ("2026-01-01T09:00+01:00", {"covered": 5001, "by": 4899}, [5001]),
+    ],
+)
+def test_a_holder_that_cannot_be_read_again_blocks_the_ledger_for_a_week_at_most(
+    refused_since, result, written
+):
+    rounds = [
+        {"id": 4899, "name": "Jornada 1", "status": "finished"},
+        {"id": 5001, "name": "Jornada 1 (aplazada)", "status": "finished"},
+    ]
+    docs = [
+        {"round_id": 4899, "season": "26-27", "actual": {"applied_total": 38}},
+        {"round_id": 5001, "season": "26-27", "refused_since": refused_since},
+    ]
+    got, writes, _ = _collect_matchday(docs, rounds, outcome=(None, [3]))
+    assert got == result
+    assert [rid for rid, _ in writes] == written
 
 
 def test_a_sibling_of_a_collected_matchday_is_covered_without_a_read():

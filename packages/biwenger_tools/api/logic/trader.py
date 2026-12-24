@@ -520,7 +520,11 @@ def one_player_sale(offer: dict) -> bool:
     """Whether the offer buys exactly one player outright. A loan, or an offer
     for several, is not worth what its amount says against one price."""
     players = offer.get("requestedPlayers") or []
-    return len(players) == 1 and offer.get("type", "purchase") == "purchase"
+    return (
+        len(players) == 1
+        and offer.get("type", "purchase") == "purchase"
+        and not offer.get("offeredPlayers")
+    )
 
 
 def sale_offers(

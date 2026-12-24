@@ -166,8 +166,9 @@ wire needs.
 
 A market bid SHALL be raised at once on a 4xx. On a 5xx or a network failure
 the waiting bids SHALL be read: a bid already there is the answer, and only
-when he is not among them is it sent again, once. When that read fails too, the
-first error is raised. The POST carries no idempotency key (LP-12), and a blind
+when he is not among them is it sent again, once. When that read fails too, when
+the first ended in a timeout and may still arrive, or when another bid for him is
+waiting, the first error is raised. The POST carries no idempotency key (LP-12), and a blind
 retry of one that went in would open a second offer for the same player.
 
 The two halves have different reasons. A transient failure must not lose a bid
@@ -196,10 +197,12 @@ carries the human message:
 - **WHEN** Biwenger answers 5xx and the bid is not among the waiting ones
 - **THEN** it is sent again and the caller sees the accepted offer
 - **WHEN** it is there **THEN** that bid is the answer and nothing is sent
-- **WHEN** the waiting bids cannot be read **THEN** the first error is raised
+- **WHEN** the waiting bids cannot be read, the POST timed out, or a bid of another
+  amount is waiting for him **THEN** the first error is raised
 - *Verifies:* `test_place_market_bid_is_sent_again_only_when_it_did_not_go_in`,
   `test_place_market_bid_whose_answer_was_lost_is_not_sent_twice`,
-  `test_place_market_bid_that_cannot_be_checked_is_not_sent_twice`
+  `test_place_market_bid_that_cannot_be_checked_is_not_sent_twice`,
+  `test_place_market_bid_in_doubt_is_the_caller_s_to_know`
 
 #### Scenario: a clausulazo is posted once
 - **WHEN** Biwenger answers 5xx or the call times out on a clausulazo

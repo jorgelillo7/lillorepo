@@ -902,7 +902,7 @@ def test_place_market_bid_whose_answer_was_lost_is_not_sent_twice(
     biwenger_client_authenticated, lost
 ):
     """The POST has no idempotency key: a second one opens a second offer."""
-    bid = {"id": 7, "status": "waiting", "requestedPlayers": [10], "to": None}
+    bid = {"id": 7, "requestedPlayers": [10], "to": None, "amount": 5_000_000}
     with requests_mock.Mocker() as m, _no_bid_check_wait():
         m.post(TEST_OFFERS_URL, **lost)
         m.get(MARKET_URL, json={"data": {"offers": [bid]}})
@@ -910,6 +910,26 @@ def test_place_market_bid_whose_answer_was_lost_is_not_sent_twice(
             player_id=10, amount=5_000_000, offers_url=TEST_OFFERS_URL
         )
     assert data == bid
+    assert [r.method for r in m.request_history] == ["POST", "GET"]
+
+
+@pytest.mark.parametrize(
+    ("lost", "waiting"),
+    [
+        ({"exc": requests.exceptions.ReadTimeout}, []),
+        ({"status_code": 502}, [{"requestedPlayers": [10], "amount": 1_000_000}]),
+    ],
+)
+def test_place_market_bid_in_doubt_is_the_caller_s_to_know(
+    biwenger_client_authenticated, lost, waiting
+):
+    with requests_mock.Mocker() as m, _no_bid_check_wait():
+        m.post(TEST_OFFERS_URL, **lost)
+        m.get(MARKET_URL, json={"data": {"offers": waiting}})
+        with pytest.raises(requests.RequestException):
+            biwenger_client_authenticated.place_market_bid(
+                player_id=10, amount=5_000_000, offers_url=TEST_OFFERS_URL
+            )
     assert [r.method for r in m.request_history] == ["POST", "GET"]
 
 

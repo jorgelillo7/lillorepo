@@ -322,9 +322,19 @@ def collect(ctx) -> dict:
                     season=season,
                     slugs={p["bw_id"]: p["slug"] for p in players if p.get("slug")},
                 )
-                if outcome is None:
+                now = datetime.now(MADRID_TZ)
+                if outcome is not None:
+                    projection_ledger_store.write_actual(season, covering, outcome)
+                elif not projection_ledger.refusal_is_final(snapshot, now):
+                    if not snapshot.get("refused_since"):
+                        projection_ledger_store.write_refused_since(
+                            season, round_id, now.isoformat()
+                        )
                     return {"skipped": "incomplete", "round_id": covering}
-                projection_ledger_store.write_actual(season, covering, outcome)
+                else:
+                    # A week without its reports: the holder keeps the total it
+                    # had, and the rounds behind this one go on.
+                    reread = False
             projection_ledger_store.write_actual(
                 season,
                 round_id,

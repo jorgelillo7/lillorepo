@@ -595,7 +595,8 @@ class BiwengerClient:
 
         The POST carries no idempotency key, so a 5xx or a network failure
         does not say whether the bid went in: the waiting bids are read, and
-        it is sent again, once, only when he is not among them (LP-12). A 4xx
+        it is sent again, once, only when he is not among them (LP-12) and
+        Biwenger did answer: after a timeout the first may still arrive. A 4xx
         (player gone, higher bid in) surfaces immediately so the caller can
         `skip + continue`; a failed read surfaces the original error.
 
@@ -625,7 +626,13 @@ class BiwengerClient:
                 raise exc from None
             asked = payload["requestedPlayers"]
             mine = [b for b in waiting if b.get("requestedPlayers") == asked]
-            data = mine[0] if mine else self._post_offer(offers_url, payload)
+            if mine and mine[0].get("amount") == payload["amount"]:
+                data = mine[0]
+            elif mine or isinstance(exc, requests.exceptions.ReadTimeout):
+                # An older bid of ours, or one that may still be on its way in.
+                raise
+            else:
+                data = self._post_offer(offers_url, payload)
         logger.info(
             "Market bid accepted.",
             extra={

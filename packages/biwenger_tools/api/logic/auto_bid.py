@@ -1117,6 +1117,9 @@ def run_auto_bid(
                     "kind": "biwenger_reject",
                 }
             )
+            # Only a 4xx says it did not go in: otherwise its money may be taken.
+            if exc.response is None or exc.response.status_code >= 500:
+                remaining_cash -= target_bid
             continue
 
         placed.append(
