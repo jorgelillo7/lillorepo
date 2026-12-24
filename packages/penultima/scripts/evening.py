@@ -135,6 +135,17 @@ def evening(site, ana, beto, caro):
     expect(every.first).to_contain_text("te debe")
     expect(every.nth(1)).to_contain_text("paga a")
     caro.shot("detail")
+    toast = caro.page.locator("#toast")
+    for again in (False, True):
+        caro.page.locator('[data-key^="paid-mine-"]').click()
+        expect(toast).to_contain_text("Ana te ha pagado 13,50")
+        expect(caro.page.locator(".paid")).to_contain_text("Ana te ha pagado 13,50")
+        if not again:
+            caro.shot("paid")
+            toast.get_by_role("button", name="Deshacer").click()
+            expect(toast).to_contain_text("Deshecho")
+            expect(caro.page.locator(".paid")).to_have_count(0)
+    expect(caro.page.get_by_text("Estás en paz")).to_be_visible()
     lost_taps(ana, beto)
 
 

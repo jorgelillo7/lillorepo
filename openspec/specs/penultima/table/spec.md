@@ -265,6 +265,15 @@ two people noting the same payment note it once. A stored payment SHALL be remov
 - **THEN** the table holds one payment
 - *Verifies:* `worker.test.ts: a payment noted by two people counts once, and one that nobody owes is not noted`
 
+After noting one the page SHALL say who paid whom and how much, with a way to undo it, or
+say that the accounts had changed when it was not stored. The accounts SHALL keep in sight,
+unfolded, the payments of whoever is looking.
+
+#### Scenario: a payment is seen to be done
+- **WHEN** somebody presses «Hecho», then «Deshacer», then «Hecho» again
+- **THEN** the page says who paid and how much, the debt comes back, and the second time the payment stays listed at the top
+- *Verifies:* `scripts/evening.py`
+
 ### Requirement: Only this site's page writes, and only sane values
 
 A write SHALL be refused with 403 unless its `Origin` is the site's own and
