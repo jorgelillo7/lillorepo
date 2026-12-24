@@ -36,7 +36,7 @@ for _ in $(seq 1 90); do
   esac
 done
 echo "checks: $buckets"
-case "$buckets" in *fail*) exit 1 ;; esac
+case "$buckets" in *fail*) exit 1 ;; *pending*) echo "checks still pending" >&2; exit 1 ;; esac
 
 head=$(gh pr view "$pr" --json headRefOid -q .headRefOid)
 branch=$(gh pr view "$pr" --json headRefName -q .headRefName)
@@ -50,9 +50,13 @@ echo "merged: $(gh pr view "$pr" --json state -q .state)"
 git checkout -q master
 git pull -q
 merge_sha=$(git rev-parse HEAD)
-sleep 25
-run=$(gh run list --workflow deploy.yml --branch master --limit 1 \
-  --json databaseId,headSha -q ".[] | select(.headSha == \"$merge_sha\") | .databaseId")
+run=""
+for _ in 1 2 3 4 5 6 7 8 9; do
+  run=$(gh run list --workflow deploy.yml --commit "$merge_sha" --limit 1 \
+    --json databaseId -q '.[].databaseId')
+  [ -n "$run" ] && break
+  sleep 10
+done
 if [ -n "$run" ]; then
   if gh run watch "$run" --exit-status >/dev/null; then
     echo "deploy $run: ok"

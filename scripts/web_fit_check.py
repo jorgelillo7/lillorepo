@@ -82,7 +82,9 @@ def check(url: str, selector: str | None, dark: bool, margin: int) -> bool:
                 color_scheme="dark" if dark else "light",
             )
             page.goto(url, wait_until="networkidle")
-            page.wait_for_timeout(2000)  # third-party buttons (Google) render after load
+            page.wait_for_timeout(
+                2000
+            )  # third-party buttons (Google) render after load
             measured = page.evaluate(MEASURE, selector)
             page.close()
             if measured is None:

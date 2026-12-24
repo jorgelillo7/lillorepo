@@ -30,7 +30,7 @@ The Biwenger league platform (packages `biwenger_tools` + `chucknorris_bot`).
 | Workload Identity Federation | pool `github` / provider `github-oidc` | keyless deploys for the whole repo, restricted to `jorgelillo7/lillorepo` **on `master`** |
 | Workload Identity Federation | pool `github-plan` / provider `github-plan` | read-only `terraform plan` from `infra.yml` on any ref, as `terraform-plan` |
 | Service accounts | `run-biwenger-api` · `-bot` · `-web` · `-scraper` · `run-chucknorris-bot` · `scheduler-invoker` · `biwenger-tools-sa` (CI) · `terraform-plan` (CI, read-only) | one per service, minimal grants — what each may do: `README.md` → "Service accounts"; the default compute account holds **no role** |
-| Budget | €1/month alert — **billing-account wide** | not filtered to this project: it watches everything on the account |
+| Budget | €1/month alert | filtered to the two system projects, this one and `be-water-app` |
 
 ## Project `be-water-app`
 
@@ -80,7 +80,8 @@ repo so the CI cleanup job can delete old digests.
   removes untagged digests older than 24 h, so rebuild once per change, not
   per experiment, and move `latest` only after the merge
   (`.claude/skills/check-deps/UPGRADING.md`).
-- Three €1 monthly budget alerts on the billing account: one account-wide,
-  one on `be-water-app`, one on the paid Gemini project.
+- Five €1 monthly budget alerts on the billing account (`infra/budgets.tf`):
+  the two system projects together, `be-water-app` alone, and one per Gemini
+  project (be-water, historias, Android).
   `scripts/check-gcp-costs.sh` is the auditor — run without flags it sweeps
   both projects and closes with the account-wide Secret Manager version count.

@@ -53,16 +53,22 @@ LOOKS = {
 MASKABLE_REACH = 0.37
 
 PWA_STATIC = {
-    "biwenger-web": ("biwenger-tools", REPO / "packages" / "biwenger_tools" / "web" / "static"),
+    "biwenger-web": (
+        "biwenger-tools",
+        REPO / "packages" / "biwenger_tools" / "web" / "static",
+    ),
     "be-water-web": ("be-water", REPO / "packages" / "be_water" / "web" / "static"),
-    "chucknorris-web": ("chucknorris-bot", REPO / "packages" / "chucknorris_bot" / "bot" / "static"),
+    "chucknorris-web": (
+        "chucknorris-bot",
+        REPO / "packages" / "chucknorris_bot" / "bot" / "static",
+    ),
 }
 WISHLIST_WEB = REPO / "packages" / "wishlist" / "web"
 FICTION = REPO / "packages" / "interactive_fiction"
 
 
 def rgb(hex_colour):
-    return tuple(int(hex_colour[i:i + 2], 16) for i in (1, 3, 5))
+    return tuple(int(hex_colour[i : i + 2], 16) for i in (1, 3, 5))
 
 
 def solid(image):
@@ -91,7 +97,9 @@ def subject(name):
     out.alpha_composite(gift, (0, 0))
     key.thumbnail((int(side * 0.62), int(side * 0.62)), Image.LANCZOS)
     x, y = out.width - key.width, out.height - key.height
-    out.alpha_composite(blurred_shadow(key, 0.5, side // 60), (x + side // 80, y + side // 50))
+    out.alpha_composite(
+        blurred_shadow(key, 0.5, side // 60), (x + side // 80, y + side // 50)
+    )
     out.alpha_composite(key, (x, y))
     return out
 
@@ -108,7 +116,9 @@ def background(centre, edge):
             px[x, y] = tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
     img = img.resize((WORK, WORK), Image.BICUBIC).convert("RGBA")
     gloss = Image.new("L", (WORK, WORK), 0)
-    ImageDraw.Draw(gloss).ellipse([-WORK * 0.35, -WORK * 0.78, WORK * 1.35, WORK * 0.42], fill=34)
+    ImageDraw.Draw(gloss).ellipse(
+        [-WORK * 0.35, -WORK * 0.78, WORK * 1.35, WORK * 0.42], fill=34
+    )
     white = Image.new("RGBA", (WORK, WORK), (255, 255, 255, 0))
     white.putalpha(gloss.filter(ImageFilter.GaussianBlur(WORK // 40)))
     img.alpha_composite(white)
@@ -121,12 +131,18 @@ def compose(name, maskable=False):
     art = subject(name)
     if maskable:
         mask, (w, h) = solid(art), art.size
-        reach = max(math.hypot(x - w / 2, y - h / 2)
-                    for y in range(0, h, 4) for x in range(0, w, 4) if mask.getpixel((x, y)))
+        reach = max(
+            math.hypot(x - w / 2, y - h / 2)
+            for y in range(0, h, 4)
+            for x in range(0, w, 4)
+            if mask.getpixel((x, y))
+        )
         scale = MASKABLE_REACH * WORK / reach
     else:
         scale = span * WORK / max(art.size)
-    art = art.resize((round(art.width * scale), round(art.height * scale)), Image.LANCZOS)
+    art = art.resize(
+        (round(art.width * scale), round(art.height * scale)), Image.LANCZOS
+    )
     icon = background(centre, edge)
     x, y = (WORK - art.width) // 2, (WORK - art.height) // 2
     icon.alpha_composite(blurred_shadow(art, 0.45, WORK // 70), (x, y + WORK // 40))
@@ -137,7 +153,8 @@ def compose(name, maskable=False):
 def reduce(icon, size):
     """The icon at `size` px as a dithered 256-colour PNG: a third of the bytes, no visible loss."""
     return icon.resize((size, size), Image.LANCZOS).quantize(
-        256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+        256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG
+    )
 
 
 def save(icon, size, path):
@@ -156,8 +173,10 @@ def pwa(target):
 
 
 def wishlist():
-    for name, prefix, touch in (("wishlist", "icon", "apple-touch-icon"),
-                                ("wishlist-admin", "admin-icon", "admin-touch-icon")):
+    for name, prefix, touch in (
+        ("wishlist", "icon", "apple-touch-icon"),
+        ("wishlist-admin", "admin-icon", "admin-touch-icon"),
+    ):
         icon = compose(name)
         save(icon, 192, WISHLIST_WEB / f"{prefix}-192.png")
         save(icon, 512, WISHLIST_WEB / f"{prefix}-512.png")
@@ -169,7 +188,11 @@ def interactive_fiction():
     save(icon, 180, FICTION / "public" / "apple-touch-icon.png")
     save(icon, 192, FICTION / "public" / "icon-192.png")
     save(icon, 512, FICTION / "public" / "icon-512.png")
-    save(compose("interactive-fiction", maskable=True), 512, FICTION / "public" / "icon-maskable-512.png")
+    save(
+        compose("interactive-fiction", maskable=True),
+        512,
+        FICTION / "public" / "icon-maskable-512.png",
+    )
     buffer = io.BytesIO()
     reduce(icon, 48).save(buffer, "PNG", optimize=True)
     url = "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
@@ -183,7 +206,12 @@ def interactive_fiction():
 
 
 def site(out):
-    for name in ("be-water", "biwenger-tools", "chucknorris-bot", "interactive-fiction"):
+    for name in (
+        "be-water",
+        "biwenger-tools",
+        "chucknorris-bot",
+        "interactive-fiction",
+    ):
         icon = compose(name)
         save(icon, 512, out / f"{name}-512.png")
         save(icon, 192, out / f"{name}.png")

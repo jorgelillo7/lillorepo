@@ -41,11 +41,18 @@ os.environ.update(
 import packages.biwenger_tools.constants as league  # noqa: E402
 
 # Invented presidents everywhere the code would print the league's own.
-_REAL = list(dict.fromkeys(n for r in league.H2H_ROUNDS for k in ("p1", "p2", "p3") for n in r[k]))
+_REAL = list(
+    dict.fromkeys(
+        n for r in league.H2H_ROUNDS for k in ("p1", "p2", "p3") for n in r[k]
+    )
+)
 _FAKE = ["Ana", "Bruno", "Carla", "Darío", "Elena", "Fede", "Gema"]
 _MAP = dict(zip(_REAL, _FAKE))
 league.H2H_ROUNDS = tuple(
-    {k: (tuple(_MAP[n] for n in v) if isinstance(v, tuple) else _MAP.get(v, v)) for k, v in r.items()}
+    {
+        k: (tuple(_MAP[n] for n in v) if isinstance(v, tuple) else _MAP.get(v, v))
+        for k, v in r.items()
+    }
     for r in league.H2H_ROUNDS
 )
 league.DRAFT_ORDER_NAMES = tuple(_FAKE)
@@ -66,6 +73,7 @@ gcp.get_google_service = lambda *a, **k: MagicMock()
 
 from flask import request, send_file  # noqa: E402
 
+from packages.biwenger_tools.constants import H2H_ROUNDS  # noqa: E402
 from packages.biwenger_tools.domain.models import (  # noqa: E402
     Clausulazo,
     JusticeEntry,
@@ -74,7 +82,6 @@ from packages.biwenger_tools.domain.models import (  # noqa: E402
     Participation,
     SeasonStanding,
 )
-from packages.biwenger_tools.constants import H2H_ROUNDS  # noqa: E402
 from packages.biwenger_tools.web import repository  # noqa: E402
 from packages.biwenger_tools.web.app import app  # noqa: E402
 from packages.biwenger_tools.web.routes import main as main_routes  # noqa: E402
@@ -131,7 +138,9 @@ TITLES = [
 def _messages(categoria: str, n: int) -> list[LeagueMessage]:
     out = []
     for i in range(n):
-        day = date(2026, 12, 1) - timedelta(days=4 * i + (1 if categoria == "dato" else 0))
+        day = date(2026, 12, 1) - timedelta(
+            days=4 * i + (1 if categoria == "dato" else 0)
+        )
         title = (
             TITLES[i % len(TITLES)]
             if categoria == "comunicado"
@@ -186,7 +195,15 @@ def count_messages_by_category(season, categoria):
 def get_participaciones(season):
     if not _guard(season):
         return []
-    counts = [(9, 4, 6, 3), (7, 5, 2, 4), (5, 3, 4, 1), (4, 2, 3, 2), (2, 4, 1, 0), (1, 1, 2, 0), (0, 1, 0, 0)]
+    counts = [
+        (9, 4, 6, 3),
+        (7, 5, 2, 4),
+        (5, 3, 4, 1),
+        (4, 2, 3, 2),
+        (2, 4, 1, 0),
+        (1, 1, 2, 0),
+        (0, 1, 0, 0),
+    ]
     return [
         Participation(
             autor=m,
@@ -328,7 +345,10 @@ def _workbook(_service, _sheet_id):
             h2h.append([str(j), str(p), home, str(hp), str(ap), away])
     copa = [
         ["Nombre de la liga", "Copa Santa Claus"],
-        ["Descripción", "Dos grupos, pasan los dos primeros. Semifinales y final a partido único."],
+        [
+            "Descripción",
+            "Dos grupos, pasan los dos primeros. Semifinales y final a partido único.",
+        ],
         ["Premio", "El trofeo y una cena pagada por el resto"],
         [],
         ["GRUPO A", "Jugados", "Puntos a favor", "Puntos en contra", "Balance"],
@@ -359,7 +379,10 @@ def _workbook(_service, _sheet_id):
         ["Premio", "La gloria"],
         [],
         ["Equipo", "Goles", "Penaltis", "Jornadas líder"],
-    ] + [[t, str(41 - i * 4), str(6 - i % 4), str(max(0, 6 - i * 2))] for i, t in enumerate(TEAMS)]
+    ] + [
+        [t, str(41 - i * 4), str(6 - i % 4), str(max(0, 6 - i * 2))]
+        for i, t in enumerate(TEAMS)
+    ]
     return [
         ("H2H", h2h),
         ("Copa Santa Claus", copa),
@@ -379,7 +402,11 @@ def _portadas(season):
     base = "https://storage.googleapis.com/fixture/periodico"
     return [
         {"fecha": f"2026-11-{d:02d}", "titulo": t, "url": f"{base}/2026-11-{d:02d}.jpg"}
-        for d, t in ((28, "Noche de cláusulas"), (21, "El líder tropieza"), (14, "Derbi de sofá"))
+        for d, t in (
+            (28, "Noche de cláusulas"),
+            (21, "El líder tropieza"),
+            (14, "Derbi de sofá"),
+        )
     ]
 
 
@@ -428,5 +455,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8765)
     port = parser.parse_args().port
     if not CSS.exists():
-        sys.exit("Build the CSS first: bazel build //packages/biwenger_tools/web:tailwind")
+        sys.exit(
+            "Build the CSS first: bazel build //packages/biwenger_tools/web:tailwind"
+        )
     app.run(host="127.0.0.1", port=port, debug=False)

@@ -194,7 +194,7 @@ the long-tail storage cost as the project grows and gives us a smaller window wh
 debugging — by design, recent issues are the only ones worth debugging.
 
 ### Budget alert at €1/month
-A budget named "€1 Alerta de presupuesto mensual" fires email alerts at 50%, 90%,
+The budget "infra (biwenger-tools, be-water-app): €1 alerta mensual" fires email alerts at 50%, 90%,
 100% and 150% of €1 EUR. €1 is a meaningful threshold given we should be on the
 free tier; any breach is a signal that something has escaped the constraints, not a
 normal-operations event.

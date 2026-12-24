@@ -101,8 +101,12 @@ def query_tests(labels: list[str]) -> list[str]:
         capture_output=True,
         text=True,
     )
-    # `--keep_going` still exits non-zero when some label is unknown to the
-    # graph (a file Bazel never sees). The targets it did resolve are valid.
+    # `--keep_going` exits 3 when some label is unknown to the graph (a file
+    # Bazel never sees); the targets it did resolve are valid. Any other
+    # failure says nothing about what breaks, so everything runs.
+    if result.returncode not in (0, 3):
+        print(result.stderr, file=sys.stderr)
+        return [EVERYTHING]
     return sorted({t for t in result.stdout.splitlines() if t.startswith("//")})
 
 

@@ -5,11 +5,15 @@ silently runs nothing, and the PR goes green having verified less than it
 looks. That makes it exactly the kind of code the draft skill's tests were
 written for: a wrong answer that still looks like an answer.
 
-Only the pure decisions are covered. `query_tests` shells out to Bazel and is
-exercised for real on every CI run.
+`query_tests` shells out to Bazel and is exercised for real on every CI run;
+here only how it reads the answer is covered.
 """
 
 from pathlib import Path
+from subprocess import CompletedProcess
+from unittest.mock import patch
+
+import pytest
 
 from scripts import affected_tests as at
 from scripts import check_specs
@@ -51,6 +55,25 @@ def test_ordinary_sources_and_docs_do_not_force_everything():
         "packages/biwenger_tools/api/logic/lineup.py",
     ):
         assert not at.forces_everything(path), path
+
+
+# --- Reading Bazel's answer ---
+
+
+@pytest.mark.parametrize(
+    ("code", "out", "expected"),
+    [
+        (0, "//core:core_tests\n", ["//core:core_tests"]),
+        (3, "//core:core_tests\n", ["//core:core_tests"]),
+        (7, "", [at.EVERYTHING]),
+        (0, "", []),
+    ],
+)
+def test_a_query_that_failed_runs_everything(code, out, expected):
+    """An error printed nothing, which read as "this change breaks no test"."""
+    answer = CompletedProcess([], code, stdout=out, stderr="")
+    with patch.object(at.subprocess, "run", return_value=answer):
+        assert at.query_tests(["//core:utils.py"]) == expected
 
 
 # --- Mapping a file to the package that owns it ---

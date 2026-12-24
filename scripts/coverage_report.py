@@ -51,9 +51,7 @@ def parse_lcov(text: str) -> dict[str, tuple[int, int]]:
 
 def source_files(files: list[str]) -> list[str]:
     """The tracked Python files that are code under test, not tests."""
-    return sorted(
-        f for f in files if f.endswith(".py") and not _NOT_SOURCE.search(f)
-    )
+    return sorted(f for f in files if f.endswith(".py") and not _NOT_SOURCE.search(f))
 
 
 def area_of(path: str) -> str:
