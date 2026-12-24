@@ -55,8 +55,11 @@ change of wording is caught by the art bible's quotes.
   is a change of the reader too: run `--quick` on both chapters. The gate tries
   every code the previous chapter's own play produced, which is a sample when
   that one was sampled too; `--quick` says how many. Playing the sample in full
-  is what takes the time: a chapter whose state does not fit the explorer's
-  limit fails the gate whatever the codes, so find that out before step 8.
+  is what takes the time. A chapter whose state does not fit the explorer's
+  limit is covered instead of explored exactly, a few minutes for each code of
+  the sample and so hours in all, once per version of the text (it goes on
+  where it was cut): start it well before step 8, and read in its report what
+  is proved and what is only possible.
 - **Passages never reached.** The gate stops on them. A real dead passage goes
   back to the author; one kept on purpose goes in `chapter-settings.json` under
   `unreached`.

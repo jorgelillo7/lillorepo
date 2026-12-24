@@ -1,6 +1,7 @@
 /** Harlowe values and the operations the supported subset needs. */
 
 import type { Expr } from "./expr.ts";
+import { trackedWith } from "./track.ts";
 
 export interface CodeHook {
   kind: "hook";
@@ -98,6 +99,10 @@ export function property(container: Value, key: Value): Value {
 
 /** `container` with `key` set to `v`, as a new value; the original is left untouched. */
 export function withProperty(container: Value, key: Value, v: Value): Value {
+  if (typeof container === "object" && !Array.isArray(container)) {
+    const t = trackedWith(container, mapKey(key), v);
+    if (t !== undefined) return t;
+  }
   if (isDataMap(container)) return { kind: "datamap", entries: { ...container.entries, [mapKey(key)]: v } };
   const at = Array.isArray(container) ? position(key) : undefined;
   if (Array.isArray(container) && at !== undefined) {

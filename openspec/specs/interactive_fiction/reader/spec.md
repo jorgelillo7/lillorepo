@@ -448,6 +448,71 @@ anywhere but the story.
   `discoveries.test.ts: a chapter entered with codes counts its own endings, not every code`,
   `progression.test.ts: a finished chapter's ending is its code's first word`
 
+
+### Requirement: A chapter too large to explore exactly is covered
+
+An exploration cut off at the state limit SHALL NOT be the end of it. The
+chapter SHALL then be explored in two runs, with some leaves of the state (a
+variable, or one key of a datamap, or one passage's visit count) left out of
+the state key:
+
+- a **covering run**, where every read of a leaf left out is answered with each
+  value that leaf ever holds. It plays every state a reader can be in, and
+  some no reader can, so what it does not find is not there: an error page, a
+  page with nothing to click and no code. This is what is proved.
+- a **witness run** of real states only, a few for each key, which gives what
+  is reported as found: passages reached, dead ends, end codes, each with the
+  clicks that lead to it.
+
+Which leaves are left out SHALL be chosen by measuring the chapter, never
+named in a setting: the ones whose absence merges most states and that few
+pages read. The choice changes the time taken and how much the covering run
+overstates, never whether it covers. It SHALL be made once per chapter and
+kept for its other entry codes. With no leaf left out, the two runs SHALL give
+exactly the exact exploration.
+
+The report SHALL keep the three apart: proved (nothing the covering run found),
+found by a real path, and possible only (end codes and passages the covering
+run gives and no real path was found for). What the covering run finds and no
+real path confirms SHALL fail the gate, with its clicks and a message that it
+may be one no reader reaches. A passage with no real path SHALL count as
+unreached. Only an end code with a real path MAY fail the chapter that
+follows; a possible-only code that chapter refuses SHALL be listed.
+
+An exploration that fits SHALL be exact, with the result it has always had.
+Each exploration of a chapter (one per entry code) SHALL be kept as it ends,
+so a gate cut short goes on from the last one and a second run plays nothing;
+progress SHALL be shown with an estimate of what is left. What is proved is
+proved for the entry codes played: across codes the pairwise sample stands.
+
+#### Scenario: nothing left out
+- **WHEN** a chapter is covered with no leaf left out
+- **THEN** the report is the exact exploration's, with an empty proof
+- *Verifies:* `cover.test.ts: with no leaf left out, the two runs give the exact exploration and nothing more`
+
+#### Scenario: a chapter covered
+- **WHEN** a chapter is explored with leaves left out
+- **THEN** it is covered in far fewer states, every real code and passage is among those the covering run gives, and what is reported as found has clicks that lead to it
+- *Verifies:* `cover.test.ts: is covered in far fewer states, and nothing it should not have is found`,
+  `cover.test.ts: every real code and passage is among the ones the covering run gives`,
+  `cover.test.ts: what it reports as real is real, with clicks that lead there`,
+  `cover.test.ts: the leaves are chosen by measuring when the chapter does not fit`,
+  `cover.test.ts: whatever leaves are left out, the covering run covers the exact exploration`
+
+#### Scenario: a broken chapter, covered
+- **WHEN** a page with nothing to click, or an error page, hides behind two values at once, or behind a visit count and a value
+- **THEN** it is found, confirmed by a real path and fails the gate; and what only the covering run finds fails it too, said to be perhaps unreal
+- *Verifies:* `cover.test.ts: a page with nothing to click behind two values at once: found, and confirmed by a real path`,
+  `cover.test.ts: an error page behind a visit count and a value: found, and confirmed`,
+  `cover.test.ts: what only the covering run finds stops the chapter too, and is said to be perhaps unreal`
+
+#### Scenario: from exact to covered, by itself
+- **WHEN** a chapter's exploration with one entry code is cut off
+- **THEN** that code and the ones after it are covered with the same leaves left out, each is kept as it ends, a second run plays nothing, and a possible-only code the chapter refuses is listed, not failed
+- *Verifies:* `cover.test.ts: exactly while it fits; then covered, with the loose leaves kept for the next code`,
+  `cover.test.ts: a second run reads what the first one kept and plays nothing`,
+  `cover.test.ts: a code the previous chapter may only give is tried for its way in, and listed when refused`
+
 ### Requirement: One command says where a chapter stands
 
 `npm run chapter` SHALL report, for one chapter read from any branch of the

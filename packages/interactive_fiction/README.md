@@ -437,6 +437,21 @@ the build with the passage name, so nothing renders silently wrong.
   Over no path of this chapter leads to, the answer to a kind of wrong code the
   explorer does not type. Strict exploration accepts those and no others, and
   fails when one is reached after all or no longer exists.
+- **A chapter too large to explore exactly:** when an exploration passes its
+  limit of states, the chapter is covered instead, by itself. Some values of
+  the state are left out of what tells two states apart, chosen by measuring
+  which ones multiply the states most. A covering run then answers every read
+  of such a value with all it can hold: it plays every state a reader can be
+  in and some no reader can, so it proves there is no error page and no page
+  with nothing to click and no code. A second run of real states gives the
+  passages, endings and codes with the clicks to each. The report keeps apart
+  what is proved, what was found by a real path and what is only possible.
+  Something only the covering run finds fails the gate, and says it may be
+  unreal: there is no way to tell but to play its clicks. It is proved for the
+  entry codes played, the same pairwise sample as before. It takes a few
+  minutes and up to 2 GB of memory for each entry code, hours for a chapter entered
+  with dozens; each code is kept as it ends, so a run cut short goes on, and
+  parity compares the pages of the real states only.
 
 - **Hidden links:** a link inside an HTML element with the `hidden` attribute
   is written and is not a choice.
@@ -453,15 +468,15 @@ The main files, not every one.
 
 | Path | What |
 |---|---|
-| `src/engine/` | Pure TypeScript, no DOM: `source` (Twee/HTML), `macros` (the supported list), `markup` and `expr` (parsers), `runtime`, `address` (a variable or a datamap key named by a series' config), `validate`, `explore`, `scenes`, `game`, `discoveries`, `text` |
+| `src/engine/` | Pure TypeScript, no DOM: `source` (Twee/HTML), `macros` (the supported list), `markup` and `expr` (parsers), `runtime`, `address` (a variable or a datamap key named by a series' config), `validate`, `explore`, `cover` and `track` (a chapter too large to explore exactly), `scenes`, `game`, `discoveries`, `text` |
 | `src/app/` | The site: `main` (the session, the title, the keys), `room3d` (three.js + Spark, fetched only where WebGL2 runs), `rooms` (pure: how a scene is shown, what stays in memory, which file loads first), `panels` (the menu's dialogs), `progression` (pure: moving, undo, endings), `pacing` (the paragraph split), `hud`, `audio`, `settings`, `picture`, `contrast`, `save`/`storage` (localStorage, in the keys and shape the 2D reader wrote) |
 | `src/app/styles/game.css` | The one stylesheet |
 | `public/_headers` | The response headers every file is served with: a CSP that allows only this origin plus WebAssembly and the renderer's blob workers, no framing, nosniff, a referrer and permissions policy, HSTS, and a year's cache for hashed files. Cloudflare reads it from `dist/` |
 | `public/manifest.webmanifest`, `public/apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, the favicon in `index.html` | The site on a home screen, and its icon: a storybook with a lit lantern on its pages, every size written by `python3 scripts/generate_web_icons.py interactive-fiction` (repo root) from the Gemini master in `scripts/web_icons/`. The maskable one keeps the whole subject inside the safe zone; the favicon is a `data:` URL so the CSP needs no more |
 | `src/contract.ts` | The shapes of `public/stories/`, shared by the build and the app |
 | `scripts/build-stories.ts` | Validates every series and writes `public/stories/` |
-| `scripts/explore.ts` | Plays every path; the report for the author. A chapter that takes the previous one's code tries every code the previous one's play produced, up to where it lets the reader in (accepted or not, and with what state), then plays in full every code up to eight, or past that a sample covering every pair of values the codes carry in; each run is separate, so memory stays at one exploration's. Its endings are each code's first word (`MARKS_JXXRCKVMDHDMRRH_2_SNOW` is `MARKS`); a text field the story compares with a string (`$v is "0812"`) is tried empty and with each such string |
-| `scripts/explore-cache.ts` | The exploration as the build and `play` read it, kept in `node_modules/.cache/` under a key of the chapters' text, the carry, the Game Over rule and the engine's source: a chapter that takes minutes is explored again only when one of those changes |
+| `scripts/explore.ts` | Plays every path; the report for the author. A chapter that takes the previous one's code tries every code the previous one's play produced, up to where it lets the reader in (accepted or not, and with what state), then plays in full every code up to eight, or past that a sample covering every pair of values the codes carry in; each run is separate, so memory stays at one exploration's. Its endings are each code's first word (`MARKS_JXXRCKVMDHDMRRH_2_SNOW` is `MARKS`); a text field the story compares with a string (`$v is "0812"`) is tried empty and with each such string. A chapter too large to explore exactly is covered instead (`src/engine/cover.ts`), and the report says what is proved, what was found by a real path and what is only possible |
+| `scripts/explore-cache.ts` | The exploration as the build and `play` read it, kept in `node_modules/.cache/` under a key of the chapters' text, the carry, the Game Over rule and the engine's source: a chapter that takes minutes is explored again only when one of those changes. Each exploration of a chapter (one per entry code) is also kept as it ends, so one that takes hours goes on where it was cut |
 | `scripts/worlds.ts`, `bake.ts`, `room-geometry.ts` | A series' worlds: the manifest checked, the files checked against their pins and hashed, every hotspot and cut-out cast onto its collider |
 | `worlds.lock.json`, `scripts/worlds-lock.ts` | The worlds this code is built with — each scene's folder in the worlds folder and the sha256 of its files — and the command that refreshes them |
 | `scripts/play.ts` | Plays each chapter's shortest path to every ending in a real Chrome — each choice on its thing in the room, else in the text, codes typed, or found already in their field when the previous chapter ends with them — and fails on a missing choice, an unplaced hotspot, no ending, a console error, or a scene with a world shown as its picture |
