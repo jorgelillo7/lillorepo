@@ -79,8 +79,10 @@ test("a circle has one letter, and a second one only to tell two people apart", 
   const all = (...names: string[]) => names.map((name) => initials(name, names));
   expect(all("Ana", "Beto", "caro")).toEqual(["A", "B", "C"]);
   expect(all("Ana", "alba", "Caro")).toEqual(["An", "Al", "C"]);
-  expect(all("Elena", "Elsa")).toEqual(["Ee", "Es"]);
-  expect(all("Ana", "Ana María")).toEqual(["An", "Am"]);
+  expect(all("Elena", "Elsa")).toEqual(["El", "Es"]);
+  expect(all("Marta", "María", "Mateo")).toEqual(["Ma", "Mr", "Mt"]);
+  expect(all("Carlos", "Carmen", "Clara", "Ca")).toEqual(["Ca", "Cr", "Cl", "C4"]);
+  expect(all("Ana", "Ana María")).toEqual(["An", "Aa"]);
   expect(all("A", "Ana")).toEqual(["A", "An"]);
   expect(all("👨‍👩‍👧 Familia", "👨‍👩‍👧 Vecinos")).toEqual(["👨‍👩‍👧f", "👨‍👩‍👧v"]);
 });

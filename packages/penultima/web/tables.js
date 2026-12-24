@@ -58,18 +58,26 @@ export function sorted(/** @type {Kept[]} */ list, /** @type {number} */ now) {
 const letters = (/** @type {string} */ name) => ("Segmenter" in Intl ? [...new Intl.Segmenter("es").segment(name)].map(({ segment }) => segment) : [...name]);
 
 /**
- * What stands for somebody in a circle: the first letter, and when others share it, the first
- * later one that tells them apart: "An" and "Al", "Ee" and "Es" for Elena and Elsa.
+ * What stands for somebody in a circle, never the same for two people: the first letter, and
+ * when others share it, the next one of the name that nobody before them on the list has taken.
  * @param {string} name
  * @param {string[]} names everybody's, this one included
  */
 export function initials(name, names) {
-  const plain = (/** @type {string | undefined} */ letter) => letter?.toLocaleUpperCase("es");
-  const [first, ...rest] = letters(name);
-  const others = names.filter((other) => other !== name).map(letters).filter((other) => plain(other[0]) === plain(first));
-  if (!others.length) return first.toLocaleUpperCase("es");
-  const apart = rest.find((letter, i) => letter.trim() && others.every((other) => plain(other[i + 1]) !== plain(letter)));
-  return first.toLocaleUpperCase("es") + (apart ?? rest[0] ?? "").toLocaleLowerCase("es");
+  const plain = (/** @type {string} */ letter) => letter.toLocaleUpperCase("es");
+  const [first] = letters(name);
+  const same = names.filter((other) => plain(letters(other)[0]) === plain(first));
+  if (same.length < 2) return plain(first);
+  /** @type {string[]} */
+  const taken = [];
+  for (const other of same) {
+    const rest = letters(other).slice(1);
+    const free = ["", ...rest].map(plain).find((letter) => (letter.trim() || !rest.length) && !taken.includes(letter));
+    const second = free ?? String(taken.length + 1);
+    if (other === name) return plain(first) + second.toLocaleLowerCase("es");
+    taken.push(second);
+  }
+  return plain(first);
 }
 
 /** What a table is called. */

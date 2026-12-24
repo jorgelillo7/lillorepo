@@ -933,6 +933,7 @@ function shareButton(transfers) {
 
 const peopleSheet = () => ({
   title: "En la mesa",
+  live: true,
   body: () => [
     h(
       "ul",

@@ -230,11 +230,11 @@ called "La mesa de" whoever opened it.
 
 The circles of the people at the table SHALL open the list of their names, those who left
 at the end and marked. A circle SHALL have the first letter of the name, and a second one
-that tells them apart when others at the table share the first.
+when others who have sat at the table share the first, never the same for two people.
 
 #### Scenario: two names with the same letter
-- **WHEN** Ana, Alba and Caro are at the table
-- **THEN** their circles say «An», «Al» and «C»
+- **WHEN** Ana, Alba and Caro are at one table, and Marta, María and Mateo at another
+- **THEN** their circles say «An», «Al» and «C», and «Ma», «Mr» and «Mt»
 - *Verifies:* `tables.test.ts: a circle has one letter, and a second one only to tell two people apart`
 
 ### Requirement: A payment between two people is noted once

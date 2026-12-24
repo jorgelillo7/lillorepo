@@ -4,6 +4,7 @@ What changed for whoever sits at a table, newest first. 🍻
 
 ### **v1.6.2 - Who Is Who (24 December 2026)**
 
+* **🍾 Tercio**: the bottle of beer has its own card, next to the caña and the doble.
 * **👥 Tap the circles** under the button to read the names of everybody at the table.
 * **🔤 Two people with the same letter** get a second one: «An» and «Al», where both were «A».
 

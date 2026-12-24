@@ -543,6 +543,9 @@ button.drink.pass {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+}
+
+button.faces {
   background: none;
 }
 
