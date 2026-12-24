@@ -6,8 +6,8 @@ Two chats are routed, each with its own command set:
    surface: text commands (`/menu`, `/analizar`, etc.) and the matching
    inline-keyboard / reply-keyboard flows.
 2. **Draft supergroup** (`config.TELEGRAM_DRAFT_CHAT_ID`) — only the
-   draft commands (`/soy`, `/pick`, `/estado`, `/deshacer`, `/exportar`)
-   and the `d:` disambiguation callback. The reply-keyboard label router
+   draft commands and callbacks (`_handle_draft_message`,
+   `_handle_draft_callback`). The reply-keyboard label router
    and every admin command/callback prefix are unreachable from this
    chat. Any other chat is dropped silently (200, no reply).
 
@@ -1398,12 +1398,10 @@ def _callback_from_user_id() -> str:
 
 
 def _handle_draft_callback(cb: dict) -> None:
-    """Dispatch a draft-group callback_query — `d:<user_id>:<player_id>` (pick
-    disambiguation), `s:<manager_id>` (the `/soy` picker) and `u:<pick>` (the
-    undo confirmation; the api checks the tapper is the admin) are the only
-    prefixes allowed here. Any other (`analizar:`, `e:`, `o:`) is refused, even
-    though the group is never shown those buttons — defense in depth against a
-    forged callback_data."""
+    """Dispatch a draft-group callback_query. Only the prefixes handled below
+    are allowed here (the api checks who may confirm an undo). Any other
+    (`analizar:`, `e:`, `o:`) is refused, even though the group is never shown
+    those buttons — defense in depth against a forged callback_data."""
     cb_data = cb.get("data", "")
     prefix, _, value = cb_data.partition(":")
     cb_id = cb["id"]
