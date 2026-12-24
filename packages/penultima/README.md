@@ -73,7 +73,8 @@ Spanish.
   table, and the table keeps only its SHA-256 next to the person. Those hashes never
   reach a page. A browser that asks for its seat again, because the answer was lost,
   keeps the one it has.
-- **A round** starts when anyone presses the bottle cap. Every phone with the page open
+- **A round** starts when anyone presses the bottle cap, after `TAKE_BACK` seconds in
+  which «Ha sido sin querer» stops it and the server knows nothing. Every phone with the page open
   turns red with "¡Otra ronda!" and shows the drinks (`web/drinks.js`), "Otra cosa" for
   anything else, and a way to sit the round out. A wine, a soft drink, a water or a
   coffee asks which one, from the usual answers or typed, a cubata asks for the spirit
@@ -132,7 +133,7 @@ Spanish.
   is left over or was missing comes out of the same sums (`accounts`, `potOf`).
 - **Lo mismo para todos** (`same`) orders the usual for everybody who has not answered.
 - **Getting even.** The bill proposes the payments that leave everybody at zero, at
-  most one fewer than people; "Hecho" records one, only while that debt is still
+  most one fewer than people; "Hecho" records one and says so with a way to undo it, only while that debt is still
   owed, so two people noting the same payment note it once, and it can be undone.
   La dolorosa starts with what is left to note down and with this phone's own debts,
   whom it owes and who owes it; the others' payments, each one's balance, what was

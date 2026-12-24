@@ -84,6 +84,23 @@ and the next call SHALL go on from its number.
 - **THEN** the order is refused with `round`, and the new round is open with the next number
 - *Verifies:* `worker.test.ts: a round called by mistake is taken back, and the next one goes on from it`
 
+### Requirement: A call can be stopped before anybody hears of it
+
+The page SHALL count down `TAKE_BACK` (3 s) before it sends a call, with a button to stop
+it. A call stopped, or overtaken by somebody else's round, SHALL NOT be sent. Putting the
+phone away SHALL send it at once, and leaving the page SHALL drop it. Whoever called an
+open round SHALL find the way to void it at the top of the screen.
+
+#### Scenario: the cap pressed by mistake
+- **WHEN** somebody presses the cap and then «Ha sido sin querer», and four seconds go by
+- **THEN** the table has no round, on that phone or on another
+- *Verifies:* `scripts/evening.py`
+
+#### Scenario: somebody else is faster
+- **WHEN** another phone's round opens while this one is counting down
+- **THEN** this one shows that round and sends nothing
+- *Verifies:* `scripts/evening.py`
+
 ### Requirement: No write is lost and none counts twice
 
 A table's state SHALL be one document with a version. A write SHALL read it, apply the
@@ -226,6 +243,17 @@ called "La mesa de" whoever opened it.
 - **THEN** it is called «Vermú» and «La mesa de Ana», and the start page's record keeps the name
 - *Verifies:* `tables.test.ts: a table is called by its name, or after whoever opened it`
 
+### Requirement: Who is at the table can be read
+
+The circles of the people at the table SHALL open the list of their names, those who left
+at the end and marked. A circle SHALL have the first letter of the name, and a second one
+when others who have sat at the table share the first, never the same for two people.
+
+#### Scenario: two names with the same letter
+- **WHEN** Ana, Alba and Caro are at one table, and Marta, María and Mateo at another
+- **THEN** their circles say «An», «Al» and «C», and «Ma», «Mr» and «Mt»
+- *Verifies:* `tables.test.ts: a circle has one letter, and a second one only to tell two people apart`
+
 ### Requirement: A payment between two people is noted once
 
 Noting a payment SHALL store it only if the bill still proposes that payment: the same
@@ -236,6 +264,15 @@ two people noting the same payment note it once. A stored payment SHALL be remov
 - **WHEN** a debt of 2.50 € is noted as paid by one person and then by the other, and then a payment nobody owes is noted
 - **THEN** the table holds one payment
 - *Verifies:* `worker.test.ts: a payment noted by two people counts once, and one that nobody owes is not noted`
+
+After noting one the page SHALL say who paid whom and how much, with a way to undo it, or
+say that the accounts had changed when it was not stored. The accounts SHALL keep in sight,
+unfolded, the payments of whoever is looking.
+
+#### Scenario: a payment is seen to be done
+- **WHEN** somebody presses «Hecho», then «Deshacer», then «Hecho» again
+- **THEN** the page says who paid and how much, the debt comes back, and the second time the payment stays listed at the top
+- *Verifies:* `scripts/evening.py`
 
 ### Requirement: Only this site's page writes, and only sane values
 

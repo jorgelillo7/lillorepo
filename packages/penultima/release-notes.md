@@ -2,6 +2,26 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.6.5 - Paid, and It Shows (24 December 2026)**
+
+* **✅ «Hecho» says so**: a green notice tells who has paid whom and how much, with «Deshacer» for a tap by mistake.
+* **🧾 Your payments stay in sight** at the top of the accounts. They were only at the end of the detail.
+
+### **v1.6.4 - By Mistake (24 December 2026)**
+
+* **⏱️ «¡Otra ronda!» counts to three** before the table hears of it. «Ha sido sin querer» stops it, and nobody is told anything.
+* **↩️ «Anular esta ronda»** is now at the top for whoever called it. It was under all the drinks.
+
+### **v1.6.3 - Everybody in the Detail (24 December 2026)**
+
+* **🧾 Who pays whom**: the detail of the accounts lists every payment, yours first and outlined. Yours were only at the top, and it looked as if you were missing.
+
+### **v1.6.2 - Who Is Who (24 December 2026)**
+
+* **🍾 Tercio**: the bottle of beer has its own card, next to the caña and the doble.
+* **👥 Tap the circles** under the button to read the names of everybody at the table.
+* **🔤 Two people with the same letter** get a second one: «An» and «Al», where both were «A».
+
 ### **v1.6.1 - The Last Tap Wins (24 December 2026)**
 
 * **📶 Poor signal**: an order that did not get out waits, also with a sheet open, and goes by itself when the signal is back. If you change your mind meanwhile, the last tap wins: the old one used to come back over it. After two minutes it asks you first.

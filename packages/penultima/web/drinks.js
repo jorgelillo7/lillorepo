@@ -10,6 +10,7 @@
 export const DRINKS = [
   { id: "cana", one: "Caña", many: "Cañas", cents: 250 },
   { id: "doble", one: "Doble", many: "Dobles", cents: 350 },
+  { id: "tercio", one: "Tercio", many: "Tercios", cents: 350 },
   { id: "vermu", one: "Vermú", many: "Vermús", cents: 300 },
   { id: "vino", one: "Vino", many: "Vinos", cents: 300, kinds: ["Vino tinto", "Vino blanco", "Vino rosado"] },
   {

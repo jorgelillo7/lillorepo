@@ -7,7 +7,7 @@ import { accounts, billShares, order, owing, potOf, settle, shares, usual } from
 import { allowed, canRing, forgetAddress, hushBell, needsHomeScreen, pushAddress, refused, rememberTable } from "./bell.js";
 import { euros, parseEuros } from "./euros.js";
 import { Failed, follow, glance, openTable } from "./sync.js";
-import { dayOf, keep, sorted, summary, titleOf } from "./tables.js";
+import { dayOf, initials, keep, sorted, summary, titleOf } from "./tables.js";
 
 const app = document.getElementById("app");
 const sheet = document.getElementById("sheet");
@@ -94,6 +94,7 @@ const REASONS = {
   cents: "Revisa el importe.",
   payer: "Di quién paga.",
   billed: "Esa ronda ya está en una cuenta. Deshaz la cuenta para cambiarla.",
+  "debt-changed": "Las cuentas acaban de cambiar. Mira cómo han quedado.",
   "no-rounds": "No hay rondas por pagar.",
   people: "Di quién pone.",
   puts: "En el bote no caben más apuntes.",
@@ -123,7 +124,16 @@ function complain(reason) {
   if (reason === "offline-news" && unsent) return;
   show(reason);
 }
+/** Good news in the same place, with a way back. */
+function tell(text, undo) {
+  (sheet.open ? sheet : document.body).append(toast);
+  toast.classList.add("good");
+  toast.replaceChildren(...[h("p", {}, `✓ ${text}`), undo && h("button", { type: "button", on: undo }, "Deshacer")].filter(Boolean));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(dismiss, 8000);
+}
 function show(reason, retry = false) {
+  toast.classList.remove("good");
   (sheet.open ? sheet : document.body).append(toast);
   toast.replaceChildren(
     ...[
@@ -196,10 +206,8 @@ function send(event, type, more = {}, then) {
 
 /* ---- Pieces ---- */
 
-const firstLetter = (name) => ("Segmenter" in Intl ? [...new Intl.Segmenter("es").segment(name)][0].segment : [...name][0]).toLocaleUpperCase("es");
-
 const face = (person) => {
-  const circle = h("span", { class: "face", "aria-hidden": true }, firstLetter(person.name));
+  const circle = h("span", { class: "face", "aria-hidden": true }, initials(person.name, state.people.map(({ name }) => name)));
   circle.style.background = FACES[person.id % FACES.length];
   return circle;
 };
@@ -718,11 +726,27 @@ function cancelButton(round, then) {
   );
 }
 
-/** One payment that leaves somebody even, with its "Hecho". */
-const debtRow = ({ from, to, cents }) =>
+/** A payment already noted, in the words of whoever is looking. */
+const paymentText = ({ from, to, cents }) =>
+  from === state.me ? `Has pagado ${euros(cents)} a ${nameOf(to)}` : `${nameOf(from)} ${to === state.me ? `te ha pagado ${euros(cents)}` : `ha pagado ${euros(cents)} a ${nameOf(to)}`}`;
+
+function settleDebt(event, debt) {
+  const before = new Set(state.payments.map(({ id }) => id));
+  send(event, "settle", debt, () => tellPaid(debt, before));
+}
+
+/** Says that a payment is noted, or that somebody changed the accounts first. */
+function tellPaid({ from, to, cents }, before) {
+  const payment = state.payments.find((one) => !before.has(one.id) && one.from === from && one.to === to && one.cents === cents);
+  if (!payment) return complain("debt-changed");
+  tell(`${paymentText(payment)}.`, (event) => send(event, "unsettle", { payment: payment.id }, () => tell("Deshecho: vuelve a estar pendiente.")));
+}
+
+/** One payment that leaves somebody even, with its "Hecho"; `list` tells apart the lists that repeat it. */
+const debtRow = ({ from, to, cents }, list) =>
   h(
     "li",
-    { class: "debt" },
+    { class: list === "all" && (from === state.me || to === state.me) ? "debt own" : "debt" },
     h(
       "span",
       { class: "who" },
@@ -733,7 +757,7 @@ const debtRow = ({ from, to, cents }) =>
           : h("span", {}, h("strong", {}, nameOf(from)), " paga a ", h("strong", {}, nameOf(to))),
     ),
     h("span", { class: "sum" }, euros(cents)),
-    h("button", { type: "button", key: `paid-${from}-${to}`, "aria-label": `Hecho: ${nameOf(from)} ha pagado ${euros(cents)} a ${nameOf(to)}`, on: (event) => send(event, "settle", { from, to, cents }) }, "Hecho"),
+    h("button", { type: "button", key: `paid-${list}-${from}-${to}`, "aria-label": `Hecho: ${nameOf(from)} ha pagado ${euros(cents)} a ${nameOf(to)}`, on: (event) => settleDebt(event, { from, to, cents }) }, "Hecho"),
   );
 
 /** What is still to be noted down: one button per round, or one for all when the bar charges at the end. */
@@ -853,8 +877,10 @@ const billSheet = () => ({
         mine.length === 0
           ? !potOpen() && h("p", { class: "even" }, "Estás en paz")
           : mine.length > MANY && mine.every(({ to }) => to === state.me)
-            ? [h("p", { class: "even" }, `Te deben ${euros(mine.reduce((sum, { cents }) => sum + cents, 0))} entre ${mine.length}`), fold("owed", "Quién te debe", h("ul", { class: "rows" }, mine.map(debtRow)))]
-            : h("ul", { class: "rows" }, mine.map(debtRow)),
+            ? [h("p", { class: "even" }, `Te deben ${euros(mine.reduce((sum, { cents }) => sum + cents, 0))} entre ${mine.length}`), fold("owed", "Quién te debe", h("ul", { class: "rows" }, mine.map((debt) => debtRow(debt, "mine"))))]
+            : h("ul", { class: "rows" }, mine.map((debt) => debtRow(debt, "mine"))),
+        state.payments.some(({ from, to }) => from === state.me || to === state.me) &&
+          h("ul", { class: "paid" }, state.payments.filter(({ from, to }) => from === state.me || to === state.me).map((payment) => h("li", {}, `✓ ${paymentText(payment)}`))),
         transfers.length > 0 && shareButton(transfers),
       ],
       rounds.length > 0 &&
@@ -869,7 +895,7 @@ const billSheet = () => ({
         fold(
           "bill",
           "Ver el detalle",
-          others.length > 0 && [h("h2", {}, "Los demás, para quedar en paz"), h("ul", { class: "rows" }, others.map(debtRow))],
+          others.length > 0 && [h("h2", {}, "Quién paga a quién"), h("ul", { class: "rows" }, [...mine, ...others].map((debt) => debtRow(debt, "all")))],
           guesses > 0 && h("p", { class: "muted" }, guesses === 1 ? "Una ronda va con precios a ojo." : `${guesses} rondas van con precios a ojo.`),
           h("h2", {}, "Cómo va cada uno"),
           h(
@@ -933,6 +959,21 @@ function shareButton(transfers) {
   return h("a", { class: "button", href: whatsApp(text), target: "_blank", rel: "noreferrer" }, "Enviar las cuentas por WhatsApp");
 }
 
+const peopleSheet = () => ({
+  title: "En la mesa",
+  live: true,
+  body: () => [
+    h(
+      "ul",
+      { class: "rows" },
+      [...here(), ...state.people.filter((person) => person.gone)].map((person) =>
+        h("li", {}, h("span", { class: "who" }, face(person), h("span", {}, person.name, person.id === state.me ? h("small", {}, "Tú") : person.gone && h("small", {}, "Ya se ha ido")))),
+      ),
+    ),
+    h("button", { type: "button", class: "wide", key: "invite-3", on: () => openSheet(inviteSheet()) }, "Invitar a alguien más"),
+  ],
+});
+
 const nameSheet = () => ({
   title: "¿Cómo se llama la mesa?",
   keep: true,
@@ -981,8 +1022,49 @@ function header() {
   );
 }
 
-const callButton = (after) =>
-  h("button", { type: "button", class: "cap", key: "call", on: (event) => send(event, "call", { after }) }, capArt(), h("span", {}, "¡Otra", h("br"), "ronda!"));
+/** Seconds to take back a call before the table hears of it. */
+const TAKE_BACK = 3;
+/**
+ * The call being counted down on this phone; the server knows nothing of it yet.
+ * @type {{ after: number, left: number, timer: number } | null}
+ */
+let calling = null;
+
+function startCall(event) {
+  if (calling || event.currentTarget.getAttribute("aria-busy") === "true") return;
+  calling = { after: lastNumber(), left: TAKE_BACK, timer: setInterval(() => (--calling.left > 0 ? draw() : callNow()), 1000) };
+  say(`Avisando a la mesa en ${TAKE_BACK} segundos. Puedes pararlo.`);
+  draw();
+}
+
+function dropCall() {
+  clearInterval(calling?.timer);
+  calling = null;
+}
+
+function callNow() {
+  const { after } = calling;
+  dropCall();
+  draw();
+  send({ currentTarget: app.querySelector('[data-key="call"]') }, "call", { after });
+}
+// A phone put away has made up its mind; a page left for another has not.
+document.addEventListener("visibilitychange", () => document.hidden && calling && callNow());
+window.addEventListener("pagehide", dropCall);
+
+function callingScreen() {
+  return [
+    h(
+      "section",
+      { class: "call-area" },
+      h("p", { class: "even" }, "Avisando a la mesa…"),
+      h("div", { class: "cap count-down", "aria-hidden": true }, capArt(), h("span", {}, String(calling.left))),
+      h("button", { type: "button", class: "main", key: "take-back", on: () => (dropCall(), say("No se ha avisado a nadie."), draw()) }, "Ha sido sin querer"),
+    ),
+  ];
+}
+
+const callButton = () => h("button", { type: "button", class: "cap", key: "call", on: startCall }, capArt(), h("span", {}, "¡Otra", h("br"), "ronda!"));
 
 /** `after` for the next call counts the rounds taken back too. */
 const lastNumber = () => state.rounds.at(-1)?.n ?? 0;
@@ -1001,8 +1083,8 @@ function idleScreen(last) {
     h(
       "section",
       { class: "call-area" },
-      callButton(lastNumber()),
-      here().length > 1 && h("p", { class: "faces" }, h("span", { class: "visually-hidden" }, `En la mesa: ${list(here().map((person) => person.name))}`), here().map(face)),
+      callButton(),
+      here().length > 1 && h("button", { type: "button", class: "faces", key: "people", on: () => openSheet(peopleSheet()) }, h("span", { class: "visually-hidden" }, `En la mesa: ${list(here().map((person) => person.name))}`), here().map(face)),
       bellOffer(),
       !last && h("p", {}, "Cuando alguien diga «¡otra ronda!», que lo pulse. A todos les saldrá para pedir."),
       !last && potButton(),
@@ -1021,6 +1103,7 @@ function askScreen(round) {
   const favourite = usual(state, state.me, round.n);
   return [
     h("section", { class: "asks" }, h("h2", {}, "¡Otra ronda!"), h("p", {}, round.by === state.me ? "La has pedido tú. ¿Qué quieres?" : `La pide ${nameOf(round.by)}. ¿Qué quieres?`)),
+    round.by === state.me && round.state === "open" && cancelButton(round),
     favourite &&
       h(
         "button",
@@ -1029,7 +1112,6 @@ function askScreen(round) {
         h("span", {}, h("small", {}, "Lo mismo"), drinkName(favourite)),
       ),
     ...drinkMenu(round, state.me, answered),
-    round.by === state.me && round.state === "open" && cancelButton(round),
   ];
 }
 
@@ -1055,6 +1137,7 @@ function waitScreen(round) {
   const group = (key, title, ...children) => (leads ? h("section", { class: `card ${key}` }, h("h2", {}, title), children) : h("section", { class: `card ${key}` }, fold(key, title, children)));
   const close = (event) => send(event, "close", { round: round.n }, closeSheet);
   return [
+    leads && cancelButton(round),
     h(
       "section",
       { class: "card mine" },
@@ -1107,7 +1190,6 @@ function waitScreen(round) {
         ),
       ),
     h("button", { type: "button", class: "wide", key: "add", on: () => openSheet(addSheet(round.n)) }, "+ Alguien sin móvil"),
-    leads && cancelButton(round),
     h(
       "div",
       { class: "bar" },
@@ -1174,12 +1256,13 @@ function ticketScreen(round) {
           state.atEnd ? h("button", { type: "button", class: "link", key: "pay", on: pay }, "Esta la pagamos ahora") : h("button", { type: "button", class: "wide", key: "serve", on: serve }, "Nos lo cobran todo al final"),
         ],
       lines.length > 0 && !carries && !state.atEnd && h("button", { type: "button", class: "link", key: "pay", on: pay }, "Apuntar quién paga"),
-      (!carries || lines.length === 0) && h("button", { type: "button", class: lines.length ? "link" : "main", key: "call", on: (event) => send(event, "call", { after: lastNumber() }) }, "¡Otra ronda!"),
+      (!carries || lines.length === 0) && h("button", { type: "button", class: lines.length ? "link" : "main", key: "call", on: startCall }, "¡Otra ronda!"),
     ),
   ];
 }
 
 function screen() {
+  if (calling) return callingScreen();
   const last = current();
   if (!last) return idleScreen();
   const mine = last.picks[state.me];
@@ -1202,7 +1285,7 @@ function draw() {
   document.title = `${title()} · La penúltima`;
   keepFocus(app, [header(), h("main", { class: "table", tabindex: "-1" }, ...screen())]);
   const round = current();
-  const now = `${round?.n}-${round?.state}-${atTheBar()}-${Boolean(round?.picks[state.me])}-${changing}`;
+  const now = `${round?.n}-${round?.state}-${atTheBar()}-${Boolean(round?.picks[state.me])}-${changing}-${calling !== null}`;
   if (now !== shown) {
     window.scrollTo({ top: 0 });
     if (document.activeElement === document.body) app.querySelector("main").focus({ preventScroll: true });
@@ -1243,6 +1326,7 @@ shout.addEventListener("click", () => (shout.hidden = true));
 function onState(next) {
   const first = state === null;
   state = next;
+  if (calling && calling.after !== lastNumber()) dropCall();
   if (state.me === null) return renderJoin();
   const last = current();
   const isNew = last?.state === "open" && last.n !== lastRound;
@@ -1345,7 +1429,7 @@ function pasteForm() {
 
 /** How many tables are asked for their news when the start page opens: the first ones, and the ones not asked for longest. */
 const FRESH = 3;
-const VERSION = "1.6.1";
+const VERSION = "1.6.5";
 const PRIVACY = "https://jorgelillo7.github.io/privacy/penultima/";
 const PLAY = "https://play.google.com/store/apps/details?id=com.jorgelillo.penultima";
 /** An iPad says it is a Mac, but no Mac has a touch screen. */
@@ -1416,6 +1500,7 @@ async function refresh(one, card) {
 }
 
 function renderJoin() {
+  dropCall();
   const drawn = document.getElementById("already");
   if (drawn) return drawn.replaceWith(alreadyHere());
   if (sheet.open) closeSheet();
@@ -1466,6 +1551,7 @@ function alreadyHere() {
 }
 
 function gone() {
+  dropCall();
   storage.set("tables", storage.get("tables", []).filter(({ token }) => !location.pathname.endsWith(token)));
   app.replaceChildren(
     h("main", { class: "door" }, cheers(), h("h1", {}, "Esta mesa ya no está"), h("p", { class: "line" }, "Las mesas se borran solas cuando pasa un tiempo sin usarlas. ¿Abrimos otra?"), h("a", { class: "button main", href: "/" }, "Abrir mesa")),

@@ -63,6 +63,7 @@ class Phone:
 
     def call(self):
         self.tap("¡Otra ronda!")
+        self.page.get_by_text("La has pedido tú").wait_for()
         self.page.wait_for_timeout(1700)  # The shout covers the drinks meanwhile.
 
     def shot(self, name):
@@ -87,6 +88,10 @@ def evening(site, ana, beto, caro):
         phone.page.locator(".cap").wait_for()
     ana.page.get_by_text("Sois 3").wait_for()
     ana.shot("table")
+    ana.page.locator(".faces").click()
+    expect(ana.page.get_by_role("dialog").get_by_text("Caro")).to_be_visible()
+    ana.shot("people")
+    ana.tap("Cerrar")
 
     ana.tap("¿Ponéis bote?")
     ana.write("¿Cuánto pone cada uno?", "20")
@@ -94,6 +99,7 @@ def evening(site, ana, beto, caro):
     ana.tap("Hacer bote")
     expect(beto.page.get_by_role("button", name="Quedan 60,00")).to_be_visible()
 
+    called_by_mistake(ana, beto)
     ana.call()
     ana.shot("drinks")
     for phone, kind in ((ana, "cana"), (beto, "cana"), (caro, "vermu")):
@@ -123,7 +129,58 @@ def evening(site, ana, beto, caro):
     caro.page.get_by_text("te debe").first.wait_for()
     expect(caro.page.locator("#sheet")).to_contain_text("13,50")
     caro.shot("shared")
+    caro.page.get_by_text("Ver el detalle").click()
+    every = caro.page.locator("#sheet details li.debt")
+    expect(every).to_have_count(2)
+    expect(every.first).to_contain_text("te debe")
+    expect(every.nth(1)).to_contain_text("paga a")
+    caro.shot("detail")
+    toast = caro.page.locator("#toast")
+    for again in (False, True):
+        caro.page.locator('[data-key^="paid-mine-"]').click()
+        expect(toast).to_contain_text("Ana te ha pagado 13,50")
+        expect(caro.page.locator(".paid")).to_contain_text("Ana te ha pagado 13,50")
+        if not again:
+            caro.shot("paid")
+            toast.get_by_role("button", name="Deshacer").click()
+            expect(toast).to_contain_text("Deshecho")
+            expect(caro.page.locator(".paid")).to_have_count(0)
+    expect(caro.page.get_by_text("Estás en paz")).to_be_visible()
     lost_taps(ana, beto)
+
+
+def called_by_mistake(ana, beto):
+    """A call stopped in time never reaches the table, nor one that comes second."""
+    calls = []
+
+    def note(request):
+        if '"call"' in (request.post_data or ""):
+            calls.append(request)
+
+    for phone in (ana, beto):
+        phone.page.on("request", note)
+    ana.tap("¡Otra ronda!")
+    ana.shot("counting_down")
+    ana.tap("Ha sido sin querer")
+    ana.page.wait_for_timeout(4000)
+    for phone in (ana, beto):
+        expect(phone.page.locator("button.cap")).to_be_visible()
+    if calls:
+        ana.problems.append("a call taken back was sent")
+
+    beto.tap("¡Otra ronda!")
+    beto.page.wait_for_timeout(1500)
+    ana.tap("¡Otra ronda!")
+    beto.page.get_by_text("La has pedido tú").wait_for()
+    ana.page.get_by_text("La pide Beto. ¿Qué quieres?").wait_for()
+    ana.page.wait_for_timeout(3000)
+    if len(calls) != 1:
+        ana.problems.append(f"{len(calls)} calls sent for one round")
+    beto.shot("called")
+    beto.tap("Anular esta ronda")
+    beto.tap("Sí, anularla")
+    for phone in (ana, beto):
+        expect(phone.page.locator("button.cap")).to_be_visible()
 
 
 def lost_taps(ana, beto):
