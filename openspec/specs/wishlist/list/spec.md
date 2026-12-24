@@ -38,6 +38,30 @@ SHALL be accepted, so the address cannot be used to fill the database.
 - **THEN** it is refused and nothing is stored
 - *Verifies:* `worker.test.ts: a gift that is not on the list, or a request from another site, is refused`
 
+#### Scenario: the gift goes while the page is open
+- **WHEN** a guest reserves a gift the owner has hidden or deleted since the page was opened, or deletes between the Worker's check and its insert
+- **THEN** no claim is stored, the page says the gift is no longer on the list, and it reads the list again
+- *Verifies:* `worker.test.ts: a gift deleted between the check and the reservation leaves no claim`,
+  `failure.test.ts: a gift that left the list says so and asks for the list again; the rest only for who has what`
+
+### Requirement: Enter saves, and an old link still shows gifts
+
+In every sheet with a text field, Enter SHALL save, as the phone keyboard's key does:
+«Cancelar» SHALL NOT be a submit button, because Enter presses a form's first one. Each
+sheet SHALL have a name for a screen reader. A filter in the address that the list no
+longer has SHALL be ignored.
+
+#### Scenario: typing a name and pressing Enter
+- **WHEN** a guest types their name and presses Enter
+- **THEN** the gift is reserved, as with «Reservar»
+- *Verifies:* `page.test.ts: Enter in a sheet's text field saves: its first submit button is never the one that cancels`,
+  `page.test.ts: every sheet has a name for a screen reader`
+
+#### Scenario: a link to someone switched off
+- **WHEN** the page opens with `?para=` of a recipient no longer on the list
+- **THEN** it shows the whole list
+- *Verifies:* `match.test.ts: is kept only while the list has that option`
+
 ### Requirement: A page that cannot read the list says why
 
 When the list, who has reserved what, or a change cannot be read or saved, the list page
@@ -125,6 +149,11 @@ sheet that shows the gift, before marking bought, undoing a purchase or releasin
 - **WHEN** a gift marked bought by mistake is set back
 - **THEN** only the claimer's browser can, and the gift is reserved again with no time of purchase
 - *Verifies:* `worker.test.ts: only the browser that marked a gift bought can undo it, and it is reserved again`
+
+#### Scenario: a guest who comes back next year
+- **WHEN** a browser that already has the cookie reserves another gift
+- **THEN** it gets the same token again with its full life, counted from this reservation
+- *Verifies:* `worker.test.ts: every reservation renews the cookie with the same token`
 
 #### Scenario: the cookie
 - **WHEN** a gift is reserved for the first time from a browser

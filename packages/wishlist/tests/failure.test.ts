@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 // @ts-expect-error: a plain browser module without types
-import { backAt, canRetry, failureKind, messageFor } from "../web/failure.js";
+import { backAt, canRetry, failureKind, messageFor, refusal } from "../web/failure.js";
 
 // Cloudflare's free plan counts its day in UTC, so the hour the list comes back is
 // 00:00 UTC seen from the visitor's own clock.
@@ -73,5 +73,14 @@ describe("what the page says", () => {
     expect(canRetry("list", "quota")).toBe(false);
     expect(canRetry("claims", "quota")).toBe(false);
     expect(canRetry("save", "server")).toBe(false);
+  });
+});
+
+describe("a change the Worker refuses", () => {
+  test("a gift that left the list says so and asks for the list again; the rest only for who has what", () => {
+    expect(refusal("gift")).toEqual({ message: "Ese regalo ya no está en la lista.", reload: true });
+    expect(refusal("taken")).toMatchObject({ message: expect.stringContaining("acaba de reservarlo"), reload: false });
+    expect(refusal("not-yours")).toMatchObject({ message: expect.stringContaining("otro móvil"), reload: false });
+    expect(refusal(undefined)).toEqual({ message: messageFor("save", "server"), reload: false });
   });
 });

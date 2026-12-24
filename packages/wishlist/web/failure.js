@@ -56,5 +56,25 @@ export function messageFor(what, kind, { now, timeZone } = {}) {
   }
 }
 
+/**
+ * What the Worker's own refusal of a change means: its sentence, and whether the list
+ * itself is out of date and has to be read again, not only who has what.
+ */
+export function refusal(error) {
+  switch (error) {
+    case "taken":
+      return { message: "Alguien acaba de reservarlo. La lista ya está al día.", reload: false };
+    case "not-yours":
+      return {
+        message: "Esa reserva se hizo desde otro móvil u ordenador, así que solo se puede cambiar desde allí.",
+        reload: false,
+      };
+    case "gift":
+      return { message: "Ese regalo ya no está en la lista.", reload: true };
+    default:
+      return { message: messageFor("save", "server"), reload: false };
+  }
+}
+
 /** A button to try again only helps when what failed may work a moment later. */
 export const canRetry = (what, kind) => what !== "save" && kind !== "quota";

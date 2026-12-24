@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 // @ts-expect-error: a plain browser module without types
-import { nameMatches } from "../web/match.js";
+import { knownFilter, nameMatches } from "../web/match.js";
 
 describe("searching gifts by name", () => {
   test("ignores case and accents, in both directions", () => {
@@ -16,5 +16,14 @@ describe("searching gifts by name", () => {
   test("an empty search matches everything", () => {
     expect(nameMatches("Puzle", "")).toBe(true);
     expect(nameMatches("Puzle", "   ")).toBe(true);
+  });
+});
+
+describe("a filter from the address", () => {
+  test("is kept only while the list has that option", () => {
+    const options = [{ id: "older" }];
+    expect(knownFilter("older", options)).toBe("older");
+    expect(knownFilter("younger", options)).toBe("");
+    expect(knownFilter("older", undefined)).toBe("");
   });
 });

@@ -120,6 +120,30 @@ describe("claims", () => {
   });
 });
 
+describe("claims that outlast something", () => {
+  test("every reservation renews the cookie with the same token", async () => {
+    const ana = visitor();
+    const first = (await ana("/api/reserve", { id: GIFT })).headers.get("Set-Cookie") ?? "";
+    const second = (await ana("/api/reserve", { id: OTHER_GIFT })).headers.get("Set-Cookie") ?? "";
+    expect(second).toMatch(/Max-Age=\d+/);
+    expect(second.split(";")[0]).toBe(first.split(";")[0]);
+  });
+
+  test("a gift deleted between the check and the reservation leaves no claim", async () => {
+    const { db, sqlite } = database();
+    const prepare = db.prepare.bind(db);
+    db.prepare = (sql: string) => {
+      if (sql.startsWith("INSERT INTO claims")) sqlite.prepare("DELETE FROM gifts WHERE id = ?").run(GIFT);
+      return prepare(sql);
+    };
+    env = environment(db, served);
+    const response = await visitor()("/api/reserve", { id: GIFT, name: "Ana" });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "gift" });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM claims").get()).toEqual({ n: 0 });
+  });
+});
+
 describe("admin", () => {
   test("asks for credentials, and stays closed while they are unset", async () => {
     const guest = visitor();
