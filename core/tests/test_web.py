@@ -4,9 +4,11 @@ import base64
 import gzip
 import hashlib
 import time
+from unittest.mock import MagicMock
 
 from flask import Flask, session, url_for
 
+from core.web import ratelimit
 from core.web.compress import compress_responses
 from core.web.csrf import get_csrf_token, verify_csrf_token
 from core.web.headers import add_security_headers, harden_session_cookie, style_hashes
@@ -50,6 +52,21 @@ def test_rate_limiter_blocks_then_recovers():
     assert limiter.allow("other-ip")  # keys are independent
     time.sleep(0.06)
     assert limiter.allow("ip")  # window slid
+
+
+def test_rate_limiter_drops_the_keys_whose_window_has_passed(monkeypatch):
+    monkeypatch.setattr(ratelimit, "PRUNE_ABOVE", 3)
+    clock = MagicMock(return_value=0.0)
+    monkeypatch.setattr(ratelimit.time, "monotonic", clock)
+    limiter = RateLimiter(2, 60)
+    for key in ("a", "b"):
+        limiter.allow(key)
+    clock.return_value = 30.0
+    assert limiter.allow("blocked") and limiter.allow("blocked")
+    clock.return_value = 61.0
+    limiter.allow("d")
+    assert set(limiter._events) == {"blocked", "d"}
+    assert not limiter.allow("blocked")
 
 
 def test_rate_limiter_reset():

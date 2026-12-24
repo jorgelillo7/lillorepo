@@ -20,7 +20,7 @@ traffic and confirmed against real transactions.
 
 `transfer_player`, `release_player`, `revert_transfer` and `apply_bonus` SHALL
 post exactly once and SHALL NOT be wrapped in
-[`http-retry`](../http-retry/spec.md). A failure SHALL surface to the caller.
+[`http-retry`](../../core/http-retry/spec.md). A failure SHALL surface to the caller.
 
 None of these endpoints carries an idempotency key, and all of them answer
 `204` with an empty body. A response lost in transit is therefore
@@ -225,7 +225,7 @@ Biwenger's captain price cap the lineup is still saved, missing only the ©,
 rather than being abandoned. Who may wear it is decided upstream, in
 [`auto-pick-lineup`](../../biwenger_tools/auto-pick-lineup/spec.md).
 
-The PUT SHALL go through [`http-retry`](../http-retry/spec.md): saving a lineup
+The PUT SHALL go through [`http-retry`](../../core/http-retry/spec.md): saving a lineup
 is idempotent — the same eleven written twice is the same eleven — so a 5xx is
 worth retrying, while a 4xx (rejected captain, malformed payload) is a verdict
 and surfaces at once.
@@ -258,7 +258,7 @@ the confirmation the caller reports back: an accepted offer comes back
 one stays `rejected`.
 
 `decide_offer` SHALL NOT be wrapped in
-[`http-retry`](../http-retry/spec.md). It is unlike the admin mutations in one
+[`http-retry`](../../core/http-retry/spec.md). It is unlike the admin mutations in one
 way that looks like it should matter — it answers with a body, so a retry could
 in principle read the echoed status instead of guessing — and like them in the
 one that decides it: accepting an offer moves money, and a reply lost in

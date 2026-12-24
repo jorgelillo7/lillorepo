@@ -206,8 +206,11 @@ the deploy pool on purpose: `biwenger-tools-sa` trusts every provider in
 would hand them the deploy identity. The `github-plan` provider admits only
 this repository's `infra.yml`, on any ref; fork pull requests get no OIDC token.
 
-Needs the repository secret `TF_BILLING_ACCOUNT` (the billing account id, kept
-out of public logs by GitHub's masking). Not a required check.
+Needs the repository secrets `TF_BILLING_ACCOUNT` and `TF_ALERT_EMAIL`, which
+GitHub masks in the public logs. A run started by Dependabot gets no Actions
+secrets, so the plan fails there: update the branch by hand
+(`gh pr update-branch <PR>`) and it runs again with them, or store both once more
+with `gh secret set <NAME> --app dependabot`. Not a required check.
 
 ## Branch protection on `master`
 

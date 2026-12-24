@@ -12,8 +12,9 @@ updates:
     schedule:
       interval: "monthly"
     groups:
-      # One PR per month covering every action bump — each merge of
-      # deploy.yml triggers a full redeploy, so batching beats five PRs.
+      # One PR per month covering every action bump: one review instead of
+      # five. Merging it deploys nothing (no service's files change), so the
+      # bumped deploy steps first run with the next real deploy.
       actions:
         patterns: ["*"]
 

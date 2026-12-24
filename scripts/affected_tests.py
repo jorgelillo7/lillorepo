@@ -52,7 +52,7 @@ EVERYTHING = "//..."
 
 def changed_files(base: str, head: str = "HEAD") -> list[str]:
     diff = subprocess.run(
-        ["git", "diff", "--name-only", f"{base}...{head}"],
+        ["git", "diff", "--name-only", "--no-renames", f"{base}...{head}"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -101,8 +101,12 @@ def query_tests(labels: list[str]) -> list[str]:
         capture_output=True,
         text=True,
     )
-    # `--keep_going` still exits non-zero when some label is unknown to the
-    # graph (a file Bazel never sees). The targets it did resolve are valid.
+    # `--keep_going` exits 3 when some label is unknown to the graph (a file
+    # Bazel never sees); the targets it did resolve are valid. Any other
+    # failure says nothing about what breaks, so everything runs.
+    if result.returncode not in (0, 3):
+        print(result.stderr, file=sys.stderr)
+        return [EVERYTHING]
     return sorted({t for t in result.stdout.splitlines() if t.startswith("//")})
 
 
@@ -116,6 +120,13 @@ def main() -> int:
     forcing = [f for f in files if forces_everything(f)]
     if forcing:
         print(f"# build graph touched: {forcing[0]}", file=sys.stderr)
+        print(EVERYTHING)
+        return 0
+
+    gone = [f for f in files if label_for(f) and not (REPO_ROOT / f).exists()]
+    if gone:
+        # Bazel no longer knows its label, so it cannot say what used it.
+        print(f"# file deleted from a package: {gone[0]}", file=sys.stderr)
         print(EVERYTHING)
         return 0
 
