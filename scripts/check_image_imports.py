@@ -29,15 +29,9 @@ def build(module: str) -> list[Path]:
     """Build the module's layers; return the tar files that exist."""
     name = Path(module).name
     targets = [f"//{module}:{name}_{layer}_layer" for layer in LAYERS]
-    subprocess.run(
-        ["bazel", "build", "--keep_going", *targets], check=False, capture_output=True
-    )
+    subprocess.run(["bazel", "build", "--keep_going", *targets], check=False, capture_output=True)
     out = Path("bazel-bin") / module
-    return [
-        out / f"{name}_{layer}_layer.tar"
-        for layer in LAYERS
-        if (out / f"{name}_{layer}_layer.tar").exists()
-    ]
+    return [out / f"{name}_{layer}_layer.tar" for layer in LAYERS if (out / f"{name}_{layer}_layer.tar").exists()]
 
 
 def assemble(tars: list[Path], root: Path) -> Path:
@@ -55,11 +49,7 @@ def assemble(tars: list[Path], root: Path) -> Path:
 
 def exists(app: Path, dotted: str) -> bool:
     path = app.joinpath(*dotted.split("."))
-    return (
-        path.with_suffix(".py").exists()
-        or (path / "__init__.py").exists()
-        or path.is_dir()
-    )
+    return path.with_suffix(".py").exists() or (path / "__init__.py").exists() or path.is_dir()
 
 
 def missing_imports(app: Path) -> list[tuple[str, str]]:
@@ -76,9 +66,7 @@ def missing_imports(app: Path) -> list[tuple[str, str]]:
             else:
                 continue
             for dotted in names:
-                if dotted.split(".")[0] in ("core", "packages") and not exists(
-                    app, dotted
-                ):
+                if dotted.split(".")[0] in ("core", "packages") and not exists(app, dotted):
                     missing.add((str(source.relative_to(app)), dotted))
     return sorted(missing)
 

@@ -61,16 +61,12 @@ def main() -> int:
                 name = f"{path.strip('/').replace('/', '_') or 'home'}-{width}"
                 if box:
                     same = False
-                    changed = sum(
-                        1 for px in diff.get_flattened_data() if px != (0, 0, 0)
-                    )
+                    changed = sum(1 for px in diff.get_flattened_data() if px != (0, 0, 0))
                     print(f"DIFF {name}: {changed} px in {box}")
                     if args.out:
                         before.save(args.out / f"{name}-before.png")
                         after.save(args.out / f"{name}-after.png")
-                        diff.point(lambda v: 255 if v else 0).save(
-                            args.out / f"{name}-mask.png"
-                        )
+                        diff.point(lambda v: 255 if v else 0).save(args.out / f"{name}-mask.png")
                 else:
                     print(f"SAME {name}")
             context.close()

@@ -178,11 +178,7 @@ def check(browser, base: str) -> int:
             for path in paths:
                 page.goto(base + path, wait_until="load")
                 m = page.evaluate(MEASURE)
-                if (
-                    m["scrollWidth"] > width
-                    or m["tools"] > width - 8
-                    or m["links"] != 8
-                ):
+                if m["scrollWidth"] > width or m["tools"] > width - 8 or m["links"] != 8:
                     problems += 1
                     print(f"FAIL {width} {scheme} {path} {m}")
             # The 404 page logs its own status; anything else is a defect.

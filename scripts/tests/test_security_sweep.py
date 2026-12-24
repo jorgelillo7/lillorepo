@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from scripts import security_sweep as sweep
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")

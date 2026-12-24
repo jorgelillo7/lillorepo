@@ -20,26 +20,15 @@ from playwright.sync_api import sync_playwright
 SITES = {
     "biwenger": (
         "https://biwenger-summary-pjpqofuevq-no.a.run.app",
-        [
-            "/26-27/",
-            "/26-27/prensa",
-            "/26-27/mercado",
-            "/26-27/participacion",
-            "/26-27/competiciones",
-            "/palmares",
-            "/reglamento",
-            "/calendario",
-        ],
+        ["/26-27/", "/26-27/prensa", "/26-27/mercado", "/26-27/participacion",
+         "/26-27/competiciones", "/palmares", "/reglamento", "/calendario"],
     ),
     "be_water": (
         "https://be-water-lzqhg7kcoa-no.a.run.app",
         ["/", "/agua/22", "/comunidad", "/acerca", "/recomendar", "/perfil"],
     ),
     "wishlist": ("https://wishlist.jorgelillo.workers.dev", ["/", "/?buscar=lego"]),
-    "interactive_fiction": (
-        "https://interactive-fiction.jorgelillo.workers.dev",
-        ["/"],
-    ),
+    "interactive_fiction": ("https://interactive-fiction.jorgelillo.workers.dev", ["/"]),
     "penultima": ("https://penultima.jorgelillo.workers.dev", ["/"]),
 }
 
@@ -51,9 +40,7 @@ def sweep(sites: list[str]) -> bool:
         browser = p.chromium.launch(headless=True)
         for scheme in ("light", "dark"):
             context = browser.new_context(
-                viewport={"width": 390, "height": 844},
-                color_scheme=scheme,
-                is_mobile=True,
+                viewport={"width": 390, "height": 844}, color_scheme=scheme, is_mobile=True
             )
             for site in sites:
                 base, paths = SITES[site]
@@ -68,30 +55,11 @@ def _visit(context, url: str, scheme: str) -> bool:
     problems: list[str] = []
     errors: list[str] = []
     page = context.new_page()
-    page.on(
-        "console",
-        lambda m: (
-            m.type in ("error", "warning")
-            and problems.append(f"{m.type}: {m.text[:160]}")
-        ),
-    )
+    page.on("console", lambda m: m.type in ("error", "warning") and problems.append(f"{m.type}: {m.text[:160]}"))
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
-    page.on(
-        "pageerror",
-        lambda e: (
-            problems.append(f"pageerror: {str(e)[:160]}"),
-            errors.append(str(e)),
-        ),
-    )
-    page.on(
-        "requestfailed", lambda r: problems.append(f"failed: {r.url[:110]} {r.failure}")
-    )
-    page.on(
-        "response",
-        lambda r: (
-            r.status >= 400 and problems.append(f"HTTP {r.status}: {r.url[:110]}")
-        ),
-    )
+    page.on("pageerror", lambda e: (problems.append(f"pageerror: {str(e)[:160]}"), errors.append(str(e))))
+    page.on("requestfailed", lambda r: problems.append(f"failed: {r.url[:110]} {r.failure}"))
+    page.on("response", lambda r: r.status >= 400 and problems.append(f"HTTP {r.status}: {r.url[:110]}"))
     try:
         page.goto(url, wait_until="networkidle", timeout=45000)
     except Exception as e:  # a 3D room can keep the network busy past the timeout
@@ -106,12 +74,7 @@ def _visit(context, url: str, scheme: str) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--site",
-        action="append",
-        choices=sorted(SITES),
-        help="repeatable; default: all",
-    )
+    parser.add_argument("--site", action="append", choices=sorted(SITES), help="repeatable; default: all")
     args = parser.parse_args()
     return 0 if sweep(args.site or sorted(SITES)) else 1
 

@@ -31,9 +31,7 @@ CHECK_WIDTHS = [320, 360, 390, 768, 1440]
 
 def _page(browser, base, scheme, width, before, auth=None):
     context = browser.new_context(
-        http_credentials=dict(zip(("username", "password"), auth.split(":", 1)))
-        if auth
-        else None,
+        http_credentials=dict(zip(("username", "password"), auth.split(":", 1))) if auth else None,
         viewport={"width": width, "height": 900},
         color_scheme=scheme,
         device_scale_factor=2 if width < 800 else 1,
@@ -43,12 +41,10 @@ def _page(browser, base, scheme, width, before, auth=None):
     origin = urlparse(base).netloc
     context.route(
         "**/*",
-        lambda route: (
-            route.continue_()
-            if urlparse(route.request.url).netloc in (origin, "")
-            or route.request.url.startswith("data:")
-            else route.abort()
-        ),
+        lambda route: route.continue_()
+        if urlparse(route.request.url).netloc in (origin, "")
+        or route.request.url.startswith("data:")
+        else route.abort(),
     )
     page = context.new_page()
     if before:
@@ -63,9 +59,7 @@ def main() -> int:
     parser.add_argument("pages", nargs="+", help="name=/path")
     parser.add_argument("--widths", default="390,1440")
     parser.add_argument("--schemes", default="light,dark")
-    parser.add_argument(
-        "--full", action="store_true", help="whole page, not one screen"
-    )
+    parser.add_argument("--full", action="store_true", help="whole page, not one screen")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--before")
     parser.add_argument("--auth", help="USER:PASSWORD for HTTP Basic auth")
@@ -80,14 +74,9 @@ def main() -> int:
         browser = pw.chromium.launch()
         for scheme in schemes:
             for width in widths:
-                context, page = _page(
-                    browser, base, scheme, width, args.before, args.auth
-                )
+                context, page = _page(browser, base, scheme, width, args.before, args.auth)
                 errors: list[str] = []
-                page.on(
-                    "console",
-                    lambda m: errors.append(m.text) if m.type == "error" else None,
-                )
+                page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
                 page.on("pageerror", lambda exc: errors.append(str(exc)))
                 for name, path in pages:
                     errors.clear()
@@ -96,27 +85,15 @@ def main() -> int:
                     if args.check:
                         scroll = page.evaluate("document.documentElement.scrollWidth")
                         if scroll > width:
-                            failures.append(
-                                f"{name} {width} {scheme}: scrolls sideways ({scroll}px)"
-                            )
+                            failures.append(f"{name} {width} {scheme}: scrolls sideways ({scroll}px)")
                         # Requests this script blocks on purpose log as errors, and
                         # so does the status of a page that is a 404 by design.
-                        expected = (
-                            f"status of {response.status}"
-                            if response and response.status >= 400
-                            else None
-                        )
-                        real = [
-                            e
-                            for e in errors
-                            if "ERR_FAILED" not in e
-                            and not (expected and expected in e)
-                        ]
+                        expected = f"status of {response.status}" if response and response.status >= 400 else None
+                        real = [e for e in errors if "ERR_FAILED" not in e and not (expected and expected in e)]
                         failures += [f"{name} {width} {scheme}: {e}" for e in real]
                     else:
                         page.screenshot(
-                            path=str(args.out / f"{name}_{width}_{scheme}.png"),
-                            full_page=args.full,
+                            path=str(args.out / f"{name}_{width}_{scheme}.png"), full_page=args.full
                         )
                 context.close()
         browser.close()

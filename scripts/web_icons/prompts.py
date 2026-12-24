@@ -23,9 +23,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 GEMINI = Path.home() / "Projects" / "lillo-android-apps" / "scripts" / "gemini_image.py"
-GEMINI_PYTHON = (
-    Path.home() / "Projects" / "lillo-android-apps" / ".venv" / "bin" / "python"
-)
+GEMINI_PYTHON = Path.home() / "Projects" / "lillo-android-apps" / ".venv" / "bin" / "python"
 
 STYLE = (
     "A single glossy 3D-cartoon object for a mobile app icon, in the polished style of top casual "
@@ -77,17 +75,8 @@ def draw(name: str) -> None:
     """Ask Gemini for one master and key its background out."""
     spec = ICONS[name]
     masters = HERE.relative_to(REPO) / "masters"
-    command = [
-        str(GEMINI_PYTHON),
-        str(GEMINI),
-        str(masters / f"{name}.png"),
-        f"{spec['prompt']} {STYLE}",
-        "--transparent",
-        "--key",
-        spec.get("key", "green"),
-        "--aspect",
-        "1:1",
-    ]
+    command = [str(GEMINI_PYTHON), str(GEMINI), str(masters / f"{name}.png"),
+               f"{spec['prompt']} {STYLE}", "--transparent", "--key", spec.get("key", "green"), "--aspect", "1:1"]
     if "ref" in spec:
         command += ["--ref", str(masters / f"{spec['ref']}.png")]
     subprocess.run(command, check=True, cwd=REPO)
