@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, existsSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join, posix, resolve } from "node:path";
 import type { Carry, Credit } from "../src/contract.ts";
 import type { GameConfig } from "../src/engine/game.ts";
 import type { SceneFile } from "../src/engine/scenes.ts";
@@ -180,6 +180,34 @@ export function mediaOf(story: Story): { path: string; passage?: string }[] {
 /** The `resources` folders served with the site: every chapter's, a draft's only `withDrafts`. */
 export function resourceFolders(series: Series, withDrafts: boolean): string[] {
   return series.manifest.chapters.flatMap((c) => (c.resources && (withDrafts || !c.draft) ? [join(series.sourceDir, c.resources)] : []));
+}
+
+/**
+ * Which pictures are published, by path under the series folder: of `scenes/`, those a chapter of the
+ * build or the title shows; of the rest, all but the ones only a chapter left out shows.
+ */
+export function publishedPictures(series: Series, scenes: (SceneFile | null)[], withDrafts: boolean): (path: string) => boolean {
+  const shown = (draft: boolean) =>
+    series.manifest.chapters.flatMap((c, i) =>
+      Boolean(c.draft && !withDrafts) === draft ? [...Object.values(scenes[i]?.scenes ?? {}).map((s) => s.image), ...mediaOf(series.stories[i]).map((m) => m.path)] : [],
+    ).map((path) => posix.normalize(path));
+  const kept = new Set([...shown(false), ...(series.game.title?.image ? [posix.normalize(series.game.title.image)] : [])]);
+  const held = new Set(shown(true));
+  return (path) => kept.has(path) || !(path.startsWith("scenes/") || held.has(path));
+}
+
+/** The game layer without what it says of the chapters left out. */
+export function servedGame(series: Series, scenes: (SceneFile | null)[], withDrafts: boolean): GameConfig {
+  const game = structuredClone(series.game);
+  const built = (c: ChapterEntry) => withDrafts || !c.draft;
+  const ids = new Set(series.manifest.chapters.filter(built).map((c) => c.id));
+  const rooms = (keep: boolean) => new Set(series.manifest.chapters.flatMap((c, i) => (built(c) === keep ? Object.values(scenes[i]?.scenes ?? {}).map((s) => s.room) : [])));
+  const [shown, held] = [rooms(true), rooms(false)];
+  if (game.documents) game.documents = game.documents.filter((d) => ids.has(d.chapter));
+  if (game.inventory?.items) game.inventory.items = Object.fromEntries(Object.entries(game.inventory.items).filter(([, item]) => ids.has(item.quote.chapter)));
+  if (game.audio?.stings) game.audio.stings = game.audio.stings.filter((s) => ids.has(s.chapter));
+  if (game.audio?.rooms) game.audio.rooms = Object.fromEntries(Object.entries(game.audio.rooms).filter(([room]) => shown.has(room) || !held.has(room)));
+  return game;
 }
 
 /** A chapter as the site serves it, its media under the series' own path. */

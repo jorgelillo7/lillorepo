@@ -23,6 +23,8 @@ export interface ExploreOptions {
   gameOver?: GameOverRule;
   /** Called with every distinct (passage, state) pair, before it is rendered. */
   onVisit?: (passage: string, vars: Vars) => void;
+  /** Ends the exploration at the first page it says yes to, by the passage landed on and the state it was entered with; what the report then lacks says nothing. */
+  stopAt?: (passage: string, vars: Vars) => boolean;
 }
 
 export interface ExploreReport {
@@ -43,8 +45,8 @@ export interface ExploreReport {
   deadEndPaths: Record<string, string[]>;
   /** Runtime errors, by passage. */
   errors: Record<string, string>;
-  /** With a carried code, how many passages each code tried lets the reader reach. */
-  reachedByCode?: Record<string, number>;
+  /** With a carried code, the codes that let the reader into no passage a wrong one does not. */
+  rejected?: string[];
   /** With a carried code, the codes played in full when not all were: the sample. */
   sampled?: string[];
   /** With a carried code, the endings its end codes stand for. */
@@ -242,6 +244,7 @@ export function explore(story: Story, options: ExploreOptions = {}): ExploreRepo
       // Rendering is deterministic: one render gives the page and the state every choice starts from.
       const after = clone(vars);
       const first = rt.visit(after, passage);
+      if (options.stopAt?.(first.passage, vars)) break;
       reached.add(first.passage);
       if (first.actions.length === 0) {
         deadEnds[first.passage] = (deadEnds[first.passage] ?? 0) + 1;
@@ -327,18 +330,36 @@ export function rejectedCodes(story: Story, carry: Carry, previous: string[], ga
   return rejectedIn(exploreWithCodes(story, carry, previous, { gameOver }), previous);
 }
 
-/** The codes a report from {@link exploreWithCodes} shows reaching no further than a wrong one. */
+/** The codes a report from {@link exploreWithCodes} shows let in nowhere a wrong one is not. */
 export function rejectedIn(report: ExploreReport, previous: string[]): string[] {
-  const reach = report.reachedByCode ?? {};
-  const wrong = reach[WRONG_CODE] ?? 0;
-  return previous.filter((code) => (reach[code] ?? 0) <= wrong);
+  return previous.filter((code) => report.rejected?.includes(code));
+}
+
+/**
+ * The state a code lets the reader in with: the first one in a passage a wrong code never reaches,
+ * `beyond` being those it does. Undefined when the chapter refuses the code. How many passages the
+ * code reaches would not tell: a chapter may answer a near miss at more length than plain nonsense.
+ */
+export function entryOf(story: Story, carry: Carry, code: string, beyond: ReadonlySet<string>, options: Pick<ExploreOptions, "gameOver" | "preset"> = {}): Vars | undefined {
+  let entry: Vars | undefined;
+  explore(story, {
+    ...options,
+    maxStates: PROBE_STATES,
+    inputs: { [carry.to]: [code] },
+    stopAt: (passage, vars) => {
+      if (beyond.has(passage)) return false;
+      entry = clone(vars);
+      return true;
+    },
+  });
+  return entry;
 }
 
 /**
  * A chapter explored with the previous chapter's codes, plus a wrong one, as one report.
  *
- * Every code is tried briefly ({@link PROBE_STATES} states): far enough to see whether the chapter
- * accepts it, and with what state it lets the reader in. With more than {@link EVERY_CODE_UP_TO}
+ * Every code is tried up to where the chapter lets it in ({@link entryOf}), which says whether it is
+ * accepted and with what state. With more than {@link EVERY_CODE_UP_TO}
  * codes, only a sample is then played in full: codes chosen until every pair of values the codes
  * carry in (each variable and datamap key of that state) is played together at least once. The
  * code itself and anything that differs with every code (the words it is made of) are not counted.
@@ -355,23 +376,17 @@ export function exploreWithCodes(
   const wrong = run(WRONG_CODE, { onVisit });
   const beyond = new Set(wrong.reached);
   const entries = new Map<string, Vars>();
-  const reachedByCode: Record<string, number> = { [WRONG_CODE]: wrong.reached.length };
   for (const code of previous) {
-    const probe = run(code, {
-      maxStates: PROBE_STATES,
-      onVisit: (passage, vars) => {
-        if (!entries.has(code) && !beyond.has(passage)) entries.set(code, vars);
-      },
-    });
-    reachedByCode[code] = probe.reached.length;
+    const entry = entryOf(story, carry, code, beyond, rest);
+    if (entry) entries.set(code, entry);
   }
   const accepted = previous.filter((code) => entries.has(code));
   const sample = everyCode || accepted.length <= EVERY_CODE_UP_TO ? accepted : coveringSample(accepted, entries, carry.to);
   const parts = [{ code: WRONG_CODE, report: wrong }, ...sample.map((code) => ({ code, report: run(code, { onVisit }) }))];
-  return { ...mergeReports(parts), reachedByCode, sampled: sample.length < accepted.length ? sample : undefined };
+  return { ...mergeReports(parts), rejected: previous.filter((code) => !entries.has(code)), sampled: sample.length < accepted.length ? sample : undefined };
 }
 
-/** States a code is tried for before deciding whether the chapter accepts it. */
+/** States a code is tried for before the chapter is taken to refuse it. */
 export const PROBE_STATES = 5_000;
 
 /** Up to this many codes accepted, every one is played in full. */

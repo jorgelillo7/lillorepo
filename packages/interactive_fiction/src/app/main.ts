@@ -291,7 +291,7 @@ function spotButton(s: ShownHotspot, at: Placed["at"]): HTMLButtonElement {
  * the next room's world is still downloading. Returns the choices the room
  * holds, which are found by exploring rather than read in the text.
  */
-async function showScene(c: Chapter, id: string | undefined, actions: Action[], tags: string[]): Promise<Set<number>> {
+async function showScene(c: Chapter, id: string | undefined, actions: Action[], tags: string[], current: () => boolean): Promise<Set<number>> {
   const scene = id ? c.scenes.scenes[id] : undefined;
   const throughDoor = scene?.room !== room && room !== undefined && scene?.room !== undefined;
   if (throughDoor) door();
@@ -305,7 +305,7 @@ async function showScene(c: Chapter, id: string | undefined, actions: Action[], 
   }
   const waiting = setTimeout(() => veil.classList.add("waiting"), 250);
   try {
-    return await setScene(c, id, actions);
+    return await setScene(c, id, actions, current);
   } finally {
     clearTimeout(waiting);
     veil.classList.remove("waiting");
@@ -348,7 +348,8 @@ function emptyHooks(names: string[]): void {
   void started().then((r) => r?.show(onSpots.map((s) => s.placed)));
 }
 
-async function setScene(c: Chapter, id: string | undefined, actions: Action[]): Promise<Set<number>> {
+/** Nothing is drawn once `current` says another page has been asked for meanwhile. */
+async function setScene(c: Chapter, id: string | undefined, actions: Action[], current: () => boolean): Promise<Set<number>> {
   const scene = id ? c.scenes.scenes[id] : undefined;
   const world = id ? served.worlds[id] : undefined;
   const all = scene ? hotspotsFor(scene, actions, c.scenes.scenes).shown : [];
@@ -359,20 +360,24 @@ async function setScene(c: Chapter, id: string | undefined, actions: Action[]): 
   let placed: LoadedRoom | null = null;
   if (showing === "room") {
     placed = await waitingOn(roomFile(world!), loadRoom(c, id!)).catch(() => null);
+    if (!current()) return new Set();
     if (!placed) {
       await fallBack("No se ha podido cargar la sala en 3D: la historia sigue con imágenes. Recarga la página para volver a intentarlo.", false);
       showing = "picture";
     }
   }
   const r = showing === "room" ? await renderer() : await started();
+  if (!current()) return new Set();
   if (showing !== "room") {
     await r?.place(null);
+    if (!current()) return new Set();
     r?.show([]);
     if (scene) showPicture(scene.image);
     else showAs("none");
     return new Set();
   }
   await r!.place(placed);
+  if (!current()) return new Set();
   showAs("room");
   const hot = stageHotspots(all, showing, world!.placed);
   const buttons: Placed[] = hot.map((s) => {
@@ -515,12 +520,25 @@ function showBar(s: Session): void {
   heartbeat(state ? HEART_BPM[state.level] : null);
 }
 
+/** The last page asked for, and whether it is still on its way: until it is there, the links on screen are the old one's. */
+let lastShown = 0;
+let showing = false;
+
 /**
  * Render the saved passage from the saved state, record what was reached, and save. `arrived` is a
  * move by the reader: only then does a step or a sting sound, never on undo or resume.
  */
 async function show(arrived: boolean): Promise<void> {
-  const s = session!;
+  const turn = ++lastShown;
+  showing = true;
+  try {
+    await showPage(session!, arrived, () => turn === lastShown);
+  } finally {
+    if (turn === lastShown) showing = false;
+  }
+}
+
+async function showPage(s: Session, arrived: boolean, current: () => boolean): Promise<void> {
   s.progress = withCarriedCode(s.progress, series.carry, previousCode(s.chapter));
   s.vars = structuredClone(s.progress.vars);
   let page;
@@ -551,8 +569,8 @@ async function show(arrived: boolean): Promise<void> {
   const sceneId = s.chapter.scenes.passages[page.passage];
   const before = room;
   const choices = s.chapter.rt.asLinks(s.vars, page.actions);
-  const onStage = await showScene(s.chapter, sceneId, choices, page.tags);
-  if (session !== s) return;
+  const onStage = await showScene(s.chapter, sceneId, choices, page.tags, current);
+  if (session !== s || !current()) return;
   renderText(page.html, page.tags, onStage, doc);
   if (arrived) {
     // A sting where the series marks one, else a step unless a door just sounded.
@@ -578,7 +596,7 @@ function navigate(target: string, choice?: string): void {
 function act(i: number): void {
   const s = session;
   const a = s?.actions[i];
-  if (!s || !a) return;
+  if (!s || !a || showing) return;
   prompt.hidden = true;
   inspected = null;
   const to = destinationOf(s, a);
@@ -632,7 +650,7 @@ subsText.addEventListener("keydown", (ev) => {
   const link = (ev.target as HTMLElement).closest?.<HTMLElement>("tw-link[data-action]");
   if (link && (ev.key === "Enter" || ev.key === " ")) {
     ev.preventDefault();
-    act(Number(link.dataset.action));
+    if (!ev.repeat) act(Number(link.dataset.action));
   }
 });
 subsText.addEventListener("input", (ev) => {

@@ -19,13 +19,14 @@
  */
 
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { chapterFile, LIBRARY_FILE, PREVIEW_ROOMS, worldsFile, type ChapterData, type ChapterSummary, type SeriesEntry } from "../src/contract.ts";
 import { discoveriesOf } from "../src/engine/discoveries.ts";
 import { exploreSeriesCached } from "./explore-cache.ts";
 import { copyMedia, encodeImages } from "./images.ts";
+import type { SceneFile } from "../src/engine/scenes.ts";
 import { checkChapter, checkShared, loadScenes } from "./series-checks.ts";
-import { loadSeries, resourceFolders, seriesIds, servedScenes, servedStory, storyVersion, type Series } from "./series.ts";
+import { loadSeries, publishedPictures, resourceFolders, seriesIds, servedGame, servedScenes, servedStory, storyVersion, type Series } from "./series.ts";
 import { publishProblems } from "./source-guard.ts";
 import { previewLockKey, publishWorlds, readLock } from "./worlds.ts";
 
@@ -45,12 +46,13 @@ function stopIfFailed(): void {
   process.exit(1);
 }
 
-function copySeriesMedia(series: Series, outDir: string): void {
+function copySeriesMedia(series: Series, scenes: (SceneFile | null)[], outDir: string): void {
   const copies: [string, string][] = [
     ...["resources", "scenes"].map((f): [string, string] => [join(series.dir, f), f]),
     ...resourceFolders(series, WITH_DRAFTS).map((from): [string, string] => [from, "resources"]),
   ];
-  for (const [from, to] of copies) copyMedia(from, join(outDir, to));
+  const published = publishedPictures(series, scenes, WITH_DRAFTS);
+  for (const [from, to] of copies) copyMedia(from, join(outDir, to), (src) => published(join(to, relative(from, src))));
 }
 
 /** Reads every check on a series that needs no exploring; what is wrong is printed and fails the build. */
@@ -99,9 +101,9 @@ async function buildSeries(series: Series): Promise<SeriesEntry> {
     published.push({ id: entry.id, title: series.stories[i].title, draft: Boolean(entry.draft), ...(opening ? { cover: opening.image } : {}) });
   });
 
-  const game = structuredClone(series.game);
+  const game = servedGame(series, scenes, WITH_DRAFTS);
   if (game.title?.image) game.title.image = served + game.title.image;
-  copySeriesMedia(series, outDir);
+  copySeriesMedia(series, scenes, outDir);
   const images = await encodeImages(outDir, served);
   // After the encoding, so a cut-out is served as the one file its world's texture loads.
   const knownScenes = new Set(scenes.flatMap((f) => Object.keys(f?.scenes ?? {})));
