@@ -1,4 +1,5 @@
-import { handle } from "./app.ts";
+import { TABS_PER_DAY, handle } from "./app.ts";
+import { HOURLY, connect } from "./bot.ts";
 import { daily } from "./daily.ts";
 import type { Env, Later } from "./types.ts";
 
@@ -6,5 +7,7 @@ export { Live } from "./live.ts";
 
 export default {
   fetch: (request: Request, env: Env, later: Later) => handle(request, env, later),
-  scheduled: (event: { scheduledTime: number }, env: Env) => daily(env, Math.floor(event.scheduledTime / 1000)),
+  /** `HOURLY` keeps the bot connected; the other time in `wrangler.toml` is the daily task. */
+  scheduled: (event: { scheduledTime: number; cron?: string }, env: Env) =>
+    event.cron === HOURLY ? connect(env) : daily(env, Math.floor(event.scheduledTime / 1000), TABS_PER_DAY),
 };

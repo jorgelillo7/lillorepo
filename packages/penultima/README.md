@@ -185,7 +185,8 @@ Spanish.
   `wrangler.toml`) sends the owner one Telegram message with the day's counts:
   tables, phones, rounds. No name, drink or amount leaves the site. A day nobody used
   the page says nothing, except on Mondays. The owner is also told when the day's new
-  tables reach `MANY_TABS` and `TABS_PER_DAY`. Without the bot's two secrets nothing
+  tables reach `MANY_TABS` and `TABS_PER_DAY`, and can ask the bot at any time: `/ahora`,
+  `/hoy` and `/semana` (`src/bot.ts`). It answers that one chat. Without the bot's two secrets nothing
   is sent.
 - **The free plan** is the budget: what a night costs, and what happens at the limit,
   is in [OPERATIONS.md](OPERATIONS.md#the-free-plan-budget).
@@ -232,6 +233,7 @@ penultima/
 ├── src/app.ts            # Routes, the browser cookie, optimistic writes, the two caps
 ├── src/live.ts           # The Durable Object of a table: its open pages' sockets, no data
 ├── src/daily.ts          # The daily task: old tables deleted, the owner's figures by Telegram
+├── src/bot.ts            # What the owner can ask the bot
 ├── src/push.ts           # Who to ring for a round, and the signed Web Push
 ├── src/tab.ts            # The rules of a table: one pure function per action, `LIMITS`
 ├── src/worker.ts         # Only exports the Worker, its daily task and the Durable Object
@@ -239,7 +241,7 @@ penultima/
 ├── scripts/icon.py       # Draws the icons from web/icons.js
 ├── scripts/evening.py    # Plays an evening with three phones in a browser, here or on the live site
 ├── tests/                # Vitest; the Worker runs against Node's SQLite
-├── wrangler.toml         # Worker, assets, D1, the Durable Object, the cron and `LIVE_SWITCH`
+├── wrangler.toml         # Worker, assets, D1, the Durable Object, the crons and `LIVE_SWITCH`
 ├── docs/screens.png      # The screens at the top of this page
 └── deploy/               # Pinned wrangler, kept apart from the test install
 ```
