@@ -18,7 +18,7 @@ from core.sdk import firestore
 from core.sdk.telegram import send_telegram_message_or_raise
 from core.utils import format_euros, get_logger
 from packages.biwenger_tools.api import config
-from packages.biwenger_tools.api.logic import kickoff_lineup, lineup
+from packages.biwenger_tools.api.logic import kickoff_lineup, lineup, trader
 from packages.biwenger_tools.api.logic.offers import decision_keyboard
 from packages.biwenger_tools.api.logic.orchestration import (
     build_biwenger_session,
@@ -35,9 +35,11 @@ _MAX_OFFERS = 5
 
 def due(round_data: dict, now: datetime) -> tuple[int, timedelta] | None:
     """`(round id, lead)` when this tick is one of `LEADS` before the target
-    round's first kick-off, else `None`."""
+    round's first kick-off, or the one after it, else `None`."""
     for lead in LEADS:
-        round_id = kickoff_lineup.due(round_data, now, lead=lead)
+        round_id = kickoff_lineup.due(
+            round_data, now, lead=lead, window=kickoff_lineup.RETRY_WINDOW
+        )
         if round_id is not None:
             return round_id, lead
     return None
@@ -81,7 +83,9 @@ def cover_plan(
     best: dict = {}
     for offer in offers:
         players = offer.get("requestedPlayers") or []
-        if len(players) != 1 or offer.get("id") is None or (_amount(offer) or 0) <= 0:
+        if not trader.one_player_sale(offer):
+            continue
+        if offer.get("id") is None or (_amount(offer) or 0) <= 0:
             continue
         pid = players[0]
         if pid in lineup_ids or pid in keeper_ids:

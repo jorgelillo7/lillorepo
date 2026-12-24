@@ -253,7 +253,9 @@ outcome SHALL record the ids it was read over (`matchday`); when the holder's
 `matchday` lacks the round (an id Biwenger added after the holder was
 collected), the holder SHALL be read again over the whole matchday before the
 round is covered, so its total does not miss the replayed game. A holder that
-does not record its matchday is trusted.
+does not record its matchday is taken as read over its own round alone. When that second read lacks a report for
+`REFUSAL_FINAL_AFTER`, the holder SHALL keep the total it had and the round be covered,
+so the ones after it are still collected.
 
 #### Scenario: J6, split three ways
 - **WHEN** a postponed round is named after J6 **THEN** it belongs to J6's
@@ -271,6 +273,7 @@ does not record its matchday is trusted.
   `test_a_player_whose_game_was_postponed_is_scored_from_the_sibling_round`,
   `test_a_sibling_of_a_collected_matchday_is_covered_without_a_read`,
   `test_a_holder_read_before_its_matchday_grew_is_read_again_over_all_of_it`,
+  `test_a_holder_that_cannot_be_read_again_blocks_the_ledger_for_a_week_at_most`,
   `test_a_holder_that_read_the_whole_matchday_covers_without_a_read`,
   `test_a_matchday_with_a_game_still_to_play_is_not_collected`,
   `test_a_collected_matchday_reads_every_part_of_it`

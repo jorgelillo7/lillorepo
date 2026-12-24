@@ -127,7 +127,8 @@ the kick-off tick SHALL send the best rival clause the cash can pay that passes
 the rails and the non-aggression pact, with the emergency flow's confirm button
 (`e:c:<player>:<owner>:<amount>`); when none passes it sends nothing. It never pays:
 only the owner's tap does. One proposal per round, guarded by a transaction on
-`clause_proposals/{season}-{round}`, which also stores what was proposed. Every
+`clause_proposals/{season}-{round}`, which also stores what was proposed; a read
+or send that fails releases it, and the next tick, still inside the window, retries. Every
 other tick returns nothing without a login. `CLAUSE_PROPOSALS=off` silences it.
 
 #### Scenario: the proposal
@@ -136,6 +137,7 @@ other tick returns nothing without a login. `CLAUSE_PROPOSALS=off` silences it.
 - **WHEN** a clause passes **THEN** it is proposed with the confirm button;
   **WHEN** none does **THEN** nothing is sent
 - **WHEN** the due tick is delivered twice **THEN** the second proposes nothing
+- **WHEN** it fails **THEN** the claim is released and the tick after it is due
 - **THEN** nothing is ever paid
 - *Verifies:* `test_the_proposal_is_due_ninety_minutes_before_the_freeze`,
   `test_a_tick_off_the_window_never_logs_in`,
@@ -143,6 +145,7 @@ other tick returns nothing without a login. `CLAUSE_PROPOSALS=off` silences it.
   `test_the_due_tick_proposes_the_best_clause_with_the_confirm_button`,
   `test_nothing_worth_it_sends_nothing`,
   `test_a_second_delivery_of_the_due_tick_proposes_nothing`,
+  `test_a_failed_proposal_releases_the_round_for_the_next_tick`,
   `test_the_proposal_never_pays_anything`
 
 ### Requirement: Telegram formatting
