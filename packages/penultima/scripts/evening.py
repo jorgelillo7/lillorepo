@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""An evening at a table with three phones: a pot, two rounds paid from it, and the pot shared out.
+"""An evening with three phones: a pot, two rounds paid from it, and the pot shared out.
 
-Fails on a step that does not happen, a console error or a page that scrolls sideways, and leaves
-a screenshot of each screen in --out. Each run opens one table, which on the live site counts
-towards the day's new tables (`TABS_PER_DAY`) and is deleted by itself.
+Fails on a step that does not happen, a console error or a page that scrolls
+sideways, and leaves a screenshot of each screen in --out. Each run opens one table,
+which on the live site counts towards the day's new tables (`TABS_PER_DAY`) and is
+deleted by itself.
 
   python3 scripts/evening.py                                          # `npm run dev`
   python3 scripts/evening.py --site https://penultima.jorgelillo.workers.dev --width 320
