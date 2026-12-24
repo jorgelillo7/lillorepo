@@ -515,12 +515,25 @@ function showBar(s: Session): void {
   heartbeat(state ? HEART_BPM[state.level] : null);
 }
 
+/** The last page asked for, and whether it is still on its way: until it is there, the links on screen are the old one's. */
+let lastShown = 0;
+let showing = false;
+
 /**
  * Render the saved passage from the saved state, record what was reached, and save. `arrived` is a
  * move by the reader: only then does a step or a sting sound, never on undo or resume.
  */
 async function show(arrived: boolean): Promise<void> {
-  const s = session!;
+  const turn = ++lastShown;
+  showing = true;
+  try {
+    await showPage(session!, arrived, () => turn === lastShown);
+  } finally {
+    if (turn === lastShown) showing = false;
+  }
+}
+
+async function showPage(s: Session, arrived: boolean, current: () => boolean): Promise<void> {
   s.progress = withCarriedCode(s.progress, series.carry, previousCode(s.chapter));
   s.vars = structuredClone(s.progress.vars);
   let page;
@@ -552,7 +565,7 @@ async function show(arrived: boolean): Promise<void> {
   const before = room;
   const choices = s.chapter.rt.asLinks(s.vars, page.actions);
   const onStage = await showScene(s.chapter, sceneId, choices, page.tags);
-  if (session !== s) return;
+  if (session !== s || !current()) return;
   renderText(page.html, page.tags, onStage, doc);
   if (arrived) {
     // A sting where the series marks one, else a step unless a door just sounded.
@@ -578,7 +591,7 @@ function navigate(target: string, choice?: string): void {
 function act(i: number): void {
   const s = session;
   const a = s?.actions[i];
-  if (!s || !a) return;
+  if (!s || !a || showing) return;
   prompt.hidden = true;
   inspected = null;
   const to = destinationOf(s, a);
@@ -632,7 +645,7 @@ subsText.addEventListener("keydown", (ev) => {
   const link = (ev.target as HTMLElement).closest?.<HTMLElement>("tw-link[data-action]");
   if (link && (ev.key === "Enter" || ev.key === " ")) {
     ev.preventDefault();
-    act(Number(link.dataset.action));
+    if (!ev.repeat) act(Number(link.dataset.action));
   }
 });
 subsText.addEventListener("input", (ev) => {

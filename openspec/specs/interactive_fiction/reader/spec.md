@@ -388,8 +388,11 @@ kind of contract break no single chapter's test can see. Visit counts above 3
 SHALL be one state to the explorer, so a passage that counts its visits and
 can be returned to forever is still explored a finite number of times.
 
-A chapter that takes the previous one's code SHALL try every code briefly, to
-tell whether it is accepted and what state it lets the reader in with. Up to
+A chapter that takes the previous one's code SHALL try every end code the
+previous one's own exploration produced, up to the first passage a wrong code
+never reaches: that is the state it lets the reader in with, and a code with
+none is refused, however long the chapter's answer to it. When the previous
+chapter was itself played with a sample, those are not all the codes there are. Up to
 eight accepted codes, each SHALL be played in full; past that, a sample SHALL
 be: codes chosen until every pair of values the codes carry in is played
 together at least once (pairwise coverage), the code's own words left out.
@@ -430,8 +433,9 @@ anywhere but the story.
 
 #### Scenario: one carried code at a time
 - **WHEN** a chapter takes the previous chapter's code
-- **THEN** every code and a wrong one are tried, a code that reaches no further than the wrong one is reported, and past eight codes a sample covering every pair of carried-in values is played in full, still reaching what one pair opens
-- *Verifies:* `explore.test.ts: a chapter explored one carried code at a time reports which codes reach no further than a wrong one`,
+- **THEN** every code and a wrong one are tried, a code that opens no passage the wrong one does not is reported, and past eight codes a sample covering every pair of carried-in values is played in full, still reaching what one pair opens
+- *Verifies:* `explore.test.ts: a chapter explored one carried code at a time reports which codes it refuses`,
+  `explore.test.ts: a code refused at more length than nonsense is still refused`,
   `explore.test.ts: a code of the previous chapter that the next treats like a wrong one is named`,
   `explore.test.ts: past a handful of codes, a sample with every pair of carried-in values is played in full, and still reaches what one pair opens`,
   `explore.test.ts: every code can still be played in full`
@@ -566,7 +570,8 @@ Story text, images and scene files SHALL live in a gitignored `stories/`
 folder: the repository is public and the text belongs to its author. A chapter
 marked `draft` SHALL be left out of `npm run build`, so an unpublished chapter
 never reaches a public upload by accident, and neither do the pictures of its
-`resources` folder; `build:drafts` and `dev` include both.
+`resources` folder, the scene pictures and 3D rooms only drafts use, nor what
+the game file says of it; `build:drafts` and `dev` include both.
 Only media files are published from a series folder.
 
 A series MAY name a `sourceRoot` — the author's own clone, outside this
@@ -578,6 +583,11 @@ record.
 - **WHEN** a draft names a `resources` folder
 - **THEN** its own pictures are found when it is checked, and the public build does not serve them
 - *Verifies:* `series-checks.test.ts: a draft's own pictures are found for it, and neither served nor counted for a published chapter`
+
+#### Scenario: A draft's scenes
+- **WHEN** a draft has scenes, rooms, documents or stings of its own
+- **THEN** the public build leaves them out, and keeps what a published chapter or the title also uses
+- *Verifies:* `series-checks.test.ts: a draft's scene pictures, rooms, documents and stings stay out of the public build, and what a published chapter also uses stays in`
 
 #### Scenario: A series reads its chapters from the author's clone
 - **WHEN** `series.json` sets `sourceRoot` relative to the series folder, as an

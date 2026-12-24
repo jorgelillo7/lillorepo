@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { WRONG_CODE, answersFor, explore, exploreSeries, exploreWithCodes, rejectedCodes, rejectedIn, sharedPassages, shipProblems } from "../src/engine/explore.ts";
+import { answersFor, explore, exploreSeries, exploreWithCodes, rejectedCodes, rejectedIn, sharedPassages, shipProblems } from "../src/engine/explore.ts";
 import { parseTwee } from "../src/engine/source.ts";
 
 const mini = parseTwee(readFileSync(new URL("./fixtures/mini.twee", import.meta.url), "utf8"));
@@ -107,11 +107,19 @@ test("a field the story checks against a string is tried empty and with that str
   expect(report.deadEndPaths.Open).toEqual(["«0812»", "Try"]);
 });
 
-test("a chapter explored one carried code at a time reports which codes reach no further than a wrong one", () => {
+test("a chapter explored one carried code at a time reports which codes it refuses", () => {
   const carry = { from: "code", to: "previous" };
   const report = exploreWithCodes(fixture("02.twee"), carry, ["KEY", "GHOST"]);
-  expect(Object.keys(report.reachedByCode ?? {}).sort()).toEqual(["GHOST", "KEY", WRONG_CODE].sort());
   expect(rejectedIn(report, ["KEY", "GHOST"])).toEqual(["GHOST"]);
+});
+
+test("a code refused at more length than nonsense is still refused", () => {
+  const carry = { from: "code", to: "previous" };
+  const door = parseTwee(
+    ':: Start\n(input: bind $previous)[[Give|Check]]\n\n:: Check\n(if: $previous is "KEY")[ [[In]] ](else-if: $previous is "KEE")[(display: "Near")(display: "Far") [[Back|Start]] ](else:)[ [[Back|Start]] ]\n\n' +
+      ':: Near\nalmost\n\n:: Far\nbut no\n\n:: In\n(set:$code to "DONE")\n\n:: Setup [startup]\n(set:$previous to "")(set:$code to "")',
+  );
+  expect(rejectedCodes(door, carry, ["KEY", "KEE"])).toEqual(["KEE"]);
 });
 
 describe("codes carried into a chapter", () => {

@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { chapterFile, type ChapterData } from "../src/contract.ts";
-import { explore, PROBE_STATES, WRONG_CODE } from "../src/engine/explore.ts";
+import { entryOf, explore, PROBE_STATES, WRONG_CODE } from "../src/engine/explore.ts";
 import { nextEntry, nextStage, stagesOf, type Facts, type State } from "./chapter-stages.ts";
 import { exploreSeriesCached } from "./explore-cache.ts";
 import { harloweBuildFor } from "./parity.ts";
@@ -108,21 +108,16 @@ function quickPlay(series: Series, i: number, stories: string): NonNullable<Fact
   const play = (code: string | undefined, maxStates: number) =>
     explore(series.stories[i], { gameOver, maxStates, endVar: carry?.from, ...(carry && code !== undefined ? { inputs: { [carry.to]: [code] } } : {}) });
   const tried: (string | undefined)[] = codes.length ? spread(codes, QUICK_CODES) : [undefined];
-  const wrong = codes.length ? play(WRONG_CODE, PROBE_STATES).reached.length : 0;
+  const beyond = new Set(codes.length ? play(WRONG_CODE, PROBE_STATES).reached : []);
   const errors = new Set<string>();
   for (const code of tried) {
     const r = play(code, QUICK_STATES);
     for (const [passage, message] of Object.entries(r.errors)) errors.add(`[${passage}] ${message}`);
-    if (code !== undefined && r.reached.length <= wrong) problems.push(`code ${code} of the previous chapter is treated like a wrong one`);
+    if (code !== undefined && !entryOf(series.stories[i], carry!, code, beyond, gameOver)) problems.push(`code ${code} of the previous chapter is treated like a wrong one`);
     notes.push(`${code ?? "from the start"}: ${r.states} states${r.truncated ? " and more" : ""}, ${Object.keys(r.endCodes).length} end codes`);
   }
   problems.push(...errors);
-  if (codes.length > tried.length) {
-    const started = performance.now();
-    for (const code of tried) play(code, PROBE_STATES);
-    const minutes = ((performance.now() - started) / tried.length) * codes.length / 60_000;
-    notes.push(`the gate tries all ${codes.length} codes of the previous chapter briefly: about ${Math.ceil(minutes)} min on top of playing it`);
-  }
+  if (codes.length > tried.length) notes.push(`the gate tries all ${codes.length} codes of the previous chapter, and plays a sample of them in full`);
   const engine = process.env.PARITY_HARLOWE ?? harloweBuildFor(series);
   if (!engine) {
     notes.push("not compared with Harlowe: no build to compare with");

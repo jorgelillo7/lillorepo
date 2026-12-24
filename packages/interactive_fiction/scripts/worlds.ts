@@ -387,11 +387,13 @@ export async function publishWorlds(
     }
     return prefix + name;
   };
+  // A world of a chapter left out is checked with the rest and not published.
+  const shown = new Set(chapters.flatMap(sceneIds));
   // Baking needs three.js and its loaders, which only a series with worlds should have to load.
   const { bakeRooms } = await import("./bake.ts");
   const serve = async (all: Record<string, WorldSource>): Promise<Served> => ({
     worlds: Object.fromEntries(
-      Object.entries(all).map(([id, w]) => {
+      Object.entries(all).filter(([id]) => shown.has(id)).map(([id, w]) => {
         const light = lightPath(w);
         const lightFile = light ? file(light) : null;
         const small = lightFile && statSync(lightFile).size <= MAX_FILE_BYTES;

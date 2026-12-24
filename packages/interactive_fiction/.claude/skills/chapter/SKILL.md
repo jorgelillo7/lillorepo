@@ -15,7 +15,7 @@ checks between steps, and who decides.
 ```bash
 npm run chapter -- <series> NN --ref integration            # seconds: the state of every stage, and the next one
 npm run chapter -- <series> NN --ref integration --quick    # minutes: the previous codes, a short play, first pages against Harlowe
-npm run chapter -- <series> NN --ref integration --gate     # about an hour: the whole gate, the chapter taken as final
+npm run chapter -- <series> NN --ref integration --gate     # an hour or more: the whole gate, the chapter taken as final
 npm run chapter -- <series> NN                              # his published branch, and whether the site shows it
 npm run chapter -- <series> NN --here                       # our edits in the clone, before their PR
 ```
@@ -53,8 +53,10 @@ change of wording is caught by the art bible's quotes.
   been checked. Only `--gate` (which takes it as final) says it is.
 - **The previous chapter's codes are a contract.** Any change of their format
   is a change of the reader too: run `--quick` on both chapters. The gate tries
-  every code there is; `--quick` says how many and how long that takes. When it
-  is too long to run often, reduce it before step 8, not during it.
+  every code the previous chapter's own play produced, which is a sample when
+  that one was sampled too; `--quick` says how many. Playing the sample in full
+  is what takes the time: a chapter whose state does not fit the explorer's
+  limit fails the gate whatever the codes, so find that out before step 8.
 - **Passages never reached.** The gate stops on them. A real dead passage goes
   back to the author; one kept on purpose goes in `chapter-settings.json` under
   `unreached`.

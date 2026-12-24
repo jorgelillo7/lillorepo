@@ -182,6 +182,29 @@ export function resourceFolders(series: Series, withDrafts: boolean): string[] {
   return series.manifest.chapters.flatMap((c) => (c.resources && (withDrafts || !c.draft) ? [join(series.sourceDir, c.resources)] : []));
 }
 
+/** The pictures only the chapters left out show, by path under the series folder: they are not published. */
+export function heldPictures(series: Series, scenes: (SceneFile | null)[], withDrafts: boolean): Set<string> {
+  const shown = (draft: boolean) =>
+    series.manifest.chapters.flatMap((c, i) =>
+      Boolean(c.draft && !withDrafts) === draft ? [...Object.values(scenes[i]?.scenes ?? {}).map((s) => s.image), ...mediaOf(series.stories[i]).map((m) => m.path)] : [],
+    );
+  const kept = new Set([...shown(false), series.game.title?.image]);
+  return new Set(shown(true).filter((path) => !kept.has(path)));
+}
+
+/** The game layer without what it says of the chapters left out. */
+export function servedGame(series: Series, scenes: (SceneFile | null)[], withDrafts: boolean): GameConfig {
+  const game = structuredClone(series.game);
+  const built = (c: ChapterEntry) => withDrafts || !c.draft;
+  const ids = new Set(series.manifest.chapters.filter(built).map((c) => c.id));
+  const rooms = (keep: boolean) => new Set(series.manifest.chapters.flatMap((c, i) => (built(c) === keep ? Object.values(scenes[i]?.scenes ?? {}).map((s) => s.room) : [])));
+  const [shown, held] = [rooms(true), rooms(false)];
+  if (game.documents) game.documents = game.documents.filter((d) => ids.has(d.chapter));
+  if (game.audio?.stings) game.audio.stings = game.audio.stings.filter((s) => ids.has(s.chapter));
+  if (game.audio?.rooms) game.audio.rooms = Object.fromEntries(Object.entries(game.audio.rooms).filter(([room]) => shown.has(room) || !held.has(room)));
+  return game;
+}
+
 /** A chapter as the site serves it, its media under the series' own path. */
 export function servedStory(series: string, story: Story): Story {
   const prefix = `stories/${series}/`;

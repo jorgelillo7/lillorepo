@@ -59,7 +59,7 @@ export function stagesOf(f: Facts): Stage[] {
     if (f.gate !== undefined) return f.gate ? { state: "done", detail: ["build, explore --strict, parity and play pass"] } : { state: "broken", detail: ["the gate stopped: its output is above"] };
     if (f.passedBefore?.same) return { state: "done", detail: [`it passed on ${f.passedBefore.commit}, the same content as this`] };
     if (f.passedBefore && !live) return { state: "not run", detail: [`it passed on ${f.passedBefore.commit}; the chapter or the reader has changed since: run --gate again`] };
-    return live ? { state: "done", detail: ["this version is live: the deploy ran it"] } : { state: "not run", detail: ["add --gate once everything above is done (about an hour)"] };
+    return live ? { state: "done", detail: ["this version is live: the deploy ran it"] } : { state: "not run", detail: ["add --gate once everything above is done (an hour or more)"] };
   };
   const pictures = [...(f.scenes ? [] : ["it has no scene file: the chapter would show as text"]), ...f.plannedImages.map((i) => `image to generate: ${i}`)];
   const rooms = [...f.scenesWithoutWorld.map((s) => `no 3D room: ${s}`), ...f.scenesWithoutPin.map((s) => `not pinned in worlds.lock.json: ${s}`)];
