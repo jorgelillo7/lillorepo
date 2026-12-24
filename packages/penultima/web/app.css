@@ -413,7 +413,8 @@ button.title {
   text-align: center;
 }
 
-button.cap {
+button.cap,
+div.cap {
   container-type: inline-size;
   position: relative;
   inline-size: min(19rem, 78vw, 48svh);
@@ -432,11 +433,11 @@ button.cap {
   transition: rotate 500ms cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
-.cap:hover svg {
+button.cap:hover svg {
   rotate: 8deg;
 }
 
-.cap:active svg {
+button.cap:active svg {
   rotate: 34deg;
 }
 
@@ -445,6 +446,15 @@ button.cap {
   display: block;
   rotate: -7deg;
   font: 400 17cqi/0.9 var(--cartel);
+}
+
+div.cap {
+  display: grid;
+  place-items: center;
+}
+
+div.cap span {
+  font-size: 50cqi;
 }
 
 .bell {

@@ -994,8 +994,49 @@ function header() {
   );
 }
 
-const callButton = (after) =>
-  h("button", { type: "button", class: "cap", key: "call", on: (event) => send(event, "call", { after }) }, capArt(), h("span", {}, "¡Otra", h("br"), "ronda!"));
+/** Seconds to take back a call before the table hears of it. */
+const TAKE_BACK = 3;
+/**
+ * The call being counted down on this phone; the server knows nothing of it yet.
+ * @type {{ after: number, left: number, timer: number } | null}
+ */
+let calling = null;
+
+function startCall(event) {
+  if (calling || event.currentTarget.getAttribute("aria-busy") === "true") return;
+  calling = { after: lastNumber(), left: TAKE_BACK, timer: setInterval(() => (--calling.left > 0 ? draw() : callNow()), 1000) };
+  say(`Avisando a la mesa en ${TAKE_BACK} segundos. Puedes pararlo.`);
+  draw();
+}
+
+function dropCall() {
+  clearInterval(calling?.timer);
+  calling = null;
+}
+
+function callNow() {
+  const { after } = calling;
+  dropCall();
+  draw();
+  send({ currentTarget: app.querySelector('[data-key="call"]') }, "call", { after });
+}
+// A phone put away has made up its mind; a page left for another has not.
+document.addEventListener("visibilitychange", () => document.hidden && calling && callNow());
+window.addEventListener("pagehide", dropCall);
+
+function callingScreen() {
+  return [
+    h(
+      "section",
+      { class: "call-area" },
+      h("p", { class: "even" }, "Avisando a la mesa…"),
+      h("div", { class: "cap count-down", "aria-hidden": true }, capArt(), h("span", {}, String(calling.left))),
+      h("button", { type: "button", class: "main", key: "take-back", on: () => (dropCall(), say("No se ha avisado a nadie."), draw()) }, "Ha sido sin querer"),
+    ),
+  ];
+}
+
+const callButton = () => h("button", { type: "button", class: "cap", key: "call", on: startCall }, capArt(), h("span", {}, "¡Otra", h("br"), "ronda!"));
 
 /** `after` for the next call counts the rounds taken back too. */
 const lastNumber = () => state.rounds.at(-1)?.n ?? 0;
@@ -1014,7 +1055,7 @@ function idleScreen(last) {
     h(
       "section",
       { class: "call-area" },
-      callButton(lastNumber()),
+      callButton(),
       here().length > 1 && h("button", { type: "button", class: "faces", key: "people", on: () => openSheet(peopleSheet()) }, h("span", { class: "visually-hidden" }, `En la mesa: ${list(here().map((person) => person.name))}`), here().map(face)),
       bellOffer(),
       !last && h("p", {}, "Cuando alguien diga «¡otra ronda!», que lo pulse. A todos les saldrá para pedir."),
@@ -1034,6 +1075,7 @@ function askScreen(round) {
   const favourite = usual(state, state.me, round.n);
   return [
     h("section", { class: "asks" }, h("h2", {}, "¡Otra ronda!"), h("p", {}, round.by === state.me ? "La has pedido tú. ¿Qué quieres?" : `La pide ${nameOf(round.by)}. ¿Qué quieres?`)),
+    round.by === state.me && round.state === "open" && cancelButton(round),
     favourite &&
       h(
         "button",
@@ -1042,7 +1084,6 @@ function askScreen(round) {
         h("span", {}, h("small", {}, "Lo mismo"), drinkName(favourite)),
       ),
     ...drinkMenu(round, state.me, answered),
-    round.by === state.me && round.state === "open" && cancelButton(round),
   ];
 }
 
@@ -1068,6 +1109,7 @@ function waitScreen(round) {
   const group = (key, title, ...children) => (leads ? h("section", { class: `card ${key}` }, h("h2", {}, title), children) : h("section", { class: `card ${key}` }, fold(key, title, children)));
   const close = (event) => send(event, "close", { round: round.n }, closeSheet);
   return [
+    leads && cancelButton(round),
     h(
       "section",
       { class: "card mine" },
@@ -1120,7 +1162,6 @@ function waitScreen(round) {
         ),
       ),
     h("button", { type: "button", class: "wide", key: "add", on: () => openSheet(addSheet(round.n)) }, "+ Alguien sin móvil"),
-    leads && cancelButton(round),
     h(
       "div",
       { class: "bar" },
@@ -1187,12 +1228,13 @@ function ticketScreen(round) {
           state.atEnd ? h("button", { type: "button", class: "link", key: "pay", on: pay }, "Esta la pagamos ahora") : h("button", { type: "button", class: "wide", key: "serve", on: serve }, "Nos lo cobran todo al final"),
         ],
       lines.length > 0 && !carries && !state.atEnd && h("button", { type: "button", class: "link", key: "pay", on: pay }, "Apuntar quién paga"),
-      (!carries || lines.length === 0) && h("button", { type: "button", class: lines.length ? "link" : "main", key: "call", on: (event) => send(event, "call", { after: lastNumber() }) }, "¡Otra ronda!"),
+      (!carries || lines.length === 0) && h("button", { type: "button", class: lines.length ? "link" : "main", key: "call", on: startCall }, "¡Otra ronda!"),
     ),
   ];
 }
 
 function screen() {
+  if (calling) return callingScreen();
   const last = current();
   if (!last) return idleScreen();
   const mine = last.picks[state.me];
@@ -1215,7 +1257,7 @@ function draw() {
   document.title = `${title()} · La penúltima`;
   keepFocus(app, [header(), h("main", { class: "table", tabindex: "-1" }, ...screen())]);
   const round = current();
-  const now = `${round?.n}-${round?.state}-${atTheBar()}-${Boolean(round?.picks[state.me])}-${changing}`;
+  const now = `${round?.n}-${round?.state}-${atTheBar()}-${Boolean(round?.picks[state.me])}-${changing}-${calling !== null}`;
   if (now !== shown) {
     window.scrollTo({ top: 0 });
     if (document.activeElement === document.body) app.querySelector("main").focus({ preventScroll: true });
@@ -1256,6 +1298,7 @@ shout.addEventListener("click", () => (shout.hidden = true));
 function onState(next) {
   const first = state === null;
   state = next;
+  if (calling && calling.after !== lastNumber()) dropCall();
   if (state.me === null) return renderJoin();
   const last = current();
   const isNew = last?.state === "open" && last.n !== lastRound;
@@ -1358,7 +1401,7 @@ function pasteForm() {
 
 /** How many tables are asked for their news when the start page opens: the first ones, and the ones not asked for longest. */
 const FRESH = 3;
-const VERSION = "1.6.3";
+const VERSION = "1.6.4";
 const PRIVACY = "https://jorgelillo7.github.io/privacy/penultima/";
 const PLAY = "https://play.google.com/store/apps/details?id=com.jorgelillo.penultima";
 /** An iPad says it is a Mac, but no Mac has a touch screen. */
@@ -1429,6 +1472,7 @@ async function refresh(one, card) {
 }
 
 function renderJoin() {
+  dropCall();
   const drawn = document.getElementById("already");
   if (drawn) return drawn.replaceWith(alreadyHere());
   if (sheet.open) closeSheet();
@@ -1479,6 +1523,7 @@ function alreadyHere() {
 }
 
 function gone() {
+  dropCall();
   storage.set("tables", storage.get("tables", []).filter(({ token }) => !location.pathname.endsWith(token)));
   app.replaceChildren(
     h("main", { class: "door" }, cheers(), h("h1", {}, "Esta mesa ya no está"), h("p", { class: "line" }, "Las mesas se borran solas cuando pasa un tiempo sin usarlas. ¿Abrimos otra?"), h("a", { class: "button main", href: "/" }, "Abrir mesa")),
