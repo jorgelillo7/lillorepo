@@ -172,6 +172,16 @@ describe("a covered chapter is never passed when the exact exploration would sto
     expect(exploreCovered(parseTwee(twee), options, { fixed: ["code"] }).proof!.loose).toEqual([]);
   });
 
+  test("a passage shown twice is tried each time, from the page as the time before left it", () => {
+    const { exact, covered } = both(
+      `:: Start\n(set:$n to 0)(display:"P")(display:"P")\n(link:"f")[(set:$f to true)(goto:"Start")]\n[[Out]]\n\n:: P\n(set:$n to it + 1)(if:$n is 2)[(if:$f)[(print:$nothing)]]` +
+        setup("(set:$f to false)(set:$n to 0)"),
+      ["f"],
+    );
+    expect(exact.join()).toMatch(/runtime error in \[Start\]/);
+    expect(covered.join()).toMatch(/error in \[Start\]/);
+  });
+
   test("a page that counted over a map before all its values were known is played again once they are", () => {
     const { exact, covered } = both(
       `:: Start\n(if:(count:(dm-values:$m),"on") is 2)[(print:$nothing)]\n(link:"a")[(set:$m's a to "on")(goto:"Start")]\n(link:"b")[(set:$m's b to "on")(goto:"Start")]\n[[Out]]` +
@@ -313,7 +323,9 @@ describe("a covered chapter is never passed when the exact exploration would sto
     const report = exploreCovered(counting, options, { fixed: ["n"] });
     expect(report.truncated).toBe(true);
     expect(shipProblems(report).join()).toMatch(/the results are incomplete/);
-  });
+    // Nor is it chosen: left to itself, the chapter is cut off as the exact exploration is.
+    expect(chooseLoose(counting, options)).toEqual([]);
+  }, 30_000);
 });
 
 test("whatever leaves are left out, the covering run covers the exact exploration", () => {

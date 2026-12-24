@@ -536,6 +536,7 @@ proved for the entry codes played: across codes the pairwise sample stands.
   `cover.test.ts: a page that counted over a map before all its values were known is played again once they are`,
   `cover.test.ts: a shown passage that sets something by a loose value is not taken to do the same for all of them`,
   `cover.test.ts: each try of a shown passage starts from the page as it was before it`,
+  `cover.test.ts: a passage shown twice is tried each time, from the page as the time before left it`,
   `cover.test.ts: a shown passage that copies one map or another by a loose value is played for both`,
   `cover.test.ts: a map copied to another variable takes every value its loose keys can hold with it`,
   `cover.test.ts: a key written on the page is read back as written, not as every value it could hold`,

@@ -64,6 +64,8 @@ export class Run {
   readonly touched = new Set<string>();
   /** Set while a shown passage is tried on its own. */
   local = false;
+  /** Shown passages tried so far. */
+  asides = 0;
   /** The values it began with, to which every given one it reads is added. */
   readonly used: Set<string>;
   /** `base` are the values already given: the ones of the page, when a click of it is played. */
@@ -112,6 +114,13 @@ export interface Working {
   vars: Vars;
   /** Top-level names written in this frame. */
   written: Set<string>;
+  /**
+   * While the page itself is shown: whether each shown passage, tried on its own, did the same
+   * for every value, by which one it is in the page and every choice made before it. The page is
+   * the same up to there in each way of showing it that makes those choices, so the passage does
+   * the same. A click starts from a copy without it.
+   */
+  asides?: Map<string, boolean>;
 }
 
 /** The meta of a datamap made in the frame, with nothing from the incoming state. */

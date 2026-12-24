@@ -319,8 +319,9 @@ function play(story: Story, options: ExploreOptions, mode: Mode, T: Tracking, mo
     if (mode === "witness") options.onVisit?.(passage, { ...vars });
     beginFrame();
     const memo: Memo = new Map();
+    const asides: Working["asides"] = new Map();
     each(NONE, (run) => {
-      const w: Working = { vars: { ...vars }, written: new Set() };
+      const w: Working = { vars: { ...vars }, written: new Set(), asides };
       let first: Rendered;
       renders++;
       try {
@@ -467,7 +468,10 @@ export function chooseLoose(story: Story, options: ExploreOptions, start: readon
     });
     if (!r.truncated) return [...loose];
     const rate = (p: string) => (T.reads!.get(p) ?? 0) / Math.max(1, r.renders);
+    // Not the end code's variable, and not a leaf with more values than a covering run takes: a counter, mostly.
+    const few = (p: string) => new Set(columns.get(p)!.a.subarray(0, n)).size <= LEAF_VALUES;
     const names = [...columns.keys()].filter((p) => !loose.has(p));
+    const fit = new Set(keepEnd(names, options).filter(few));
     // A sampled state is the sum of its columns, so a state without one leaf is a subtraction away.
     const sumA = new Uint32Array(n);
     const sumB = new Uint32Array(n);
@@ -491,7 +495,7 @@ export function chooseLoose(story: Story, options: ExploreOptions, start: readon
       let best = "";
       let fewest = now;
       for (const p of names) {
-        if (chosen.includes(p) || rate(p) > READ_OFTEN) continue;
+        if (chosen.includes(p) || !fit.has(p) || rate(p) > READ_OFTEN) continue;
         const count = distinct(p);
         if (count < fewest) [best, fewest] = [p, count];
       }

@@ -825,6 +825,9 @@ export class Runtime {
       local.local = true;
       return withRun(local, w, body);
     };
+    const where = `${run.asides++}:${run.taken.join(",")}`;
+    const known = w.asides?.get(where);
+    if (known !== undefined) return known ? once() : body();
     const scopes: Scope[] = [];
     for (let s: Scope | undefined = ctx.temps; s; s = s.parent) scopes.push(s);
     const snap = {
@@ -894,6 +897,7 @@ export class Runtime {
       for (const k of local.choices.keys()) if (!base.has(k)) read.add(k);
       for (const k of local.touched) read.add(k);
     }, run.used);
+    w.asides?.set(where, alike);
     for (const k of read) run.touched.add(k);
     // Tried once only: it read nothing loose, and what it did stands.
     if (tries === 1) {
