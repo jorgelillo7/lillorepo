@@ -545,6 +545,10 @@ button.drink.pass {
   justify-content: center;
 }
 
+button.faces {
+  background: none;
+}
+
 .faces .face {
   margin-inline: -0.2rem;
   border: 3px solid var(--barra);
