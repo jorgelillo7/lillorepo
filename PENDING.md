@@ -32,8 +32,14 @@ in `STATUS.md` — neither belongs here.
 | ⏳ | Round ledger backfill for J8 (4906): run `scripts/projections/backfill_league.py` again once its postponed game (5202) is played, then `coverage.py` | 10 Dec 2026 · [projection-ledger.md § What each round holds](docs/technical/backend/projection-ledger.md#what-each-round-holds) |
 | ⏳ | Re-read the market measurements: two-day fallers by points a game as of the fall and by JP's eleven (the `TRADER_KEEP_PPG` 5.5 line), the optimizer's curse with 8 graded rounds, a listed riser bought at the winning bid and sold 7–10 days later, the win-chance backtest with rivals' cash as caps, and Analítica's ideal bid | Late January 2027 · `scripts/auto_bid/price_streaks.py`, `win_chance_backtest.py`, `ideal_bid_backtest.py`, `scripts/projections/selection_effect.py`; the rows in [measurements.md](docs/technical/backend/measurements.md) |
 | ⏳ | Draft rehearsal before the next draft: `reset.py`, then a few simulated picks in the draft group, gate off. The pick changes (private situation, candidates, pick-bound buttons, `/estado` table, keyboard) were never run live, since this year's draft was closed | Next pre-season · [OPERATIONS § Annual draft](packages/biwenger_tools/OPERATIONS.md), [parked-work § Telegram bots](docs/technical/parked-work.md#telegram-bots--review-leftovers) for the stuck-slot script to build first |
-| 👤 | Rotate the bots' Telegram tokens in BotFather and update their secrets, then send `/start` to Chuck | You · the `biwenger-telegram` and `chucknorris-secrets` secrets |
+| 👤 | Rotate the bots' Telegram tokens (the old ones were once in logged errors): about ten minutes a bot, following the steps | You · [operations § A bot's Telegram token](docs/operations.md#a-bots-telegram-token) |
 | ⏳ | Should the starts penalty be the draft's default? | Next pre-season, with both fifteens side by side · `--starts-penalty` exists and is off; on the Aspas case it drops him from 1st to 3rd (143 → 75) |
+
+## be_water
+
+| | What is missing | Waiting on |
+|---|---|---|
+| ⏳ | One slow request holds the whole site: `core/serving/gunicorn.py` runs one worker with one thread and Cloud Run sends an instance up to 80 requests, so while a label is read (seconds, at worst minutes) everybody else on that instance waits. Threads, or a lower concurrency, for `be_water` alone: the launcher is shared, and the rate limiter in `core/web` is not written for threads | Somebody noticing it: today few people use it at once and labels are read by contributors · `core/serving/gunicorn.py`, `deploy.yml` |
 
 ## my_photos
 
