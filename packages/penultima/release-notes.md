@@ -2,6 +2,11 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.6 - Who to Thank (24 December 2026)**
+
+* **ℹ️ Información**: at the foot of the start page, what this is, who had the idea, the Android app and the privacy policy.
+* **🍻 Room for more**: 100 new tables a day, where there were 60.
+
 ### **v1.5 - The Pot (24 December 2026)**
 
 * **🫙 ¿Ponéis bote?**: write what each one puts in and pay the rounds from it. The page says what is left before you pay and, at the end, «Repartirlo» works out who gets how much back.
