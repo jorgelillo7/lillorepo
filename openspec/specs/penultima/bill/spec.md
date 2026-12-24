@@ -149,6 +149,16 @@ whoever is owed most until nobody owes anything, at most one fewer than people.
 - **THEN** in each the balances add up to zero, the payments proposed are fewer than five, and making them leaves every balance at zero
 - *Verifies:* `money.test.ts: over many random tables the balances add up to zero and the payments leave all even`
 
+### Requirement: The detail lists every payment
+
+The accounts SHALL show first the payments of whoever is looking. When other people
+have payments too, the detail SHALL list all of them, those of whoever is looking first and outlined.
+
+#### Scenario: owed by one, with another payment at the table
+- **WHEN** one person owes two others and one of those two opens the detail
+- **THEN** it lists both payments, their own first as «te debe»
+- *Verifies:* `scripts/evening.py`
+
 ### Requirement: The list for the bar is grouped
 
 The list of a round SHALL count each drink once with how many were asked, in the order

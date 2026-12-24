@@ -2,6 +2,10 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.6.3 - Everybody in the Detail (24 December 2026)**
+
+* **🧾 Who pays whom**: the detail of the accounts lists every payment, yours first and outlined. Yours were only at the top, and it looked as if you were missing.
+
 ### **v1.6.2 - Who Is Who (24 December 2026)**
 
 * **🍾 Tercio**: the bottle of beer has its own card, next to the caña and the doble.
