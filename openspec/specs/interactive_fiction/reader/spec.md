@@ -467,8 +467,9 @@ the state key:
 Which leaves are left out SHALL be chosen by measuring the chapter, never
 named in a setting: the ones whose absence merges most states and that few
 pages read. The choice changes the time taken and how much the covering run
-overstates, never whether it covers. It SHALL be made once per chapter and
-kept for its other entry codes. With no leaf left out, the two runs SHALL give
+overstates, never whether it covers. The leaves chosen for a chapter SHALL be
+kept for its other entry codes, each of which starts from them and adds only
+what it still needs to fit. With no leaf left out, the two runs SHALL give
 exactly the exact exploration.
 
 The report SHALL keep the three apart: proved (nothing the covering run found),
@@ -479,7 +480,9 @@ may be one no reader reaches. A passage with no real path SHALL count as
 unreached. Only an end code with a real path MAY fail the chapter that
 follows; a possible-only code that chapter refuses SHALL be listed.
 
-An exploration that fits SHALL be exact, with the result it has always had.
+An exploration that fits SHALL be exact, with the result it has always had;
+once one of a chapter is cut off, that chapter's later ones are covered without
+being tried exactly first.
 Each exploration of a chapter (one per entry code) SHALL be kept as it ends,
 so a gate cut short goes on from the last one and a second run plays nothing;
 progress SHALL be shown with an estimate of what is left. What is proved is

@@ -152,7 +152,7 @@ describe("an exploration cut off goes on covered, by itself", () => {
   });
 
   test("a code the previous chapter may only give is tried for its way in, and listed when refused", () => {
-    const report = exploreWithCodes(gated, carry, ["KEY"], { possible: ["KEY", "GHOST"] });
+    const report = exploreWithCodes(gated, carry, ["KEY"], { maxStates: 300, store, possible: ["KEY", "GHOST"] });
     expect(report.refusedPossible).toEqual(["GHOST"]);
     expect(report.rejected).toEqual([]);
   });
