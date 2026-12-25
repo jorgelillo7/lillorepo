@@ -2,6 +2,12 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.6.6 - Accounts at a Glance (25 December 2026)**
+
+* **🧾 The detail comes in parts**: who pays whom, what is paid, how each one stands and the rounds, each folded behind its own line.
+* **💰 Who pays whom, by who receives**: each name once, with the total coming to them.
+* **🤔 «Hecho» asks first**: «¿Seguro?», with who has paid whom and how much. Undoing a payment from the list asks too.
+
 ### **v1.6.5 - Paid, and It Shows (24 December 2026)**
 
 * **✅ «Hecho» says so**: a green notice tells who has paid whom and how much, with «Deshacer» for a tap by mistake.

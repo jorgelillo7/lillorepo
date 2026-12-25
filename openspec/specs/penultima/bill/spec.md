@@ -151,12 +151,16 @@ whoever is owed most until nobody owes anything, at most one fewer than people.
 
 ### Requirement: The detail lists every payment
 
-The accounts SHALL show first the payments of whoever is looking. When other people
-have payments too, the detail SHALL list all of them, those of whoever is looking first and outlined.
+The accounts SHALL show first the payments of whoever is looking. The rest SHALL come
+folded, one line per question: who pays whom, what is already paid, how each one stands,
+what was put in the pot and the rounds. When other people have payments too, who pays
+whom SHALL list all of them together by who receives, with what that person is to get in
+all. How each one stands SHALL list first who is owed, then who owes, the largest amounts
+first, then who is even.
 
 #### Scenario: owed by one, with another payment at the table
-- **WHEN** one person owes two others and one of those two opens the detail
-- **THEN** it lists both payments, their own first as «te debe»
+- **WHEN** one person owes two others and one of those two opens who pays whom
+- **THEN** it lists both payments, each under who receives it, their own as «Cobras tú»
 - *Verifies:* `scripts/evening.py`
 
 ### Requirement: The list for the bar is grouped

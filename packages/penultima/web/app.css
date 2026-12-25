@@ -1009,12 +1009,50 @@ button.pick-one[aria-pressed="true"] {
   color: var(--oliva);
 }
 
-.rows li.own {
-  box-shadow: inset 0 0 0 2px var(--oliva);
-}
-
 .debt .sum {
   font: 400 1.5rem/1 var(--cartel);
+}
+
+/* Who receives, with everybody who pays them */
+
+.till {
+  background: var(--barra);
+  border-radius: 1.1rem;
+  padding: 0.75rem 0.6rem 0.6rem 1rem;
+}
+
+.till h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-block-end: 0.5rem;
+}
+
+.till h2 > span:nth-child(2) {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.till h2 .sum {
+  color: var(--oliva);
+}
+
+.till li {
+  border-block-start: 1px solid var(--liston);
+  padding-block-start: 0.5rem;
+}
+
+.folds {
+  display: grid;
+}
+
+.folds > .fold + .fold {
+  border-block-start: 1px solid var(--liston);
+}
+
+.folds > .fold[open] {
+  padding-block-end: 1rem;
 }
 
 .price label {

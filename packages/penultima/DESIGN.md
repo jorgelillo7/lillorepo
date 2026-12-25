@@ -113,7 +113,7 @@ three steps to add the page to the home screen.
   whoever has not ordered; whoever has is left with links.
 - **Folded parts** (`fold` in `web/app.js`, a `<details>`) keep what most people do not
   need one tap away: who has ordered and who is missing, for those who did not call
-  the round, and the detail of the bill. A part somebody opened stays open through
+  the round, and the parts of the bill. A part somebody opened stays open through
   the redraws.
 - **A payment** asks in the order it happens at the bar: the amount first, then two
   halves, "Pago yo" and "Paga otra persona", which opens the faces of the others. The
@@ -126,9 +126,11 @@ three steps to add the page to the home screen.
   pressed, and the line under it says what will be left, or who adds what is missing.
 - **La dolorosa** starts with this phone: the buttons for what is still to be noted
   down ("¿Quién pagó la ronda 2?", "Ya tenemos la cuenta"), then "Estás en paz" or
-  its own debts, each with its "Hecho"; over `MANY` people owing it are one total
+  its own debts, each with its "Hecho", which asks "¿Seguro?" first; over `MANY` people owing it are one total
   with the list folded. Then how the bill is shared, as one option that says
-  the way in use, and "Ver el detalle" for everything else.
+  the way in use, and everything else in folded lines, one per question: who pays
+  whom (a card per person who receives, with the total in olive and a line for each
+  one who pays), what is already paid, how each one stands, the pot and the rounds.
 - **How the bill is shared** is two large options, "A partes iguales" and "Cada uno lo
   suyo", each with one line saying what it means, the chosen one pressed. It is
   reached from La dolorosa only.
