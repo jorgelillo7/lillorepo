@@ -158,8 +158,8 @@ def _safe_run_auto_bid(
     ctx, token: str, chat_id: str, quiet_if_idle: bool = False
 ) -> dict:
     """Run auto-bid on the digest's session but never raise — the digest
-    above already shipped; a failure is told in the chat. The first pass holds a summary that leaves someone
-    out for want of cash, for `_safe_send_held`."""
+    above already shipped; a failure is told in the chat. The first pass holds
+    a summary that leaves someone out for want of cash, for `_safe_send_held`."""
     try:
         if quiet_if_idle:
             return auto_bid.run_auto_bid(ctx, quiet_if_idle=True)
