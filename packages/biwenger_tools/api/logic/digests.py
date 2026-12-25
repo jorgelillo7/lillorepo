@@ -154,16 +154,28 @@ def _safe_send_section(
         return False, 0
 
 
-def _safe_run_auto_bid(ctx, quiet_if_idle: bool = False) -> dict:
+def _safe_run_auto_bid(
+    ctx, token: str, chat_id: str, quiet_if_idle: bool = False
+) -> dict:
     """Run auto-bid on the digest's session but never raise — the digest
-    above already shipped. The first pass holds a summary that leaves someone
-    out for want of cash, for `_safe_send_held`."""
+    above already shipped; a failure is told in the chat. The first pass holds
+    a summary that leaves someone out for want of cash, for `_safe_send_held`."""
     try:
         if quiet_if_idle:
             return auto_bid.run_auto_bid(ctx, quiet_if_idle=True)
         return auto_bid.run_auto_bid(ctx, brief=True, hold_no_cash=True)
     except Exception as exc:
         logger.exception("Auto-bid step failed inside daily digest.")
+        # The run may have died after placing some of the bids.
+        send_telegram_message(
+            bot_token=token,
+            chat_id=chat_id,
+            text=(
+                "⚠️ <b>Las pujas automáticas han fallado.</b> Puede que alguna "
+                "haya entrado: míralo en Biwenger. /pujar las repite sin "
+                "duplicar las ya puestas."
+            ),
+        )
         return {"error": str(exc)}
 
 
@@ -401,7 +413,7 @@ def _run_daily_inner() -> dict:
         _notify_auto_bid_paused(token, chat_id)
         auto_bid_result = {"paused_until": config.AUTO_BID_PAUSED_UNTIL}
     else:
-        auto_bid_result = _safe_run_auto_bid(ctx)
+        auto_bid_result = _safe_run_auto_bid(ctx, token, chat_id)
     clauses_result = _safe_run_clause_summary(ctx)
     trader_result = _safe_run_trader(ctx, built, rounds, token, chat_id)
     auto_bid_result = _safe_send_held(auto_bid_result, trader_result)
@@ -409,7 +421,7 @@ def _run_daily_inner() -> dict:
     # bids with it. The first pass's bids are in its log and are not repeated.
     second_bid = None
     if trader_result.get("sold") and not _auto_bid_pause_active():
-        second_bid = _safe_run_auto_bid(ctx, quiet_if_idle=True)
+        second_bid = _safe_run_auto_bid(ctx, token, chat_id, quiet_if_idle=True)
     # After the trader's sales, so no sold player keeps a place in the lineup;
     # before the offers, which read the saved eleven.
     lineup_result = _safe_run_auto_pick(ctx)

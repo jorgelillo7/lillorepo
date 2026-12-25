@@ -248,18 +248,43 @@ def test_a_digest_run_that_bids_nothing_is_one_line():
     )
 
 
-def test_a_digest_run_that_bids_nothing_and_misses_no_one_for_cash_is_silent():
-    skipped = [{"name": "Loureiro", "kind": "tier_low", "reason": "SF 276 < 300"}]
-    for left_out in (skipped, []):
-        text = auto_bid._format_telegram_text(
-            day="2026-12-03",
-            placed=[],
-            skipped=left_out,
-            total_bid=0,
-            remaining_cash=243_355,
-            brief=True,
-        )
-        assert text is None
+def _brief(skipped, candidates):
+    return auto_bid._format_telegram_text(
+        day="2026-12-03",
+        placed=[],
+        skipped=skipped,
+        total_bid=0,
+        remaining_cash=243_355,
+        brief=True,
+        candidates=candidates,
+    )
+
+
+def test_a_digest_run_that_bids_nothing_says_how_many_it_looked_at():
+    low = {"name": "Loureiro", "kind": "tier_low", "reason": "SF 276 < 300"}
+    assert _brief([low, low], 15) == (
+        "💸 <b>Pujas</b>: ninguna (15 mirados, 2 descartados)."
+    )
+    assert _brief([], 0) == ("💸 <b>Pujas</b>: ninguna. Sin candidatos en el mercado.")
+
+
+def test_a_digest_run_with_a_bid_already_waiting_does_not_say_there_is_none():
+    waiting = {"name": "Gavi", "kind": "already_bid"}
+    assert _brief([waiting], 4) == (
+        "💸 <b>Pujas</b>: ninguna nueva, 1 ya puesta (4 mirados, 0 descartados)."
+    )
+
+
+def test_a_digest_run_whose_bids_biwenger_refused_warns():
+    refused = [
+        {"name": "Gavi", "kind": "biwenger_reject"},
+        {"name": "A<b", "kind": "biwenger_reject"},
+        {"name": "Loureiro", "kind": "tier_low", "reason": "SF 276 < 300"},
+    ]
+    assert _brief(refused, 9) == (
+        "⚠️ <b>Pujas</b>: ninguna. Biwenger rechazó las pujas por <b>Gavi</b> y"
+        " <b>A&lt;b</b>. 1 más descartado."
+    )
 
 
 def _left_out_for_cash(player_id, name):
@@ -1986,6 +2011,20 @@ def test_a_quiet_run_that_bids_nothing_sends_nothing(run_env):
 
     mock_send.assert_not_called()
     assert result["sent"] == 0
+
+
+def test_a_quiet_run_whose_bid_is_refused_says_so(run_env):
+    biwenger, mock_send = run_env(
+        market_players=[_sale(3)],
+        biwenger_players={3: _bw(3, "Pedri", 3_000_000)},
+        jp_players=[_jp_with_sf("Pedri", 500)],
+        cash=10_000_000,
+    )
+    biwenger.place_market_bid.side_effect = requests.HTTPError("409")
+    auto_bid.run_auto_bid(quiet_if_idle=True)
+
+    mock_send.assert_called_once()
+    assert "Biwenger rechazó la puja por" in mock_send.call_args.kwargs["text"]
 
 
 def test_a_summary_that_leaves_someone_out_for_cash_can_be_held(run_env):

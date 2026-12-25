@@ -129,7 +129,8 @@ with the cash the sales raised, and report it as `auto_bid_after_sales`. On
 been skipped for cash minutes before. The first pass's bids are in its log
 and every waiting bid is skipped, so nothing is bid twice; while auto-bid is
 paused there is no second pass either. A second pass that bids nothing SHALL
-send nothing: its skips are the first summary's, word for word (10/11).
+send nothing, since its skips are the first summary's, word for word, unless
+Biwenger refused a bid (`test_a_quiet_run_whose_bid_is_refused_says_so`).
 
 When auto-bid's first pass leaves a player out for want of cash, its summary
 SHALL go out after the trader's step, whether that step worked or not, so it can
@@ -183,9 +184,11 @@ manager for a number that barely moves from one day to the next.
 Each message SHALL lead with its conclusion, and a step with nothing to do
 SHALL send nothing, or one line when that line carries news. The lineup
 message leaves the clause freeze to the "Cláusulas" message (`league-cash`),
-which carries it. An auto-bid run that bids nothing sends one line only when
-cash left a player out: who did not fit, from what bid, and how many more were
-left out; otherwise nothing. A trading plan that moves nothing sends nothing;
+which carries it. An auto-bid run that bids nothing always sends one line, so
+that a morning without bids does not read like a run that failed: which bids
+Biwenger refused, who did not fit in the cash and from what bid, or else how
+many players were looked at and left out. An auto-bid step that fails SHALL
+say so in the chat, with the way to repeat it. A trading plan that moves nothing sends nothing;
 one that sells, buys, waits or advises the keeper sale keeps its full report,
 since those are the reports watched before a switch goes `live`. The
 on-demand commands keep their full detail.
@@ -193,12 +196,19 @@ on-demand commands keep their full detail.
 #### Scenario: a morning with nothing to do is short
 - **WHEN** the digest sets the lineup **THEN** its header names the round and
   the next one, without the clause freeze
-- **WHEN** auto-bid bids nothing in the digest **THEN** it sends one line if
-  cash left a player out, and nothing otherwise; when it bids, the full summary
+- **WHEN** auto-bid bids nothing in the digest **THEN** it sends one line; when
+  it bids, the full summary
+- **WHEN** Biwenger refuses every bid **THEN** the line is a warning that names
+  the players
+- **WHEN** auto-bid raises inside the digest **THEN** the chat gets a warning and
+  the digest goes on
 - **WHEN** the trading plan moves nothing **THEN** it sends nothing
 - *Verifies:* `test_the_digest_s_line_leaves_the_freeze_to_the_clauses_message`,
   `test_a_digest_run_that_bids_nothing_is_one_line`,
-  `test_a_digest_run_that_bids_nothing_and_misses_no_one_for_cash_is_silent`,
+  `test_a_digest_run_that_bids_nothing_says_how_many_it_looked_at`,
+  `test_a_digest_run_with_a_bid_already_waiting_does_not_say_there_is_none`,
+  `test_a_digest_run_whose_bids_biwenger_refused_warns`,
+  `test_run_daily_swallows_auto_bid_failure_and_still_returns_digest_summary`,
   `test_a_digest_run_that_bids_keeps_the_full_summary`,
   `test_a_morning_with_no_move_says_nothing`,
   `test_a_plan_that_moves_nothing_sends_nothing`
