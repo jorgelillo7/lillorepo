@@ -759,25 +759,45 @@ def _format_skip_line(
 
 
 def _format_brief(
-    skipped: list[dict], trader_bids: dict[int, int] | None = None
-) -> str | None:
-    """The digest's line for a morning with no bid, or `None` when nobody was
-    left out for want of cash: who did not fit, whom of them the trader bid for,
-    and how many more were left out."""
-    no_cash = [e for e in skipped if e.get("kind") == "no_cash"]
-    if not no_cash:
-        return None
+    skipped: list[dict],
+    trader_bids: dict[int, int] | None = None,
+    candidates: int = 0,
+) -> str:
+    """The digest's line for a morning with no new bid: the bids Biwenger
+    refused, who did not fit in the cash and whom of them the trader bid for,
+    or else how many players were looked at and left out."""
     esc = lambda s: html.escape(str(s), quote=False)  # noqa: E731
-    others = len(skipped) - len(no_cash)
-    names = [f"<b>{esc(e['name'])}</b>" for e in no_cash]
-    who = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} y {names[-1]}"
-    verb = "no cabe" if len(names) == 1 else "no caben"
-    cheapest = esc(format_euros(min(e["bid"] for e in no_cash)))
-    cash = esc(format_euros(no_cash[0]["cash"]))
-    line = (
-        f"💸 <b>Pujas</b>: ninguna. {who} {verb} en el saldo: puja desde "
-        f"{cheapest}, tienes {cash}."
-    )
+
+    def bold_names(entries: list[dict]) -> str:
+        names = [f"<b>{esc(e['name'])}</b>" for e in entries]
+        return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} y {names[-1]}"
+
+    no_cash = [e for e in skipped if e.get("kind") == "no_cash"]
+    rejected = [e for e in skipped if e.get("kind") == "biwenger_reject"]
+    waiting = sum(e.get("kind") == "already_bid" for e in skipped)
+    others = len(skipped) - len(no_cash) - len(rejected) - waiting
+    line = f"{'⚠️' if rejected else '💸'} <b>Pujas</b>: ninguna"
+    if waiting:
+        line += f" nueva, {waiting} ya puesta{'s' if waiting > 1 else ''}"
+    if not no_cash and not rejected:
+        if not candidates:
+            return f"{line}. Sin candidatos en el mercado."
+        return (
+            f"{line} ({candidates} mirado{'s' if candidates > 1 else ''}, "
+            f"{others} descartado{'' if others == 1 else 's'})."
+        )
+    line += "."
+    if rejected:
+        which = "la puja" if len(rejected) == 1 else "las pujas"
+        line += f" Biwenger rechazó {which} por {bold_names(rejected)}."
+    if no_cash:
+        verb = "no cabe" if len(no_cash) == 1 else "no caben"
+        cheapest = esc(format_euros(min(e["bid"] for e in no_cash)))
+        cash = esc(format_euros(no_cash[0]["cash"]))
+        line += (
+            f" {bold_names(no_cash)} {verb} en el saldo: puja desde "
+            f"{cheapest}, tienes {cash}."
+        )
     for e in no_cash:
         trader = _trader_bids_too(e.get("player_id"), trader_bids, esc)
         if trader:
@@ -796,11 +816,12 @@ def _format_telegram_text(
     prize: int = 0,
     brief: bool = False,
     trader_bids: dict[int, int] | None = None,
-) -> str | None:
+    candidates: int = 0,
+) -> str:
     """Render the per-run summary message the Telegram chat receives.
-    `brief` turns a run that bid nothing into one line, for the digest, or
-    into nothing when no one was left out for want of cash. `trader_bids`
-    (player id to amount) adds the trader's bid to the players cash left out.
+    `brief` turns a run that bid nothing into one line, for the digest, where
+    `candidates` is how many players were looked at. `trader_bids` (player id
+    to amount) adds the trader's bid to the players cash left out.
 
     Every dynamic value flowing in (player names, tier labels, skip
     reasons) is HTML-escaped because Telegram's HTML parser is strict:
@@ -809,7 +830,7 @@ def _format_telegram_text(
     `"bid 1.000.000 € > cash 500.000 €"` is the canonical trigger.
     """
     if brief and not placed:
-        return _format_brief(skipped, trader_bids)
+        return _format_brief(skipped, trader_bids, candidates)
     esc = lambda s: html.escape(str(s), quote=False)  # noqa: E731
 
     header_date = datetime.now(MADRID_TZ).strftime("%d/%m %H:%M")
@@ -865,8 +886,7 @@ def _maybe_notify(text: str) -> int:
 def send_held(held: dict, trader_bids: dict[int, int] | None = None) -> int:
     """Send the summary `run_auto_bid(hold_no_cash=True)` returned as `held`,
     naming the trader's bids for the players cash left out. Returns sent count."""
-    text = _format_telegram_text(**held, trader_bids=trader_bids)
-    return _maybe_notify(text) if text else 0
+    return _maybe_notify(_format_telegram_text(**held, trader_bids=trader_bids))
 
 
 def run_auto_bid(
@@ -881,10 +901,10 @@ def run_auto_bid(
     `ctx` lets the daily digest hand over its session, so chaining this step
     costs no second login. Returns a summary dict consumed by the route
     handler. Side effects: N `POST /api/v2/offers`, Firestore writes per
-    successful bid, one Telegram message — none with `quiet_if_idle` when
-    nothing was bid, as on the digest's second pass, whose skips would only
-    repeat the first summary; with `brief` and nothing bid, one line when cash
-    left a player out and none otherwise. With `hold_no_cash`, a summary that
+    successful bid, one Telegram message. With `quiet_if_idle`, as on the
+    digest's second pass, a run that bid nothing sends none, since its skips
+    would only repeat the first summary, unless Biwenger refused a bid; with
+    `brief`, a run that bid nothing sends one line. With `hold_no_cash`, a summary that
     leaves someone out for want of cash is not sent but returned under `held`,
     for `send_held` once the trader has decided.
     """
@@ -1154,11 +1174,13 @@ def run_auto_bid(
         "total_bid": total_bid,
         "remaining_cash": remaining_cash,
         "prize": prize,
-        "brief": brief,
+        "brief": brief or quiet_if_idle,
+        "candidates": len(candidates),
     }
     held = hold_no_cash and any(e.get("kind") == "no_cash" for e in skipped)
-    text = None if held else _format_telegram_text(**report)
-    sent = 0 if not text or (quiet_if_idle and not placed) else _maybe_notify(text)
+    refused = any(e.get("kind") == "biwenger_reject" for e in skipped)
+    silent = held or (quiet_if_idle and not placed and not refused)
+    sent = 0 if silent else _maybe_notify(_format_telegram_text(**report))
 
     logger.info(
         "Auto-bid run finished.",
