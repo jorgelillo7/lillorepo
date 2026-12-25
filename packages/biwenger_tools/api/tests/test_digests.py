@@ -212,6 +212,7 @@ def test_run_daily_swallows_auto_bid_failure_and_still_returns_digest_summary():
     stack, mock_send, mock_auto_bid, _ = _digest_env(
         auto_bid_raises=RuntimeError("biwenger 503")
     )
+    mock_text = stack.enter_context(patch(_patches("send_telegram_message")))
     try:
         from packages.biwenger_tools.api.logic import digests
 
@@ -224,6 +225,12 @@ def test_run_daily_swallows_auto_bid_failure_and_still_returns_digest_summary():
     assert result["sent"] == 2
     assert "error" in result["auto_bid"]
     assert "biwenger 503" in result["auto_bid"]["error"]
+    warnings = [
+        c.kwargs["text"]
+        for c in mock_text.call_args_list
+        if "pujas automáticas han fallado" in c.kwargs["text"]
+    ]
+    assert len(warnings) == 1
 
 
 def test_run_daily_continues_to_auto_bid_when_first_photo_fails():
