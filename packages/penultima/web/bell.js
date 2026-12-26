@@ -4,8 +4,8 @@ const PUBLIC_KEY = "BGeM7TiIU08jAHv7VHVAMWJHVVlxIWV4GZvBk9kgKIZwUvtFCy6gH0kibOxH
 const TABLE = "/current-table";
 
 export const canRing = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-/** An iPhone rings only for a page on its home screen, and only there has the means to ask. */
-export const needsHomeScreen = !canRing && /iPhone|iPad/.test(navigator.userAgent);
+/** An iPhone or an iPad, which says it is a Mac, rings only for a page on its home screen. */
+export const needsHomeScreen = !canRing && (/iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 export const refused = () => canRing && Notification.permission === "denied";
 export const allowed = () => canRing && Notification.permission === "granted";
 

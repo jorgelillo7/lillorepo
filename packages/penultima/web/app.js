@@ -119,7 +119,35 @@ let taps = 0;
 const latest = new Map();
 let toastTimer = 0;
 
-function complain(reason) {
+/** What is wrong with something typed, which is said beside its field. */
+const TYPED = ["name", "name-taken", "drink", "cents", "link"];
+
+/** Says under its field what is wrong with it, until something else is typed there. */
+function wrong(input, reason) {
+  const id = `${input.id}-wrong`;
+  const described = input.getAttribute("aria-describedby");
+  document.getElementById(id)?.remove();
+  const text = h("p", { class: "wrong", id }, REASONS[reason]);
+  input.closest(".field, .price").append(text);
+  input.setAttribute("aria-invalid", "true");
+  if (!described?.split(" ").includes(id)) input.setAttribute("aria-describedby", [id, described].filter(Boolean).join(" "));
+  input.addEventListener(
+    "input",
+    () => {
+      text.remove();
+      input.removeAttribute("aria-invalid");
+      const rest = (input.getAttribute("aria-describedby") ?? "").split(" ").filter((one) => one && one !== id);
+      if (rest.length) input.setAttribute("aria-describedby", rest.join(" "));
+      else input.removeAttribute("aria-describedby");
+    },
+    { once: true },
+  );
+  if (document.activeElement === input) say(REASONS[reason]);
+  else input.focus();
+}
+
+function complain(reason, input = null) {
+  if (input && TYPED.includes(reason)) return wrong(input, reason);
   // An order that was not sent matters more than knowing the network is down.
   if (reason === "offline-news" && unsent) return;
   show(reason);
@@ -165,6 +193,17 @@ function resend(byHand = false) {
 const say = (text) => {
   (sheet.open ? saidInSheet : said).textContent = text;
 };
+let sayTimer = 0;
+/** Reads a line of the page out once the typing stops, not at every digit. */
+function sayLater(line) {
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => line.isConnected && say(line.textContent), 1000);
+}
+/** The field of the form a button sends, when it has only one. */
+const fieldOf = (button) => {
+  const inputs = button?.form?.querySelectorAll("input") ?? [];
+  return inputs.length === 1 ? inputs[0] : null;
+};
 
 /**
  * Runs a request behind a button: the button waits with it, and a request that did not arrive
@@ -191,7 +230,7 @@ async function run(button, request, then, about = "", again = null) {
       if (latest.get(about) !== tap.number) return;
       unsent = { reason: error.reason, about, since: tap.since, retry: (byHand) => run(button, request, then, about, byHand ? { ...tap, since: Date.now() } : tap) };
       show(error.reason, true);
-    } else complain(error.reason);
+    } else complain(error.reason, fieldOf(button));
   } finally {
     button?.removeAttribute("aria-busy");
   }
@@ -315,6 +354,7 @@ const inviteSheet = () => ({
               await navigator.clipboard.writeText(link);
               button.textContent = "Copiado";
               say("Enlace copiado");
+              setTimeout(() => (button.textContent = "Copiar el enlace"), 3000);
             } catch {
               button.replaceWith(h("p", { class: "muted" }, link));
             }
@@ -387,7 +427,7 @@ const whichSheet = (id, round, person, then) => ({
         {
           on(event) {
             event.preventDefault();
-            if (!input.value.trim()) return complain("drink");
+            if (!input.value.trim()) return complain("drink", input);
             choose(event, { t: input.value, as });
           },
         },
@@ -552,10 +592,13 @@ function payerField(initial, onChange) {
 function moneyForm({ cents, payer, optional, explain, submit }) {
   const input = h("input", { id: "total", inputmode: "decimal", autocomplete: "off", enterkeyhint: "done", "aria-describedby": "how" });
   if (cents !== null) input.value = euros(cents, false);
-  const how = h("p", { class: "muted", id: "how", role: "status" });
+  const how = h("p", { class: "muted", id: "how" });
   const typed = () => parseEuros(input.value);
   let who = null;
-  const tell = () => how.replaceChildren(explain(Number.isNaN(typed()) ? null : typed(), who?.get() === POT));
+  const tell = () => {
+    how.replaceChildren(explain(Number.isNaN(typed()) ? null : typed(), who?.get() === POT));
+    sayLater(how);
+  };
   input.addEventListener("input", tell);
   who = payerField(payer, tell);
   tell();
@@ -564,7 +607,7 @@ function moneyForm({ cents, payer, optional, explain, submit }) {
     {
       on(event) {
         event.preventDefault();
-        if (Number.isNaN(typed()) || (typed() === null && !optional)) return complain("cents");
+        if (Number.isNaN(typed()) || (typed() === null && !optional)) return complain("cents", input);
         if (who.get() === null) return complain("payer");
         submit(event, { ...paidBy(who.get()), cents: typed() });
       },
@@ -637,7 +680,8 @@ const pricesSheet = (back) => ({
           on(event) {
             event.preventDefault();
             const prices = Object.fromEntries(inputs.map(({ id, input }) => [id, parseEuros(input.value)]));
-            if (Object.values(prices).some((cents) => !cents)) return complain("cents");
+            const bad = inputs.find(({ id }) => !prices[id]);
+            if (bad) return complain("cents", bad.input);
             // Only what was changed here, so two people editing do not undo each other.
             const changed = Object.fromEntries(inputs.filter(({ id, input }) => input.value !== input.defaultValue).map(({ id }) => [id, prices[id]]));
             const then = () => (back ? openSheet(back()) : closeSheet());
@@ -892,10 +936,11 @@ const putSheet = (back) => {
     keep: true,
     body() {
       const input = h("input", { id: "put", inputmode: "decimal", autocomplete: "off", enterkeyhint: "done", "aria-describedby": "in-all" });
-      const all = h("p", { class: "muted", id: "in-all", role: "status" });
+      const all = h("p", { class: "muted", id: "in-all" });
       const tell = () => {
         const cents = parseEuros(input.value);
         all.textContent = cents && chosen.size ? `${after ? "Entran" : "En total,"} ${euros(cents * chosen.size)}.` : "";
+        sayLater(all);
       };
       input.addEventListener("input", tell);
       const chips = here().map((person) =>
@@ -923,7 +968,7 @@ const putSheet = (back) => {
             on(event) {
               event.preventDefault();
               const cents = parseEuros(input.value);
-              if (!cents) return complain("cents");
+              if (!cents) return complain("cents", input);
               if (!chosen.size) return complain("people");
               send(event, "put", { cents, people: [...chosen], after }, () => (back ? openSheet(back()) : closeSheet()));
             },
@@ -1474,7 +1519,7 @@ function pasteForm() {
         event.preventDefault();
         const token = input.value.match(/\/m\/([\w-]{22})(?![\w-])/)?.[1];
         if (token) location.assign(`/m/${token}`);
-        else complain("link");
+        else complain("link", input);
       },
     },
     h("h2", {}, "¿Te han pasado un enlace?"),
@@ -1484,7 +1529,7 @@ function pasteForm() {
 
 /** How many tables are asked for their news when the start page opens: the first ones, and the ones not asked for longest. */
 const FRESH = 3;
-const VERSION = "1.6.6";
+const VERSION = "1.6.7";
 const PRIVACY = "https://jorgelillo7.github.io/privacy/penultima/";
 const PLAY = "https://play.google.com/store/apps/details?id=com.jorgelillo.penultima";
 /** An iPad says it is a Mac, but no Mac has a touch screen. */

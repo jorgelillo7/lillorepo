@@ -13,6 +13,7 @@ Needs Playwright: pip3 install playwright && python3 -m playwright install chrom
 """
 
 import argparse
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -31,12 +32,15 @@ class Phone:
         )
         self.page = context.new_page()
         self.page.set_default_timeout(20_000)
-        self.page.on(
-            "console",
-            lambda m: (
-                problems.append(f"{name}: {m.text}") if m.type == "error" else None
-            ),
-        )
+        self.refusing = False
+
+        def heard(message):
+            # Chromium logs each refusal that `refused` brings about.
+            expected = self.refusing and re.search(r"status of 4(00|09)", message.text)
+            if message.type == "error" and not expected:
+                problems.append(f"{name}: {message.text}")
+
+        self.page.on("console", heard)
         self.page.on("pageerror", lambda error: problems.append(f"{name}: {error}"))
         self.out, self.problems = out, problems
 
@@ -74,15 +78,35 @@ class Phone:
             path=self.out / f"{len(list(self.out.glob('*.png'))):02d}_{name}.png"
         )
 
+    def refused(self, label, typed, button, says, right):
+        """A wrong field says so beside itself, until it is put right."""
+        field = self.page.get_by_label(label)
+        field.fill(typed)
+        self.refusing = True
+        self.tap(button, exact=True)
+        expect(field).to_have_attribute("aria-invalid", "true")
+        expect(field).to_have_accessible_description(re.compile(re.escape(says)))
+        expect(field).to_be_focused()
+        expect(self.page.locator("#toast")).to_be_empty()
+        self.shot("refused")
+        self.refusing = False
+        field.fill(right)
+        expect(self.page.locator(".wrong")).to_have_count(0)
+        expect(field).not_to_have_attribute("aria-invalid", "true")
+
 
 def evening(site, ana, beto, caro):
     ana.page.goto(site)
+    ana.refused("Tu nombre", " ", "Abrir mesa", "Escribe un nombre", "Ana")
     ana.write("Tu nombre", "Ana")
     ana.tap("Abrir mesa")
     ana.page.locator(".qr").wait_for()
     ana.tap("Cerrar")
     for phone, name in ((beto, "Beto"), (caro, "Caro")):
         phone.page.goto(ana.page.url)
+        if phone is beto:
+            taken = "Ese nombre ya está en la mesa"
+            phone.refused("Tu nombre", "Ana", "Entrar", taken, name)
         phone.write("Tu nombre", name)
         phone.tap("Entrar", exact=True)
         phone.page.locator(".cap").wait_for()
@@ -94,7 +118,7 @@ def evening(site, ana, beto, caro):
     ana.tap("Cerrar")
 
     ana.tap("¿Ponéis bote?")
-    ana.write("¿Cuánto pone cada uno?", "20")
+    ana.refused("¿Cuánto pone cada uno?", "x", "Hacer bote", "Revisa el importe", "20")
     ana.shot("pot")
     ana.tap("Hacer bote")
     expect(beto.page.get_by_role("button", name="Quedan 60,00")).to_be_visible()
@@ -108,7 +132,7 @@ def evening(site, ana, beto, caro):
     ana.tap("Voy a la barra")
     ana.shot("ticket")
     ana.tap("¿Quién paga?")
-    ana.write("¿Cuánto ha sido?", "9")
+    ana.refused("¿Cuánto ha sido?", "9,,", "Pagado", "Revisa el importe", "9")
     ana.shot("pay")
     ana.tap("Pagado")
 

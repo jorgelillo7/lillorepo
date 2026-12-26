@@ -264,6 +264,24 @@ input:focus-visible {
   border-color: var(--crema);
 }
 
+input[aria-invalid="true"] {
+  border-color: var(--guinda);
+}
+
+.wrong {
+  color: var(--guinda);
+  font-weight: 600;
+}
+
+.price:has(.wrong) {
+  flex-wrap: wrap;
+}
+
+.price .wrong {
+  flex: 1 0 100%;
+  text-align: end;
+}
+
 input::placeholder {
   color: #a08f80;
 }
