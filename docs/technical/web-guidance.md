@@ -37,6 +37,7 @@ Lighthouse, mobile (performance / accessibility / best practices / SEO):
 | be_water `/` | 85 / 93 / 100 / 100 | 3.6 s |
 | chucknorris_bot `/` | 99 / 84 / 100 / 90 | 1.6 s |
 | wishlist `/` | 90 / 94 / 100 / 58 (noindex by design) | 3.5 s |
+| La penúltima `/` | 100 / 100 / 100 / 54 (noindex by design) | 0.9 s |
 
 ### What to fix first, across sites
 
@@ -296,7 +297,8 @@ repo's #57, with every measurement and check in its description).
 ## La penúltima, 2026-12
 
 Source reviewed against the guides, and played by `packages/penultima/scripts/evening.py`
-in Chromium at 390 and 320 px. No Lighthouse row yet.
+in Chromium at 390 and 320 px. Its Lighthouse row, in the table above, is the start
+page only: a table needs a seat.
 
 Done with the review: a focus ring of its own on the chosen drink, which hid it
 (`accessibility/accessibility.md`); the pasted link without autocorrection
@@ -306,17 +308,18 @@ Done with the review: a focus ring of its own on the chosen drink, which hid it
 (`security/security.md`); every module asked for at once with `modulepreload`
 (`performance/performance.md`).
 
+Done after it: a refused name, drink, amount or link is said under its field, with
+`aria-invalid` and as the field's description, until it is typed again
+(`accessibility/accessible-error-announcement.md`); what an amount comes to is read
+out when the typing stops (`accessibility/accessibility.md`); "Copiado" goes back to
+its first text (`ui-components/copy-button.md`); a `robots.txt`, where the page
+itself used to answer.
+
 Open, none of them in the way of using it:
 
-- `ui-components/persistent-toast-notifications.md`, `accessibility/accessible-error-announcement.md`:
-  a refused amount or name is said only in the toast, with no `aria-invalid`, and
-  the toast moves into the open sheet. Inline text in the form would read better.
-- `accessibility/accessibility.md`: the `role="status"` line under an amount is
-  announced at every digit.
 - `security/trusted-types.md`: `web/icons.js` builds SVG with `innerHTML` from
   constants. The `__Host-` prefix would unseat every browser: never in an evening.
-- `ui-components/copy-button.md`: "Copiado" never goes back to its first text.
-- `privacy/privacy.md`: `web/bell.js` reads the user agent, and an iPad says Macintosh.
+- `privacy/privacy.md`: `web/bell.js` reads the user agent, to tell an iPhone or an iPad.
 
 **Against the guides, on purpose** (`packages/penultima/DESIGN.md`): dark only
 (`visual-design/dark-mode.md`), and focus returned by code when a sheet closes
