@@ -71,6 +71,24 @@ describe("splitting", () => {
     ]);
   });
 
+  test("a payment made takes its own line away and leaves the others as they were", () => {
+    const tab = table(
+      round(1, ANA, 2000, { 2: "cana", 3: "cana", 4: "cana", 5: "cana" }),
+      round(2, BETO, 1400, { 3: "cana", 4: "cana" }),
+    );
+    const first = settle(tab);
+    expect(new Set(first.map(({ to }) => to)).size).toBe(2);
+    for (let left = first.length - 1; left >= 0; left--) {
+      tab.payments.push({ id: left, ...first[left] });
+      expect(settle(tab)).toEqual(first.slice(0, left));
+    }
+    tab.payments.pop();
+    expect(settle(tab)).toEqual([first[0]]);
+    tab.rounds[1].cents = 1000;
+    tab.payments.push(...settle(tab).map((debt, id) => ({ id: id + 10, ...debt })));
+    expect(balances(tab)).toEqual([0, 0, 0, 0, 0]);
+  });
+
   test("one bill at the end is shared by how many rounds each one drank in", () => {
     const tab = {
       ...table(
@@ -128,7 +146,10 @@ describe("splitting", () => {
       expect(balances(tab).reduce((a, b) => a + b, 0)).toBe(0);
       const transfers = settle(tab);
       expect(transfers.length).toBeLessThan(5);
-      tab.payments = transfers.map((transfer, id) => ({ id, ...transfer }));
+      for (let left = transfers.length - 1; left >= 0; left--) {
+        tab.payments.push({ id: left, ...transfers[left] });
+        expect(settle(tab)).toEqual(transfers.slice(0, left));
+      }
       expect(balances(tab)).toEqual([0, 0, 0, 0, 0]);
     }
   });

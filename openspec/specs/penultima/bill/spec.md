@@ -137,12 +137,19 @@ Each person's balance SHALL be what they paid at the bar, round by round or as a
 less what they drank, plus
 the payments they made to others and less those they received; the balances SHALL
 always add up to zero. The bill SHALL propose payments from whoever owes most to
-whoever is owed most until nobody owes anything, at most one fewer than people.
+whoever is owed most until nobody owes anything, at most one fewer than people. A payment
+made SHALL only take its own line away: who the others pay, and how much, stays as it was
+until a round, a bill or a price changes.
 
 #### Scenario: a whole afternoon
 - **WHEN** four rounds were paid by three people, one of them with no amount typed, and one person has already paid their part back
 - **THEN** the round with no amount is estimated at 11.00 €, and three payments to the one creditor settle the table
 - *Verifies:* `money.test.ts: a whole afternoon: a round without its bill, somebody who left, one creditor`
+
+#### Scenario: the smallest debt is paid first
+- **WHEN** a table owes two people and the payments are made one by one, the smallest first
+- **THEN** each one takes only its own line away, and undoing the last one brings only that line back
+- *Verifies:* `money.test.ts: a payment made takes its own line away and leaves the others as they were`
 
 #### Scenario: any table
 - **WHEN** 300 random tables of five people are worked out, some of their rounds on one bill and some sharing by drink
