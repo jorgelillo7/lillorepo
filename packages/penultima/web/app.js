@@ -1529,7 +1529,7 @@ function pasteForm() {
 
 /** How many tables are asked for their news when the start page opens: the first ones, and the ones not asked for longest. */
 const FRESH = 3;
-const VERSION = "1.6.7";
+const VERSION = "1.6.8";
 const PRIVACY = "https://jorgelillo7.github.io/privacy/penultima/";
 const PLAY = "https://play.google.com/store/apps/details?id=com.jorgelillo.penultima";
 /** An iPad says it is a Mac, but no Mac has a touch screen. */

@@ -153,12 +153,12 @@ export function accounts(tab) {
 }
 
 /**
- * The payments that leave everybody even: whoever owes most pays whoever is owed most, until
- * nobody owes anything. At most one payment fewer than people.
- * @param {Tab} tab
+ * The fewest payments, near enough, that leave these balances even: whoever owes most pays
+ * whoever is owed most, until nobody owes anything. At most one fewer than people.
+ * @param {Map<number, number>} balances
  */
-export function settle(tab) {
-  const left = [...accounts(tab)].map(([id, { balance }]) => ({ id, balance }));
+function plan(balances) {
+  const left = [...balances].map(([id, balance]) => ({ id, balance }));
   const transfers = [];
   for (;;) {
     const from = left.reduce((a, b) => (b.balance < a.balance ? b : a), { id: 0, balance: 0 });
@@ -169,6 +169,26 @@ export function settle(tab) {
     from.balance += cents;
     to.balance -= cents;
   }
+}
+
+/**
+ * The payments still to be made to leave everybody even. One already made only takes its own
+ * line away: worked out from the balances alone, it would change who the others have to pay.
+ * Only a payment that was not in the plan, as when a round changes after it, makes a new one.
+ * @param {Tab} tab
+ */
+export function settle(tab) {
+  const balances = new Map([...accounts({ ...tab, payments: [] })].map(([id, { balance }]) => [id, balance]));
+  let transfers = plan(balances);
+  for (const { from, to, cents } of tab.payments) {
+    balances.set(from, (balances.get(from) ?? 0) + cents);
+    balances.set(to, (balances.get(to) ?? 0) - cents);
+    const due = transfers.find((debt) => debt.from === from && debt.to === to && debt.cents >= cents);
+    if (due) due.cents -= cents;
+    else transfers = plan(balances);
+    transfers = transfers.filter((debt) => debt.cents > 0);
+  }
+  return transfers;
 }
 
 /**

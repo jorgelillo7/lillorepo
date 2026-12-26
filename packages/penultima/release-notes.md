@@ -2,6 +2,10 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.6.8 - Paid Is Paid (26 December 2026)**
+
+* **💸 «Hecho» only takes that payment away**: noting one no longer changes who the others have to pay. Whoever owes two people sees one line go and the other stay as it was.
+
 ### **v1.6.7 - Said Where It Is (26 December 2026)**
 
 * **✍️ What is wrong is said beside it**: a name already taken or an amount that is not one is told under its own field, not in the strip at the top.
