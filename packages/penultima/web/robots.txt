@@ -1,0 +1,3 @@
+# Crawlers may read the pages, which is how they learn not to list them (noindex).
+User-agent: *
+Allow: /

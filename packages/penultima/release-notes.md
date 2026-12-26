@@ -2,6 +2,12 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.6.7 - Said Where It Is (26 December 2026)**
+
+* **✍️ What is wrong is said beside it**: a name already taken or an amount that is not one is told under its own field, not in the strip at the top.
+* **🔊 Calmer with a screen reader**: what each one pays is read out when the typing stops, not at every digit.
+* **📱 iPad**: the steps to be told of a round now show there too.
+
 ### **v1.6.6 - Accounts at a Glance (25 December 2026)**
 
 * **🧾 The detail comes in parts**: who pays whom, what is paid, how each one stands and the rounds, each folded behind its own line.

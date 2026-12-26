@@ -28,7 +28,7 @@ dark only (`color-scheme: dark`): it is used at night and indoors.
 | `--corcho` | `#cdb9a6` | Secondary text |
 | `--naranja` | `#ff9f1c` | The cap, the main button, titles that shout |
 | `--oliva` | `#c5e04a` | Money in your favour |
-| `--guinda` | `#ff7a6b` | Money you owe, who is still missing, the warning toast |
+| `--guinda` | `#ff7a6b` | Money you owe, who is still missing, the warning toast, a wrong field and what is said under it |
 | `--vermut` | `#c1272d` | The shout, and the "¡De última hora!" tag |
 
 Each drink has its own card colour, in `ART` in `web/icons.js`, and each person a face
