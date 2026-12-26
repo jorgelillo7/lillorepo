@@ -90,6 +90,7 @@ logic of its own, biwenger-api owns all state and player-name matching.
 /pick <jugador>→  POST /draft/pick (candidates render as buttons on a tie)
 /estado        →  GET  /draft/state
 /deshacer      →  POST /draft/undo — restricted to the draft admin
+/liberar <nombre>→ POST /draft/release — restricted to the draft admin
 /exportar      →  GET  /draft/export
 /help          →  static HTML message (no api call)
 ```
