@@ -79,7 +79,7 @@ class Phone:
         )
 
     def refused(self, label, typed, button, says, right):
-        """A field that is wrong says so beside itself, and stops once it is put right."""
+        """A wrong field says so beside itself, until it is put right."""
         field = self.page.get_by_label(label)
         field.fill(typed)
         self.refusing = True
