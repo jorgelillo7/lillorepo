@@ -5,10 +5,10 @@ Builds the 3D room the reader shows from the scene's own picture, with Gemini
 place of World Labs Marble, whose API stops on 8 January 2027. The room is a
 textured mesh the reader loads as it loads a splat world.
 
-One room has been built with it, 207 (`habitacion`), and set beside its Marble
-world; what that showed is under "What room 207 showed". No published chapter
-uses one of these rooms yet: a room is tried first as a preview
-(`IF_WORLDS_PREVIEW`, in the package's `OPERATIONS.md`).
+Chapter 3's ten rooms are built with it. The first one, 207 (`habitacion`) of
+chapter 1, was set beside its Marble world; what that showed is under "What
+room 207 showed". The published room 207 is still Marble's. A room can be tried
+first as a preview (`IF_WORLDS_PREVIEW`, in the package's `OPERATIONS.md`).
 
 ## Why it can be simple
 
