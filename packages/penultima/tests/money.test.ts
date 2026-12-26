@@ -73,8 +73,10 @@ describe("splitting", () => {
 
   test("a payment made takes its own line away and leaves the others as they were", () => {
     const tab = table(
-      round(1, ANA, 2000, { 2: "cana", 3: "cana", 4: "cana", 5: "cana" }),
-      round(2, BETO, 1400, { 3: "cana", 4: "cana" }),
+      round(1, ANA, 850, { 5: "cubata" }),
+      round(2, ANA, 150, { 4: "cana" }),
+      round(3, BETO, 600, { 3: "cubata" }),
+      round(4, BETO, 350, { 4: "cana" }),
     );
     const first = settle(tab);
     expect(new Set(first.map(({ to }) => to)).size).toBe(2);
