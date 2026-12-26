@@ -37,7 +37,7 @@ graph TD
     STO[Author's story repo] -->|npm run deploy| IF[interactive_fiction<br/>Cloudflare static site]
     USR -->|read + play| IF
     USR -->|reserve a gift| WL[wishlist<br/>Cloudflare Worker + D1]
-    USR -->|order a round, split the bill| LP[penultima<br/>Cloudflare Worker + D1]
+    USR -->|order a round, split the bill| LP[penultima<br/>Cloudflare Worker + D1 + Durable Object]
 ```
 
 ## Packages
@@ -47,12 +47,12 @@ graph TD
 | `biwenger_tools/web` | Flask analytics dashboard | Cloud Run Service |
 | `biwenger_tools/scraper_job` | League board scraper → Firestore (deterministic doc IDs, idempotent) | Cloud Run Job (weekly cron) |
 | `biwenger_tools/api` | Biwenger business logic over HTTP: `/teams`, `/lineups/auto-pick`, `/budget/recommendations`, `/digests/daily`, `/managers`, `/draft/*` (annual snake draft), etc. Renders PNG, sends to Telegram. | Cloud Run Service (`--no-allow-unauthenticated`) |
-| `biwenger_tools/bot` | Webhook handler for `/menu`, `/analizar`, `/mercado`, `/alinear`, `/preview`, `/recomendar`, `/comparar`, `/saldos`, `/top`, `/pujar`, `/ofertas`, `/emergencia`, `/pacto`, `/publico`, `/scrapper`, `/version`, `/help` plus inline-keyboard callbacks — calls the api with an ID token. Also arbitrates the annual draft (`/soy`, `/pick`, `/estado`, `/deshacer`, `/exportar`) from a separate Telegram group, and answers allowlisted league mates a public set (`/saldos`, `/movimientos`, `/analizar`, `/top`, `/mercado`). | Cloud Run Service |
+| `biwenger_tools/bot` | Webhook handler for `/menu`, `/analizar`, `/mercado`, `/alinear`, `/preview`, `/recomendar`, `/comparar`, `/saldos`, `/top`, `/pujar`, `/ofertas`, `/emergencia`, `/pacto`, `/publico`, `/scrapper`, `/version`, `/help` plus inline-keyboard callbacks — calls the api with an ID token. Also arbitrates the annual draft (`/soy`, `/pick`, `/estado`, `/deshacer`, `/liberar`, `/exportar`) from a separate Telegram group, and answers allowlisted league mates a public set (`/saldos`, `/movimientos`, `/analizar`, `/top`, `/mercado`). | Cloud Run Service |
 | `chucknorris_bot` | Webhook handler that fetches jokes from chucknorris.io | Cloud Run Service |
 | `be_water/web` | Open catalog of Spanish bottled waters: composition, provenance, similarity recommender, photo adds with Gemini label OCR, community ranking + achievements | Cloud Run Service (own GCP project `be-water-app`) |
 | `interactive_fiction` | Twine/Harlowe interactive stories played in 3D: each scene a room to look around (three.js + Spark), the text as subtitles, autosave, the end code carried between chapters, a validator and a path explorer that test a chapter before it ships. Node + Vite, outside Bazel; story text is not in the repo | Static site on Cloudflare (Workers static assets): `interactive-fiction.jorgelillo.workers.dev` |
 | `wishlist` | Shared gift list: a shop photo per gift, anyone with the link reserves one and marks it bought, no accounts; names only the owner sees. Node, outside Bazel | Cloudflare Worker with D1: `wishlist.jorgelillo.workers.dev` |
-| `penultima` | "La penúltima", rounds at a bar: anyone with a table's link answers "¡Otra ronda!" from their phone, one list comes out for the bar, and the bill is split by what each one drank; no accounts. Node, outside Bazel | Cloudflare Worker with D1: `penultima.jorgelillo.workers.dev` |
+| `penultima` | "La penúltima", rounds at a bar: anyone with a table's link answers "¡Otra ronda!" from their phone, one list comes out for the bar, and the bill is split by what each one drank; no accounts. Node, outside Bazel | Cloudflare Worker with D1 and a Durable Object: `penultima.jorgelillo.workers.dev` |
 
 ## Repository Structure
 
@@ -60,7 +60,7 @@ graph TD
 /core           Shared library: GCP, Firestore, Telegram, Gemini, HTTP retry, web helpers
 /packages       Self-contained projects, one per subdirectory. Most are
                 deployed services (table above); my_photos is a personal
-                project with no code to ship yet
+                project: a plan and one script
 /docker         Pre-built Python base image (all deps pre-installed)
 /infra          Terraform for the static GCP layer of both projects (infra/README.md)
 /openspec       Behaviour specs, the canonical record of what each package must do
@@ -110,7 +110,7 @@ for its build/test/deploy commands.
 | Language | Python 3.14; TypeScript on Node for `interactive_fiction`, `wishlist` and `penultima` |
 | Web | Flask + Gunicorn |
 | Cloud | GCP — Cloud Run Services, Cloud Run Jobs, Secret Manager, Artifact Registry, Cloud Scheduler |
-| Storage | Firestore (native, regional `europe-southwest1`), Google Sheets (competiciones) |
+| Storage | Firestore (native, regional `europe-southwest1`), Google Sheets (competiciones), Cloud Storage (front pages, draft files, `be_water` photos); D1 for `wishlist` and `penultima` |
 | CI/CD | GitHub Actions deploys the GCP services; `interactive_fiction`, `wishlist` and `penultima` deploy by hand with Wrangler |
 
 ## Core Library
