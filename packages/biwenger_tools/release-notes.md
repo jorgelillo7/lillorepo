@@ -2,6 +2,16 @@
 
 The incredible, and sometimes chaotic, evolution of our little big project.
 
+### **v13.8 - Every Morning Says Something (December 2026)**
+
+* **💸 The bids always report**: the digest says when nothing was bid, when Biwenger refused a bid and when the step failed, instead of staying silent. It also says when the trader does bid for a player auto-bid could not afford.
+* **🧍 Starters are not sold in a hurry**: the trader holds the starters of the last eleven computed with every source, so a morning with half the data no longer puts one up for sale.
+* **📋 The eleven comes after the sales**: the lineup is set once the trader has finished, and no longer leaves a gap where a sold player was.
+* **🤝 Two players or a loan, your call**: those offers are marked DUDOSO, with the reason, and nothing accepts them alone. `/saldos` and `/movimientos` count loans.
+* **🔁 A lost bid is checked first**: when Biwenger does not answer, the waiting bids are read before trying again, so a player is not bid for twice.
+* **⏱️ The Clausulazo Burst to the second**: in its last five minutes, `/mercado` shows the second of each one.
+* **📰 `/prensa` never comes up short**: new messages are added to the stored ones, which are no longer rewritten each time.
+
 ### **v13.7 - Telegram, Tidied Up (December 2026)**
 
 * **🔕 Quieter mornings**: the bot only speaks when there is news.
