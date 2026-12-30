@@ -2,6 +2,13 @@
 
 What changed for whoever opens the list, newest first. 🎁
 
+### **v1.8 - Enter Means Yes (24 December 2026)**
+
+* **⏎ Enter reserves the gift**: it used to close the sheet without reserving and without a word.
+* **🎁 A gift that is gone says so**: on a page left open, the list tells you it is no longer there and reads itself again.
+* **🔗 An old link still opens the list**: one made for somebody who is no longer on it shows the whole list, not an empty page.
+* **🍪 Your reservations stay yours**: the phone remembers them for 400 days from the last one, not from the first.
+
 ### **v1.7 - When the List Is Out of Visits (24 December 2026)**
 
 * **💬 The list says why it is empty**: when too many people have opened it in a day, the page says so and at what hour it works again, in the phone's own time, instead of showing nothing.

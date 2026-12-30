@@ -2,6 +2,13 @@
 
 Every drop of progress, documented. 💧
 
+### **v1.16 - The Heart Lets Go of Nothing (24 December 2026)**
+
+* **🔐 A favourite no longer erases your Google link**: tapping a heart could drop it. If yours is gone, link it again from your profile.
+* **📷 «Leer esta cara» reads the photo**: the photo of the origin now reaches the reader when you add a water.
+* **👆 A double tap keeps the photos**: sending the same water twice no longer replaces the good ones.
+* **📅 A date from the future is ignored**, so a misread year no longer keeps newer labels out.
+
 ### **v1.15 - No Blind Waits (2 December 2026)**
 
 * **⏳ A loading ring** on a tab that takes a while, so a tap never looks ignored.
