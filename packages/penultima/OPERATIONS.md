@@ -18,6 +18,12 @@ A deploy does not touch the tables people have open. A change to the shape of th
 stored document (`Tab` in `src/types.ts`) has to read the documents already there:
 a table lives for up to `KEPT_DAYS.pending` days after its last change.
 
+A page already open keeps the scripts it loaded until it is reloaded. After a deploy
+that changes how money is worked out (`web/money.js`), an old page and a new one can
+show different amounts for the same table, and "Hecho" on the old one may answer that
+the accounts have changed: reloading it puts it right. Deploy such a change before the
+evening, not in the middle of it.
+
 ## First deploy on a Mac
 
 ```bash
@@ -97,6 +103,10 @@ The site must never cost money. These free limits apply, all per day and reset a
 | Durable Object duration | 13,000 GB-s | The time a table's object is awake, at 128 MB whatever it uses. It is awake while it passes a change on, takes a socket in or is told one has closed, and hibernates after 10 seconds with nothing to do |
 | D1 rows read | 5 million | One per poll, two per action, about 17 when a table is opened |
 | D1 rows written | 100,000 | Two per action (the row and its index entry), three when a table is opened |
+
+The bar's prices cost no request of their own: they travel in the action that notes who
+paid. They make the document longer, up to `LIMITS.allLines` lines a table, some 100
+bytes each at a table of a few people.
 
 D1 storage is 5 GB in total; the Durable Objects store nothing. The row counts were
 measured on a local Worker, on the version before `expires_at` and the count that

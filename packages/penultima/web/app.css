@@ -791,6 +791,8 @@ button.who {
   color: var(--crema);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* A field that gets the focus is not left under the bar at the bottom. */
+  scroll-padding-block: 1rem 11rem;
 }
 
 .sheet::backdrop {
@@ -1073,17 +1075,160 @@ button.pick-one[aria-pressed="true"] {
   padding-block-end: 1rem;
 }
 
-.price label {
+.price > label {
   flex: 1;
   display: flex;
   align-items: center;
   gap: 0.6rem;
 }
 
-.price input {
+.price > input {
   inline-size: 6.5rem;
   min-block-size: 3rem;
   text-align: end;
+}
+
+/* The bar's prices: what it is and who had it, and what one costs */
+
+.lines {
+  gap: 0.75rem;
+}
+
+.rows.lines > li {
+  align-items: start;
+  border-block-end: 1px solid var(--liston);
+  padding-block-end: 0.75rem;
+}
+
+.lines button.who {
+  flex: 1 1 8rem;
+  min-block-size: 4.5rem;
+}
+
+.lines button.who strong {
+  font: 400 1.2rem/1.1 var(--cartel);
+}
+
+.unit {
+  flex: none;
+  inline-size: 7.5rem;
+  display: grid;
+  gap: 0.2rem;
+  text-align: end;
+}
+
+.unit label,
+.unit small {
+  color: var(--corcho);
+  font-size: 0.95rem;
+}
+
+.unit input {
+  min-block-size: 3.25rem;
+  padding-inline: 0.5rem 2rem;
+  text-align: end;
+  font-weight: 700;
+}
+
+.euro {
+  position: relative;
+}
+
+.euro span {
+  position: absolute;
+  inset-inline-end: 0.75rem;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  color: var(--corcho);
+}
+
+.lines li > button.link {
+  flex: 1 0 100%;
+  white-space: normal;
+}
+
+.before {
+  display: block;
+}
+
+.before,
+.guess {
+  color: var(--naranja);
+  font-weight: 700;
+}
+
+.guess {
+  border: 1px solid;
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.card.old {
+  background: var(--barra);
+  border: 2px solid var(--naranja);
+}
+
+p.sum strong {
+  font: 400 1.6rem/1 var(--cartel);
+}
+
+.parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+  color: var(--crema);
+}
+
+.parts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: 0.25rem 0.6rem;
+}
+
+.parts li > span:first-child {
+  flex: 1 1 6rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.parts small {
+  display: block;
+  color: var(--corcho);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.stepper button {
+  padding: 0;
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.stepper output {
+  min-inline-size: 2.5rem;
+  text-align: center;
+  font: 400 1.6rem/1 var(--cartel);
+}
+
+button.option.small {
+  padding: 0.6rem 1rem;
+}
+
+.small strong {
+  font-size: 1.15rem;
+}
+
+.till > .halves {
+  margin-block-start: 0.75rem;
 }
 
 .qr {

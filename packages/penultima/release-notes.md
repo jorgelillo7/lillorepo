@@ -2,6 +2,14 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.7.0 - The Bar's Prices (31 December 2026)**
+
+* **💶 Everybody pays exactly what they had**: «Poner los precios del bar», in a round or in the final bill, lists what was ordered and asks what one of each costs. It adds up by itself.
+* **🍟 Tapas, a bucket, anything**: what nobody ordered can be added, saying who had it and whether some had more than others.
+* **🤔 A price nobody remembers is left empty**: that part goes «a ojo», and it says so. If the prices do not add up to the bill, it tells how much is missing or left over before sharing it out.
+* **🍻 Two bars, two bills**: choose which rounds each bill covers. The next round starts with the prices of before, one tap away from clearing them.
+* **✍️ A bill can be put right**: its amount, its prices and who paid it, without undoing it.
+
 ### **v1.6.8 - Paid Is Paid (26 December 2026)**
 
 * **💸 «Hecho» only takes that payment away**: noting one no longer changes who the others have to pay. Whoever owes two people sees one line go and the other stay as it was.
