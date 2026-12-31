@@ -1,7 +1,7 @@
 // The page: the way in, and one screen per table that follows the round. Everything a guest
 // typed reaches the page as text nodes, never as HTML.
 
-import { COUNTS_AS, DRINK, DRINKS, OTHER, OTHERS, PASS, mixed } from "./drinks.js";
+import { COUNTS_AS, DRINK, DRINKS, OTHER, OTHERS, PASS, isOddPrice, mixed } from "./drinks.js";
 import { backIcon, bellIcon, capArt, drinkColour, drinkIcon, photoArt } from "./icons.js";
 import { accounts, billOf, billShares, lineName, lineShares, linesOf, moveOrder, order, orderMark, owing, paidMark, potOf, roundsOf, settle, shares, toReview, usual } from "./money.js";
 import { allowed, canRing, forgetAddress, hushBell, needsHomeScreen, pushAddress, refused, rememberTable } from "./bell.js";
@@ -858,6 +858,8 @@ function hadBy({ who, n }) {
 const lineTitle = (line) => `${line.n} ${lineName(line)}`;
 /** An order with as many as were asked for, whatever the ticket says. */
 const askedTitle = (line) => lineTitle({ ...line, n: line.asked ?? line.n });
+/** A price of one that nobody would charge for that, said beside it; it is taken all the same. */
+const oddText = ({ of, cents, n }) => cents !== null && isOddPrice(of, cents / n) && h("span", { class: "guess-text odd" }, `¿Seguro que son ${euros(Math.round(cents / n))}${n > 1 ? " cada uno" : ""}?`);
 const guessTag = () => h("span", { class: "guess" }, "a ojo");
 
 /** What comes to each one, saying which parts are only a guess. */
@@ -1358,7 +1360,7 @@ const barSheet = (draft, back) => ({
       const blank = lines.filter(({ cents }) => cents === null).length;
       let offered = false;
       rows.forEach(({ line, amount, same }, i) => {
-        amount.replaceChildren(line.cents === null ? `a ojo, ${euros(amounts[i])}` : line.n > 1 && !line.whole ? `son ${euros(line.cents)}` : "", line.before ? h("span", { class: "before" }, "el de antes") : "");
+        amount.replaceChildren(line.cents === null ? `a ojo, ${euros(amounts[i])}` : line.n > 1 && !line.whole ? `son ${euros(line.cents)}` : "", line.before ? h("span", { class: "before" }, "el de antes") : "", oddText(line) || "");
         const more = offered ? [] : others(line);
         same.hidden = !more.length;
         if (!more.length) return;
@@ -1477,7 +1479,7 @@ const lineSheet = (draft, line, back) => {
         const units = people.map(({ id }) => now.who[id]);
         const equal = units.every((count) => count === units[0]);
         const among = people.length === 0 ? "" : people.length === 1 ? `Lo paga ${people[0].name}.` : equal ? `A partes iguales entre ${people.length}${cents === null ? "" : `: ${cents % people.length ? "unos " : ""}${euros(Math.floor(cents / people.length))} cada uno`}.` : "Cada uno paga según cuántos ha tomado.";
-        how.textContent = `${cents === null ? "Sin precio va a ojo." : now.n > 1 ? `${now.n} son ${euros(cents)}.` : ""} ${among}`.trim();
+        how.replaceChildren(`${cents === null ? "Sin precio va a ojo." : now.n > 1 ? `${now.n} son ${euros(cents)}.` : ""} ${among}`.trim(), oddText(now) || "");
         sayLater(how);
       };
       price.addEventListener("input", () => {

@@ -10,6 +10,7 @@ What changed for whoever sits at a table, newest first. 🍻
 * **🍺 Cerveza 0,0 has its own card**, and Coca-Cola Zero Zero is in Refresco and in the cubatas.
 * **🤝 Two people noting who paid at once**: the first one stays, and the second is told instead of replacing it. And if the phone closes the page, what the ticket said is still there.
 * **💡 «Cómo funciona»**: how a round goes, how the bill is worked out, with an example, and the usual questions, in one sheet to read when you want.
+* **👀 «¿Seguro que son 28,00 €?»**: a price nobody charges for that drink is pointed out beside it, and taken all the same if you say so.
 * **✍️ No ticket, no problem**: typing only the total, or the prices by hand, is still in the same place.
 
 ### **v1.7.0 - The Bar's Prices (31 December 2026)**

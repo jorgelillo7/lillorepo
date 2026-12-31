@@ -69,3 +69,17 @@ export function drinkOf(/** @type {string} */ of = "") {
   const drink = DRINK.get(id);
   return drink && (name === undefined || (drink.told && name === drink.one.toLocaleLowerCase("es"))) ? drink : undefined;
 }
+
+/**
+ * What one of each may cost anywhere, in cents, from a village bar to a club on New Year's Eve:
+ * outside of it somebody is asked to look, and nothing is refused.
+ * @type {Record<string, [number, number]>}
+ */
+const USUAL = { agua: [20, 1000], cafe: [30, 1000], cubata: [200, 3000], vino: [50, 3000] };
+
+/** Whether nobody would charge that for one of an order, by its key. What was free is not odd, nor what is not on the menu. */
+export function isOddPrice(/** @type {string | undefined} */ of, /** @type {number | null} */ cents) {
+  const id = of?.split(":")[0] ?? "";
+  const [least, most] = USUAL[id] ?? [50, 1500];
+  return DRINK.has(id) && Boolean(cents) && (Number(cents) < least || Number(cents) > most);
+}

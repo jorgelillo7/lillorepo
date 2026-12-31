@@ -8,7 +8,8 @@ noted, each person pays exactly what they had.
 
 - **Source:** `packages/penultima/web/money.js`, `packages/penultima/web/drinks.js`,
   `packages/penultima/web/euros.js`
-- **Verified by:** `packages/penultima/tests/money.test.ts` (Vitest; its tables share
+- **Verified by:** `packages/penultima/tests/drinks.test.ts`,
+  `packages/penultima/tests/money.test.ts` (Vitest; its tables share
   by drink unless a test says otherwise). How the page
   shows the bill, and reading an amount as typed (`parseEuros`), are not covered by the
   tests. The bar's prices: `packages/penultima/tests/prices.test.ts`, and on the page
@@ -114,6 +115,17 @@ lines and the part of each person who had one.
 - **WHEN** two cubatas are known to cost 12.00 € each and two cañas have no price
 - **THEN** each caña counts 2.50 €, as a guess, and the round is estimated
 - *Verifies:* `prices.test.ts: with some prices and no total, the others count at their approximate price, as a guess`
+
+### Requirement: A price nobody would charge is pointed out
+
+When what one of a drink costs is outside `USUAL` (`web/drinks.js`), typed or read from a
+ticket, the page SHALL say so beside it and SHALL take it all the same. The limits SHALL be
+wide enough for any bar. What was free and what is not on the menu SHALL NOT be judged.
+
+#### Scenario: 28.00 € for a soft drink
+- **WHEN** a refresco costs 28.00 €, a cubata 0.25 €, and usual prices of cheap and dear bars are typed
+- **THEN** the first two are asked about and the others are not
+- *Verifies:* `drinks.test.ts: a price nobody charges for a drink is told, and no usual one is`, `drinks.test.ts: what was free, has no price or is no drink of the menu is never odd`, `scripts/evening.py`
 
 ### Requirement: A difference with the total is shared out only when somebody says so
 

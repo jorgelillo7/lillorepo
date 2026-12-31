@@ -1325,6 +1325,10 @@ progress {
   color: var(--naranja);
 }
 
+.odd {
+  display: block;
+}
+
 /* The bar's prices: what it is and who had it, and what one costs */
 
 .lines {
