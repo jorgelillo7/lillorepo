@@ -185,3 +185,8 @@ describe("what is not a ticket", () => {
     expect(read("xx 5,56\nd8 595,30 óe 21")).toBe(null);
   });
 });
+
+test("something on the house is one, not none", () => {
+  const ticket = readTicket(["2 CAÑA 2,00 4,00", "PAN 1,00 0,00", "TOTAL 4,00"]);
+  expect(ticket).toMatchObject({ off: 0, items: [{ n: 2, cents: 400 }, { name: "PAN", n: 1, cents: 0 }] });
+});

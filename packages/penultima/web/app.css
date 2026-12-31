@@ -1313,6 +1313,14 @@ progress {
   font-size: 1rem;
 }
 
+.links {
+  column-gap: 1.25rem;
+}
+
+.links > .link {
+  padding-inline: 0;
+}
+
 .guess-text {
   color: var(--naranja);
 }

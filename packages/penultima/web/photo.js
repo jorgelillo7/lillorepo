@@ -122,12 +122,16 @@ export function lit({ width, height, data }) {
   return { width, height, data: even };
 }
 
+/** The corners of the paper in a photo, or null. @param {Grey} grey @returns {Corners | null} */
+export const paperIn = (grey) => findPaper(grey)?.corners ?? null;
+
 /**
- * The corners of the paper in a photo: the largest bright patch, when it has the shape of a sheet
- * and stands out from what is round it. Null when nothing does.
- * @param {Grey} grey @returns {Corners | null}
+ * The paper in a photo: the largest bright patch, when it has the shape of a sheet and stands out
+ * from what is round it. Null when nothing does. `sure`: its sides are straight and go two by two,
+ * so nobody has to look at its corners; it may fill the photo and reach its edges.
+ * @param {Grey} grey @returns {{ corners: Corners, sure: boolean } | null}
  */
-export function paperIn(grey) {
+export function findPaper(grey) {
   const scale = Math.max(1, Math.max(grey.width, grey.height) / 240);
   const [width, height] = [Math.floor(grey.width / scale), Math.floor(grey.height / scale)];
   const [data, counts] = [new Uint8Array(width * height), new Array(256).fill(0)];
@@ -182,7 +186,13 @@ export function paperIn(grey) {
   const inside = Math.abs(corners.reduce((total, [x, y], i) => total + x * corners[(i + 1) % 4][1] - corners[(i + 1) % 4][0] * y, 0)) / 2;
   // A sheet fills its four corners; a stain, a hand or a lit table does not.
   if (!inside || patch.length / inside < 0.85 || patch.length / inside > 1.2) return null;
-  return corners.map(([x, y], i) => [(x + (i === 1 || i === 2 ? 1 : 0)) / width, (y + (i > 1 ? 1 : 0)) / height]);
+  const [a, b, c, d] = corners;
+  const alike = (/** @type {number[][]} */ [p, q], /** @type {number[][]} */ [r, s]) => {
+    const [one, other] = [Math.hypot(p[0] - q[0], p[1] - q[1]), Math.hypot(r[0] - s[0], r[1] - s[1])];
+    return Math.min(one, other) / Math.max(one, other) > 0.7;
+  };
+  const sure = patch.length > all * 0.12 && Math.abs(patch.length / inside - 1) < 0.1 && alike([a, b], [d, c]) && alike([a, d], [b, c]);
+  return { sure, corners: corners.map(([x, y], i) => [(x + (i === 1 || i === 2 ? 1 : 0)) / width, (y + (i > 1 ? 1 : 0)) / height]) };
 }
 
 /** The width and height a JPEG or a PNG says it has in its first bytes; null when it does not. @param {Uint8Array} bytes @returns {[number, number] | null} */

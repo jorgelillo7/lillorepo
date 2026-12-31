@@ -24,6 +24,8 @@ test("the worked example says what the accounts work out", () => {
 });
 
 test("the help says how long a table is kept, and is read in under a minute", () => {
+  // The button at the top only says "Cuentas" for whoever is even.
+  expect(STEPS.at(-1)?.text).toMatch(/«Cuentas» o lo que debes/);
   const said = QUESTIONS.map(({ answer }) => answer).join(" ");
   expect(said).toContain(`a los ${KEPT_DAYS.even} días si estáis en paz, a los ${KEPT_DAYS.pending} si alguien debe`);
   // What is in sight, at 240 words a minute; the questions are folded.

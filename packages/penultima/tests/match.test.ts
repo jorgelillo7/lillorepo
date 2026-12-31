@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { alike, couldBe, explains, gapOf, handOnly, linesFrom, mainOf, matchTicket, namesKnown, nameKey, pending, theirPrices } from "../web/match.js";
+import { alike, couldBe, explains, gapOf, handOnly, linesFrom, mainOf, matchTicket, namesKnown, nameKey, offersOf, pending, strayOf, theirPrices, without } from "../web/match.js";
 import { DRINK, DRINKS, OTHERS, mixed } from "../web/drinks.js";
 import { lineName, lineShares, linesOf, order as listed } from "../web/money.js";
 import { readTicket } from "../web/ticket.js";
@@ -75,6 +75,12 @@ describe("a ticket against what was ordered", () => {
     const [red, beer] = [order("vino:vino tinto", 1, "Vino tinto"), order("cana", 1, "Caña")];
     expect([red, beer].map((one) => couldBe("Copa de Rioja", one))).toEqual([true, false]);
     expect(couldBe("Mojito", beer)).toBe(true);
+    const beers = [order("cana", 3, "Cañas"), order("doble", 3, "Dobles"), order("tercio", 3, "Tercios")];
+    for (const name of ["BOTELLIN", "TERCIO", "QUINTO", "CAÑA", "DOBLE"]) {
+      expect(beers.map((one) => couldBe(name, one)), name).toEqual([true, true, true]);
+      expect(pairs([item(3, name)], beers.filter((one) => !linesFrom([item(3, name)], [one], [1]).lines[0].cents)), name).toEqual([]);
+    }
+    expect(couldBe("BOTELLIN", red)).toBe(false);
     expect(couldBe("Bravas", beer)).toBe(false);
   });
 
@@ -272,12 +278,12 @@ describe("the beer without alcohol", () => {
   });
 
   test("is told on a ticket however it is written", () => {
-    for (const name of ["CERVEZA SIN", "CERVEZA SIN ALCOHOL", "SIN ALCOHOL", "MAHOU 0,0", "MAHOU 0.0", "CERVEZA 00", "TOSTADA 0,0", "MAHOU TOSTADA 0,0 33CL", "0,0", "0.0", "00", "TERCIO 0,0", "HEINEKEN 0,0%", "CERVEZA S/ALCOHOL"]) expect(how(name, sin), name).toBe("sure");
+    for (const name of ["CERVEZA SIN", "CERVEZA SIN ALCOHOL", "SIN ALCOHOL", "MAHOU 0,0", "MAHOU 0.0", "CERVEZA 00", "TOSTADA 0,0", "MAHOU TOSTADA 0,0 33CL", "0,0", "0.0", "00", "TERCIO 0,0", "HEINEKEN 0,0%", "CERVEZA S/ALCOHOL", "CAÑA 0'0", "TERCIO 0´0", "CAÑA 0 0", "CAÑA 0-0", "MAHOU S/A", "TERCIO S.A."]) expect(how(name, sin), name).toBe("sure");
   });
 
   test("is never taken for a plain beer without saying so, nor the other way round", () => {
     for (const plain of [order("cana", 1, "Caña"), order("doble", 1, "Doble"), order("tercio", 1, "Tercio"), order("otra:mahou", 1, "Mahou")]) {
-      for (const name of ["MAHOU 0,0", "TERCIO 0,0", "CAÑA SIN", "DOBLE 00", "TOSTADA 0,0", "CERVEZA SIN ALCOHOL"]) expect(how(name, plain), `${name} / ${plain.name}`).not.toBe("sure");
+      for (const name of ["MAHOU 0,0", "TERCIO 0,0", "CAÑA SIN", "DOBLE 00", "TOSTADA 0,0", "CERVEZA SIN ALCOHOL", "CAÑA 0'0", "TERCIO 0 0", "DOBLE 0-0", "MAHOU S/A", "TERCIO S.A."]) expect(how(name, plain), `${name} / ${plain.name}`).not.toBe("sure");
     }
     for (const name of ["CAÑA", "TERCIO", "DOBLE", "CERVEZA", "MAHOU", "CERVEZA SIN GLUTEN", "TOSTADA TOMATE", "BOCADILLO SIN QUESO", "VINO SIN ALCOHOL"]) expect(how(name, sin), name).not.toBe("sure");
     expect(pairs([item(1, "TERCIO"), item(1, "MAHOU 0,0")], [sin, order("tercio", 1, "Tercio")])).toEqual([["sure", "MAHOU 0,0", "Cerveza 0,0"], ["sure", "TERCIO", "Tercio"]]);
@@ -304,6 +310,10 @@ describe("the cola with neither sugar nor caffeine", () => {
     expect(how("COCA COLA ZERO", both)).toBe("guess");
     expect(how("ZERO", both)).toBe("guess");
     expect(how("COCA COLA 0,0", both)).toBe("guess");
+    for (const name of ["C.COLA Z/Z", "COLA Z.Z", "ZERO 0", "COCA COLA ZERO 0"]) {
+      expect(how(name, both), name).toBe("guess");
+      for (const other of [zero, order("refresco:coca-cola", 1, "Coca-Cola")]) expect(how(name, other), `${name} / ${other.name}`).not.toBe("sure");
+    }
     expect(how("COCA COLA ZERO ZERO", zero)).toBe("guess");
     expect(how("COCA COLA ZERO SIN AZUCAR", zero)).toBe("sure");
     expect(how("COCA COLA SIN AZUCAR", zero)).toBe("sure");
@@ -311,5 +321,72 @@ describe("the cola with neither sugar nor caffeine", () => {
     expect(pairs([item(1, "COCA COLA ZERO"), item(1, "COCA COLA ZERO ZERO")], [both, zero])).toEqual([["sure", "COCA COLA ZERO", "Coca-Cola Zero"], ["sure", "COCA COLA ZERO ZERO", "Coca-Cola Zero Zero"]]);
     expect(how("ZERO SIN CAFEINA", order("cafe:descafeinado", 1, "Descafeinado"))).toBe(undefined);
     expect(nameKey("Coca-Cola Zero")).not.toBe(nameKey("Coca-Cola Zero Zero"));
+  });
+});
+
+describe("what nobody ordered, before paying", () => {
+  const from = (text: string, orders: Drafted[]) => {
+    const ticket = readTicket(text.split("\n"))!;
+    return { ticket, lines: linesFrom(ticket.items, orders, [1, 2, 3]).lines };
+  };
+  const ask = (text: string, orders: Drafted[]) => {
+    const { ticket, lines } = from(text, orders);
+    const stray = strayOf(lines, ticket.total);
+    return stray && [stray.kind, stray.lines.map(({ name }) => name), stray.offers.map(({ name }) => name)];
+  };
+
+  test("is offered first as the order that is missing", () => {
+    expect(ask("3 BOTELLIN 1,80 5,40\n1 COCA COLA ZERO 2,60 2,60\nTOTAL 8,00", [order("cana", 3, "Cañas"), order("refresco:coca-cola zero zero", 1, "Coca-Cola Zero Zero")])).toEqual(["same", ["BOTELLIN"], ["Cañas"]]);
+    expect(ask("1 TERCIO 3,00 3,00\nTOTAL 3,00", [order("cana", 1, "Caña")])).toEqual(["same", ["TERCIO"], ["Caña"]]);
+    expect(ask("1 BRAVAS 6,00 6,00\nTOTAL 6,00", [order("cana", 1, "Caña")])).toBe(null);
+  });
+
+  test("is offered as the rest of an order that is short, and only of its kind", () => {
+    const two = [order("cana", 2, "Cañas", { 1: 1, 2: 1 })];
+    expect(ask("1 CAÑA 2,00 2,00\n1 TERCIO 3,00 3,00\nTOTAL 5,00", two)).toEqual(["same", ["TERCIO"], ["Cañas"]]);
+    expect(ask("1 CAÑA 2,00 2,00\n1 ZUMO 3,00 3,00\nTOTAL 5,00", two)).toBe(null);
+    expect(ask("1 CAÑA 2,00 2,00\n1 TERCIO SIN 3,00 3,00\nTOTAL 5,00", two)).toBe(null);
+    expect(ask("1 CAÑA 2,00 2,00\n4 TERCIO 3,00 12,00\n5 PAN 6,00 30,00\nTOTAL 44,00", two)?.[0]).toBe("heavy");
+  });
+
+  test("the order with as many comes first", () => {
+    const { lines } = from("2 BOTELLIN 1,80 3,60\nTOTAL 3,60", [order("cana", 3, "Cañas"), order("doble", 2, "Dobles")]);
+    expect(offersOf(lines.at(-1)!, lines).map(({ name }) => name)).toEqual(["Dobles", "Cañas"]);
+  });
+
+  test("is no rest of an order when its price was not read, as the order would lose its own", () => {
+    const { lines } = from("1 CAÑA 2,00 2,00\n1 TERCIO 3,00 3,00\nTOTAL 5,00", [order("cana", 2, "Cañas")]);
+    const tercio = lines.at(-1)!;
+    expect(offersOf(tercio, lines)).toHaveLength(1);
+    expect(offersOf({ ...tercio, cents: null }, lines)).toEqual([]);
+  });
+
+  test("is asked about when it is most of a ticket that is not small, and not for a tapa", () => {
+    const orders = [order("cana", 1, "Caña"), order("sin:cerveza 0,0", 1, "Cerveza 0,0")];
+    const ours = "1 CAÑA 2,00 2,00\n1 CERVEZA 0,0 2,50 2,50\n";
+    expect(ask(`${ours}3 COPA VINO 3,00 9,00\n2 MENU DEL DIA 12,50 25,00\nTOTAL 38,50`, orders)).toEqual(["heavy", ["COPA VINO", "MENU DEL DIA"], []]);
+    expect(ask(`${ours}1 RACION CROQUETAS 9,00 9,00\n1 PAN 1,00 1,00\nTOTAL 14,50`, orders)).toBe(null);
+    expect(ask("6 CAÑA 2,00 12,00\n1 JAMON 14,00 14,00\nTOTAL 26,00", [order("cana", 6, "Cañas")])?.[0]).toBe("heavy");
+    expect(ask("7 CAÑA 2,00 14,00\n1 JAMON 14,00 14,00\nTOTAL 28,00", [order("cana", 7, "Cañas")])).toBe(null);
+  });
+
+  test("is not asked again once somebody has said whose it is", () => {
+    const { ticket, lines } = from("1 CAÑA 2,00 2,00\n2 MENU DEL DIA 12,50 25,00\nTOTAL 27,00", [order("cana", 1, "Caña")]);
+    expect(strayOf(lines, ticket.total)?.kind).toBe("heavy");
+    expect(strayOf(lines.map((line) => ({ ...line, ask: false })), ticket.total)).toBe(null);
+  });
+
+  test("is nothing to look at when it was free", () => {
+    const { lines } = from("1 CAÑA 2,00 2,00\n1 TAPA 0,00\nTOTAL 2,00", [order("cana", 1, "Caña")]);
+    expect(lines.at(-1)).toMatchObject({ name: "TAPA", cents: 0, ask: false });
+    expect(pending(lines)).toEqual([]);
+  });
+
+  test("goes out of the ticket with its amount when it is not of this table", () => {
+    const { ticket, lines } = from("1 CAÑA 2,00 2,00\n3 COPA VINO 3,00 9,00\n2 MENU DEL DIA 12,50 25,00\nTOTAL 36,00", [order("cana", 1, "Caña")]);
+    const theirs = lines.filter(({ ask }) => ask);
+    expect(without(ticket, theirs)).toMatchObject({ total: 200, off: 0, items: [{ name: "CAÑA" }] });
+    expect(without({ ...ticket, discount: 100, off: 100 }, theirs)).toBe(null);
+    expect(without(ticket, [{ ...theirs[0], cents: null }])).toBe(null);
   });
 });

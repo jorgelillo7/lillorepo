@@ -107,7 +107,7 @@ Spanish.
   the bar's prices by itself. The photo is read on the phone and goes nowhere: Tesseract
   compiled to WebAssembly (`web/vendor/`), served by the site itself and downloaded the
   first time somebody uses it ([sizes](OPERATIONS.md#the-ticket-reader)). `web/photo.js`
-  finds the paper, lays it flat between its four corners, evens out the light and tries
+  finds the paper and, when it is in no doubt, goes straight to reading; it lays it flat between its four corners, evens out the light and tries
   several ways of reading it; `web/reader.js` is the worker with the program;
   `web/ticket.js` turns the text into lines, and uses quantity by price and the total to
   put right what was read badly; `web/match.js` says which line is which order. What is

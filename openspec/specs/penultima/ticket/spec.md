@@ -73,13 +73,21 @@ prices already read from a photo do not, and are read again.
 ### Requirement: The ticket is laid flat before it is read
 
 The page SHALL find the paper by itself when it stands out from the table and SHALL let
-its four corners be moved, by touch and with the arrow keys, and the photo be turned.
+its four corners be moved, by touch and with the arrow keys, and the photo be turned. When
+the paper has four straight sides that go two by two the photo SHALL be read at once, and the
+corners SHALL be offered while it is read and with its result; otherwise, and when nothing
+was read, they SHALL come first.
 What is inside SHALL be laid flat and its shadows evened out.
 
 #### Scenario: a sheet on a dark table
 - **WHEN** a photo has a bright sheet with writing on a darker table, and another is all of one shade
 - **THEN** the corners are the sheet's, and there are none in the second
 - *Verifies:* `photo.test.ts: finds the paper on a darker table, and says nothing when there is none`
+
+#### Scenario: no doubt about the corners
+- **WHEN** a sheet has four straight sides, even filling the photo; and when it has a corner folded or is much narrower at one end
+- **THEN** the first is read at once, and the second asks for its corners
+- *Verifies:* `photo.test.ts: is sure of a sheet with four straight sides, though it fills the photo, and not of one with a corner folded or much narrower at one end`, `scripts/evening.py`
 
 #### Scenario: flat and evenly lit
 - **WHEN** a part of a photo is taken by its corners, and a sheet has a shadow across it
@@ -193,8 +201,36 @@ wait for somebody to say so. A total somebody typed SHALL NOT be replaced: the d
 
 #### Scenario: what is still in doubt when it is going to be paid
 - **WHEN** somebody is done with the prices and some line is a guess, was not read well, is not on the ticket or belongs to nobody
-- **THEN** the sheet that pays says how many are left to look at, with the way back to them, and lets it be paid
-- *Verifies:* `match.test.ts: counts what nobody has looked at yet`, `scripts/evening.py`
+- **THEN** the sheet that pays says how many are left to look at, with the only way back to them, and lets it be paid; what was free is not one of them
+- *Verifies:* `match.test.ts: counts what nobody has looked at yet`, `match.test.ts: is nothing to look at when it was free`, `ticket.test.ts: something on the house is one, not none`, `scripts/evening.py`
+
+### Requirement: What nobody ordered is asked about when it matters
+
+Before paying, the sheet SHALL ask, one thing at a time and before anything else, about a line
+that nobody ordered when it could be an order the ticket does not have, or the rest of one it has
+fewer of; the orders with as many units SHALL come first. A caña, a doble and a tercio SHALL be
+offered for each other, and never taken as each other. It SHALL also ask, once, when all the
+lines nobody ordered are together more than half of the total and more than `HEAVY` (10 €,
+`web/match.js`): under that they are a tapa or the bread, and are shared by all without asking.
+The answers SHALL be that order, everybody's, somebody's, or not of this table. The last SHALL
+take the line and its amount out of the bill, and SHALL be offered only when what is left to pay
+is known: every price read, the ticket adding up with no discount and no VAT apart, and its total and
+its prices as they were read. A question SHALL be seen whole when "Pagado" is pressed, with nothing over it.
+
+#### Scenario: the bar calls it by another name
+- **WHEN** three cañas were ordered and the ticket has 3 BOTELLIN and no caña
+- **THEN** it is not matched, and before paying the first answer offered is that they are the 3 cañas
+- *Verifies:* `match.test.ts: is offered first as the order that is missing`, `match.test.ts: offers for a line only the orders it could be`, `match.test.ts: the order with as many comes first`, `scripts/evening.py`
+
+#### Scenario: one of the two was another beer
+- **WHEN** two cañas were ordered and the ticket has one caña and one tercio
+- **THEN** the tercio is offered as the caña that is missing, and both are shared by who ordered them; a zumo or a beer without alcohol is not
+- *Verifies:* `match.test.ts: is offered as the rest of an order that is short, and only of its kind`, `match.test.ts: is no rest of an order when its price was not read, as the order would lose its own`
+
+#### Scenario: another table's lunch
+- **WHEN** a caña and a 0,0 were ordered and the ticket also has three wines and two menus, 34.00 € of 38.50 €
+- **THEN** it asks whose they are, once; "No es nuestro" leaves a bill of 4.50 €. With croquetas and bread for 10.00 € it asks nothing
+- *Verifies:* `match.test.ts: is asked about when it is most of a ticket that is not small, and not for a tapa`, `match.test.ts: is not asked again once somebody has said whose it is`, `match.test.ts: goes out of the ticket with its amount when it is not of this table`, `scripts/evening.py`
 
 ### Requirement: Only what is certain is taken as an order
 
@@ -234,13 +270,13 @@ line SHALL offer the orders it could be. Food SHALL NOT be taken for a drink.
 - *Verifies:* `match.test.ts: does not take one brand or spirit for another`, `match.test.ts: does not take food for a drink`
 
 #### Scenario: without alcohol
-- **WHEN** a ticket has "CERVEZA SIN", "SIN ALCOHOL", "MAHOU 0,0", "CERVEZA 00" or "TOSTADA 0,0"
+- **WHEN** a ticket has "CERVEZA SIN", "SIN ALCOHOL", "MAHOU 0,0", "CERVEZA 00", "TOSTADA 0,0", or after a beer "0'0", "0-0", "0 0", "S/A" or "S.A."
 - **THEN** it is certain to be the «Cerveza 0,0», never certain to be another beer, and no plain beer is certain to be it; "sin gluten" does not say it is without alcohol
 - *Verifies:* `match.test.ts: is never taken for a plain beer without saying so, nor the other way round`, `match.test.ts: has its own card beside the beers, and what was ordered by its old name stays as it was`
 
 #### Scenario: without sugar or caffeine
 - **WHEN** a ticket has "COCA COLA ZERO ZERO" or "ZERO SIN CAFEINA", and when it has a plain "ZERO"
-- **THEN** the first two are certain to be the «Coca-Cola Zero Zero»; the plain one is only suggested for it, and it for the «Coca-Cola Zero»
+- **THEN** the first two are certain to be the «Coca-Cola Zero Zero»; the plain one is only suggested for it, and it for the «Coca-Cola Zero»; "COLA Z/Z" or "ZERO 0" is certain to be neither
 - *Verifies:* `match.test.ts: is told on a ticket however it is written`, `match.test.ts: and the Zero are only a guess for each other`
 
 #### Scenario: the same bar again

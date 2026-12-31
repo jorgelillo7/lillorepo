@@ -75,14 +75,17 @@ drawing, never in orange: the main button is still "Pagado". Under it, in this o
 only the total and, as a link, the prices by hand.
 
 - **Its corners** are four orange dots with a 3.25rem touch area over the photo, joined by a line,
-  with what is outside darkened. They come already on the paper when it can be found.
+  with what is outside darkened. They come already on the paper when it can be found. When it is found with
+  no doubt this step is skipped: the photo is read at once, with "Ajustar las esquinas" as a link meanwhile and in the result.
 - **What was read** starts with a card with the edge in orange that says how much and asks to look at it.
   Under each line, in orange what is a doubt or a guess and in grey what is only
   news, with small buttons for the answers that take one tap.
-- **What is left in doubt** is one button with a red edge over the prices in the sheet that pays, "Quedan 2
+- **What is left in doubt** is, in place of "Cambiar", one button with a red edge over the prices in the sheet that pays, "Quedan 2
   cosas del ticket por mirar", which goes back to them. It never stops "Pagado".
-- **What the ticket does not explain** does stop it, when an order without a price would take it: the
-  amount in red and two or three `.option` buttons, each saying what it does and to whom.
+- **What the ticket does not explain** does stop it, when an order without a price would take it, and so does
+  what nobody ordered when it may be an order that is missing or is most of the total: one question at a time,
+  what it is about in red and up to a few `.option` buttons, each saying what it does and to whom. Pressing "Pagado" brings the
+  question to the top of the sheet with its notice in it, never over it.
 
 ## The red shout
 

@@ -21,7 +21,9 @@ import { lineShares, split } from "./money.js";
  * @typedef {{ items: number[], orders: number[], how: "sure" | "known" | "guess", bucket: boolean }} Pair
  */
 
-const BEERS = ["cana", "doble", "tercio", "sin"];
+/** The beers with alcohol: the bar often charges one by the name of another. */
+const PLAIN_BEERS = ["cana", "doble", "tercio"];
+const BEERS = [...PLAIN_BEERS, "sin"];
 /** What a word on a ticket says it is. The first list names the drink, the second only its kind. */
 /** @type {[string[], string][]} */
 const NAMES = [
@@ -76,10 +78,17 @@ const TWO_ZEROS = /\b[0o] ?[.,] ?[0o]\b|\b00\b/;
 const NO_ALCOHOL = /\bs\/ ?alc|\bsin\b(?= *(?:alc|tostada|tercio|botell|lata|cana|copa|jarra|$|[^a-z\s]))/;
 const NO_CAFFEINE = /\bzero\W+zero\b|(?:\bsin |\bs\/ ?)caf|\bdescaf/;
 
+/** Shorter ways of saying it, that only mean it after a beer. */
+const AFTER_BEER = /\S\s+(?:0 ?['´`’-] ?0\b|0 0\b|s\/ ?a\b|s\.a\b)/;
+/** What may be "zero zero" or only a slip. */
+const PERHAPS = /\bz ?[/.-] ?z\b|\bzero\W+0\b/;
+
 /** What a name says apart from its words: with alcohol or not, a cola with caffeine or not, with gas or not, a glass or the bottle. */
 function marksOf(/** @type {string} */ name) {
   const text = name.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase();
-  return [COLA.test(text) ? (NO_CAFFEINE.test(text) || TWO_ZEROS.test(text) ? "zero-zero" : "") : NO_ALCOHOL.test(text) || TWO_ZEROS.test(text) ? "sin" : "", /\bsin gas\b/.test(text) ? "still" : /\bcon gas\b/.test(text) ? "gas" : "", /\bbotellas?\b/.test(text) ? "bottle" : ""].join(" ");
+  const cola = () => (NO_CAFFEINE.test(text) || TWO_ZEROS.test(text) ? "zero-zero" : PERHAPS.test(text) ? "perhaps" : "");
+  const without = () => NO_ALCOHOL.test(text) || TWO_ZEROS.test(text) || (AFTER_BEER.test(text) && said([...NAMES, ...KINDS], wordsOf(name)).some((id) => BEERS.includes(id)));
+  return [COLA.test(text) ? cola() : without() ? "sin" : "", /\bsin gas\b/.test(text) ? "still" : /\bcon gas\b/.test(text) ? "gas" : "", /\bbotellas?\b/.test(text) ? "bottle" : ""].join(" ");
 }
 /** Said on a ticket of what goes without saying. */
 const NEEDLESS = "mineral natural alcohol cafeina";
@@ -173,10 +182,22 @@ function fits({ words, named, kinds }, asked) {
   return !clash(words, asked.words) && (!is.length || !asked.kinds.length || asked.kinds.some((kind) => is.includes(kind)));
 }
 
+const isWithout = (/** @type {string} */ marks) => /\bsin\b/.test(marks);
+/** Whether both are beers with alcohol, whatever the glass of each. @param {ReturnType<typeof whatIs>} read @param {ReturnType<typeof whatWas>} asked */
+const bothBeers = (read, asked) => {
+  const isOne = (/** @type {string[]} */ ids) => ids.some((id) => PLAIN_BEERS.includes(id));
+  return !isWithout(read.marks) && !isWithout(asked.marks) && isOne([...read.named, ...read.kinds]) && isOne(asked.kinds);
+};
+
 /** Whether a line of the ticket could be this order, for somebody to say. */
 export const couldBe = (/** @type {string} */ name, /** @type {Ordered} */ order) => {
-  const read = whatIs(name);
-  return !read.food && fits(read, whatWas(order));
+  const [read, asked] = [whatIs(name), whatWas(order)];
+  return !read.food && (fits(read, asked) || bothBeers(read, asked));
+};
+/** The same, when the ticket says what it is and it is as the order in what is not its name. */
+const isLike = (/** @type {string} */ name, /** @type {Ordered} */ order) => {
+  const [read, asked] = [whatIs(name), whatWas(order)];
+  return read.named.length + read.kinds.length > 0 && isWithout(read.marks) === isWithout(asked.marks) && couldBe(name, order);
 };
 
 const has = (/** @type {string[]} */ all, /** @type {string} */ word) => all.some((one) => alike(one, word));
@@ -291,7 +312,7 @@ const cut = (/** @type {string} */ name) => (name.length > LONGEST ? `${name.sli
 
 /** One line of the ticket nobody has a place for: shared by all until somebody says who had it. */
 export const alone = (/** @type {Item} */ item, /** @type {number[]} */ everybody) =>
-  /** @type {Drafted} */ ({ name: cut(item.name), n: item.n, cents: item.cents, who: Object.fromEntries(everybody.map((id) => [id, 1])), doubt: item.doubt, ask: true, ticket: true });
+  /** @type {Drafted} */ ({ name: cut(item.name), n: item.n, cents: item.cents, who: Object.fromEntries(everybody.map((id) => [id, 1])), doubt: item.doubt, ask: item.cents !== 0, ticket: true });
 
 /**
  * The lines of these orders with what the ticket says of them. One price for several orders is
@@ -324,6 +345,62 @@ export function joined(items, orders, { group, how, bucket = false }) {
 
 /** Whether what the ticket says of several orders is told on this one: the first that carries its price. */
 export const mainOf = (/** @type {Drafted[]} */ lines, /** @type {Drafted} */ line) => line.group === undefined || lines.find(({ group, inside }) => group === line.group && !inside) === line;
+
+/**
+ * The orders a line nobody ordered could be, for somebody to say: those that are not on the ticket,
+ * and those it has fewer of. The ones with as many come first.
+ * @param {Drafted} line
+ * @param {Drafted[]} lines
+ */
+export function offersOf(line, lines) {
+  if (!line.ask) return [];
+  const lacks = (/** @type {Drafted} */ order) => (order.absent ? order.n : (order.asked ?? 0) - order.n);
+  const sharing = (/** @type {Drafted} */ order) => lines.filter(({ group }) => group === order.group).length > 1;
+  return lines
+    .filter((order) => order.of && (order.absent ? order.cents === null && couldBe(line.name, order) : order.asked && !order.bucket && !sharing(order) && order.cents !== null && line.cents !== null && lacks(order) >= line.n && isLike(line.name, order)))
+    .sort((a, b) => Number(lacks(b) === line.n) - Number(lacks(a) === line.n));
+}
+
+/** Under this much, in cents, what nobody ordered is a tapa that needs no question. */
+const HEAVY = 1000;
+
+/**
+ * What the ticket has and nobody ordered, when it cannot be shared by all without asking: `same`,
+ * it may be an order that is missing; `heavy`, it is more than half of the total, as when another
+ * table's is on the ticket. Null when there is nothing to ask.
+ * @param {Drafted[]} lines
+ * @param {number | null} cents the total
+ * @returns {{ kind: "same" | "heavy", lines: Drafted[], offers: Drafted[], cents: number } | null}
+ */
+export function strayOf(lines, cents) {
+  const loose = lines.filter(({ ask }) => ask);
+  for (const line of loose) {
+    const offers = offersOf(line, lines);
+    if (offers.length) return { kind: "same", lines: [line], offers, cents: line.cents ?? 0 };
+  }
+  const weight = total(loose.map((line) => line.cents ?? 0));
+  const all = cents ?? total(lines.map((line) => line.cents ?? 0));
+  return weight > HEAVY && weight * 2 > all ? { kind: "heavy", lines: loose, offers: [], cents: weight } : null;
+}
+
+/**
+ * The ticket without some of its lines, that are another table's. Null when what is left to pay
+ * cannot be told: a price that is missing, or a discount or a VAT that were for them too.
+ * @template {import("./ticket.js").Ticket} T
+ * @param {T} ticket
+ * @param {Drafted[]} lines
+ * @returns {T | null}
+ */
+export function without(ticket, lines) {
+  if (ticket.off || ticket.discount || lines.some(({ cents }) => cents === null)) return null;
+  const items = [...ticket.items];
+  for (const { name, n, cents } of lines) {
+    const at = items.findIndex((item) => cut(item.name) === name && item.n === n && item.cents === cents);
+    if (at === -1) return null;
+    items.splice(at, 1);
+  }
+  return { ...ticket, items, total: ticket.total === null ? null : ticket.total - total(lines.map(({ cents }) => cents ?? 0)) };
+}
 
 /** The lines with something still in doubt, for somebody to look at. */
 export const pending = (/** @type {Drafted[]} */ lines) =>

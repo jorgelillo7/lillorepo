@@ -150,7 +150,7 @@ function weigh({ n, amounts }) {
     }
   }
   // How many was not read: price and amount say it.
-  if (n === null && units[0] > 0 && last.sure && last.values[0] % units[0] === 0 && last.values[0] / units[0] < 100) return { n: last.values[0] / units[0], options: [last.values[0]], unit: units[0], firm: true, doubt: null };
+  if (n === null && units[0] > 0 && last.sure && last.values[0] > 0 && last.values[0] % units[0] === 0 && last.values[0] / units[0] < 100) return { n: last.values[0] / units[0], options: [last.values[0]], unit: units[0], firm: true, doubt: null };
   // A speck beside the quantity was read as one more digit: "74" for 4.
   const times = units[0] > 0 && last.sure ? last.values[0] / units[0] : 0;
   if (n !== null && n > 9 && Number.isInteger(times) && times > 0 && String(n).includes(String(times))) return { n: times, options: [last.values[0]], unit: units[0], firm: true, doubt: null };

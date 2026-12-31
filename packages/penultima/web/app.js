@@ -338,6 +338,7 @@ function drawSheet() {
 const closeSheet = () => sheet.close();
 sheet.addEventListener("close", () => {
   sheetView?.leave?.();
+  dropPhoto();
   sheetView = null;
   sheetBody.replaceChildren();
   saidInSheet.textContent = "";
@@ -830,6 +831,8 @@ function hadBy({ who, n }) {
 }
 
 const lineTitle = (line) => `${line.n} ${lineName(line)}`;
+/** An order with as many as were asked for, whatever the ticket says. */
+const askedTitle = (line) => lineTitle({ ...line, n: line.asked ?? line.n });
 const guessTag = () => h("span", { class: "guess" }, "a ojo");
 
 /** What comes to each one, saying which parts are only a guess. */
@@ -843,10 +846,11 @@ function partsList({ parts, guessed }) {
 /** The lines noted, to be read; with `asked` the difference with the total is still a question. */
 function linesList(lines, cents, asked = false) {
   const { amounts, off } = lineShares(state, lines, cents);
+  const reached = asked && cents !== null && lines.reduce((all, line) => all + (line.cents ?? 0), 0) >= cents;
   return h(
     "ul",
     { class: "parts" },
-    lines.map((line, i) => h("li", {}, h("span", {}, lineTitle(line), h("small", {}, hadBy(line))), line.cents === null && guessTag(), h("strong", {}, euros(amounts[i])))),
+    lines.map((line, i) => h("li", {}, h("span", {}, lineTitle(line), h("small", {}, hadBy(line))), line.cents === null && (reached ? h("span", { class: "guess" }, "sin precio") : guessTag()), !(reached && line.cents === null) && h("strong", {}, euros(amounts[i])))),
     off !== 0 && !asked && h("li", {}, h("span", {}, off > 0 ? "De más en la cuenta" : "De menos en la cuenta", h("small", {}, "Repartido en proporción")), h("strong", {}, `${off > 0 ? "+" : "−"}${euros(Math.abs(off))}`)),
   );
 }
@@ -886,14 +890,25 @@ const photoCard = (draft, back, small = false) =>
     h("span", {}, h("strong", {}, "Foto del ticket"), h("small", {}, "Lee los precios, y cada uno paga justo lo suyo.")),
   );
 
-/** From the photo of a ticket to the bar's prices: taking it, saying where the ticket is and reading it. */
-function photoSheet(draft, back) {
-  let step = "take";
+/** The last photo read, while its sheets are open, for its corners to be put right: `{ draft, canvas, corners }`. */
+let lastPhoto = null;
+function dropPhoto() {
+  if (lastPhoto) lastPhoto.canvas.width = lastPhoto.canvas.height = 0;
+  lastPhoto = null;
+}
+
+/**
+ * From the photo of a ticket to the bar's prices: taking it, saying where the ticket is and reading
+ * it. The corners are only asked for when they are in doubt; `again` starts at those of the last photo.
+ */
+function photoSheet(draft, back, again = false) {
+  let step = again ? "corners" : "take";
   let fault = "nothing";
-  let canvas = null;
-  let corners = EDGES();
+  let { canvas, corners } = again ? lastPhoto : { canvas: null, corners: EDGES() };
   let reader = null;
   let gone = false;
+  /** Which reading is on: one that was left halfway says nothing when it ends. */
+  let run = 0;
   const progress = h("progress", { id: "reading", max: 1 });
   const doing = h("label", { for: "reading" });
   const go = (next) => {
@@ -940,28 +955,39 @@ function photoSheet(draft, back) {
       if (!kit.canRead()) return fail("unable");
       canvas = await kit.openPhoto(file);
       if (gone) return;
-      corners = kit.paperIn(greyOfCanvas(kit)) ?? EDGES();
+      const paper = kit.findPaper(greyOfCanvas(kit));
+      corners = paper?.corners ?? EDGES();
       // The reader comes down while whoever took the photo moves the corners.
       if (!reader) start(kit);
-      go("corners");
+      if (paper?.sure) await read();
+      else go("corners");
     } catch ({ reason = "photo" }) {
       fail(reason);
     }
   }
+  /** Leaves the reading for the corners. */
+  function adjust() {
+    run++;
+    reader?.stop();
+    reader = null;
+    go("corners");
+  }
   async function read() {
+    const mine = ++run;
+    const over = () => gone || mine !== run;
     attempt = 0;
     progress.value = 0;
     doing.textContent = loaded ? "Preparando la foto…" : "Bajando el lector…";
     go("reading");
     // The sheet is on screen before the phone gets busy with the photo.
     await new Promise((then) => setTimeout(then, 60));
-    if (gone) return;
+    if (over()) return;
     try {
       const kit = await tools();
       if (!reader) start(kit);
       const grey = greyOfCanvas(kit);
-      const ticket = await kit.readPhoto(reader, grey, corners, kit.readTicket, (part) => (attempt = Math.round(part * 3)));
-      if (gone) return;
+      const ticket = await kit.readPhoto(reader, grey, corners, kit.readTicket, (part) => over() || (attempt = Math.round(part * 3)));
+      if (over()) return;
       if (!ticket) {
         fault = "nothing";
         return go("failed");
@@ -969,10 +995,12 @@ function photoSheet(draft, back) {
       const news = followOrders(draft);
       if (!draft.rounds().length) return openSheet(back()), complain(news || "which-rounds");
       takeTicket(draft, ticket, kit);
+      if (lastPhoto?.canvas !== canvas) dropPhoto();
+      lastPhoto = { draft, canvas, corners };
       openSheet(barSheet(draft, back));
       if (news) complain(news);
     } catch ({ reason = "reader" }) {
-      if (!gone) fail(reason);
+      if (!over()) fail(reason);
     }
   }
   function turn() {
@@ -981,6 +1009,7 @@ function photoSheet(draft, back) {
     context.translate(next.width, 0);
     context.rotate(Math.PI / 2);
     context.drawImage(canvas, 0, 0);
+    if (lastPhoto?.canvas === canvas) lastPhoto = null;
     canvas.width = canvas.height = 0;
     canvas = next;
     corners = [corners[3], corners[0], corners[1], corners[2]].map(([x, y]) => [1 - y, x]);
@@ -1068,11 +1097,13 @@ function photoSheet(draft, back) {
       h("p", {}, "Pon cada esquina en la del ticket. Tiene que quedar derecho."),
       cornersField(),
       h("div", { class: "halves" }, h("button", { type: "button", key: "turn", on: turn }, "Girar"), h("button", { type: "button", key: "again", on: () => go("take") }, "Otra foto")),
+      draft.ticket && byHand("Volver a los precios sin leerlo otra vez"),
       h("div", { class: "bar" }, h("button", { type: "button", class: "main", key: "read", on: read }, "Leer el ticket")),
     ],
     reading: () => [
       h("div", { class: "field" }, doing, progress),
       h("p", { class: "muted" }, "Se lee en este móvil. Puede tardar unos segundos."),
+      h("button", { type: "button", class: "link", key: "adjust", on: adjust }, "Ajustar las esquinas"),
       h("button", { type: "button", class: "wide", key: "by-hand", on: () => openSheet(barSheet(draft, back)) }, "Cancelar y ponerlos a mano"),
     ],
     failed: () => [
@@ -1095,7 +1126,7 @@ function photoSheet(draft, back) {
     leave() {
       gone = true;
       reader?.stop();
-      if (canvas) canvas.width = canvas.height = 0;
+      if (canvas && canvas !== lastPhoto?.canvas) canvas.width = canvas.height = 0;
     },
     body: () => STEPS[step]().flat(2),
   };
@@ -1118,22 +1149,42 @@ function takeTicket(draft, ticket, kit) {
   });
   Object.assign(draft, { ticket, groups: found.groups, kit });
   // What somebody typed stays; what another photo said does not.
-  if (ticket.total !== null && (!draft.total || draft.total === draft.read)) draft.total = draft.read = euros(ticket.total, false).replace(".", "");
+  if (ticket.total !== null && (!draft.total || draft.total === draft.read)) draft.total = draft.read = typedAs(ticket.total);
   // Only what the ticket itself explains to the cent is shared without asking.
   const { off } = sharesOf(draft);
   draft.spread = off !== 0 && kit.explains(ticket, typedTotal(draft), off);
 }
 
-/** Says that a line of the ticket is this order. */
+/** Says that a line of the ticket is this order, or the rest of it when the ticket had fewer. */
 function joinLine(draft, line, order) {
   const group = Math.max(-1, ...draft.groups.keys()) + 1;
-  const item = { n: line.n, name: line.name, cents: readLine(line).cents, unit: null, doubt: line.doubt };
-  draft.groups.set(group, { items: [item], of: [order.of] });
-  const [joined] = draft.kit.joined([item], [order], { group, how: "hand" });
+  const itemOf = ({ n, name, doubt }, cents) => ({ n, name, cents, unit: null, doubt });
+  const items = [itemOf(line, readLine(line).cents)];
+  let asked = order;
+  if (!order.absent) {
+    const before = draft.groups.get(order.group).items;
+    items.unshift(...(before.length === 1 ? [itemOf({ ...before[0], n: order.n }, readLine(order).cents)] : before));
+    draft.groups.delete(order.group);
+    asked = orderedIn(draft).find(({ of }) => of === order.of);
+  }
+  draft.groups.set(group, { items, of: [order.of] });
+  const [joined] = draft.kit.joined(items, [asked], { group, how: "hand" });
   draft.lines[draft.lines.indexOf(order)] = readAs({ ...typedLine(joined), touched: true });
   draft.lines.splice(draft.lines.indexOf(line), 1);
   draft.spread = false;
 }
+
+/** Takes lines of the ticket that are another table's out of it, with what they cost. */
+function notOurs(draft, lines) {
+  const ticket = ticketWithout(draft, lines);
+  draft.lines = draft.lines.filter((line) => !lines.includes(line));
+  draft.ticket = ticket;
+  if (ticket.total !== null) draft.total = draft.read = typedAs(ticket.total);
+}
+/** The ticket without them, when it is known what is left to pay: with the total it says, and its prices as they were read. */
+const ticketWithout = (draft, lines) => (draft.total === (draft.ticket.total === null ? "" : typedAs(draft.ticket.total)) && lines.every(({ text, read }) => text === read) ? draft.kit.without(draft.ticket, lines) : null);
+/** An amount as somebody would type it in its field. */
+const typedAs = (cents) => euros(cents, false).replace(".", "");
 
 /** Takes apart what the ticket and the orders were thought to have in common. */
 function partLines(draft, group) {
@@ -1178,7 +1229,7 @@ function ticketNotes(draft, line) {
   const agree = () => {
     for (const one of draft.lines) if (one === line || (line.group !== undefined && one.group === line.group)) Object.assign(one, { doubt: null, asked: undefined, kept: false, touched: true, how: one.how === "guess" ? "hand" : one.how });
   };
-  const waiting = line.ask ? draft.lines.filter((one) => one.absent && !one.text && draft.kit.couldBe(line.name, one)).slice(0, OFFERED) : [];
+  const waiting = draft.kit.offersOf(line, draft.lines).slice(0, OFFERED);
   const notes = [
     line.doubt && main && h("span", { class: "guess-text" }, DOUBTS[line.doubt]),
     line.ask && "Está en el ticket y nadie lo ha pedido aquí: va entre todos.",
@@ -1193,7 +1244,8 @@ function ticketNotes(draft, line) {
     line.how && line.how !== "sure" && main && h("button", { type: "button", key: `part-${line.uid}`, on: redraw(() => partLines(draft, line.group)) }, "No es eso"),
     missing && h("button", { type: "button", key: `free-${line.uid}`, on: redraw(() => Object.assign(line, { text: "0", read: "0", absent: false, kept: false, touched: true })) }, "No lo cobraron"),
     line.ask && h("button", { type: "button", key: `who-${line.uid}`, on: () => openSheet(lineSheet(draft, line, draft.back)) }, "¿Quién lo tomó?"),
-    ...waiting.map((order) => h("button", { type: "button", key: `join-${line.uid}-${order.uid}`, on: redraw(() => joinLine(draft, line, order), order) }, `Es: ${lineTitle(order)}`)),
+    ...waiting.map((order) => h("button", { type: "button", key: `join-${line.uid}-${order.uid}`, on: redraw(() => joinLine(draft, line, order), order) }, `Es: ${askedTitle(order)}`)),
+    line.ask && ticketWithout(draft, [line]) && h("button", { type: "button", key: `other-${line.uid}`, on: redraw(() => notOurs(draft, [line])) }, "No es nuestro"),
   ].filter(Boolean);
   return notes.length || actions.length ? [h("div", { class: "notes" }, notes.map((note) => h("p", {}, note)), actions.length > 0 && h("div", { class: "chips" }, actions))] : [];
 }
@@ -1212,7 +1264,12 @@ function ticketCard(draft, back) {
     discount > 0 && h("p", {}, `Tiene un descuento de ${euros(discount)}, para repartir entre todos.`),
     tax && h("p", {}, `El IVA va aparte: ${euros(off)}. ${draft.spread ? "Se reparte entre todos." : "Mira los precios antes de repartirlo."}`),
     notax && off === 0 && h("p", {}, "Dice que el IVA no está incluido. Si os cobran más, cambia el total."),
-    h("button", { type: "button", class: "link", key: "photo", on: () => openSheet(photoSheet(draft, back)) }, "Hacer otra foto"),
+    h(
+      "div",
+      { class: "chips links" },
+      lastPhoto?.draft === draft && h("button", { type: "button", class: "link", key: "adjust", on: () => openSheet(photoSheet(draft, back, true)) }, "Ajustar las esquinas"),
+      h("button", { type: "button", class: "link", key: "photo", on: () => openSheet(photoSheet(draft, back)) }, "Hacer otra foto"),
+    ),
   );
 }
 
@@ -1272,9 +1329,14 @@ const barSheet = (draft, back) => ({
         offered = true;
         same.textContent = `También ${line.text} € para ${more.length > 2 ? `los otros ${more.length}` : list(more.map(({ name }) => name))}`;
       });
-      sum.replaceChildren("Suman ", h("strong", {}, `${blank && typedTotal(draft) === null ? "unos " : ""}${euros(added)}`));
+      // With the total already reached there is nothing left for what has no price: a guess of it would only confuse.
+      const priced = lines.reduce((all, { cents }) => all + (cents ?? 0), 0);
+      const reached = blank > 0 && typedTotal(draft) !== null && priced >= total;
+      if (reached) rows.forEach(({ line, amount }) => line.cents === null && amount.replaceChildren("sin precio"));
+      sum.replaceChildren("Suman ", h("strong", {}, `${blank && typedTotal(draft) === null ? "unos " : ""}${euros(reached ? priced : added)}`));
       const missing = blank === 0 ? "" : blank === 1 ? "Falta un precio: va a ojo." : `Faltan ${blank} precios: van a ojo.`;
       if (typedTotal(draft) === null) note.textContent = missing;
+      else if (reached) note.textContent = `${priced === total ? `Ya son los ${euros(total)} de la cuenta` : `Se pasan ${euros(priced - total)} de los ${euros(total)} de la cuenta`}. Sin precio: ${list(lines.filter(({ cents }) => cents === null).map(lineTitle))}.`;
       else if (off !== 0) note.textContent = `${off > 0 ? `Faltan ${euros(off)} para` : `Se pasan ${euros(-off)} de`} los ${euros(total)} de la cuenta. ${missing}`;
       else note.textContent = blank ? `Lo que falta para los ${euros(total)} de la cuenta va a ojo.` : `Cuadra con los ${euros(total)} de la cuenta.`;
       sayLater(note);
@@ -1455,13 +1517,16 @@ function moneyForm(draft, { optional, explain, view, action, small }) {
   const tell = () => {
     const result = draft.ready && sharesOf(draft);
     const fromPot = who?.get() === POT;
+    const question = questionNow();
     input.placeholder = result && !draft.total ? euros(result.total, false) : "";
     how.replaceChildren(
-      ...[explain(result ? result.total : typedTotal(draft), fromPot, Boolean(result)), ...(result ? partsList(result) : [])].filter(Boolean),
+      ...[explain(result ? result.total : typedTotal(draft), fromPot, Boolean(result)), ...(result && !question ? partsList(result) : [])].filter(Boolean),
     );
     if (result) noted.replaceChildren(linesList(draft.lines, typedTotal(draft), true));
-    const gap = gapNow();
-    difference.replaceChildren(...(gap ? gapText(gap) : result && result.off !== 0 ? offText(result) : []));
+    nag.hidden = true;
+    difference.replaceChildren(...(question ? [nag, ...question] : result && result.off !== 0 ? offText(result) : []));
+    // One way to the prices is enough, and a question has its own.
+    if (toPrices) toPrices.hidden = Boolean(question);
     if (!result) sayLater(how);
   };
   const offText = ({ off, added, total }) => [
@@ -1483,15 +1548,52 @@ function moneyForm(draft, { optional, explain, view, action, small }) {
     const gap = draft.ready && draft.ticket && draft.kit.gapOf(draft.ticket, draft.lines.map(readLine), typedTotal(draft));
     return gap && draft.agreed !== gapMark(gap) ? gap : null;
   };
+  const strayNow = () => (draft.ready && draft.ticket ? draft.kit.strayOf(draft.lines.map(readLine), typedTotal(draft)) : null);
+  /** What has to be answered before paying, one thing at a time; null when there is nothing. */
+  const questionNow = () => {
+    const stray = strayNow();
+    if (stray) return strayText(stray);
+    const gap = gapNow();
+    return gap && gapText(gap);
+  };
+  const nag = h("p", { class: "guess-text", id: "gap-nag", hidden: true }, REASONS["ticket-gap"]);
+  /** The question from its first word, with nothing over it. */
+  const toQuestion = () => {
+    const first = difference.querySelector("button");
+    // Moving the focus can cut the notice short for who listens to it: the button says it too.
+    first.setAttribute("aria-describedby", "gap-nag gap");
+    first.focus({ preventScroll: true });
+    difference.scrollIntoView({ block: "start", behavior: "instant" });
+  };
+  const settle = (change) => () => {
+    change();
+    drawSheet();
+    const next = sheet.querySelector("#gap ~ button");
+    if (!next) return sheet.querySelector('[data-key="to-prices"]').focus({ preventScroll: true });
+    next.focus({ preventScroll: true });
+    next.parentElement.scrollIntoView({ block: "start", behavior: "instant" });
+  };
+  const way = (key, title, text, on) => h("button", { type: "button", class: "option", key, on }, h("strong", {}, title), h("span", {}, text));
+  /** What the ticket has and nobody ordered here, when it may be an order that is missing or is most of the total. */
+  const strayText = ({ kind, lines, offers, cents }) => {
+    const names = list(lines.map((line) => `«${lineTitle(line)}»`));
+    const among = here().length;
+    const forAll = way("stray-all", kind === "same" ? "No: es de todos" : "Es de todos", `${euros(cents)}, a partes iguales${among > 1 ? ` entre ${among}` : ""}.`, settle(() => lines.forEach((line) => Object.assign(line, { ask: false, touched: true }))));
+    const others = ticketWithout(draft, lines);
+    return [
+      h("p", { class: "down", id: "gap" }, kind === "same" ? `El ticket dice ${names}, y nadie lo ha pedido aquí.` : `${names}: ${euros(cents)} del ticket que nadie ha pedido aquí.`),
+      h("p", {}, kind === "same" ? offers.length > 1 ? "¿Es algo de lo que pedisteis?" : offers[0].absent ? `¿Es lo que pedisteis como ${askedTitle(offers[0])}?` : `Pedisteis ${askedTitle(offers[0])} y en el ticket hay ${offers[0].n}. ¿Es lo que falta?` : "¿De quién es?"),
+      ...offers.slice(0, OFFERED).map((order) => way(`stray-is-${order.uid}`, `Sí: ${askedTitle(order)}`, `${hadBy({ ...order, n: order.asked ?? order.n })}.`, settle(() => joinLine(draft, lines[0], order)))),
+      forAll,
+      lines.length === 1 && way("stray-who", "Es de alguien", "Di quién lo ha tomado.", () => openSheet(lineSheet(draft, lines[0], view))),
+      others && way("stray-other", "No es nuestro", `Se quita, y la cuenta queda en ${euros(others.total ?? 0)}.`, settle(() => notOurs(draft, lines))),
+      way("gap-prices", "Volver a los precios", lines.length > 1 ? "Para decirlo de cada cosa." : "Para mirarlos con calma.", prices),
+    ].filter(Boolean);
+  };
   const gapMark = ({ missing, blank }) => [typedTotal(draft), missing, ...blank.map(({ uid }) => uid)].join();
   const gapText = (gap) => {
     const { kind, missing, explained, blank } = gap;
     const names = list(blank.map(lineTitle));
-    const settle = (change) => () => {
-      change();
-      drawSheet();
-      sheet.querySelector('[data-key="bar-prices"]').focus({ preventScroll: true });
-    };
     /** The orders that are not on the ticket cost nothing, and its discount or its VAT goes to all. */
     const free = () => {
       for (const line of blank) Object.assign(line, { text: "0", read: "0", whole: false, absent: false, kept: false, touched: true });
@@ -1508,7 +1610,6 @@ function moneyForm(draft, { optional, explain, view, action, small }) {
       blank.forEach((line, i) => readAs(Object.assign(line, typedLine({ ...line, cents: prices[i] }), { uid: line.uid, absent: false, kept: false, touched: true })));
       draft.spread = explained !== 0;
     };
-    const way = (key, title, text, on) => h("button", { type: "button", class: "option", key, on }, h("strong", {}, title), h("span", {}, text));
     const said = {
       lost: `Faltan ${euros(missing)} que no he sabido leer en el ticket.`,
       free: `La cuenta ya cuadra sin ${names}.`,
@@ -1525,6 +1626,7 @@ function moneyForm(draft, { optional, explain, view, action, small }) {
     ].filter(Boolean);
   };
   const doubts = draft.ready && draft.ticket ? draft.kit.pending(draft.lines.map(readLine)).length : 0;
+  const toPrices = draft.ready && h("button", { type: "button", class: doubts > 0 ? "wide loose" : undefined, key: "to-prices", on: prices }, doubts === 0 ? "Cambiar" : doubts === 1 ? "Queda 1 cosa del ticket por mirar" : `Quedan ${doubts} cosas del ticket por mirar`);
   who = payerField(draft.payer, () => {
     if (who) draft.payer = who.get();
     tell();
@@ -1539,9 +1641,10 @@ function moneyForm(draft, { optional, explain, view, action, small }) {
         const cents = parseEuros(draft.total);
         if (amountFault(draft.total) === "too-much" || (cents === null && draft.ready && sharesOf(draft).total > MOST)) return complain("too-much", input);
         if (Number.isNaN(cents) || (cents === null && !optional && !draft.ready)) return complain("cents", input);
-        if (gapNow()) {
-          difference.querySelector("button").focus();
-          return complain("ticket-gap");
+        if (questionNow()) {
+          nag.hidden = false;
+          say(nag.textContent);
+          return toQuestion();
         }
         if (draft.ready && sharesOf(draft).off !== 0 && !draft.spread) return complain("lines-total");
         if (who.get() === null) return complain("payer");
@@ -1562,9 +1665,9 @@ function moneyForm(draft, { optional, explain, view, action, small }) {
           "section",
           { class: "till" },
           h("h2", {}, h("span", {}, "Precios del bar")),
-          doubts > 0 && h("button", { type: "button", class: "wide loose", key: "doubts", on: prices }, doubts === 1 ? "Queda 1 cosa del ticket por mirar" : `Quedan ${doubts} cosas del ticket por mirar`),
+          doubts > 0 && toPrices,
           noted,
-          h("div", { class: "halves" }, h("button", { type: "button", key: "bar-prices", on: prices }, "Cambiar"), h("button", { type: "button", key: "no-prices", on: () => (Object.assign(draft, { lines: null, ready: false, spread: false, ticket: null }), drawSheet()) }, "Quitarlos")),
+          h("div", { class: "halves" }, doubts === 0 && toPrices, h("button", { type: "button", key: "no-prices", on: () => (Object.assign(draft, { lines: null, ready: false, spread: false, ticket: null }), drawSheet()) }, "Quitarlos")),
         )
       : h("button", { type: "button", class: "link", key: "bar-prices", on: prices }, "Poner los precios a mano"),
     difference,

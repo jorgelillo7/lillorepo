@@ -8,7 +8,7 @@ export const STEPS = [
   { art: "otra", title: "Uno abre la mesa", text: "y pasa el enlace a los demás." },
   { art: "cap", title: "¡Otra ronda!", text: "Se pulsa la chapa y cada uno pide desde su móvil." },
   { art: "doble", title: "Alguien va a la barra", text: "con la lista en la mano, y apunta quién paga." },
-  { art: "ticket", title: "Al final, «Cuentas»", text: "Arriba, dice quién debe a quién." },
+  { art: "ticket", title: "Al final, toca tu saldo", text: "Arriba, donde pone «Cuentas» o lo que debes: ahí sale quién paga a quién." },
 ];
 
 /** The ways of sharing, by the names they have on the page. */

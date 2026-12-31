@@ -2,7 +2,7 @@ import { readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, test, vi } from "vitest";
-import { MOST_DECODED, PARTS, canRead, flattened, greyOf, imageSize, lit, paperIn, readPhoto, turned } from "../web/photo.js";
+import { MOST_DECODED, PARTS, canRead, findPaper, flattened, greyOf, imageSize, lit, paperIn, readPhoto, turned } from "../web/photo.js";
 
 const folder = new URL("../web/vendor/tesseract-7.0.0/", import.meta.url);
 const whole: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]];
@@ -87,6 +87,17 @@ describe("the picture", () => {
       expect(corners[i][1]).toBeCloseTo(y, 1);
     });
     expect(paperIn({ width, height, data: new Uint8Array(width * height).fill(200) })).toBe(null);
+  });
+
+  test("is sure of a sheet with four straight sides, though it fills the photo, and not of one with a corner folded or much narrower at one end", () => {
+    const [width, height] = [300, 400];
+    const drawn = (inside: (x: number, y: number) => boolean) => findPaper({ width, height, data: Uint8Array.from({ length: width * height }, (_, i) => (inside(i % width, Math.floor(i / width)) ? 215 : 70)) });
+    expect(drawn((x, y) => x > 60 && x < 240 && y > 40 && y < 360)?.sure).toBe(true);
+    expect(drawn((x, y) => x - y / 20 > 50 && x - y / 20 < 220 && y > 40 && y < 360)?.sure).toBe(true);
+    expect(drawn((x, y) => x > 60 && x < 240 && y > 40)?.sure).toBe(true);
+    expect(drawn((x, y) => x > 60 && x < 60 + y / 2 && y > 40 && y < 360)?.sure ?? false).toBe(false);
+    expect(drawn((x, y) => x > 60 && x < 240 && y > 40 && y < 360 && x + y < 500)?.sure ?? false).toBe(false);
+    expect(drawn(() => true)).toBe(null);
   });
 
   test("takes a shadow off the paper and keeps the ink", () => {
