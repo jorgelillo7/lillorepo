@@ -120,7 +120,9 @@ three steps to add the page to the home screen.
 - **The drinks** are a grid of coloured cards that fills the width; "Lo mismo" sits
   above it as the main button when there is a latest drink. A drink that comes in
   kinds opens a sheet of chips in that drink's colour, the usual ones first and a
-  field for any other; a cubata takes two taps, the spirit and what goes with it.
+  field for any other; a cubata takes two taps, the spirit and what goes with it. The
+  beer without alcohol is told from the others by its green and by the "0,0" on its bottle.
+  "Esta la paso" closes the grid across its whole width.
 - **The footer** of the missing and ticket screens is sticky and holds their one main
   action. On a phone held sideways neither it nor the header stays: there is no
   height to spare.

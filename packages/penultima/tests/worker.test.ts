@@ -109,6 +109,13 @@ describe("rounds", () => {
     expect(rounds[0].picks).toEqual({ [ANA]: { d: "refresco", t: "Fanta limón" }, [BETO]: { d: "cana" } });
   });
 
+  test("a page that does not know the 0,0 yet still reads its name", async () => {
+    await ana.act(token, "call", { after: 0 });
+    await ana.act(token, "pick", { round: 1, person: ANA, d: "sin" });
+    const { rounds } = await ana.act(token, "pick", { round: 1, person: BETO, d: "sin", t: "<b>" });
+    expect(rounds[0].picks).toEqual({ [ANA]: { d: "sin", t: "Cerveza 0,0" }, [BETO]: { d: "sin", t: "Cerveza 0,0" } });
+  });
+
   test("the same action sent twice counts once", async () => {
     await ana.act(token, "add", { name: "Caro" }, "same-action");
     const { people, v, error } = await ana.act(token, "add", { name: "Caro" }, "same-action");

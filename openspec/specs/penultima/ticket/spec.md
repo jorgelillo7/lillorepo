@@ -233,6 +233,16 @@ line SHALL offer the orders it could be. Food SHALL NOT be taken for a drink.
 - **THEN** it is not the drink that was ordered
 - *Verifies:* `match.test.ts: does not take one brand or spirit for another`, `match.test.ts: does not take food for a drink`
 
+#### Scenario: without alcohol
+- **WHEN** a ticket has "CERVEZA SIN", "SIN ALCOHOL", "MAHOU 0,0", "CERVEZA 00" or "TOSTADA 0,0"
+- **THEN** it is certain to be the «Cerveza 0,0», never certain to be another beer, and no plain beer is certain to be it; "sin gluten" does not say it is without alcohol
+- *Verifies:* `match.test.ts: is never taken for a plain beer without saying so, nor the other way round`, `match.test.ts: has its own card beside the beers, and what was ordered by its old name stays as it was`
+
+#### Scenario: without sugar or caffeine
+- **WHEN** a ticket has "COCA COLA ZERO ZERO" or "ZERO SIN CAFEINA", and when it has a plain "ZERO"
+- **THEN** the first two are certain to be the «Coca-Cola Zero Zero»; the plain one is only suggested for it, and it for the «Coca-Cola Zero»
+- *Verifies:* `match.test.ts: is told on a ticket however it is written`, `match.test.ts: and the Zero are only a guess for each other`
+
 #### Scenario: the same bar again
 - **WHEN** the table has already noted that name as an order
 - **THEN** it is taken for it the next time, saying so and with the way to undo it

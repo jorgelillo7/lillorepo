@@ -165,7 +165,7 @@ function pickOf(body: Body): Pick {
   if (body.d === PASS) return { d: PASS };
   const text = clean(body.t, LIMITS.drink);
   const drink = typeof body.d === "string" ? DRINK.get(body.d) : undefined;
-  if (drink) return { d: drink.id, ...(drink.kinds && text ? { t: text } : {}) };
+  if (drink) return { d: drink.id, ...(drink.told ? { t: drink.one } : drink.kinds && text ? { t: text } : {}) };
   if (body.d !== OTHER) throw new Refused("drink");
   if (!text) throw new Refused("drink");
   return { d: OTHER, t: text, as: COUNTS_AS.includes(body.as as string) ? (body.as as string) : COUNTS_AS[0] };

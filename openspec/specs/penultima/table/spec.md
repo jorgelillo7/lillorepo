@@ -142,7 +142,9 @@ late and one sent again from a sheet against a running site.
 An order SHALL be one of the drinks of `web/drinks.js`, a pass, or free text of up to
 `LIMITS.drink` characters that counts as one of `COUNTS_AS` when the bill is split. A
 drink that has kinds SHALL keep the name it was ordered by, cleaned and cut to the same
-length; any other drink SHALL drop a name sent with it. Any
+length; any other drink SHALL drop a name sent with it. A drink that is `told` SHALL be
+stored with its own name, so that a page opened before it was on the menu reads it. What was
+ordered as something that is no longer offered SHALL keep its name and its share. Any
 seated person SHALL be able to order for any person at the table and to add a person by
 name. An order for a round that is closed and still on its way (no payer, not served
 and in no bill) SHALL be kept and marked late, unless it is a pass.
@@ -161,6 +163,16 @@ and in no bill) SHALL be kept and marked late, unless it is a pass.
 - **WHEN** a refresco is ordered as «Fanta limón» and a caña is ordered with a name
 - **THEN** the refresco keeps «Fanta limón» and nothing else, and the caña has no name
 - *Verifies:* `worker.test.ts: a soft drink keeps which one it is; a beer takes no name`
+
+#### Scenario: a beer without alcohol
+- **WHEN** two people order the card «Cerveza 0,0» and a third has the older «Cerveza sin»
+- **THEN** the list says 2 «Cervezas 0,0» and 1 «Cerveza sin», the three pay the same, and a page that does not know the card reads its name
+- *Verifies:* `worker.test.ts: a page that does not know the 0,0 yet still reads its name`, `match.test.ts: has its own card beside the beers, and what was ordered by its old name stays as it was`
+
+#### Scenario: a cola with neither sugar nor caffeine
+- **WHEN** somebody opens Refresco, or the mixers of a cubata
+- **THEN** «Coca-Cola Zero Zero» comes right after «Coca-Cola Zero»
+- *Verifies:* `match.test.ts: comes right after the Zero, alone and in a cubata`
 
 ### Requirement: The usual for everybody in one go
 

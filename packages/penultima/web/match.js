@@ -1,7 +1,7 @@
 // Which line of the ticket is which order of the table. Only what is certain is taken as such: the
 // rest is suggested when nothing else fits, or left for somebody to say.
 
-import { DRINK, OTHER } from "./drinks.js";
+import { OTHER, drinkOf } from "./drinks.js";
 import { lineShares, split } from "./money.js";
 
 /**
@@ -21,7 +21,7 @@ import { lineShares, split } from "./money.js";
  * @typedef {{ items: number[], orders: number[], how: "sure" | "known" | "guess", bucket: boolean }} Pair
  */
 
-const BEERS = ["cana", "doble", "tercio"];
+const BEERS = ["cana", "doble", "tercio", "sin"];
 /** What a word on a ticket says it is. The first list names the drink, the second only its kind. */
 /** @type {[string[], string][]} */
 const NAMES = [
@@ -70,13 +70,19 @@ const SORTS = [
 const SPIRITS = 4;
 const EMPTY = new Set("de del con y la el los las al a en un una cl ml copa vaso botella ud uds sin gas casero casera casa".split(" "));
 
-/** What a name says apart from its words: with alcohol or not, with gas or not, a glass or the bottle. */
+const COLA = /\b(?:coca|cola|cocacola|pepsi|zero)\b/;
+const TWO_ZEROS = /\b[0o] ?[.,] ?[0o]\b|\b00\b/;
+/** "Sin" alone says without alcohol; not "sin gluten", "sin azúcar" nor "sin queso". */
+const NO_ALCOHOL = /\bs\/ ?alc|\bsin\b(?= *(?:alc|tostada|tercio|botell|lata|cana|copa|jarra|$|[^a-z\s]))/;
+const NO_CAFFEINE = /\bzero\W+zero\b|(?:\bsin |\bs\/ ?)caf|\bdescaf/;
+
+/** What a name says apart from its words: with alcohol or not, a cola with caffeine or not, with gas or not, a glass or the bottle. */
 function marksOf(/** @type {string} */ name) {
   const text = name.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase();
-  return [/\bsin(?! gas)\b|\b0 ?[.,] ?0\b/.test(text) ? "sin" : "", /\bsin gas\b/.test(text) ? "still" : /\bcon gas\b/.test(text) ? "gas" : "", /\bbotellas?\b/.test(text) ? "bottle" : ""].join(" ");
+  return [COLA.test(text) ? (NO_CAFFEINE.test(text) || TWO_ZEROS.test(text) ? "zero-zero" : "") : NO_ALCOHOL.test(text) || TWO_ZEROS.test(text) ? "sin" : "", /\bsin gas\b/.test(text) ? "still" : /\bcon gas\b/.test(text) ? "gas" : "", /\bbotellas?\b/.test(text) ? "bottle" : ""].join(" ");
 }
 /** Said on a ticket of what goes without saying. */
-const NEEDLESS = "mineral natural alcohol";
+const NEEDLESS = "mineral natural alcohol cafeina";
 
 /** The words that count, without accents, plurals or figures. */
 export function wordsOf(/** @type {string} */ name) {
@@ -85,6 +91,7 @@ export function wordsOf(/** @type {string} */ name) {
     .replace(/\p{Mn}/gu, "")
     .toLowerCase()
     .replace(/coca[\s-]*cola/g, "cocacola")
+    .replace(/\bsin azucar\w*/g, "zero")
     .replace(/gin[\s-]*tonic\w*/g, "gintonic")
     .replace(/tinto\s+(?:de\s+)?[vb]erano/g, "tintoverano")
     .split(/[^a-z0-9]+/)
@@ -128,20 +135,28 @@ const isBucket = (/** @type {string} */ name) => /\b(?:cubos?|cubetas?|pack|torr
 
 /** What a line of the ticket is: `named` with its own name of the menu, or only of a `kind`. */
 function whatIs(/** @type {string} */ name) {
-  const words = wordsOf(name);
+  const marks = marksOf(name);
+  const [without, decaf] = [/\bsin\b/.test(marks), marks.includes("zero-zero")];
+  const words = wordsOf(name).filter((word) => !decaf || !word.startsWith("descaf"));
+  // "Zero sin cafeína" is a cola though it does not say so, and no coffee.
+  if (decaf && !words.some((word) => word === "coca" || word === "pepsi")) words.push("coca");
   // Two words that are both of a mix are a mix: "ron cola" is not a soft drink.
   const kinds = said(KINDS, words);
   const mix = kinds.includes("cubata");
-  const named = said(NAMES, words);
+  const drinks = said(NAMES, words).filter((id) => !decaf || id !== "cafe");
+  const dish = words.some((word) => isIn(FOOD, word) && !(without && word === "tostada"));
+  // Without alcohol, and nothing says it is another thing: it is the beer, whatever its glass.
+  const beer = without && !dish && [...drinks, ...kinds].every((id) => BEERS.includes(id));
+  const named = beer ? ["sin"] : drinks;
   return {
     words,
-    marks: marksOf(name),
+    marks,
     bucket: isBucket(name),
     // What is cooked "al vino" or "a la sidra" is not the drink.
-    food: words.some((word) => isIn(FOOD, word)) || /\S\s+(?:al|a la)\s/i.test(name),
+    food: dish || /\S\s+(?:al|a la)\s/i.test(name),
     // A coffee may be a "doble" too, and it is no beer.
     named: mix ? ["cubata"] : named.includes("cafe") ? ["cafe"] : named,
-    kinds: mix ? ["cubata"] : kinds,
+    kinds: beer ? BEERS : mix ? ["cubata"] : kinds,
   };
 }
 
@@ -149,7 +164,7 @@ function whatIs(/** @type {string} */ name) {
 function whatWas(/** @type {Ordered} */ { name, of = "" }) {
   const drink = of.split(":")[0];
   const words = wordsOf(name);
-  return { words, marks: marksOf(name), food: words.some((word) => isIn(FOOD, word)), typed: of.includes(":"), drink, kinds: drink === OTHER ? [...said(NAMES, words), ...said(KINDS, words)] : [drink] };
+  return { words, marks: marksOf(name), food: words.some((word) => isIn(FOOD, word)), typed: of.includes(":") && !drinkOf(of), drink, kinds: drink === OTHER ? [...said(NAMES, words), ...said(KINDS, words)] : [drink] };
 }
 
 /** Whether what the ticket says does not go against what was ordered. @param {ReturnType<typeof whatIs>} read @param {ReturnType<typeof whatWas>} asked */
@@ -172,14 +187,15 @@ const sameName = (/** @type {string[]} */ ticket, /** @type {string[]} */ asked)
 /** Whether the ticket says no word that the order leaves unexplained: "Carrillera al vino tinto" is no wine. @param {ReturnType<typeof whatIs>} read @param {ReturnType<typeof whatWas>} asked */
 function explained(read, asked) {
   if (read.marks !== asked.marks) return false;
-  const own = asked.typed ? [] : [...NAMES, ...KINDS].filter(([ids]) => ids.includes(asked.drink));
-  return read.words.every((word) => isIn(NEEDLESS, word) || has(asked.words, word) || said(own, [word]).length > 0) || alike(read.words.join(""), asked.words.join(""));
+  const without = asked.drink === "sin";
+  const own = asked.typed ? [] : [...NAMES, ...KINDS].filter(([ids]) => ids.includes(asked.drink) || (without && BEERS.includes(ids[0])));
+  return read.words.every((word) => isIn(NEEDLESS, word) || (without && word === "tostada") || has(asked.words, word) || said(own, [word]).length > 0) || alike(read.words.join(""), asked.words.join(""));
 }
 
 /** How a name is remembered, whatever its accents, order or figures; empty when there is nothing in it to know it by. */
 export function nameKey(/** @type {string} */ name) {
   const words = wordsOf(name).sort().join(" ");
-  const marks = marksOf(name).trim();
+  const marks = marksOf(name).trim().replace(/ +/g, " ");
   return words && marks ? `${words} (${marks})` : words;
 }
 
@@ -258,7 +274,7 @@ export function namesKnown(/** @type {{ name: string, of?: string }[]} */ lines)
   /** @type {Map<string, string>} */
   const known = new Map();
   for (const { name, of } of lines) {
-    const own = DRINK.get(of ?? "");
+    const own = drinkOf(of);
     if (!of || name === own?.one || name === own?.many) continue;
     const key = nameKey(name);
     if (key) known.set(key, of);

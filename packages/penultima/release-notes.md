@@ -7,6 +7,7 @@ What changed for whoever sits at a table, newest first. 🍻
 * **📸 «Foto del ticket»**: take a photo of the bar's ticket, in a round or in the final bill, and the prices fill in by themselves. Everybody pays what they had.
 * **🔒 The photo stays on your phone**: it is read there, not sent and not kept. The first time it downloads what reads it, 2.2 MB.
 * **🤔 It says what it is not sure of**: «Creo que es lo que pedisteis…» can be undone with «No es eso», and what did not read well is marked. If the lines do not add up to the total, it asks before sharing the difference, and before paying it tells how many things are left to look at. Nothing on the ticket is left out: what nobody ordered is shared by all until you say who had it.
+* **🍺 Cerveza 0,0 has its own card**, and Coca-Cola Zero Zero is in Refresco and in the cubatas.
 * **✍️ No ticket, no problem**: typing only the total, or the prices by hand, is still in the same place.
 
 ### **v1.7.0 - The Bar's Prices (31 December 2026)**

@@ -3,7 +3,7 @@
 // one pays exactly what they had. Amounts are whole cents, and nothing here is stored: it is worked
 // out again from the rounds and the payments every time.
 
-import { DRINK, DRINKS, OTHER, PASS } from "./drinks.js";
+import { DRINK, DRINKS, OTHER, PASS, drinkOf } from "./drinks.js";
 
 /**
  * @typedef {{ d: string, t?: string, as?: string, late?: boolean }} Pick
@@ -305,9 +305,9 @@ export function order(round) {
     line.count++;
     line.people.push(Number(person));
     line.late ||= pick.late === true;
-    const drink = DRINK.get(pick.d);
+    const drink = drinkOf(key);
     line.name ||= pick.t ?? "";
-    if (drink && !pick.t) line.name = line.count === 1 ? drink.one : drink.many;
+    if (drink) line.name = line.count === 1 ? drink.one : drink.many;
     lines.set(key, line);
   }
   const place = (/** @type {string} */ d) => (DRINK.has(d) ? DRINKS.findIndex((drink) => drink.id === d) : DRINKS.length);
@@ -316,7 +316,7 @@ export function order(round) {
 
 /** A line's name for how many there are, when it is a drink of the menu. */
 export function lineName(/** @type {Line} */ { name, n, of }) {
-  const drink = DRINK.get(of ?? "");
+  const drink = drinkOf(of);
   return drink && (name === drink.one || name === drink.many) ? (n === 1 ? drink.one : drink.many) : name;
 }
 

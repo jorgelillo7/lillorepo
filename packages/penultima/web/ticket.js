@@ -40,7 +40,7 @@ const WHEN = /\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\b\d{1,2}:\d{2}\b/;
 function amountsIn(/** @type {string} */ token) {
   let text = token.replace(/(?:€|EUR|E)+$/i, "").replace(/^[€'"“”‘’`]+|['"“”‘’`;:|]+$/g, "");
   // The beer without alcohol.
-  if (/^0[.,]0$/.test(text)) return null;
+  if (/^[0O][.,][0O]$/i.test(text)) return null;
   const minus = /^-|-$/.test(text) ? -1 : 1;
   text = text.replace(/^-|-$/g, "");
   if (/^[\dOolISB]+[.,][\dOolISB]+$/.test(text) && /\d/.test(text)) text = text.replace(/[Oo]/g, "0").replace(/[lI]/g, "1").replace(/S/g, "5").replace(/B/g, "8");
@@ -63,6 +63,8 @@ function amountsIn(/** @type {string} */ token) {
   return null;
 }
 const hasPoint = (/** @type {string} */ token) => /\d[.,]\d/.test(token);
+/** A name has letters, or is only the "0,0" of the beer without alcohol. */
+const isNamed = (/** @type {string} */ name) => letters(name) >= 2 || /^[0O][.,][0O]/i.test(name);
 const letters = (/** @type {string} */ text) => (text.match(/\p{L}/gu) ?? []).length;
 
 /**
@@ -113,6 +115,8 @@ function partsOf(/** @type {string} */ line) {
   else if (times) [n, text] = [Number(times[2]), times[1]];
   else if (trailing && each && Number(trailing[2]) * each === paid && Number(trailing[2]) > 1) [n, text] = [Number(trailing[2]), trailing[1]];
   if (n === 0) n = null;
+  const alone = text.match(/^\W*(?:(\d{1,2}) +)?([0O][.,][0O]%?)\W*$/i);
+  if (alone) return { n: alone[1] ? Number(alone[1]) : null, name: alone[2], amounts };
   return { n, name: tidy(text, !leading), amounts };
 }
 
@@ -245,7 +249,7 @@ export function readTicket(lines) {
     const parts = partsOf(lines[i]);
     const amount = parts.amounts.at(-1)?.values[0];
     // Something with how many and an amount is something sold, whatever its words.
-    const sold = parts.n !== null && amount !== undefined && amount > 0 && letters(parts.name) >= 2 && !RATED.test(text);
+    const sold = parts.n !== null && amount !== undefined && amount > 0 && isNamed(parts.name) && !RATED.test(text);
     if (!sold && (TAX.test(whole) || (subtotal && RATED.test(text)))) {
       taxes.push(amountsOf(lines[i]));
       continue;
@@ -272,7 +276,7 @@ export function readTicket(lines) {
       continue;
     }
     if (HEADING.test(text) && (parts.n === null || cents === undefined)) continue;
-    const named = letters(parts.name) >= 2;
+    const named = isNamed(parts.name);
     if (cents === undefined) {
       // Specks read as letters are short; what somebody can order is not.
       if (!/\p{L}{3}/u.test(parts.name) || (!read.length && parts.n === null && !/\d\s*[xX*]\s*\d/.test(lines[i + 1] ?? ""))) continue;

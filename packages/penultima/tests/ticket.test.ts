@@ -150,6 +150,10 @@ describe("a difference the ticket does not explain", () => {
 
 test("the 0,0 of a beer is its name and not an amount", () => {
   expect(read("1 Cerveza 3,50 3,50\n1 Mahou 0.0 3,00 3,00\n2 Estrella 0,0 6,00\nTOTAL 12,50")?.items).toMatchObject([{}, { name: "Mahou 0.0", cents: 300, doubt: null }, { name: "Estrella 0,0", n: 2, cents: 600 }]);
+  expect(read("1 Tostada 0,0 3,00 3,00\n2 0,0 3,50 7,00\n1 Cerveza 00 2,50\n1 Mahou 0,O 3,00 3,00\n1 Heineken 0,0% 3,00\n1 Coca Cola Zero Zero 2,50\nTOTAL 21,00")).toMatchObject({
+    off: 0,
+    items: [{ name: "Tostada 0,0", n: 1, cents: 300 }, { name: "0,0", n: 2, cents: 700 }, { name: "Cerveza 00", cents: 250 }, { name: "Mahou 0,O", cents: 300 }, { name: "Heineken 0,0%", cents: 300 }, { name: "Coca Cola Zero Zero", cents: 250 }],
+  });
 });
 
 test("what was paid in cash is not something sold, and what was free has no doubt", () => {
