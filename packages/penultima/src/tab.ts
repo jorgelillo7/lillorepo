@@ -2,10 +2,26 @@
 // Pure, so two actions at once are settled by applying them one after the other.
 
 import { COUNTS_AS, DRINK, OTHER, PASS } from "../web/drinks.js";
-import { accounts, owing, settle, usual } from "../web/money.js";
-import type { Person, Pick, Round, Tab } from "./types.ts";
+import { accounts, lineShares, linesOf, moveOrder, orderMark, owing, roundsOf, settle, usual } from "../web/money.js";
+import type { Bill, Line, Person, Pick, Round, Tab } from "./types.ts";
 
-export const LIMITS = { name: 20, tab: 30, drink: 32, people: 30, rounds: 60, payments: 200, bills: 20, puts: 120, cents: 200_000, seats: 6 };
+export const LIMITS = {
+  name: 20,
+  tab: 30,
+  drink: 32,
+  people: 30,
+  rounds: 60,
+  payments: 200,
+  bills: 20,
+  puts: 120,
+  cents: 200_000,
+  seats: 6,
+  /** The bar's prices: the characters of a line's name, the units in one, the lines of a round or a bill and of a table. */
+  line: 40,
+  units: 999,
+  lines: 40,
+  allLines: 400,
+};
 const REMEMBERED = 60;
 
 export class Refused extends Error {}
@@ -89,6 +105,61 @@ function potStays(tab: Tab, touched?: { pot?: boolean; bill?: number }): void {
   if (touched.pot || tab.bills?.find(({ id }) => id === touched.bill)?.pot) throw new Refused("pot-closed");
 }
 
+const whole = (value: unknown, least: number, most: number) => Number.isSafeInteger(value) && (value as number) >= least && (value as number) <= most;
+
+/** One line of the bar's prices. What it was ordered as, if anything, has to be among `ordered`. */
+function lineOf(tab: Tab, given: unknown, ordered: Map<unknown, string | undefined>): Line {
+  const { name, n, cents, who, of } = (given ?? {}) as Record<string, unknown>;
+  const text = clean(name, LIMITS.line);
+  if (!text || !whole(n, 1, LIMITS.units) || (cents !== null && !whole(cents, 0, LIMITS.cents))) throw new Refused("lines");
+  if (!who || typeof who !== "object" || (of !== undefined && !ordered.has(of))) throw new Refused("lines");
+  const had = tab.people.filter(({ id }) => Object.hasOwn(who, id)).map(({ id }) => [id, (who as Record<string, unknown>)[id]] as const);
+  if (!had.length || had.length !== Object.keys(who).length || had.some(([, units]) => !whole(units, 1, LIMITS.units))) throw new Refused("lines");
+  const drink = ordered.get(of);
+  return { name: text, n: n as number, cents: cents as number | null, who: Object.fromEntries(had) as Record<string, number>, ...(drink ? { of: of as string, d: drink } : {}) };
+}
+
+/**
+ * What the bar charged for `rounds`, noted in `held`: a total, the price of each thing or both. A
+ * body that says nothing of `lines` leaves them, and `null` takes them away. `seen` marks the orders
+ * they were noted for, and a total they do not add up to is shared out only with `spread`.
+ */
+function charge(tab: Tab, held: { cents: number | null; lines?: Line[]; moved?: boolean }, body: Body, rounds: Round[]): void {
+  const cents = body.cents === null || body.cents === undefined ? null : amount(body.cents);
+  let lines = held.lines;
+  if (body.lines === null) lines = undefined;
+  else if (body.lines !== undefined) {
+    if (!Array.isArray(body.lines) || !body.lines.length || body.lines.length > LIMITS.lines) throw new Refused("lines");
+    const others = [...tab.rounds, ...(tab.bills ?? [])].reduce((sum, one) => sum + (one.lines?.length ?? 0), 0) - (held.lines?.length ?? 0);
+    if (others + body.lines.length > LIMITS.allLines) throw new Refused("too-many-lines");
+    if (body.seen !== orderMark(rounds)) throw new Refused("order-changed");
+    const ordered = new Map(linesOf(tab, rounds).map(({ of, d }) => [of, d]));
+    lines = body.lines.map((line) => lineOf(tab, line, ordered));
+  }
+  if (lines) {
+    const { off, total } = lineShares(tab, lines, cents);
+    const asItWas = body.lines === undefined && cents === held.cents;
+    if (off !== 0 && body.spread !== true && !asItWas) throw new Refused("lines-total");
+    if (total > LIMITS.cents) throw new Refused("cents");
+  }
+  held.cents = cents;
+  if (body.lines === undefined) return;
+  delete held.moved;
+  if (lines) held.lines = lines;
+  else delete held.lines;
+}
+
+/** Keeps the bar's prices in step with an order that changes after they were noted, and marks them to be looked at. */
+function follow(tab: Tab, one: Round, id: number, before: Pick | undefined, after: Pick | undefined): void {
+  const held = one.bill === undefined ? one : tab.bills?.find((bill) => bill.id === one.bill);
+  if (!held?.lines || !moveOrder(held.lines, id, before, after)) return;
+  if (held.lines.length) held.moved = true;
+  else {
+    delete held.lines;
+    delete held.moved;
+  }
+}
+
 function pickOf(body: Body): Pick {
   if (body.d === PASS) return { d: PASS };
   const text = clean(body.t, LIMITS.drink);
@@ -114,6 +185,7 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
     const who = person(tab, body.person);
     const pick = pickOf(body);
     const late = one.state === "closed" && one.payer === null && !one.served && one.bill === undefined && pick.d !== PASS;
+    follow(tab, one, who.id, one.picks[who.id], pick);
     one.picks[who.id] = late ? { ...pick, late } : pick;
     if (one.state === "open") who.gone = false;
   },
@@ -145,34 +217,46 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
   void(tab, body) {
     const one = round(tab, body.round);
     potStays(tab, one);
+    if (one.bill !== undefined) for (const [id, pick] of Object.entries(one.picks)) follow(tab, one, Number(id), pick, undefined);
     one.state = "void";
   },
-  /** Also corrects a round paid before. No `cents` leaves it on the approximate prices. */
+  /** Also corrects a round paid before. With no `cents` and no `lines` it stays on the approximate prices. */
   pay(tab, body) {
     const one = round(tab, body.round);
     if (one.bill !== undefined) throw new Refused("billed");
     potStays(tab, one);
     const { payer, pot } = payerOf(tab, body);
-    const cents = body.cents === null || body.cents === undefined ? null : amount(body.cents);
+    charge(tab, one, body, [one]);
     // Paying the round just served, and not an old one put right, is paying as they go.
     if (one.payer === null && one === tab.rounds.at(-1)) tab.atEnd = false;
     one.payer = payer;
-    one.cents = cents;
     if (pot) one.pot = true;
     else delete one.pot;
     one.state = "closed";
   },
-  /** One bill for every round nobody has paid yet; the ones after it wait for the next. */
+  /**
+   * One bill for the unpaid rounds numbered in `rounds` or, without it, for all of them; the ones
+   * after it wait for the next. With `bill` it corrects that one, whose rounds stay the same.
+   */
   bill(tab, body) {
-    const paid = payerOf(tab, body);
-    const cents = amount(body.cents);
-    const rounds = tab.rounds.filter(owing);
-    if (!rounds.length) throw new Refused("no-rounds");
-    tab.bills ??= [];
-    if (tab.bills.length >= LIMITS.bills) throw new Refused("bills");
-    const id = tab.next++;
-    tab.bills.push({ id, ...paid, cents });
-    for (const one of rounds) one.bill = id;
+    const old = body.bill === undefined ? undefined : tab.bills?.find(({ id }) => id === body.bill);
+    if (body.bill !== undefined && !old) throw new Refused("no-bill");
+    potStays(tab, old);
+    const { payer, pot } = payerOf(tab, body);
+    const bill: Bill = { id: old?.id ?? tab.next, payer, cents: old?.cents ?? null, ...(pot ? { pot } : {}), ...(old?.lines ? { lines: old.lines } : {}), ...(old?.moved ? { moved: true } : {}) };
+    const rounds = old ? roundsOf(tab, old) : tab.rounds.filter((one) => owing(one) && (body.rounds === undefined || (Array.isArray(body.rounds) && body.rounds.includes(one.n))));
+    if (!old && !rounds.length) throw new Refused("no-rounds");
+    // One of them was paid, or put in another bill, a moment before.
+    if (!old && body.rounds !== undefined && new Set(body.rounds as unknown[]).size !== rounds.length) throw new Refused("order-changed");
+    if (!old && (tab.bills?.length ?? 0) >= LIMITS.bills) throw new Refused("bills");
+    charge(tab, bill, body, rounds);
+    if (bill.cents === null && !bill.lines) throw new Refused("cents");
+    if (old) tab.bills = tab.bills?.map((one) => (one === old ? bill : one));
+    else {
+      tab.bills = [...(tab.bills ?? []), bill];
+      tab.next++;
+      for (const one of rounds) one.bill = bill.id;
+    }
   },
   unbill(tab, body) {
     potStays(tab, tab.bills?.find((bill) => bill.id === body.bill));

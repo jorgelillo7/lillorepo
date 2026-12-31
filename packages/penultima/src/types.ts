@@ -1,6 +1,6 @@
-import type { Bill, Payment, Pick, Pot, Round } from "../web/money.js";
+import type { Bill, Line, Payment, Pick, Pot, Round } from "../web/money.js";
 
-export type { Bill, Payment, Pick, Pot, Round };
+export type { Bill, Line, Payment, Pick, Pot, Round };
 
 export interface Person {
   id: number;

@@ -1,14 +1,22 @@
 // Who owes what. A round is shared in equal parts by whoever drinks in it or, if the table says
-// so, by the approximate price of what each one drinks. Amounts are whole cents, and nothing here is stored: it is worked out again
-// from the rounds and the payments every time.
+// so, by the approximate price of what each one drinks. With the bar's prices noted (`lines`), each
+// one pays exactly what they had. Amounts are whole cents, and nothing here is stored: it is worked
+// out again from the rounds and the payments every time.
 
 import { DRINK, DRINKS, OTHER, PASS } from "./drinks.js";
 
 /**
  * @typedef {{ d: string, t?: string, as?: string, late?: boolean }} Pick
+ * One line of what the bar charged: `n` of something for `cents` in all, null when nobody knows
+ * its price. `who` had it, with how many units each: they weigh the split and need not add up to
+ * `n`. `of` is the order it comes from (`keyOf`) and `d` the drink whose approximate price it takes.
+ * @typedef {{ name: string, n: number, cents: number | null, who: Record<string, number>, of?: string, d?: string }} Line
+ * `moved`: an order changed after its prices were noted, and nobody has looked at them since.
  * @typedef {{ n: number, by: number, state: "open" | "closed" | "void", payer: number | null,
- *   cents: number | null, picks: Record<string, Pick>, closer?: number, served?: boolean, bill?: number, pot?: boolean }} Round
- * @typedef {{ id: number, payer: number, cents: number, pot?: boolean }} Bill
+ *   cents: number | null, picks: Record<string, Pick>, closer?: number, served?: boolean, bill?: number, pot?: boolean,
+ *   lines?: Line[], moved?: boolean }} Round
+ * `cents` is null only with `lines`, when nobody typed the total.
+ * @typedef {{ id: number, payer: number, cents: number | null, pot?: boolean, lines?: Line[], moved?: boolean }} Bill
  * @typedef {{ keeper: number, puts: { id: number, person: number, cents: number }[], closed?: boolean }} Pot
  * @typedef {{ id: number, from: number, to: number, cents: number }} Payment
  * @typedef {{ people: { id: number }[], rounds: Round[], payments: Payment[],
@@ -42,19 +50,59 @@ export function split(total, weights) {
  */
 export function priceOf(tab, pick) {
   if (pick.d === PASS) return 0;
-  const id = pick.d === OTHER ? (pick.as ?? "refresco") : pick.d;
+  const id = weightOf(pick);
   return tab.prices[id] ?? DRINK.get(id)?.cents ?? DRINKS[0].cents;
 }
 
+const sum = (/** @type {number[]} */ numbers) => numbers.reduce((a, b) => a + b, 0);
+
 /**
- * What a round cost and each person's part of it. `estimated` when nobody typed the bill.
+ * What each line comes to and each person's exact part of them all. Lines without a price share
+ * what the others leave of the total `cents`, by their approximate prices; with no total typed, or
+ * nothing left of it, they count at those prices.
+ * @param {Tab} tab
+ * @param {Line[]} lines
+ * @param {number | null} cents the total typed, if any
+ */
+export function lineShares(tab, lines, cents) {
+  const blank = lines.filter((line) => line.cents === null);
+  const known = sum(lines.map((line) => line.cents ?? 0));
+  const guesses = blank.map(({ n, d }) => n * priceOf(tab, { d: d ?? "" }));
+  const filled = cents !== null && cents > known ? split(cents - known, guesses) : guesses;
+  const amounts = lines.map((line) => line.cents ?? filled[blank.indexOf(line)]);
+  const people = tab.people.filter(({ id }) => lines.some(({ who }) => who[id]));
+  const own = people.map(() => 0);
+  lines.forEach(({ who }, index) => split(amounts[index], people.map(({ id }) => who[id] ?? 0)).forEach((part, i) => (own[i] += part)));
+  const added = sum(amounts);
+  const total = cents ?? added;
+  // A discount or a tip, in proportion to what each one had.
+  const parts = total === added ? own : split(total, added ? own : people.map(() => 1));
+  return {
+    total,
+    amounts,
+    /** What the lines add up to, and what the total typed is over it or, below zero, under it. */
+    added,
+    off: total - added,
+    estimated: cents === null && blank.length > 0,
+    /** Whose part has some guess in it: they had a line without a price, or one spreads over all. */
+    guessed: new Set(people.filter(({ id }) => blank.length > 0 && (total !== added || blank.some(({ who }) => who[id]))).map(({ id }) => id)),
+    parts: new Map(people.map(({ id }, index) => /** @type {[number, number]} */ ([id, parts[index]]))),
+  };
+}
+
+/**
+ * What a round cost and each person's part of it. `estimated` when nobody knows what the bar charged.
  * @param {Tab} tab
  * @param {Round} round
  */
 export function shares(tab, round) {
   const drinkers = tab.people.filter((person) => round.picks[person.id] && round.picks[person.id].d !== PASS);
   const prices = drinkers.map((person) => priceOf(tab, round.picks[person.id]));
-  const estimate = prices.reduce((a, b) => a + b, 0);
+  const estimate = sum(prices);
+  if (round.lines) {
+    const { total, estimated, parts } = lineShares(tab, round.lines, round.cents);
+    return { total, estimate, estimated, uneven: false, parts };
+  }
   const total = drinkers.length ? (round.cents ?? estimate) : 0;
   const parts = split(total, tab.byDrink ? prices : prices.map(() => 1));
   return {
@@ -92,7 +140,18 @@ export function billShares(tab, rounds, cents) {
 }
 
 /** The rounds of a bill that still count. */
-const roundsOf = (/** @type {Tab} */ tab, /** @type {Bill} */ bill) => tab.rounds.filter((round) => round.bill === bill.id && round.state === "closed");
+export const roundsOf = (/** @type {Tab} */ tab, /** @type {Bill} */ bill) => tab.rounds.filter((round) => round.bill === bill.id && round.state === "closed");
+
+/**
+ * What a bill cost and each person's part of it: by its lines, if it has them.
+ * @param {Tab} tab
+ * @param {Bill} bill
+ */
+export function billOf(tab, bill) {
+  if (bill.lines) return lineShares(tab, bill.lines, bill.cents);
+  const total = bill.cents ?? 0;
+  return { total, estimated: false, parts: billShares(tab, roundsOf(tab, bill), total) };
+}
 
 /**
  * What was put in the pot, what it has paid and what is left, below zero when whoever keeps it
@@ -100,11 +159,12 @@ const roundsOf = (/** @type {Tab} */ tab, /** @type {Bill} */ bill) => tab.round
  * @param {Tab} tab
  */
 export function potOf(tab) {
-  const put = (tab.pot?.puts ?? []).reduce((sum, { cents }) => sum + cents, 0);
-  const rounds = tab.rounds.filter((round) => round.pot && round.state === "closed");
-  const bills = (tab.bills ?? []).filter((bill) => bill.pot && billShares(tab, roundsOf(tab, bill), bill.cents).size > 0);
-  const spent = rounds.reduce((sum, round) => sum + shares(tab, round).total, 0) + bills.reduce((sum, { cents }) => sum + cents, 0);
-  return { put, spent, left: put - spent, estimated: rounds.some((round) => round.cents === null) };
+  const put = sum((tab.pot?.puts ?? []).map(({ cents }) => cents));
+  const rounds = tab.rounds.filter((round) => round.pot && round.state === "closed").map((round) => shares(tab, round));
+  const bills = (tab.bills ?? []).filter((bill) => bill.pot).map((bill) => billOf(tab, bill));
+  const paid = [...rounds, ...bills.filter(({ parts }) => parts.size > 0)];
+  const spent = sum(paid.map(({ total }) => total));
+  return { put, spent, left: put - spent, estimated: paid.some(({ estimated }) => estimated) };
 }
 
 /**
@@ -135,9 +195,9 @@ export function accounts(tab) {
     charge(round.payer, total, parts, round.pot);
   }
   for (const bill of tab.bills ?? []) {
-    const parts = billShares(tab, roundsOf(tab, bill), bill.cents);
+    const { total, parts } = billOf(tab, bill);
     // Every one of its rounds may have been changed to nobody drinking: then it moves no money.
-    if (parts.size > 0) charge(bill.payer, bill.cents, parts, bill.pot);
+    if (parts.size > 0) charge(bill.payer, total, parts, bill.pot);
   }
   for (const { person, cents } of pot?.puts ?? []) {
     of(person).paid += cents;
@@ -209,6 +269,12 @@ export function usual(tab, person, before = Infinity) {
   return null;
 }
 
+/** What tells one order from another: the drink and, if it was asked for by a name, the name. */
+export const keyOf = (/** @type {Pick} */ pick) => (pick.t ? `${pick.d}:${pick.t.toLocaleLowerCase("es")}` : pick.d);
+
+/** The drink of the menu whose approximate price a pick takes. */
+const weightOf = (/** @type {Pick} */ pick) => (pick.d === OTHER ? (pick.as ?? "refresco") : pick.d);
+
 /**
  * The list to read at the bar: the drinks grouped, in the order of the menu, then the others.
  * @param {Round} round
@@ -219,7 +285,7 @@ export function order(round) {
   const lines = new Map();
   for (const [person, pick] of Object.entries(round.picks)) {
     if (pick.d === PASS) continue;
-    const key = pick.t ? `${pick.d}:${pick.t.toLocaleLowerCase("es")}` : pick.d;
+    const key = keyOf(pick);
     const line = lines.get(key) ?? { key, d: pick.d, name: "", count: 0, people: [], late: false };
     line.count++;
     line.people.push(Number(person));
@@ -231,4 +297,95 @@ export function order(round) {
   }
   const place = (/** @type {string} */ d) => (DRINK.has(d) ? DRINKS.findIndex((drink) => drink.id === d) : DRINKS.length);
   return [...lines.values()].sort((a, b) => place(a.d) - place(b.d) || a.name.localeCompare(b.name, "es"));
+}
+
+/** A line's name for how many there are, when it is a drink of the menu. */
+export function lineName(/** @type {Line} */ { name, n, of }) {
+  const drink = DRINK.get(of ?? "");
+  return drink && (name === drink.one || name === drink.many) ? (n === 1 ? drink.one : drink.many) : name;
+}
+
+/** The latest price noted at the table for one of what was ordered as `of`; null if there is none. */
+function lastPrice(/** @type {Tab} */ tab, /** @type {string} */ of) {
+  const noted = [
+    ...tab.rounds.map(({ n, lines }) => ({ n, lines })),
+    ...(tab.bills ?? []).map(({ id, lines }) => ({ n: Math.max(0, ...tab.rounds.filter(({ bill }) => bill === id).map(({ n }) => n)), lines })),
+  ].sort((a, b) => b.n - a.n);
+  for (const { lines } of noted) {
+    const line = lines?.find((one) => one.of === of && one.cents !== null);
+    if (line) return Math.round(/** @type {number} */ (line.cents) / line.n);
+  }
+  return null;
+}
+
+/**
+ * The lines of what was ordered in `rounds`, one per drink, each at the latest price this table
+ * noted for it.
+ * @param {Tab} tab
+ * @param {Round[]} rounds
+ * @returns {Line[]}
+ */
+export function linesOf(tab, rounds) {
+  /** @type {Map<string, Line>} */
+  const lines = new Map();
+  for (const round of rounds) {
+    for (const { key, name, count, people } of order(round)) {
+      const line = lines.get(key) ?? { name, n: 0, cents: null, who: {}, of: key, d: weightOf(round.picks[people[0]]) };
+      line.n += count;
+      for (const id of people) line.who[id] = (line.who[id] ?? 0) + 1;
+      lines.set(key, line);
+    }
+  }
+  const menu = [...DRINKS.map(({ id }) => id), OTHER];
+  const place = (/** @type {Line} */ { of = OTHER }) => menu.indexOf(of.split(":")[0]);
+  return [...lines.values()]
+    .sort((a, b) => place(a) - place(b) || a.name.localeCompare(b.name, "es"))
+    .map((line) => {
+      const price = lastPrice(tab, /** @type {string} */ (line.of));
+      return { ...line, name: lineName(line), cents: price === null ? null : price * line.n };
+    });
+}
+
+/**
+ * Follows in `lines` an order that changed: one unit less of what it was and one more of what it
+ * is, which has no price if nobody else had it. In a line that is shared, where the units are not
+ * what was charged, only who shares it changes. Says whether anything did.
+ * @param {Line[]} lines
+ * @param {number} person
+ * @param {Pick | undefined} before
+ * @param {Pick | undefined} after
+ */
+export function moveOrder(lines, person, before, after) {
+  const [was, is] = [before, after].map((pick) => (pick && pick.d !== PASS ? keyOf(pick) : null));
+  if (was === is) return false;
+  const old = lines.find(({ of, who }) => was !== null && of === was && who[person]);
+  /** @type {(line: Line, by: 1 | -1) => void} */
+  const change = (line, by) => {
+    const each = sum(Object.values(line.who)) === line.n;
+    line.who[person] = (line.who[person] ?? 0) + by;
+    if (!line.who[person]) delete line.who[person];
+    if (!each) return;
+    if (line.cents !== null) line.cents = Math.round((line.cents * (line.n + by)) / line.n);
+    line.n += by;
+  };
+  if (old) {
+    change(old, -1);
+    if (!Object.keys(old.who).length) lines.splice(lines.indexOf(old), 1);
+  }
+  if (!after || is === null) return old !== undefined;
+  const same = lines.find(({ of }) => of === is);
+  if (same) change(same, 1);
+  else lines.push({ name: after.t ?? DRINK.get(after.d)?.one ?? "", n: 1, cents: null, who: { [person]: 1 }, of: is, d: weightOf(after) });
+  return true;
+}
+
+/**
+ * A short mark of who ordered what in `rounds`: prices are noted for what somebody was looking at,
+ * and are refused if it has changed since.
+ */
+export function orderMark(/** @type {Round[]} */ rounds) {
+  const text = JSON.stringify(rounds.map(({ n, picks }) => [n, ...Object.entries(picks).flatMap(([id, pick]) => (pick.d === PASS ? [] : [id, keyOf(pick)]))]));
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return hash.toString(36);
 }

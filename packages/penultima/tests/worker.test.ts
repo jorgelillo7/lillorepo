@@ -241,7 +241,7 @@ describe("limits", () => {
       expect(await ana.act(token, type, more), type).toHaveProperty("error");
     }
     expect((await state()).v).toBe(before);
-    expect((await ana.send(`/api/m/${token}/act`, { id: "x".repeat(3000) })).status).toBe(413);
+    expect((await ana.send(`/api/m/${token}/act`, { id: "x".repeat(17_000) })).status).toBe(413);
   });
 
   test("a table goes two weeks after its last change, or three months if somebody still owes", async () => {

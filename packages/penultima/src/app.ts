@@ -14,7 +14,8 @@ export const TABS_PER_DAY = 100;
 export const MANY_TABS = 50;
 /** And again with this many, while there is still time to do something. */
 export const NEARLY_FULL = 80;
-const BODY_LIMIT = 2048;
+/** Holds the bar's prices for `LIMITS.lines` things and a full table. */
+const BODY_LIMIT = 16 * 1024;
 /** Two queries each, far under the free plan's 1,000 a request. */
 const ATTEMPTS = 20;
 const MAX_WAIT_MS = 250;
