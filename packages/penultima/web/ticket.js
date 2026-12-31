@@ -33,9 +33,9 @@ const WITH_TAX = /\(? ?\b(?:CON )?(?:[I1L]\.?V\.?A\b\.?|IGIC|IMPUESTOS?)(?: ?\d{
 const RATES = [4, 5, 7, 10, 21];
 /** The line of a VAT, however its letters were read: a few of them and a rate. */
 const RATE_LINE = /^(.{0,9}?)(?<!\d)(\d{1,2})(?:[.,]\d{1,2})? ?%/;
-const CHANGE = /\b(?:CAMBIO|DEVOLUCION)\b/;
+const CHANGE = /\bCAMB[I1L]O\b|\bDEVOLUCION\b|^[^\p{L}]*(?:(?:SU|TOTAL|IMPORTE) )?(?:A )?(?:VUELTAS?|DEVOLVER|DEVUELTO)[^\p{L}]*(?:EUR(?:OS?)?\W*)?$/u;
 const CASH = /\b(?:EFECTIVO|METALICO|CONTADO)\b/;
-const PAID = /\b(?:EFECTIVO|METALICO|CONTADO|TARJETA|VISA|MASTERCARD|TEF|CAMBIO|ENTREGAD?[OA]?|DEVOLUCION|COBRADO|PAGADO|FORMA DE PAGO|BIZUM|CONTACTLESS|POR PERSONA|PROPINA)\b/;
+const PAID = /\b(?:EFECTIVO|METALICO|CONTADO|TARJETA|VISA|MASTERCARD|TEF|CAMB[I1L]O|ENTREGAD?[OA]?|DEVOLUCION|COBRADO|PAGADO|FORMA DE PAGO|BIZUM|CONTACTLESS|POR PERSONA|PROPINA)\b/;
 const HEADING = /\b(?:FACTURA|TICKET|MESA|FECHA|HORA|CAMARER[OA]|ATENDIO|ATENDID[OA]|C\.?I\.?F|N\.?I\.?F|TEL|TLFN?O?|TELEFONO|PAX|COMENSALES|NOMBRE|CALLE|AVDA|PLAZA|GRACIAS|SERIE|PEDIDO)\b|\bC\//;
 const COLUMNS = /\b(?:CANT|CANTIDAD|UDS?|UNID|DESCRIPCION|CONCEPTO|ARTICULO|PRODUCTO|PRECIO|IMPORTE)\b/;
 const DISCOUNT = /^[^\p{L}]*(?:DTO|DESCUENTO|DESC)\b/u;
@@ -289,6 +289,8 @@ export function readTicket(lines) {
   const paid = [];
   /** What was handed over in cash and what was given back. @type {number[]} */
   const [given, change] = [[], []];
+  /** "ENTREGA" alone, which is said of both what was paid before and the cash. @type {number[]} */
+  const handed = [];
   const counted = () => read.filter(({ parts }) => parts.n !== null).length * 2 >= read.length;
   /** A name with no amount: the start of the next line, the rest of the one before or something with no price. */
   const settle = () => {
@@ -302,7 +304,7 @@ export function readTicket(lines) {
     const text = whole.replace(WITH_TAX, "");
     if (/\bIVA\b.*\bNO\b.*\bINCL|\bSIN IVA\b|\bIVA APARTE\b/.test(whole)) notax = true;
     else if (WITH_TAX.test(whole)) included = true;
-    if (TOTAL.test(text) && !NOT_THE_TOTAL.test(text) && !PAID.test(text)) {
+    if (TOTAL.test(text) && !NOT_THE_TOTAL.test(text) && !PAID.test(text) && !CHANGE.test(text)) {
       // Big letters often leave the amount on the line below. The word alone may be the head of a column.
       const own = partsOf(text).amounts.at(-1);
       const below = own ? undefined : partsOf(lines[i + 1] ?? "");
@@ -317,8 +319,9 @@ export function readTicket(lines) {
     const sold = parts.n !== null && amount !== undefined && amount > 0 && isNamed(parts.name) && !RATED.test(text);
     if (!sold && amount !== undefined && ADVANCE.test(text)) {
       settle();
-      if (!/ENTREGA\W*$/.test(plain(parts.name)) || amount < 0 || !lines.some((line) => CHANGE.test(plain(line)))) advance += Math.abs(amount);
-      else given.push(amount);
+      if (!/ENTREGA\W*$/.test(plain(parts.name)) || amount < 0) advance += Math.abs(amount);
+      else if (lines.some((line) => CHANGE.test(plain(line)))) given.push(amount);
+      else handed.push(amount);
       continue;
     }
     if (!sold && (TAX.test(whole) || (subtotal && RATED.test(text)))) {
@@ -331,11 +334,11 @@ export function readTicket(lines) {
       continue;
     }
     // What was handed over in cash also has the change in it.
-    if (PAID.test(text) && !CASH.test(text) && !/ENTREG|CAMBIO|PROPINA|PERSONA/.test(text)) paid.push(...parts.amounts.flatMap(({ values }) => values));
+    if (PAID.test(text) && !CASH.test(text) && !/ENTREG|CAMB[I1L]O|PROPINA|PERSONA/.test(text)) paid.push(...parts.amounts.flatMap(({ values }) => values));
     if (CASH.test(text) && parts.amounts.length) cash = true;
     if (amount !== undefined && !sold && CASH.test(text)) given.push(amount);
     if (amount !== undefined && !sold && CHANGE.test(text)) change.push(amount);
-    if (total !== null || PAID.test(text) || WHEN.test(text)) continue;
+    if (total !== null || PAID.test(text) || WHEN.test(text) || (!sold && CHANGE.test(text))) continue;
     const cents = amount;
     if (cents !== undefined && (cents < 0 || (!sold && DISCOUNT.test(text)))) {
       settle();
@@ -401,9 +404,11 @@ export function readTicket(lines) {
   if (lined > 0 && !clear && !cash && paid.length > 0 && paid.every((cents) => cents === lined)) total = lined;
   const bases = new Map(taxes.flatMap((amounts) => (amounts.length > 1 && isQuota(amounts[amounts.length - 1], amounts[amounts.length - 2]) ? [[amounts.join(" "), amounts[amounts.length - 2] + amounts[amounts.length - 1]]] : [])));
   const taxed = bases.size ? sum([...bases.values()]) : null;
+  const fits = (/** @type {number} */ all) => lined === all || quotasOf(taxes, all).includes(all - lined);
+  // As much as the whole bill is the cash, unless the total is what was left to pay after it.
+  for (const cents of handed) if (total === null || cents < total || (!fits(total) && fits(total + cents))) advance += cents;
   // The total may be what was left to pay.
   if (total !== null && advance) {
-    const fits = (/** @type {number} */ all) => lined === all || quotasOf(taxes, all).includes(all - lined);
     if (!fits(total) && fits(total + advance)) total += advance;
   }
   /** The total printed, when it was read badly: the lines add up to the VAT and its base. @type {number | null} */

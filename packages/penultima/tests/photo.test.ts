@@ -168,6 +168,46 @@ describe("reading a photo", () => {
   });
 });
 
+describe("the extra reading", () => {
+  const grey = { width: 100, height: 100, data: new Uint8Array(10_000).fill(200) };
+  const loose = { items: [{ name: "", n: 6, cents: 600, unit: null, doubt: null }], off: 0, tax: false };
+  afterEach(() => (vi.useRealTimers(), vi.unstubAllGlobals()));
+
+  test("that fails leaves the first one", async () => {
+    const read = vi.fn().mockResolvedValueOnce(["x"]).mockRejectedValueOnce(new Error("memory"));
+    expect(await readPhoto({ read }, grey, whole, () => loose)).toEqual(loose);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  test("that never ends leaves the first one", async () => {
+    vi.useFakeTimers();
+    const read = vi.fn().mockResolvedValueOnce(["x"]).mockReturnValueOnce(new Promise(() => {}));
+    const got = readPhoto({ read }, grey, whole, () => loose);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await got).toEqual(loose);
+  });
+
+  test("the time the phone looks at something else does not count", async () => {
+    vi.useFakeTimers();
+    let look = () => {};
+    const screen = { hidden: false, addEventListener: (_: string, on: () => void) => (look = on), removeEventListener: vi.fn() };
+    vi.stubGlobal("document", screen);
+    const read = vi.fn(async () => {
+      if (read.mock.calls.length === 1) {
+        screen.hidden = true;
+        look();
+        vi.setSystemTime(Date.now() + 600_000);
+        screen.hidden = false;
+        look();
+      }
+      return ["x"];
+    });
+    expect(await readPhoto({ read }, grey, whole, () => null)).toBe(null);
+    expect(read).toHaveBeenCalledTimes(6);
+    expect(screen.removeEventListener).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("the reader", () => {
   /** A worker that says only what the test makes it say. */
   function fake() {

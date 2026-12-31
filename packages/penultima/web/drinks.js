@@ -83,3 +83,7 @@ export function isOddPrice(/** @type {string | undefined} */ of, /** @type {numb
   const [least, most] = USUAL[id] ?? [50, 1500];
   return DRINK.has(id) && Boolean(cents) && (Number(cents) < least || Number(cents) > most);
 }
+
+/** The same of a line, by what one of it costs. One that several shared, as a bucket or a bottle, is no single drink. */
+export const isOddLine = (/** @type {{ of?: string, n: number, cents: number | null, who: Record<string, number> }} */ { of, n, cents, who }) =>
+  cents !== null && Object.values(who).reduce((all, units) => all + units, 0) <= n && isOddPrice(of, cents / n);

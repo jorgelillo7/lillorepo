@@ -1,9 +1,9 @@
 // The page: the way in, and one screen per table that follows the round. Everything a guest
 // typed reaches the page as text nodes, never as HTML.
 
-import { COUNTS_AS, DRINK, DRINKS, OTHER, OTHERS, PASS, isOddPrice, mixed } from "./drinks.js";
+import { COUNTS_AS, DRINK, DRINKS, OTHER, OTHERS, PASS, isOddLine, mixed } from "./drinks.js";
 import { backIcon, bellIcon, capArt, drinkColour, drinkIcon, photoArt } from "./icons.js";
-import { accounts, billOf, billShares, keyOf, lineName, lineShares, linesOf, moveOrder, order, orderMark, owing, paidMark, potOf, roundsOf, settle, shares, toReview, usual } from "./money.js";
+import { accounts, billOf, billShares, keyOf, lineName, lineShares, linesOf, moveOrder, order, orderMark, owing, paidMark, potOf, roundsOf, samePayment, settle, shares, toReview, usual } from "./money.js";
 import { allowed, canRing, forgetAddress, hushBell, needsHomeScreen, pushAddress, refused, rememberTable } from "./bell.js";
 import { MOST, amountFault, euros, parseEuros } from "./euros.js";
 import { QUESTIONS, STEPS, WAYS, story } from "./help.js";
@@ -101,11 +101,13 @@ const REASONS = {
   people: "Di quién pone.",
   puts: "En el bote no caben más apuntes.",
   "pot-closed": "El bote ya está repartido.",
+  "pot-gone": "Ya no hay bote. Di quién paga.",
   "pot-changed": "Alguien acaba de apuntar dinero en el bote. Mira cómo ha quedado.",
   link: "Ese no es el enlace de una mesa.",
   lines: "Revisa los precios: hay algo que no cuadra.",
   "lines-total": "Los precios no suman la cuenta. Corrígelos, o reparte la diferencia.",
   "ticket-gone": "Han cambiado las rondas y el ticket ya no vale para estas. Haz otra foto, o pon los precios a mano.",
+  "ticket-prices": "Antes de pagar, mira los precios del ticket y dale a «Listo».",
   "ticket-gap": "Falta una respuesta sobre el ticket. Elige una de estas.",
   "too-many-lines": "En la mesa ya no caben más precios. Apunta solo el total.",
   "paid-already": "Acaban de apuntar quién pagó. Cierra para verlo, o dale otra vez para cambiarlo.",
@@ -120,6 +122,13 @@ const REASONS = {
   address: "Este navegador no sirve para avisarte.",
   "day-over": `Hoy hemos llegado al tope. Vuelve a funcionar a ${backAt()}.`,
   "too-many-tables": "Hoy ya no caben más mesas nuevas. Si alguien del grupo ya tiene una, entra con su enlace.",
+};
+
+/** The same, for whoever has closed the sheet it speaks of. */
+const REASONS_AWAY = {
+  ...REASONS,
+  "paid-already": "Otra persona ha apuntado quién pagó, y lo tuyo no se ha guardado.",
+  "order-changed": "Ha cambiado un pedido, y lo que mandaste no se ha guardado.",
 };
 
 /**
@@ -175,18 +184,25 @@ function tell(text, undo) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(dismiss, 8000);
 }
-function show(reason, retry = false) {
+/** `reopen` gives the sheet it speaks of, when it is no longer open. */
+function show(reason, retry = false, reopen = null) {
+  const seeIt = () => {
+    const view = reopen();
+    dismiss();
+    if (view) openSheet(view);
+  };
   toast.classList.remove("good");
   (sheet.open ? sheet : document.body).append(toast);
   toast.replaceChildren(
     ...[
-      h("p", {}, REASONS[reason] ?? "Algo ha fallado. Prueba otra vez."),
+      h("p", {}, (reopen ? REASONS_AWAY : REASONS)[reason] ?? "Algo ha fallado. Prueba otra vez."),
       retry && h("button", { type: "button", on: () => resend(true) }, "Reintentar"),
+      reopen && h("button", { type: "button", on: seeIt }, "Verlo"),
       h("button", { type: "button", class: "close", "aria-label": "Cerrar aviso", on: retry ? hush : dismiss }, "✕"),
     ].filter(Boolean),
   );
   clearTimeout(toastTimer);
-  if (!retry && !["offline-news", "day-over"].includes(reason)) toastTimer = setTimeout(dismiss, 8000);
+  if (!retry && !reopen && !["offline-news", "day-over"].includes(reason)) toastTimer = setTimeout(dismiss, 8000);
 }
 /** Takes a message away; what is still to be sent comes back in its place. */
 function dismiss() {
@@ -238,14 +254,18 @@ async function run(button, request, then, about = "", again = null) {
     // One made in a sheet and sent again later does not close whatever is open by then.
     if (!again || !tap.view || tap.view === sheetView) then?.(answer);
   } catch (error) {
-    if (!(error instanceof Failed)) throw error;
+    if (!(error instanceof Failed)) {
+      complain("unknown");
+      throw error;
+    }
     if (error.reason === "table") return gone();
     if (error.reason === "not-seated") return renderJoin();
     if (["offline", "busy"].includes(error.reason)) {
       if (latest.get(about) !== tap.number) return;
       unsent = { reason: error.reason, about, since: tap.since, retry: (byHand) => run(button, request, then, about, byHand ? { ...tap, since: Date.now() } : tap) };
       show(error.reason, true);
-    } else complain(error.reason, fieldOf(button));
+    } else if (tap.view !== sheetView && tap.view?.reopen?.()) show(error.reason, false, tap.view.reopen);
+    else complain(error.reason, fieldOf(button));
   } finally {
     button?.removeAttribute("aria-busy");
   }
@@ -643,10 +663,13 @@ function payerField(initial, onChange) {
 const drafts = new Map();
 let lineCount = 0;
 
+/** What a draft starts from: once it changes, what was typed over it no longer holds. */
+const baseOf = (held) => JSON.stringify([held?.cents, held?.lines, held?.payer, held?.pot, held?.moved]);
+
 /** The draft for a bill or a round that is `held` already, or new; `rounds` gives the ones it covers. */
 function draftOf(key, now, payer, rounds) {
   const held = now();
-  const base = JSON.stringify([held?.cents, held?.lines, held?.payer, held?.pot, held?.moved]);
+  const base = baseOf(held);
   const kept = drafts.get(key) ?? leftOver(key, base, rounds, now);
   if (kept?.base === base) {
     const { mark } = kept;
@@ -719,9 +742,26 @@ document.addEventListener("visibilitychange", () => (document.hidden ? putAway(s
 let ticketTools = null;
 async function readyTools() {
   try {
-    if (JSON.parse(sessionStorage.getItem(leftKey()))?.ticket) ticketTools = await tools();
+    if (!JSON.parse(sessionStorage.getItem(leftKey()))?.ticket) return;
+    const asked = tools().then((kit) => (ticketTools = kit));
+    // The table does not wait for a network that says nothing; the sheet starts anew without them.
+    await Promise.race([asked, new Promise((then) => setTimeout(then, 2500))]);
   } catch {
-    // Without them the sheet starts anew.
+    // The same when they cannot be had.
+  }
+}
+const newBillKey = () => `bill-after-${state.bills.map((bill) => bill.id).join()}`;
+/** Forgets what was put away for a round or a bill that somebody has noted, changed or taken away since. */
+function tidyLeft() {
+  try {
+    const left = JSON.parse(sessionStorage.getItem(leftKey()));
+    if (!left) return;
+    const [kind, id] = left.key.split("-");
+    const held = (kind === "round" ? state.rounds.find(({ n, state, bill }) => n === Number(id) && state !== "void" && bill === undefined) : state.bills.find((bill) => bill.id === Number(id))) ?? null;
+    const pending = left.key === newBillKey() && left.known.some((n) => state.rounds.some((round) => round.n === n && owing(round)));
+    if (!pending && (!held || baseOf(held) !== left.base)) sessionStorage.removeItem(leftKey());
+  } catch {
+    // Nothing was kept, or nothing that can be read.
   }
 }
 /** The draft that was put away for this same bill, if the page has been opened again since. */
@@ -778,11 +818,13 @@ const sharesOf = (draft) => lineShares(state, draft.lines.map(readLine), typedTo
 function followOrders(draft, join = false) {
   if (draft.sending) return null;
   const held = draft.held();
-  const was = draft.was;
+  const { was, mark } = draft;
   draft.was = held && paidMark(held);
   const news = followRounds(draft, join);
   // What this phone sent and never heard of is no news.
-  return held && was !== draft.was && draft.was !== draft.sent ? "paid-already" : news;
+  if (!held || was === draft.was || draft.was === draft.sent) return news;
+  // An order that moves takes its price with it, and nobody has paid again.
+  return was && mark !== draft.mark && samePayment(was, draft.was) ? news : "paid-already";
 }
 function followRounds(draft, join) {
   const met = draft.all().filter(({ n }) => !draft.known.has(n));
@@ -842,7 +884,9 @@ function dropTicket(draft) {
 /** For a sheet with a draft: a table that changes under it is said, never taken in silence. */
 const follower = (draft) => () => {
   const { mark } = draft;
-  const news = followOrders(draft);
+  const potGone = draft.payer === POT && !potOpen() && !draft.held()?.pot;
+  if (potGone) draft.payer = null;
+  const news = followOrders(draft) || (potGone && "pot-gone");
   if (news || draft.mark !== mark) drawSheet();
   if (news) complain(news);
 };
@@ -859,7 +903,7 @@ const lineTitle = (line) => `${line.n} ${lineName(line)}`;
 /** An order with as many as were asked for, whatever the ticket says. */
 const askedTitle = (line) => lineTitle({ ...line, n: line.asked ?? line.n });
 /** A price of one that nobody would charge for that, said beside it; it is taken all the same. */
-const oddText = ({ of, cents, n }) => cents !== null && isOddPrice(of, cents / n) && h("span", { class: "guess-text odd" }, `¿Seguro que son ${euros(Math.round(cents / n))}${n > 1 ? " cada uno" : ""}?`);
+const oddText = ({ of, cents, n, who }) => isOddLine({ of, n, cents, who }) && h("span", { class: "guess-text odd" }, `¿Seguro que son ${euros(Math.round(cents / n))}${n > 1 ? " cada uno" : ""}?`);
 const guessTag = () => h("span", { class: "guess" }, "a ojo");
 
 /** What comes to each one, saying which parts are only a guess. */
@@ -1298,7 +1342,7 @@ function ticketCard(draft, back) {
     draft.ticket.other !== null && h("p", { class: "down" }, `En otras partes del ticket pone ${euros(draft.ticket.other)}: mira si el total es ese.`),
     lacks && h("p", { class: "down" }, vat ? `Lo leído suma ${euros(off)} menos que el ticket, lo mismo que pone de IVA: puede que vaya aparte, o que falte una línea.` : off > 0 ? `Lo leído suma ${euros(off)} menos que el ticket: puede que falte una línea o que un precio esté mal leído.` : `Lo leído suma ${euros(-off)} más que el ticket: puede que sobre algo o que un precio esté mal leído.`),
     (lacks || total === null || items.filter(({ doubt }) => doubt && doubt !== "count").length > 1) && h("p", {}, "No se ha leído bien del todo. Prueba con otra foto: más cerca, estirado y con luz."),
-    advance > 0 && h("p", {}, `Pone que ya había ${euros(advance)} pagados a cuenta. ${total === null || lacks ? "Mira que el total los lleve dentro: se reparte la cuenta entera." : `Se reparte la cuenta entera, ${euros(total)}.`} Aquí no se puede apuntar que pagan dos: si esos ${euros(advance)} los puso otra persona, quien pague ahora se los debe.`),
+    advance > 0 && h("p", {}, `Pone que ya había ${euros(advance)} pagados a cuenta. ${total === null || lacks ? "Mira que el total los lleve dentro: se reparte la cuenta entera." : `Se reparte la cuenta entera, ${euros(typedTotal(draft) ?? total)}.`} Aquí no se puede apuntar que pagan dos: si esos ${euros(advance)} los puso otra persona, quien pague ahora se los debe.`),
     discount > 0 && h("p", {}, `Tiene un descuento de ${euros(discount)}, para repartir entre todos.`),
     tax && h("p", {}, `El IVA va aparte: ${euros(off)}. ${draft.spread ? "Se reparte entre todos." : "Mira los precios antes de repartirlo."}`),
     notax && off === 0 && h("p", {}, "Dice que el IVA no está incluido. Si os cobran más, cambia el total."),
@@ -1550,11 +1594,19 @@ function moneyForm(draft, { optional, explain, view, action, small }) {
   const how = h("div", { class: "stack muted", id: "how" });
   const difference = h("div", { class: "stack" });
   const prices = () => (draft.rounds().length ? openSheet(barSheet(draft, view)) : complain("which-rounds"));
+  /** The total read stays, as if somebody had typed it. */
+  const onlyTotal = () => {
+    draft.read = undefined;
+    dropTicket(draft);
+    draft.lines = null;
+    drawSheet();
+    sheet.querySelector("#total").focus({ preventScroll: true });
+  };
   const noted = h("div");
   let who = null;
   const tell = () => {
     const result = draft.ready && sharesOf(draft);
-    const fromPot = who?.get() === POT;
+    const fromPot = who?.get() === POT && potOpen();
     const question = questionNow();
     input.placeholder = result && !draft.total ? euros(result.total, false) : "";
     how.replaceChildren(
@@ -1676,6 +1728,7 @@ function moneyForm(draft, { optional, explain, view, action, small }) {
       on(event) {
         event.preventDefault();
         if (draft.sending) return;
+        if (draft.ticket && !draft.ready) return prices(), complain("ticket-prices");
         const cents = parseEuros(draft.total);
         if (amountFault(draft.total) === "too-much" || (cents === null && draft.ready && sharesOf(draft).total > MOST)) return complain("too-much", input);
         if (Number.isNaN(cents) || (cents === null && !optional && !draft.ready)) return complain("cents", input);
@@ -1686,11 +1739,19 @@ function moneyForm(draft, { optional, explain, view, action, small }) {
         }
         if (draft.ready && sharesOf(draft).off !== 0 && !draft.spread) return complain("lines-total");
         if (who.get() === null) return complain("payer");
+        if (who.get() === POT && !potOpen()) return (draft.payer = null), drawSheet(), complain("pot-gone");
+        const held = draft.held();
         const lines = draft.ready && draft.lines.map(({ name, n, cents, who, of }) => ({ name, n, cents, who, ...(of ? { of } : {}) }));
-        const more = lines ? { lines, seen: draft.mark, ...(draft.spread ? { spread: true } : {}) } : draft.had ? { lines: null } : {};
+        const more = lines ? { lines, seen: draft.mark, ...(draft.spread ? { spread: true } : {}) } : draft.had || (held?.lines && held.cents !== cents) ? { lines: null } : {};
+        const payer = who.get() === POT ? { payer: state.pot.keeper, pot: true } : { payer: who.get() };
+        draft.sent = paidMark({ ...payer, cents, lines: "lines" in more ? more.lines : held?.lines });
         draft.sending = true;
-        draft.sent = paidMark(who.get() === POT ? { payer: state.pot.keeper, pot: true, cents } : { payer: who.get(), cents });
-        action(event, { ...paidBy(who.get()), cents, ...(draft.was ? { was: draft.was } : {}), ...more }).finally(() => {
+        const sent = async () => action(event, { ...paidBy(who.get()), cents, ...(draft.was ? { was: draft.was } : {}), ...more });
+        const failed = (error) => {
+          complain("unknown");
+          throw error;
+        };
+        sent().catch(failed).finally(() => {
           draft.sending = false;
           // What changed while it was on its way, unless it is noted already.
           if (drafts.get(draft.key) === draft && sheetView?.draft === draft) sheetView.follow?.();
@@ -1709,6 +1770,7 @@ function moneyForm(draft, { optional, explain, view, action, small }) {
           h("div", { class: "halves" }, doubts === 0 && toPrices, h("button", { type: "button", key: "no-prices", on: () => (Object.assign(draft, { lines: null, ready: false, spread: false, ticket: null }), drawSheet()) }, "Quitarlos")),
         )
       : h("button", { type: "button", class: draft.ticket ? "wide" : "link", key: "bar-prices", on: prices }, draft.ticket ? "Seguir con los precios del ticket" : "Poner los precios a mano"),
+    draft.ticket && !draft.ready && h("button", { type: "button", class: "link", key: "only-total", on: onlyTotal }, "Pagar solo con el total, sin esos precios"),
     difference,
     who.node,
     how,
@@ -1722,6 +1784,7 @@ const paySheet = (n, back) => {
   const payer = round.pot || (round.payer === null && potOpen()) ? POT : round.payer ?? (round === current() && round.closer === state.me ? state.me : null);
   const draft = draftOf(`round-${n}`, find, payer, () => [find()]);
   const view = {
+    reopen: () => find()?.state !== "void" && find()?.bill === undefined && paySheet(n, back),
     title: round.payer === null && round !== current() ? `¿Quién pagó la ronda ${place(round)}?` : "¿Quién paga?",
     keep: true,
     draft,
@@ -1748,8 +1811,9 @@ const paySheet = (n, back) => {
 const wholeBillSheet = (back, id) => {
   const old = state.bills.find((bill) => bill.id === id);
   const covers = () => (old ? roundsOf(state, state.bills.find((bill) => bill.id === id) ?? old) : liveRounds().filter(owing));
-  const draft = draftOf(`bill-${id ?? `after-${state.bills.map((bill) => bill.id).join()}`}`, () => state.bills.find((bill) => bill.id === id), old ? (old.pot ? POT : old.payer) : potOpen() ? POT : null, covers);
+  const draft = draftOf(id === undefined ? newBillKey() : `bill-${id}`, () => state.bills.find((bill) => bill.id === id), old ? (old.pot ? POT : old.payer) : potOpen() ? POT : null, covers);
   const view = {
+    reopen: () => covers().length > 0 && (!old || state.bills.some((bill) => bill.id === id)) && wholeBillSheet(back, id),
     title: "La cuenta",
     keep: true,
     draft,
@@ -2676,6 +2740,7 @@ function onState(next) {
   draw();
   if (sheet.open && sheetView?.live) drawSheet();
   if (sheet.open) sheetView?.follow?.();
+  tidyLeft();
   remember();
   // Only a table one sits at: opening a stranger's link must not decide what a notification shows.
   const justSat = !seatedBefore;

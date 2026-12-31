@@ -120,12 +120,13 @@ lines and the part of each person who had one.
 
 When what one of a drink costs is outside `USUAL` (`web/drinks.js`), typed or read from a
 ticket, the page SHALL say so beside it and SHALL take it all the same. The limits SHALL be
-wide enough for any bar. What was free and what is not on the menu SHALL NOT be judged.
+wide enough for any bar. What was free, what is not on the menu
+and a line with fewer units than were drunk of it, as a bucket or a bottle, SHALL NOT be judged.
 
 #### Scenario: 28.00 € for a soft drink
 - **WHEN** a refresco costs 28.00 €, a cubata 0.25 €, and usual prices of cheap and dear bars are typed
 - **THEN** the first two are asked about and the others are not
-- *Verifies:* `drinks.test.ts: a price nobody charges for a drink is told, and no usual one is`, `drinks.test.ts: what was free, has no price or is no drink of the menu is never odd`, `scripts/evening.py`
+- *Verifies:* `drinks.test.ts: a price nobody charges for a drink is told, and no usual one is`, `drinks.test.ts: what was free, has no price or is no drink of the menu is never odd`, `drinks.test.ts: a bucket or a bottle between several is not judged as one drink, and one for each is`, `scripts/evening.py`
 
 ### Requirement: A difference with the total is shared out only when somebody says so
 

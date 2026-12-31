@@ -397,16 +397,28 @@ export function moveOrder(lines, person, before, after) {
   return true;
 }
 
-/** A mark of who paid and how much, for whoever changes it to say what they were looking at. */
-export const paidMark = (/** @type {{ payer: number | null, pot?: boolean, cents: number | null }} */ { payer, pot = false, cents }) => JSON.stringify([payer, pot, cents]);
+function hashOf(/** @type {string} */ text) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return hash.toString(36);
+}
+
+/**
+ * A mark of who paid, how much and at what prices, for whoever changes it to say what they were
+ * looking at. A name counts by its letters and digits: the server tidies the rest up.
+ */
+export function paidMark(/** @type {{ payer: number | null, pot?: boolean, cents: number | null, lines?: Line[] | null }} */ { payer, pot = false, cents, lines }) {
+  const prices = lines?.map(({ name, n, cents, who, of }) => [name.replace(/[^\p{L}\p{N}]+/gu, ""), n, cents, Object.entries(who), of ?? null]);
+  return JSON.stringify([payer, pot, cents, prices ? hashOf(JSON.stringify(prices)) : null]);
+}
+
+/** Whether two marks differ in nothing but the prices. */
+export const samePayment = (/** @type {string} */ one, /** @type {string} */ other) => String(JSON.parse(one).slice(0, 3)) === String(JSON.parse(other).slice(0, 3));
 
 /**
  * A short mark of who ordered what in `rounds`: prices are noted for what somebody was looking at,
  * and are refused if it has changed since.
  */
 export function orderMark(/** @type {Round[]} */ rounds) {
-  const text = JSON.stringify(rounds.map(({ n, picks }) => [n, ...Object.entries(picks).flatMap(([id, pick]) => (pick.d === PASS ? [] : [id, keyOf(pick)]))]));
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
-  return hash.toString(36);
+  return hashOf(JSON.stringify(rounds.map(({ n, picks }) => [n, ...Object.entries(picks).flatMap(([id, pick]) => (pick.d === PASS ? [] : [id, keyOf(pick)]))])));
 }

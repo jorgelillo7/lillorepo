@@ -206,9 +206,19 @@ page that does not say it, as those from before, is taken as it comes.
 - *Verifies:* `worker.test.ts: who paid and how much can be corrected afterwards`
 
 #### Scenario: two phones pay the same round at once
-- **WHEN** two people note who paid the same round, or correct the same bill, each without having seen the other's
-- **THEN** the first stays and the second is told; when both say the same, nobody hears of it
-- *Verifies:* `worker.test.ts: two phones paying the same round at once: the first stays, and the second is told`, `worker.test.ts: two phones putting the same bill right at once: the first stays, and the second is told`, `scripts/mishaps.py`
+- **WHEN** two people note who paid the same round, or correct the same bill, each without having seen the other's: the payer, the total or the prices
+- **THEN** the first stays and the second is told; when both say the same, prices included, nobody hears of it
+- *Verifies:* `worker.test.ts: two phones paying the same round at once: the first stays, and the second is told`, `worker.test.ts: two phones putting the same bill right at once: the first stays, and the second is told`, `prices.test.ts: putting right its prices: the first stays, and the second is told`, `prices.test.ts: changing only who paid does not bring old prices back`, `prices.test.ts: both with the same prices: nobody hears of it, and the same in a bill`, `prices.test.ts: the mark is short however long the bill is, the page and the table make the same one, and nothing else is taken for it`, `scripts/mishaps.py`
+
+#### Scenario: a payment refused with its sheet closed
+- **WHEN** what was sent with no network arrives after another phone noted who paid, and its sheet is no longer open
+- **THEN** the page says it was not noted, and «Verlo» opens what is
+- *Verifies:* `scripts/mishaps.py`
+
+#### Scenario: the pot goes away while it is chosen
+- **WHEN** the last money of a pot is taken back with the pot chosen in an open sheet, or on the way of «Pagado»
+- **THEN** the page says there is no pot, keeps the amount typed and asks who pays
+- *Verifies:* `scripts/mishaps.py`
 
 #### Scenario: the answer to «Pagado» is lost
 - **WHEN** a payment is noted and the phone does not hear so, and it is sent again, or «Pagado» is pressed again

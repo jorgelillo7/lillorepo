@@ -54,22 +54,36 @@ Typing only the total and putting the prices by hand SHALL stay in the same shee
 photo. Reading SHALL show how far it is and SHALL be cancellable at any moment, going on
 by hand from the same sheet with what had been typed. With no news from the download or
 the reading for `QUIET` (`web/photo.js`) it SHALL stop and say so; the time the phone spends
-looking at something else does not count. Whatever fails SHALL be said with what to do, and
+looking at something else does not count. A reading made only to check another SHALL NOT lose it
+when it fails or takes longer than `CHECKING`. The table SHALL open within seconds even when what
+reads a ticket does not come. Whatever fails SHALL be said with what to do, and
 trying again SHALL use the same photo when it could be opened or only the reader was missing. A browser that cannot
 run the reader SHALL be told before downloading it. A photo larger than `MOST_DECODED`
 (`web/photo.js`) SHALL be refused before it is opened, saying what to do. What is being
 typed, and the prices already read from a photo with their doubts, SHALL survive the phone
-closing the page, in that tab only, and until its sheet is opened again; the photo does not.
+closing the page, in that tab only, and until its sheet is opened again or somebody else notes that round; the photo
+does not. «Pagado» with prices read and not accepted SHALL lead to them, and paying only the
+total without them SHALL be one tap away.
 
 #### Scenario: something fails on the way
 - **WHEN** the reader's download is cut or stops halfway, the reader breaks, or the file is of a kind this browser does not open, too large, empty or not a ticket
 - **THEN** each says what happened, the amount typed is still there, and the same photo is read at the next try when it can be
 - *Verifies:* `photo.test.ts: with no news for a while is given up, and stopped`, `photo.test.ts: one that breaks halfway says so, and so does what is asked of it later`, `scripts/mishaps.py`
 
+#### Scenario: the second reading fails
+- **WHEN** a photo was read well and the reading that checks its counts breaks or never ends
+- **THEN** what was read first is kept
+- *Verifies:* `photo.test.ts: that fails leaves the first one`, `photo.test.ts: that never ends leaves the first one`
+
+#### Scenario: «Pagado» with the ticket not looked at
+- **WHEN** a ticket was read, its sheet was closed without «Listo» and «Pagado» is pressed
+- **THEN** its prices open, saying so, and nothing is noted; «Pagar solo con el total, sin esos precios» keeps the total and leaves them out
+- *Verifies:* `scripts/mishaps.py`
+
 #### Scenario: the phone looks at something else
 - **WHEN** the page is in the background for minutes while it reads, and when the phone closes it with a ticket read and not yet paid
 - **THEN** the reading goes on when somebody comes back; and the prices, the doubts and what was answered about them are there again
-- *Verifies:* `photo.test.ts: a phone looking at something else stops it, and it goes on when somebody comes back`, `scripts/mishaps.py`
+- *Verifies:* `photo.test.ts: a phone looking at something else stops it, and it goes on when somebody comes back`, `photo.test.ts: the time the phone looks at something else does not count`, `scripts/mishaps.py`
 
 #### Scenario: a browser or a photo it cannot work with
 - **WHEN** the browser lacks something the photo needs, and when the first bytes of a photo say its size
@@ -188,7 +202,7 @@ wait for somebody to say so. A total somebody typed SHALL NOT be replaced: the d
 
 #### Scenario: part of it was paid before
 - **WHEN** a ticket has a payment on account ("ENTREGA A CUENTA", "ANTICIPO", "SEÑAL"), with its total before or after taking it off
-- **THEN** it is not a discount: the whole bill is shared, and the page says how much was paid before and that whoever pays now owes it to whoever put it, as a bill has one payer; "ENTREGA" beside a "CAMBIO" is the cash handed over
+- **THEN** it is not a discount: the whole bill is shared, and the page says how much was paid before and that whoever pays now owes it to whoever put it, as a bill has one payer; "ENTREGA" alone is the cash handed over beside a "CAMBIO", a "VUELTA" or an "A DEVOLVER", or when it is as much as the total or more
 - *Verifies:* `ticket.test.ts: is neither a discount nor something sold, and the bill stays whole`, `ticket.test.ts: goes back into a total printed without it`, `ticket.test.ts: is not the cash handed over, nor something with those words`
 
 #### Scenario: a line was lost

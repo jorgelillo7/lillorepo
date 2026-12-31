@@ -13,6 +13,8 @@ export const DOWNLOAD = Object.values(PARTS).reduce((a, b) => a + b, 0);
 const QUIET = 25_000;
 /** After this long, no more ways of reading a photo are tried. */
 const PATIENCE = 12_000;
+/** What the reading that only checks another one may take. */
+const CHECKING = 8_000;
 /** A phone's photo has far more than the letters need, and an iPhone's canvas takes 16 million at most. */
 const MOST_PIXELS = 6_000_000;
 
@@ -329,6 +331,20 @@ export function startReader(tell) {
   };
 }
 
+/** Counts milliseconds, without those the phone spends looking at something else. */
+function stopwatch() {
+  const page = typeof document === "undefined" ? null : document;
+  let [before, from] = [0, Date.now()];
+  let still = page?.hidden ?? false;
+  const spent = () => before + (still ? 0 : Date.now() - from);
+  const look = () => {
+    [before, from] = [spent(), Date.now()];
+    still = page?.hidden ?? false;
+  };
+  page?.addEventListener("visibilitychange", look);
+  return { spent, stop: () => page?.removeEventListener("visibilitychange", look) };
+}
+
 /** The ways a photo is tried, until one of them adds up. The turns are only for one that says nothing. */
 /** @type {{ wide: number, layout: "6" | "4", turn: number }[]} */
 const TRIES = [
@@ -356,24 +372,39 @@ const CHECK = 800;
  * @returns {Promise<T | null>}
  */
 export async function readPhoto(reader, grey, corners, understand, tell = () => {}, bend) {
-  const { wide } = sizeOf(grey, corners);
-  const since = Date.now();
-  /** @type {T | null} */
-  let best = null;
-  const good = (/** @type {T | null} */ ticket) => ticket !== null && (ticket.off === 0 || ticket.tax) && !ticket.other && ticket.items.every(({ doubt }) => !doubt);
-  const worth = (/** @type {T | null} */ ticket) => (ticket ? ticket.items.filter(({ cents, doubt }) => cents !== null && !doubt).length * 2 + ticket.items.length / 100 + (ticket.off === 0 ? 1000 : ticket.off === null ? 0 : 2) : -1);
-  for (const [i, attempt] of TRIES.entries()) {
-    // A slow phone is not kept trying: whoever took the photo can turn it or take another.
-    if (i && (attempt.turn ? best || Date.now() - since > PATIENCE : Date.now() - since > PATIENCE * 1.5)) break;
-    // A small photo gains nothing past twice its size.
-    const flat = lit(flattened(grey, corners, Math.min(attempt.wide, wide * 2), bend));
-    const ticket = understand(await reader.read(turned(flat, attempt.turn), attempt.layout));
-    if (worth(ticket) > worth(best)) best = ticket;
-    tell((i + 1) / 3);
-    if (good(best)) break;
+  const watch = stopwatch();
+  try {
+    const { wide } = sizeOf(grey, corners);
+    /** @type {T | null} */
+    let best = null;
+    const good = (/** @type {T | null} */ ticket) => ticket !== null && (ticket.off === 0 || ticket.tax) && !ticket.other && ticket.items.every(({ doubt }) => !doubt);
+    const worth = (/** @type {T | null} */ ticket) => (ticket ? ticket.items.filter(({ cents, doubt }) => cents !== null && !doubt).length * 2 + ticket.items.length / 100 + (ticket.off === 0 ? 1000 : ticket.off === null ? 0 : 2) : -1);
+    for (const [i, attempt] of TRIES.entries()) {
+      // A slow phone is not kept trying: whoever took the photo can turn it or take another.
+      if (i && (attempt.turn ? best || watch.spent() > PATIENCE : watch.spent() > PATIENCE * 1.5)) break;
+      // A small photo gains nothing past twice its size.
+      const flat = lit(flattened(grey, corners, Math.min(attempt.wide, wide * 2), bend));
+      const ticket = understand(await reader.read(turned(flat, attempt.turn), attempt.layout));
+      if (worth(ticket) > worth(best)) best = ticket;
+      tell((i + 1) / 3);
+      if (good(best)) break;
+    }
+    // Its sums are right, and they do not tell how many: another way of reading it has to agree.
+    if (!best || !good(best) || !hasLooseCounts(best) || watch.spent() > PATIENCE) return best;
+    tell(2 / 3);
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let timer;
+    try {
+      const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Unread("slow")), CHECKING)));
+      const lines = await Promise.race([reader.read(lit(flattened(grey, corners, Math.min(CHECK, wide * 2), bend)), "6"), late]);
+      return agreed(best, understand(lines));
+    } catch {
+      // What was read well already is worth more than checking it.
+      return best;
+    } finally {
+      clearTimeout(timer);
+    }
+  } finally {
+    watch.stop();
   }
-  // Its sums are right, and they do not tell how many: another way of reading it has to agree.
-  if (!best || !good(best) || !hasLooseCounts(best) || Date.now() - since > PATIENCE) return best;
-  tell(2 / 3);
-  return agreed(best, understand(await reader.read(lit(flattened(grey, corners, Math.min(CHECK, wide * 2), bend)), "6")));
 }

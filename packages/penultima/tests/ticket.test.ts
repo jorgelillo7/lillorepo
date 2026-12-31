@@ -295,6 +295,14 @@ describe("what was paid before, on account", () => {
   test("is not the cash handed over, nor something with those words", () => {
     expect(read(`${lines}TOTAL 38,00\nENTREGADO 50,00\nCAMBIO 12,00`)?.advance).toBe(0);
     expect(read(`${lines}TOTAL 38,00\nENTREGA 50,00\nCAMBIO 12,00`)?.advance).toBe(0);
+    // Nor when nothing says what was given back, or it says so with another word.
+    const cash = "1 Pan 4,50 4,50\n2 Caña 3,00 6,00\nTOTAL 10,50\n";
+    for (const end of ["ENTREGA 10,50", "ENTREGA 20,00", "ENTREGA 20,00\nVUELTA 9,50", "ENTREGA 20,00\nSU VUELTA 9,50", "ENTREGA 20,00\nA DEVOLVER 9,50", "ENTREGA 20,00\nCAMB1O 9,50", "ENTREGA 5,00\nTARJETA 5,50\nCAMBIO 0,00"]) {
+      expect(read(cash + end), end).toMatchObject({ total: 1050, off: 0, discount: 0, advance: 0 });
+    }
+    expect(read("1 Pan 4,50 4,50\n2 Caña 3,00 6,00\nENTREGA 20,00\nTOTAL 10,50")).toMatchObject({ total: 1050, off: 0, advance: 0 });
+    expect(read(`${cash}ENTREGA 5,00`)).toMatchObject({ total: 1050, off: 0, advance: 500 });
+    expect(brief("1 Atún vuelta y vuelta 12,00 12,00\n1 Pan 1,00 1,00\nTOTAL 13,00")).toEqual([[1, "Atún vuelta y vuelta", 1200], [1, "Pan", 100]]);
     expect(read(`${lines}1 Tarta Señal 4,00 4,00\nTOTAL 42,00`)).toMatchObject({ off: 0, advance: 0, items: [{}, {}, { cents: 400 }] });
     expect(read(`${lines}TOTAL 38,00`)?.advance).toBe(0);
   });

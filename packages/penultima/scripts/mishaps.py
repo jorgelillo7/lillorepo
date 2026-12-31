@@ -2,8 +2,9 @@
 """What goes wrong while a ticket is read or a round is paid, on two phones.
 
 A download that is cut, a file that is no photo, a reader that breaks, a tab the phone
-closes, an answer that is lost and two people paying at once: each has to end in a
-message that says what to do, with nothing typed lost and nothing noted twice.
+closes, an answer that is lost, two people paying at once and a pot that is taken back:
+each has to end in a message that says what to do, with nothing typed lost and
+nothing noted twice.
 
   python3 scripts/mishaps.py                     # `npm run dev`
   python3 scripts/mishaps.py --browser webkit
@@ -46,6 +47,15 @@ HIDE = """(hidden) => {
   Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
   document.dispatchEvent(new Event("visibilitychange"));
 }"""
+
+
+ACT = """async (what) => {
+  const body = JSON.stringify({ id: crypto.randomUUID(), ...what });
+  const headers = { "Content-Type": "application/json" };
+  const sent = { method: "POST", headers, body };
+  return (await fetch(`/api${location.pathname}/act`, sent)).status;
+}"""
+KEPT = "Object.keys(sessionStorage).some((key) => key.startsWith('left:'))"
 
 
 def choose(phone, name, mime, content):
@@ -239,6 +249,132 @@ def both_pay(ana, beto, caro):
     beto.refusing = False
 
 
+def act(phone, **what):
+    """Another tap at the table, which the page of `phone` does not know it made."""
+    status = phone.page.evaluate(ACT, what)
+    if status != 200:
+        phone.problems.append(f"{what['type']} was refused with {status}")
+
+
+def pot_gone(ana, beto):
+    """The only money of the pot is taken back while it is chosen to pay a round."""
+    page, toast = ana.page, ana.page.locator("#toast")
+    sheet = page.locator("#sheet")
+    for heard in (True, False):
+        me = ana.table("table.me")
+        act(beto, type="put", cents=2000, people=[me], after=0)
+        page.wait_for_timeout(1500)
+        ana.tap("¿Quién paga?")
+        ana.tap("El bote", exact=True)
+        expect(sheet).to_contain_text("en el bote")
+        page.locator("#total").fill("7")
+        if not heard:
+            page.evaluate(HIDE, True)
+        act(beto, type="unput", put=ana.table("table.pot.puts[0].id"))
+        if not heard:
+            ana.refusing = True
+            ana.tap("Pagado")
+            expect(toast).to_contain_text(
+                re.compile("bote ya está repartido|no hay bote")
+            )
+            page.evaluate(HIDE, False)
+        expect(toast).to_contain_text("Ya no hay bote")
+        ana.shot("pot_gone")
+        expect(page.locator("#total")).to_have_value("7")
+        if heard:
+            ana.tap("Cerrar", exact=True)
+    ana.tap("Pago yo")
+    ana.tap("Pagado")
+    expect(page.locator("#sheet[open]")).to_have_count(0)
+    if ana.table("table.rounds.at(-1).cents") != 700:
+        ana.problems.append("a payment after the pot was gone was not noted")
+    ana.refusing = False
+
+
+def not_looked_at(ana):
+    """A ticket nobody has accepted does not pay in equal parts unawares."""
+    page, sheet = ana.page, ana.page.locator("#sheet")
+    ana.tap("¿Quién paga?")
+    ana.tap("Foto del ticket")
+    ticket(ana)
+    expect(sheet).to_contain_text(READ, timeout=LONG)
+    ana.tap("Cerrar", exact=True)
+    ana.tap("¿Quién paga?")
+    ana.tap("Pago yo")
+    ana.shot("not_looked_at")
+    ana.tap("Pagado")
+    expect(page.locator("#toast")).to_contain_text("mira los precios del ticket")
+    expect(sheet).to_contain_text(READ)
+    ana.shot("look_first")
+    ana.tap("Cerrar", exact=True)
+    ana.tap("¿Quién paga?")
+    ana.tap("Pagar solo con el total")
+    expect(page.locator("#total")).to_have_value("12,50")
+    ana.tap("Pago yo")
+    ana.tap("Pagado")
+    expect(page.locator("#sheet[open]")).to_have_count(0)
+    if ana.table("[table.rounds.at(-1).cents, !table.rounds.at(-1).lines]") != [
+        1250,
+        True,
+    ]:
+        ana.problems.append("only the total was not what was paid")
+
+
+def refused_away(ana, beto):
+    """What was sent with no network is refused later, with its sheet closed by then."""
+    page, toast = ana.page, ana.page.locator("#toast")
+    ana.tap("¿Quién paga?")
+    page.locator("#total").fill("9")
+    ana.tap("Pago yo")
+    page.route("**/api/m/*/act", lambda route: route.abort())
+    ana.tap("Pagado")
+    expect(toast).to_contain_text("Reintentar")
+    ana.tap("Cerrar", exact=True)
+    round_, him = beto.table("[table.rounds.at(-1).n, table.me]")
+    act(beto, type="pay", round=round_, payer=him, cents=700)
+    ana.refusing = True
+    page.unroute("**/api/m/*/act")
+    retry = toast.get_by_role("button", name="Reintentar")
+    if retry.count():
+        retry.click()
+    expect(toast).to_contain_text("lo tuyo no se ha guardado")
+    ana.shot("refused_away")
+    ana.tap("Verlo")
+    expect(page.locator("#total")).to_have_value("7,00")
+    ana.refusing = False
+    # Another phone puts prices to it: the same total and payer, and it is said.
+    lines = [{"name": "Todo", "n": 1, "cents": 700, "who": {str(him): 1}}]
+    seen = ana.table("(await import('/money.js')).orderMark([table.rounds.at(-1)])")
+    act(beto, type="pay", round=round_, payer=him, cents=700, lines=lines, seen=seen)
+    expect(toast).to_contain_text("Acaban de apuntar quién pagó")
+    ana.tap("Cerrar", exact=True)
+
+
+def paid_elsewhere(ana, beto):
+    """What was put away of a ticket goes when somebody else pays its round."""
+    page, sheet = ana.page, ana.page.locator("#sheet")
+    ana.tap("¿Quién paga?")
+    ana.tap("Foto del ticket")
+    ticket(ana)
+    expect(sheet).to_contain_text(READ, timeout=LONG)
+    page.evaluate(HIDE, True)
+    if not page.evaluate(KEPT):
+        ana.problems.append("the ticket was not put away")
+    round_, him = beto.table("[table.rounds.at(-1).n, table.me]")
+    act(beto, type="pay", round=round_, payer=him, cents=1250)
+    # As when the scripts that read a ticket never come: the table opens all the same.
+    held = []
+    page.route("**/match.js", held.append)
+    page.reload(wait_until="commit")
+    page.locator("button.cap").wait_for(timeout=10_000)
+    page.wait_for_timeout(500)
+    if page.evaluate(KEPT):
+        ana.problems.append("the ticket of a round paid elsewhere was still kept")
+    if not held:
+        ana.problems.append("the page did not ask for what reads a ticket")
+    page.unroute("**/match.js")
+
+
 def mishaps(site, ana, beto, caro):
     ana.page.goto(site)
     ana.write("Tu nombre", "Ana")
@@ -260,6 +396,16 @@ def mishaps(site, ana, beto, caro):
     both_pay(ana, beto, caro)
     beto.page.reload()
     beto.page.locator("button.cap").wait_for()
+    steps = (pot_gone, (ana, beto)), (not_looked_at, (ana,))
+    for step, phones in (
+        *steps,
+        (refused_away, (ana, beto)),
+        (paid_elsewhere, (ana, beto)),
+    ):
+        ana.round({ana: "cana", beto: "cana", caro: "tercio"})
+        since = time.monotonic()
+        step(*phones)
+        print(f"{step.__name__}: {time.monotonic() - since:.0f} s", flush=True)
     ana.round({ana: "cana", beto: "cana", caro: "tercio"})
     ana.page.locator('[data-key="serve"]').click()
     ana.page.locator("button.cap").wait_for()
