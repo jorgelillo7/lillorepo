@@ -3,7 +3,7 @@
 
 import { COUNTS_AS, DRINK, DRINKS, OTHER, OTHERS, PASS, isOddLine, mixed } from "./drinks.js";
 import { backIcon, bellIcon, capArt, drinkColour, drinkIcon, photoArt } from "./icons.js";
-import { accounts, billOf, billShares, keyOf, lineName, lineShares, linesOf, moveOrder, order, orderMark, owing, paidMark, potOf, roundsOf, samePayment, settle, shares, toReview, usual } from "./money.js";
+import { accounts, billOf, billShares, keyOf, lineName, lineShares, linesOf, moveOrder, order, orderMark, owing, paidMark, potOf, pricesFit, roundsOf, samePayment, settle, shares, toReview, usual } from "./money.js";
 import { allowed, canRing, forgetAddress, hushBell, needsHomeScreen, pushAddress, refused, rememberTable } from "./bell.js";
 import { MOST, amountFault, euros, parseEuros } from "./euros.js";
 import { QUESTIONS, STEPS, WAYS, story } from "./help.js";
@@ -111,6 +111,7 @@ const REASONS = {
   "ticket-gap": "Falta una respuesta sobre el ticket. Elige una de estas.",
   "too-many-lines": "En la mesa ya no caben más precios. Apunta solo el total.",
   "paid-already": "Acaban de apuntar quién pagó. Cierra para verlo, o dale otra vez para cambiarlo.",
+  "over-prices": "Ese total no cuadra con los precios que ha puesto otra persona. Cierra para verlos; si le das otra vez, se quitan los precios que puso.",
   "order-changed": "Acaba de cambiar un pedido. Mira los precios otra vez.",
   "round-new": "Hay otra ronda sin pagar. Si entra en esta cuenta, márcala.",
   "round-gone": "Una de estas rondas ya está pagada o anulada. Mira cuáles quedan.",
@@ -1741,8 +1742,11 @@ function moneyForm(draft, { optional, explain, view, action, small }) {
         if (who.get() === null) return complain("payer");
         if (who.get() === POT && !potOpen()) return (draft.payer = null), drawSheet(), complain("pot-gone");
         const held = draft.held();
+        const over = !draft.ready && !draft.had && held && !pricesFit(state, held, cents);
+        // Prices somebody else put are not taken away before saying so.
+        if (over && draft.told !== draft.was) return (draft.told = draft.was), complain("over-prices");
         const lines = draft.ready && draft.lines.map(({ name, n, cents, who, of }) => ({ name, n, cents, who, ...(of ? { of } : {}) }));
-        const more = lines ? { lines, seen: draft.mark, ...(draft.spread ? { spread: true } : {}) } : draft.had || (held?.lines && held.cents !== cents) ? { lines: null } : {};
+        const more = lines ? { lines, seen: draft.mark, ...(draft.spread ? { spread: true } : {}) } : draft.had || over ? { lines: null } : {};
         const payer = who.get() === POT ? { payer: state.pot.keeper, pot: true } : { payer: who.get() };
         draft.sent = paidMark({ ...payer, cents, lines: "lines" in more ? more.lines : held?.lines });
         draft.sending = true;

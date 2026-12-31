@@ -210,6 +210,11 @@ page that does not say it, as those from before, is taken as it comes.
 - **THEN** the first stays and the second is told; when both say the same, prices included, nobody hears of it
 - *Verifies:* `worker.test.ts: two phones paying the same round at once: the first stays, and the second is told`, `worker.test.ts: two phones putting the same bill right at once: the first stays, and the second is told`, `prices.test.ts: putting right its prices: the first stays, and the second is told`, `prices.test.ts: changing only who paid does not bring old prices back`, `prices.test.ts: both with the same prices: nobody hears of it, and the same in a bill`, `prices.test.ts: the mark is short however long the bill is, the page and the table make the same one, and nothing else is taken for it`, `scripts/mishaps.py`
 
+#### Scenario: a total typed over prices another phone put
+- **WHEN** one phone has only a total typed when another notes the prices, and «Pagado» is pressed after being told
+- **THEN** the prices stay if the total agrees with them; if not, the page says they would be taken away, and only pressing again does it
+- *Verifies:* `prices.test.ts: a total typed over somebody's prices keeps them when they agree, and the table takes it`, `scripts/mishaps.py`
+
 #### Scenario: a payment refused with its sheet closed
 - **WHEN** what was sent with no network arrives after another phone noted who paid, and its sheet is no longer open
 - **THEN** the page says it was not noted, and «Verlo» opens what is

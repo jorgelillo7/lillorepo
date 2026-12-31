@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { LIMITS, act, addPerson, newTab, sit } from "../src/tab.ts";
 import type { Line, Round, Tab } from "../src/types.ts";
-import { accounts, billOf, lineName, lineShares, linesOf, order, orderMark, paidMark, potOf, settle, shares, toReview } from "../web/money.js";
+import { accounts, billOf, lineName, lineShares, linesOf, order, orderMark, paidMark, pricesFit, potOf, settle, shares, toReview } from "../web/money.js";
 import { MOST, amountFault } from "../web/euros.js";
 import { environment, phone, tokenHash } from "./support.ts";
 
@@ -488,6 +488,27 @@ describe("two phones at the same bill", () => {
     expect(tab.rounds).toEqual(first);
     as("pay", { ...second, was: seen(tab) });
     expect(tab.rounds[0].lines?.map(({ cents }) => cents)).toEqual([500, 2000]);
+  });
+
+  test("a total typed over somebody's prices keeps them when they agree, and the table takes it", () => {
+    const { tab, as, priced } = paid();
+    const [one] = tab.rounds;
+    const again = (cents: number | null) => as("pay", { round: 1, payer: BETO, cents, was: seen(tab) });
+    const fits = (cents: number | null) => pricesFit(tab, one, cents);
+    // The prices add up to 24.00 €, with no total noted.
+    expect([null, 2400, 2500, 2300].map(fits)).toEqual([true, true, false, false]);
+    again(2400);
+    expect([one.payer, one.cents, one.lines?.length]).toEqual([BETO, 2400, 2]);
+    expect(() => again(2500)).toThrow("lines-total");
+    // One price missing takes what the total leaves, if it leaves something.
+    as("pay", { round: 1, payer: ANA, cents: null, ...priced([1], { cubata: 1000, cana: null }) });
+    expect([2500, 1900].map(fits)).toEqual([true, false]);
+    // A discount shared out: the same total is the same bill, and the whole price takes it away.
+    as("pay", { round: 1, payer: ANA, cents: 2000, spread: true, ...priced([1], { cubata: 1000, cana: 200 }) });
+    expect([2000, 2400, 2100].map(fits)).toEqual([true, true, false]);
+    again(2000);
+    again(2400);
+    expect(one.lines).toHaveLength(2);
   });
 
   test("changing only who paid does not bring old prices back", () => {

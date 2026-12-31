@@ -92,6 +92,14 @@ export function lineShares(tab, lines, cents) {
 }
 
 /**
+ * Whether a total typed can go with the prices already noted, which then stay.
+ * @param {Tab} tab
+ * @param {{ cents: number | null, lines?: Line[] }} held
+ * @param {number | null} cents
+ */
+export const pricesFit = (tab, held, cents) => !held.lines || cents === held.cents || lineShares(tab, held.lines, cents).off === 0;
+
+/**
  * What a round cost and each person's part of it. `estimated` when nobody knows what the bar charged.
  * @param {Tab} tab
  * @param {Round} round

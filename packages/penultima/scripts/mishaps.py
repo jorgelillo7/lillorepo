@@ -350,6 +350,39 @@ def refused_away(ana, beto):
     ana.tap("Cerrar", exact=True)
 
 
+def typed_over_prices(ana, beto, caro):
+    """A total typed while another phone put prices keeps them, or says they go."""
+    page, toast = ana.page, ana.page.locator("#toast")
+    me, him = ana.table("table.me"), beto.table("table.me")
+    lines = [
+        {"name": "Caña", "n": 1, "cents": 200, "who": {str(him): 1}},
+        {"name": "Gin tonic", "n": 1, "cents": 1000, "who": {str(me): 1}},
+    ]
+    noted = "[table.rounds.at(-1).cents, table.rounds.at(-1).lines?.length ?? 0]"
+    for total in ("12", "13"):
+        ana.tap("¿Quién paga?")
+        page.locator("#total").fill(total)
+        ana.tap("Pago yo")
+        last = ana.table("table.rounds.at(-1).n")
+        seen = ana.table("(await import('/money.js')).orderMark([table.rounds.at(-1)])")
+        act(beto, type="pay", round=last, payer=him, cents=None, lines=lines, seen=seen)
+        expect(toast).to_contain_text("Acaban de apuntar quién pagó")
+        ana.tap("Pagado")
+        if total == "13":
+            expect(toast).to_contain_text("se quitan los precios")
+            ana.shot("typed_over_prices")
+            if ana.table(noted) != [None, 2]:
+                ana.problems.append("the prices went away before saying so")
+            ana.tap("Pagado")
+        expect(page.locator("#sheet[open]")).to_have_count(0)
+        got, right = ana.table(noted), [1200, 2] if total == "12" else [1300, 0]
+        if got != right:
+            ana.problems.append(f"{total} over prices was noted as {got}")
+        if total == "12":
+            ana.paid([1000, 200])
+            ana.round({ana: "cana", beto: "cana", caro: "cana"})
+
+
 def paid_elsewhere(ana, beto):
     """What was put away of a ticket goes when somebody else pays its round."""
     page, sheet = ana.page, ana.page.locator("#sheet")
@@ -400,6 +433,7 @@ def mishaps(site, ana, beto, caro):
     for step, phones in (
         *steps,
         (refused_away, (ana, beto)),
+        (typed_over_prices, (ana, beto, caro)),
         (paid_elsewhere, (ana, beto)),
     ):
         ana.round({ana: "cana", beto: "cana", caro: "tercio"})
