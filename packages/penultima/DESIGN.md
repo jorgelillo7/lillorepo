@@ -171,6 +171,10 @@ three steps to add the page to the home screen.
   suyo", each with one line saying what it means, the chosen one pressed. It is
   reached from La dolorosa only. Under them it says that the exact way is the bar's
   prices, with a button to put them.
+- **"Cómo funciona"** is a sheet to read when somebody wants it: four steps with the
+  page's own drawings, the ways of sharing with an example in a frame, and the questions
+  folded. Its links are quiet: on the start page, on a table that has ordered nothing yet
+  and in La dolorosa, where it opens at the sums. Nothing opens by itself or is in the header.
 - **Sheets** rise from the bottom as a `<dialog>`: the invitation, the bill, who pays,
   a round to correct, prices. They close by the ✕, by a tap outside and by Esc.
 

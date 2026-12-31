@@ -162,6 +162,8 @@ Spanish.
   debts: to its keeper it is money received, and its rounds are money they paid, so what
   is left over or was missing comes out of the same sums (`accounts`, `potOf`).
 - **Lo mismo para todos** (`same`) orders the usual for everybody who has not answered.
+- **"Cómo funciona"** (`web/help.js`) explains a round, the ways of sharing and the usual
+  questions. The figures of its example come from `web/money.js`, like any table's.
 - **Getting even.** The bill proposes the payments that leave everybody at zero, at
   most one fewer than people; "Hecho" records one and says so with a way to undo it, only while that debt is still
   owed, so two people noting the same payment note it once, and it can be undone.
@@ -252,6 +254,7 @@ penultima/
 ├── web/money.js          # Shares, balances, payments, the list for the bar
 ├── web/drinks.js         # The drinks and their weights; the Worker imports it too
 ├── web/icons.js          # The drawings: a glass per drink, the bottle cap
+├── web/help.js           # What "Cómo funciona" says, and the table of its example
 ├── web/bell.js           # Asking to be notified: permission, the push address, `PUBLIC_KEY`
 ├── web/sw.js             # The service worker: shows the round that was called, nothing else
 ├── web/tables.js         # The tables this browser has sat at, and their order on the start page

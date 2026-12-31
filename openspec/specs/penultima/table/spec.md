@@ -450,6 +450,23 @@ SHALL stop after some hours with no change (`pace` in `web/sync.js`).
 - **THEN** the wait is shortest with a round open, never shorter the longer the table has been quiet, and in the end there is none: the page stops asking
 - *Verifies:* `sync.test.ts: the page asks often only while something is going on, and in the end stops`
 
+### Requirement: How it works can be read, and nobody is made to
+
+"Cómo funciona" SHALL be one sheet with the steps of a round, the ways of sharing with a worked
+example, and the usual questions folded. It SHALL be offered on the start page, on a table while
+it has no round, and in the accounts, where it opens at the sums and SHALL go back to them. It
+SHALL NOT open by itself, and nothing about it SHALL be kept on the server.
+
+#### Scenario: the example is true
+- **WHEN** the example of the sheet, two rounds of 12 € with three people, is worked out as any table is
+- **THEN** each figure it says is what `accounts`, `shares` and `settle` give, and its four debts come to one payment
+- *Verifies:* `help.test.ts: the worked example says what the accounts work out`
+
+#### Scenario: short, and true about how long a table lasts
+- **WHEN** the sheet is read
+- **THEN** what is in sight has fewer than 240 words, and the days it says a table is kept are those of `KEPT_DAYS`
+- *Verifies:* `help.test.ts: the help says how long a table is kept, and is read in under a minute`
+
 ### Requirement: Tables expire, and a day has room for only so many
 
 Every stored change SHALL set when the table expires: `KEPT_DAYS.even` days later

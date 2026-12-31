@@ -6,6 +6,7 @@ import { backIcon, bellIcon, capArt, drinkColour, drinkIcon, photoArt } from "./
 import { accounts, billOf, billShares, lineName, lineShares, linesOf, moveOrder, order, orderMark, owing, potOf, roundsOf, settle, shares, toReview, usual } from "./money.js";
 import { allowed, canRing, forgetAddress, hushBell, needsHomeScreen, pushAddress, refused, rememberTable } from "./bell.js";
 import { MOST, amountFault, euros, parseEuros } from "./euros.js";
+import { QUESTIONS, STEPS, WAYS, story } from "./help.js";
 import { Failed, follow, glance, openTable } from "./sync.js";
 import { dayOf, initials, keep, sorted, summary, titleOf } from "./tables.js";
 
@@ -298,8 +299,8 @@ function drinkMenu(round, person, then) {
 
 /**
  * `live` follows the table; `keep` stays open when somebody calls a round, for what is being typed,
- * and `follow` hears of each change to the table.
- * @param {{ title: string, live?: boolean, keep?: boolean, follow?: () => void, leave?: () => void, body: () => (Node | null)[] }} view
+ * and `follow` hears of each change to the table. `at` is the heading it opens at, when it is not the top.
+ * @param {{ title: string, at?: string, live?: boolean, keep?: boolean, follow?: () => void, leave?: () => void, body: () => (Node | null)[] }} view
  */
 function openSheet(view) {
   if (sheetView !== view) sheetView?.leave?.();
@@ -313,6 +314,11 @@ function openSheet(view) {
   }
   if (unsent) dismiss();
   sheet.scrollTop = 0;
+  if (view.at) {
+    const heading = document.getElementById(view.at);
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ behavior: "instant" });
+  }
 }
 /** The control that opened the sheet, which may have been drawn again since. */
 let opener;
@@ -521,6 +527,25 @@ const homeScreenSheet = () => ({
     h("button", { type: "button", class: "main", on: closeSheet }, "Entendido"),
   ],
 });
+
+const helpArt = (art) => (art === "cap" ? capArt() : art === "ticket" ? photoArt() : drinkIcon(art, "glass sticker"));
+
+/** How it all works; `at` opens it further down and `back` returns to where it was asked for. */
+const helpSheet = (at, back) => ({
+  title: "Cómo funciona",
+  at,
+  body: () => [
+    h("h2", {}, "La ronda, en cuatro pasos"),
+    h("ol", { class: "steps", role: "list" }, STEPS.map(({ art, title, text }) => h("li", {}, helpArt(art), h("span", {}, h("strong", {}, title), " ", text)))),
+    h("h2", { id: "help-sums", tabindex: "-1" }, "Cómo se hacen las cuentas"),
+    h("ul", { class: "ways", role: "list" }, WAYS.map(([way, text]) => h("li", {}, h("strong", {}, way), " ", text))),
+    h("section", { class: "example", "aria-labelledby": "help-example" }, h("h3", { id: "help-example" }, "Un ejemplo"), story().map((text) => h("p", {}, text))),
+    h("h2", { id: "help-asked" }, "Preguntas"),
+    h("div", { class: "folds", role: "group", "aria-labelledby": "help-asked" }, QUESTIONS.map(({ key, ask, answer }) => fold(`help-${key}`, ask, h("p", {}, answer)))),
+    back && h("button", { type: "button", class: "main", key: "help-back", on: back }, "Volver a las cuentas"),
+  ],
+});
+const helpLink = (text) => h("button", { type: "button", class: "link", key: "help", on: () => openSheet(helpSheet()) }, text);
 
 /** The offer to be told, only for whoever can be and has not chosen yet. */
 function bellOffer() {
@@ -1929,6 +1954,7 @@ function detail(all, transfers, others, rounds, guesses) {
         ),
       ),
     fold("people", "Cómo va cada uno", standings(all)),
+    h("button", { type: "button", class: "link", key: "help", on: () => openSheet(helpSheet("help-sums", backToBill(sheet.scrollTop))) }, "¿Cómo se calcula?"),
     state.pot !== null &&
       fold(
         "puts",
@@ -2249,6 +2275,7 @@ function idleScreen(last) {
       bellOffer(),
       !last && h("p", {}, "Cuando alguien diga «¡otra ronda!», que lo pulse. A todos les saldrá para pedir."),
       !last && potButton(),
+      !last && helpLink("¿Primera vez? Cómo funciona"),
     ),
     last && order(last).length > 0 &&
       h(
@@ -2648,6 +2675,7 @@ function renderStart() {
         { class: "muted" },
         "Sin cuentas ni instalar nada. Cada mesa se borra sola: a los 14 días si estáis en paz, a los 90 si alguien debe.",
       ),
+      helpLink("Cómo funciona"),
       h("button", { type: "button", class: "link", key: "about", on: () => openSheet(aboutSheet()) }, "Información"),
     ),
   );

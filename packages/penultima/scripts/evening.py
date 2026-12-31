@@ -132,6 +132,7 @@ class Phone:
 
 def evening(site, ana, beto, caro):
     ana.page.goto(site)
+    how_it_works(ana)
     ana.refused("Tu nombre", " ", "Abrir mesa", "Escribe un nombre", "Ana")
     ana.write("Tu nombre", "Ana")
     ana.tap("Abrir mesa")
@@ -147,6 +148,7 @@ def evening(site, ana, beto, caro):
         phone.page.locator(".cap").wait_for()
     ana.page.get_by_text("Sois 3").wait_for()
     ana.shot("table")
+    expect(beto.page.get_by_role("button", name="¿Primera vez?")).to_be_visible()
     ana.page.locator(".faces").click()
     expect(ana.page.get_by_role("dialog").get_by_text("Caro")).to_be_visible()
     ana.shot("people")
@@ -170,6 +172,7 @@ def evening(site, ana, beto, caro):
     ana.refused("¿Cuánto ha sido?", "9,,", "Pagado", "Revisa el importe", "9")
     ana.shot("pay")
     ana.tap("Pagado")
+    sums_explained(ana)
 
     ana.call()
     ana.page.locator('[data-key="same"]').click()
@@ -219,6 +222,37 @@ def evening(site, ana, beto, caro):
     ticket_gap(ana, beto, caro)
     ticket_gone(ana, beto, caro)
     another_round(ana, beto, caro)
+
+
+def how_it_works(ana):
+    """The help opens from the start page, and the focus goes back to its link."""
+    link = ana.page.get_by_role("button", name="Cómo funciona")
+    link.press("Enter")
+    sheet = ana.page.get_by_role("dialog", name="Cómo funciona")
+    expect(sheet.get_by_role("heading", level=1)).to_be_focused()
+    expect(sheet).to_contain_text("queda un solo pago: Marta le da 6")
+    ana.shot("help")
+    question = sheet.locator('[data-key="fold-help-seen"]')
+    question.press("Enter")
+    expect(sheet.get_by_text("Quien tenga el enlace")).to_be_visible()
+    ana.shot("help_question")
+    ana.page.keyboard.press("Escape")
+    expect(link).to_be_focused()
+
+
+def sums_explained(ana):
+    """Once there is a round only the accounts offer the help, open at the sums."""
+    ana.page.locator("button.cap").wait_for()
+    expect(ana.page.get_by_role("button", name="¿Primera vez?")).to_have_count(0)
+    ana.page.locator('[data-key="bill"]').click()
+    ana.tap("¿Cómo se calcula?")
+    heading = ana.page.get_by_role("heading", name="Cómo se hacen las cuentas")
+    expect(heading).to_be_focused()
+    expect(heading).to_be_in_viewport()
+    ana.shot("help_sums")
+    ana.tap("Volver a las cuentas")
+    expect(ana.page.locator("#sheet-title")).to_have_text("La dolorosa")
+    ana.tap("Cerrar", exact=True)
 
 
 def called_by_mistake(ana, beto):
