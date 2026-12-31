@@ -120,6 +120,17 @@ three steps to add the page to the home screen.
   line under them says the result in words as the amount is typed ("A partes iguales
   entre los 3 que beben: 4,00 € cada uno"), or for a whole bill what comes to this
   phone.
+- **The bar's prices** are a sheet of their own, reached from the payment: on the left
+  what was ordered and who had it (a tap changes the line), on the right one field with
+  the decimal keyboard, whose own key jumps to the next price missing. The sum stays in
+  the sticky bar, with one sentence that says whether it matches the total typed. A
+  price typed for a cubata is offered for the others in one tap. What is not real is
+  said in orange: "a ojo" on each line and person with a guess in it, "el de antes"
+  under a price brought from an earlier round, with "Borrarlos: es otro bar" in a card
+  above them all. Closing the sheet loses nothing typed while the page stays open. Something ordered whose
+  line was taken away is named in cherry, with a button that puts it back.
+- **A difference** between the prices and the total is written in cherry, with one option
+  that shares it out; "Pagado" does not go on until it is pressed or put right.
 - **The pot** never asks anything of a table that has none: it is a link until somebody
   wants it. Its sheet has one question, how much each one puts in, with everybody
   already marked. When it is open, "El bote" is the first way of paying and comes
@@ -133,7 +144,8 @@ three steps to add the page to the home screen.
   one who pays), what is already paid, how each one stands, the pot and the rounds.
 - **How the bill is shared** is two large options, "A partes iguales" and "Cada uno lo
   suyo", each with one line saying what it means, the chosen one pressed. It is
-  reached from La dolorosa only.
+  reached from La dolorosa only. Under them it says that the exact way is the bar's
+  prices, with a button to put them.
 - **Sheets** rise from the bottom as a `<dialog>`: the invitation, the bill, who pays,
   a round to correct, prices. They close by the ✕, by a tap outside and by Esc.
 

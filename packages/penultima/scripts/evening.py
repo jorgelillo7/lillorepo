@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""An evening with three phones: a pot, two rounds paid from it, and the pot shared out.
+"""An evening with three phones: a pot, two rounds from it, one with real prices.
 
 Fails on a step that does not happen, a console error or a page that scrolls
 sideways, and leaves a screenshot of each screen in --out. Each run opens one table,
@@ -178,6 +178,7 @@ def evening(site, ana, beto, caro):
             expect(caro.page.locator(".paid")).to_have_count(0)
     expect(caro.page.get_by_text("Estás en paz")).to_be_visible()
     lost_taps(ana, beto)
+    bar_prices(ana, beto, caro)
 
 
 def called_by_mistake(ana, beto):
@@ -257,6 +258,51 @@ def lost_taps(ana, beto):
         beto.problems.append(f"the order that failed late won: {beto.order()}")
     # The browser logs each of the requests made to fail.
     beto.problems[:] = [one for one in beto.problems if "ERR_FAILED" not in one]
+
+
+def bar_prices(ana, beto, caro):
+    """Real prices put by hand, while an order changes; one missing is a guess."""
+    ana.drink("doble")
+    beto.page.get_by_role("button", name="Cambiar", exact=True).wait_for()
+    caro.drink("doble")
+    ana.page.get_by_text("Ya han pedido: 2").wait_for()
+    ana.tap("Voy a la barra")
+    ana.tap("¿Quién paga?")
+    ana.tap("Poner los precios del bar")
+    sheet = ana.page.locator("#sheet")
+    ana.refused(re.compile("Cada uno, Dobles"), "3,,", "Listo", "Revisa", "3,20")
+    expect(sheet).to_contain_text("unos 9,40")
+    ana.shot("bar_prices")
+    beto.page.locator('[data-key="fix"]').click()
+    beto.page.locator('[data-key="edit-2"]').click()
+    beto.page.locator('#sheet [data-key="drink-doble"]').click()
+    expect(ana.page.locator("#toast")).to_contain_text("Acaba de cambiar un pedido")
+    expect(sheet).to_contain_text("3 Dobles")
+    expect(sheet).to_contain_text("Suman 9,60")
+    ana.tap("+ Añadir algo")
+    ana.write("¿Qué es?", "Bravas")
+    ana.write("¿Cuánto cuesta?", "8")
+    ana.page.locator('[data-key="had-1"]').click()
+    ana.shot("something_else")
+    ana.tap("Añadir", exact=True)
+    ana.tap("Listo", exact=True)
+    ana.write("¿Cuánto ha sido?", "20")
+    expect(sheet).to_contain_text("faltan 2,40")
+    ana.tap("Pagado")
+    expect(ana.page.locator("#toast")).to_contain_text("no suman la cuenta")
+    ana.write("¿Cuánto ha sido?", "17,60")
+    ana.shot("priced")
+    ana.tap("Pagado")
+    ana.page.locator("button.cap").wait_for()
+    parts = ana.page.evaluate(
+        """async () => {
+          const { shares } = await import("/money.js");
+          const table = await (await fetch(`/api${location.pathname}?v=0`)).json();
+          return [...shares(table, table.rounds.at(-1)).parts.values()];
+        }"""
+    )
+    if parts != [320, 720, 720]:
+        ana.problems.append(f"the bar's prices came out as {parts}")
 
 
 def main():

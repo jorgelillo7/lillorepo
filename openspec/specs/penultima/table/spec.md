@@ -192,17 +192,30 @@ change nothing. The `serve` action SHALL close a round as served with nobody pay
 and SHALL mark the table as charged at the end (`atEnd`), which every page is sent; on a
 round already paid or billed it SHALL change nothing.
 Paying a round that had no payer and is the table's last SHALL take that mark off;
-paying an earlier one SHALL leave it. The `bill` action SHALL record one amount and
-its payer for every closed round with a drinker, no payer and no bill, each of which
-is then in that bill; it SHALL be refused with `no-rounds` when there is none and
-with `bills` past `LIMITS.bills`. A round closed afterwards SHALL be in no bill.
-`unbill` SHALL remove a bill and free its rounds. How a bill is shared is the `bill`
-capability's.
+paying an earlier one SHALL leave it.
+
+The `bill` action SHALL record one amount and its payer for every closed round with a
+drinker, no payer and no bill, each of which is then in that bill. Given `rounds` it
+SHALL take only those, and SHALL be refused with `order-changed` if one of them is no
+longer unpaid. Given `bill` it SHALL correct that bill and leave its rounds. It SHALL be
+refused with `no-rounds` when there is none and with `bills` past `LIMITS.bills`. A
+round closed afterwards SHALL be in no bill. `unbill` SHALL remove a bill and free its
+rounds. How a bill is shared is the `bill` capability's.
 
 #### Scenario: one bill, then another bar
 - **WHEN** a round closed by its second person is served, a second round is closed, one bill is noted, noted again, the first round is paid on its own, a third round is closed and the bill is undone
 - **THEN** the first round names who closed it and the table is charged at the end; the bill holds both rounds; the second bill is refused with `no-rounds` and the payment with `billed`; the third round is in no bill; and undoing leaves no bill and the first round free
 - *Verifies:* `worker.test.ts: the bar charges at the end: one bill for the rounds nobody paid, and the next ones wait for another`
+
+#### Scenario: two bars still unpaid
+- **WHEN** three rounds are unpaid and a bill is noted for the first two and another for the third
+- **THEN** each bill has its own rounds, prices and payer
+- *Verifies:* `prices.test.ts: a bill takes only the rounds it is told, so two bars do not mix`, `prices.test.ts: without saying which, it takes every round still unpaid; one paid meanwhile is refused`
+
+#### Scenario: a bill put right
+- **WHEN** a bill gets another payer and the bar's prices, with a later round unpaid, and is then undone
+- **THEN** it keeps its two rounds, and undoing it frees them and drops its prices
+- *Verifies:* `prices.test.ts: a bill noted is corrected in place and undone whole`
 
 #### Scenario: back to paying as they go
 - **WHEN** a table charged at the end pays its first round with a second one open, and then pays the second
@@ -213,6 +226,33 @@ capability's.
 - **WHEN** one phone notes who paid a round and another says it goes to the final bill
 - **THEN** the round stays paid and the table is not charged at the end
 - *Verifies:* `worker.test.ts: a round somebody has just paid does not go to the final bill`
+
+### Requirement: The bar's prices are noted for the orders somebody was looking at
+
+`pay` and `bill` SHALL take `lines`: at most `LIMITS.lines`, each a name cut to
+`LIMITS.line` characters, a whole number of units, an amount in whole cents from 0 to
+`LIMITS.cents` or null, who had it, all of them at the table and with whole units, and
+optionally the order it comes from, which SHALL be one of the rounds covered. Anything
+else SHALL be refused with `lines`, and more than `LIMITS.allLines` at one table with
+`too-many-lines`. The action SHALL carry a mark of the orders the page was showing
+(`seen`), and SHALL be refused with `order-changed` if they are others by then. An
+action that does not name `lines` SHALL leave the ones there are; `null` SHALL remove
+them.
+
+#### Scenario: an order comes in while the prices are typed
+- **WHEN** somebody changes their drink before the prices arrive
+- **THEN** they are refused and nothing is noted, and sent again for the new orders they count
+- *Verifies:* `prices.test.ts: prices put to an order that has just changed are refused, and nothing is noted`
+
+#### Scenario: odd lines
+- **WHEN** lines arrive with no name, no units, a negative or fractional amount, nobody or a stranger having them, an order nobody made, or too many of them
+- **THEN** each is refused and the table is unchanged
+- *Verifies:* `prices.test.ts: only sane lines are taken`, `prices.test.ts: a table holds so many lines and no more`
+
+#### Scenario: a full table, twice
+- **WHEN** `LIMITS.lines` lines shared by `LIMITS.people` people are sent, twice with the same id
+- **THEN** they fit in one request and count once
+- *Verifies:* `prices.test.ts: a full table's prices fit in one request, and the same one sent twice counts once`, `prices.test.ts: a bill with prices sent twice is one bill`
 
 ### Requirement: The table chooses how its rounds are shared
 
@@ -290,7 +330,7 @@ that is not a drink SHALL be refused and SHALL leave the table as it was.
 - *Verifies:* `worker.test.ts: a write from another site, or one that names none, is refused`
 
 #### Scenario: odd values
-- **WHEN** actions arrive with a drink that does not exist, a blank free text, an unknown round or person, a negative, fractional or text amount, a price for `constructor`, a payment of a negative amount, an action called `constructor`, an empty name, and a body of 3,000 characters
+- **WHEN** actions arrive with a drink that does not exist, a blank free text, an unknown round or person, a negative, fractional or text amount, a price for `constructor`, a payment of a negative amount, an action called `constructor`, an empty name, and a body over `BODY_LIMIT`
 - **THEN** each is refused, the last with 413, and the version has not moved
 - *Verifies:* `worker.test.ts: odd values are refused and change nothing`
 

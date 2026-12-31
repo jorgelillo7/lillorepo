@@ -102,12 +102,27 @@ Spanish.
   round with no amount counts with the table's approximate prices. Both can be
   corrected afterwards, any order can be changed, and the other phones can note the
   payer too ("Apuntar quién paga").
+- **The bar's prices.** "Poner los precios del bar", where a round or a bill is noted,
+  lists what was ordered, one line per drink, and asks what one costs: it adds up by
+  itself and each one pays exactly what they had, however the table shares (`lines`,
+  `lineShares` in `web/money.js`). Everything can be put by hand: a line can be added for
+  something nobody ordered, changed (what, how many, one price each or one for all, who
+  had it and how much each) or taken away. A line left without a price is marked "a ojo":
+  it takes its part of what the others leave of the total or, with no total, its
+  approximate price. A total the prices do not add up to is shared in proportion only
+  after somebody says so. The next round starts with the prices of before, marked as
+  such and cleared in one tap in another bar; they never change an earlier round. An
+  order that changes afterwards moves to its new line and the round is marked
+  (`moved`) until somebody looks at its prices; prices sent for orders that have changed
+  meanwhile (`seen`) are refused.
 - **One bill at the end.** When the bar charges everything together, "Nos lo cobran
   todo al final" (`serve`) puts the round on the table with nobody paying it, and the
   table remembers it (`atEnd`): the following rounds ask only "Ya está pedida".
   "Ya tenemos la cuenta", in La dolorosa, takes one amount and who paid it (`bill`)
-  for every round that is still owed, and the rounds called after it wait for the next
-  bill, up to `LIMITS.bills`. A bill is shared by how many of its rounds each one
+  for every round that is still owed, or only for the ones chosen when they were in two
+  bars (`rounds`), and the rounds called after it wait for the next
+  bill, up to `LIMITS.bills`. A bill already noted can be opened from "Ya pagado" and
+  corrected. A bill is shared by how many of its rounds each one
   drank in, or by the approximate price of all they drank when the table shares by
   drink. A round in a bill cannot be paid on its own until the bill is undone
   (`unbill`, "Deshacer"). Paying the round just served ("Esta la pagamos ahora") goes
@@ -118,7 +133,8 @@ Spanish.
   drink: a price is only a weight, and the round's total is still what was typed. The
   choice is the table's, made by anyone, and holds for every round, those already
   paid included. It is chosen in La dolorosa and nowhere else, which says so when
-  one drink of a round costs twice another; the sheet where the payer is named only
+  one drink of a round costs twice another. That way is an estimate and says so; the exact
+  one is the bar's prices, above. The sheet where the payer is named only
   says how that round is shared and what comes to each one. Either way the approximate prices stand in for a bill nobody typed. Amounts
   are whole cents, and the cents left over go to the largest remainders, so the parts
   always add up. The table can change the approximate prices ("Precios a ojo"); an
@@ -172,7 +188,7 @@ Spanish.
   `LIVE_SWITCH = "off"` in `wrangler.toml` turns the sockets off for everybody
   ([OPERATIONS.md](OPERATIONS.md#the-way-back)).
 - **Limits.** `LIMITS` in `src/tab.ts` bounds names, the table's name, free-text drinks, people, rounds,
-  payments, bills and amounts; a body over `BODY_LIMIT` is refused. A write must come from the
+  payments, bills, amounts and the lines of the bar's prices; a body over `BODY_LIMIT` is refused. A write must come from the
   site's own page (`Origin` and `Sec-Fetch-Site`). The page loads nothing from another
   origin, is not indexed, sends no referrer, and puts everything a guest typed on
   screen as text, never as HTML.

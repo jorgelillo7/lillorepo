@@ -3,14 +3,16 @@
 What a table's rounds cost each person, who owes whom, and the list to read at the bar,
 all worked out from the rounds, the bills and the payments every time and never
 stored. A round is shared in equal parts unless the table chooses to share by drink;
-a bill for several rounds, by how many of them each one drank in.
+a bill for several rounds, by how many of them each one drank in. With the bar's prices
+noted, each person pays exactly what they had.
 
 - **Source:** `packages/penultima/web/money.js`, `packages/penultima/web/drinks.js`,
   `packages/penultima/web/euros.js`
 - **Verified by:** `packages/penultima/tests/money.test.ts` (Vitest; its tables share
   by drink unless a test says otherwise). How the page
   shows the bill, and reading an amount as typed (`parseEuros`), are not covered by the
-  tests.
+  tests. The bar's prices: `packages/penultima/tests/prices.test.ts`, and on the page
+  `scripts/evening.py`.
 
 ---
 
@@ -56,6 +58,111 @@ change that total.
 - **WHEN** a table that shares by drink splits a 10.00 € round of a cubata and a refresco with prices 9.00 € and 1.00 €
 - **THEN** the refresco owes 1.00 €
 - *Verifies:* `money.test.ts: a price changed by the table weighs the split again, not the bill`
+
+### Requirement: With the bar's prices each one pays exactly what they had
+
+A round or a bill MAY carry lines: what was charged, how many, for how much in all, and
+who had it with how many units each. Each line SHALL be split by those units, the cents
+left over as in any other split, and a person's part SHALL be the sum of theirs. Lines
+SHALL win over the way the table shares. The total SHALL be the one typed or, without
+one, what the lines add up to, and the parts SHALL always add up to it. A round or a bill
+without lines SHALL be worked out as if they did not exist.
+
+#### Scenario: two cubatas at 12.00 € and two cañas at 1.80 €
+- **WHEN** the round is noted with those prices, at a table that shares by drink and at one that shares in equal parts
+- **THEN** the parts are 12.00 €, 12.00 €, 1.80 € and 1.80 €, and the round is not estimated
+- *Verifies:* `prices.test.ts: two cubatas at 12 € and two cañas at 1.80 € are paid exactly, however the table shares`
+
+#### Scenario: something nobody ordered
+- **WHEN** a 10.00 € plate is shared by three and four buckets for 28.00 € by two people, one of them with three times as much
+- **THEN** each part has its share of both, and they add up to the total
+- *Verifies:* `prices.test.ts: something nobody ordered is shared by whoever had it, by how much each one had`
+
+#### Scenario: a round on the house
+- **WHEN** every price is zero, and then a 4.00 € total is typed and shared out
+- **THEN** nobody owes anything, and then each one pays the same
+- *Verifies:* `prices.test.ts: a round on the house costs nothing, and a total over free lines is shared by all`
+
+#### Scenario: any evening
+- **WHEN** 300 random evenings mix lines with and without a price, totals, tapas, a pot, orders changed afterwards and rounds taken back
+- **THEN** the parts add up to each total, the balances to zero, and the payments leave everybody even
+- *Verifies:* `prices.test.ts: whatever the lines and the total, the parts add up and the payments leave all even`
+
+#### Scenario: a table from before
+- **WHEN** a table stored with no lines is read
+- **THEN** its rounds and its balances are the same as before, and prices can be put to its rounds
+- *Verifies:* `prices.test.ts: a table stored before there were prices gives the same accounts, and can have them`
+
+#### Scenario: from the pot
+- **WHEN** the pot pays a round and a bill that have lines and no total
+- **THEN** what is left takes off what the lines add up to, and is estimated when one has no price
+- *Verifies:* `prices.test.ts: the pot pays what the prices add up to`
+
+### Requirement: A price nobody remembers is a guess, and is said to be
+
+A line MAY have no price. With a total typed, those lines SHALL share what the others
+leave of it, by their approximate prices; with none, each SHALL count at its approximate
+price and the total SHALL be estimated. The page SHALL mark as a guess each of those
+lines and the part of each person who had one.
+
+#### Scenario: some prices and the total
+- **WHEN** a cubata is known to cost 12.00 € of 23.00 €, and a vermú and two cañas have no price
+- **THEN** the cubata pays 12.00 €, the 11.00 € left go 4.12 €, 3.44 € and 3.44 €, and those three parts are guesses
+- *Verifies:* `prices.test.ts: with some prices and the total, what is left goes to the lines without one, as a guess`
+
+#### Scenario: some prices and no total
+- **WHEN** two cubatas are known to cost 12.00 € each and two cañas have no price
+- **THEN** each caña counts 2.50 €, as a guess, and the round is estimated
+- *Verifies:* `prices.test.ts: with some prices and no total, the others count at their approximate price, as a guess`
+
+### Requirement: A difference with the total is shared out only when somebody says so
+
+When the lines do not add up to the total typed, or already pass it with prices missing,
+noting them SHALL be refused with `lines-total` unless the action says to spread the
+difference. It SHALL then be shared in proportion to what each person had. The page SHALL
+say how much is missing or left over.
+
+#### Scenario: a tip
+- **WHEN** 27.60 € of lines are noted with a total of 30.36 €, and again asking to spread it
+- **THEN** the first is refused and notes nothing, and the second adds a tenth to each part
+- *Verifies:* `prices.test.ts: a total the prices do not add up to is shared in proportion, and only if somebody says so`
+
+### Requirement: Prices belong to their round and only fill in the next
+
+The page SHALL start the lines from what was ordered in the rounds covered, one per drink
+as in the list for the bar, each with the latest price the table noted for that same
+drink. It SHALL show that they are the ones of before and SHALL clear them in one tap.
+Noting prices SHALL NOT change any other round, and neither SHALL changing the
+approximate ones.
+
+#### Scenario: two bars
+- **WHEN** a second round starts from the first one's prices, is noted with others, and the approximate price of a cubata changes
+- **THEN** each round keeps its own parts
+- *Verifies:* `prices.test.ts: two bars with different prices do not touch each other, and the first only fills in the second`
+
+#### Scenario: a bill of two rounds
+- **WHEN** the same drinks were ordered in both, one with other capitals
+- **THEN** there is one line for each drink, with how many each person had
+- *Verifies:* `prices.test.ts: the lines start as the list for the bar, one of each drink in all the rounds of a bill`
+
+### Requirement: Prices follow an order that changes, and it is seen
+
+When an order of a round with lines changes, one unit SHALL go from the line it was in to
+the line of what it is now, at that line's price, or to a new one with no price; a line
+that is shared SHALL keep its price and change only who shares it. A round taken back
+SHALL leave the lines of its bill the same way. A total typed SHALL stay. The round or the
+bill SHALL be marked (`moved`), the accounts SHALL say so, and noting its prices again
+SHALL take the mark away.
+
+#### Scenario: it was a caña
+- **WHEN** one of two cubatas is corrected to a caña, and a caña to a vermú nobody had a price for
+- **THEN** the first pays the price of a caña, the second an estimated vermú, and the round is marked
+- *Verifies:* `prices.test.ts: moves to the line of what it is now, at its price, and is marked to be looked at`, `prices.test.ts: the same order again changes nothing, and looking at the prices takes the mark away`
+
+#### Scenario: with the total typed, a shared line, or a bill
+- **WHEN** an order changes in a round with a typed total, in a bucket shared by three, and in a bill of two rounds one of which is then taken back
+- **THEN** the total stays; the bucket keeps its price; and the bill loses only what was in that round
+- *Verifies:* `prices.test.ts: the total typed stays what the bar charged`, `prices.test.ts: a line that is shared keeps its price: only who shares it changes`, `prices.test.ts: in a bill of several rounds, and a round of it taken back`
 
 ### Requirement: Only closed rounds that are paid or billed move money
 
