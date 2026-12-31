@@ -46,6 +46,16 @@ export function bellIcon() {
   return svg;
 }
 
+/** A ticket and the camera that reads it, in a 96 x 80 box. */
+export function photoArt() {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 96 80");
+  svg.setAttribute("class", "photo-art");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = `<g stroke="${INK}" stroke-width="3.400" stroke-linejoin="round" stroke-linecap="round" fill="none"><g transform="rotate(-7 28 40)"><path d="M8 7l5 4 5-4 5 4 5-4 5 4 5-4 5 4 5-4v62l-5 4-5-4-5 4-5-4-5 4-5-4-5 4-5-4z" fill="#fff"/><path d="M15 22h14M15 32h10M15 42h12M36 22h5M36 32h5M36 42h5"/><path d="M15 55h11M34 55h7" stroke="#e5383b" stroke-width="5"/></g><path d="M52 37l4-8h14l4 8h12c3 0 5 2 5 5v25c0 3-2 5-5 5H42c-3 0-5-2-5-5V42c0-3 2-5 5-5z" fill="#ff9f1c"/><circle cx="64" cy="54" r="12" fill="#fff"/><circle cx="64" cy="54" r="6" fill="#5cc8ff"/><path d="M82 45h1"/></g>`;
+  return svg;
+}
+
 /** The scalloped edge of a bottle cap in a 200 x 200 box. */
 export function capPath(teeth = 21, outer = 97, inner = 87) {
   const at = (/** @type {number} */ angle, /** @type {number} */ r) => `${(100 + r * Math.cos(angle)).toFixed(1)} ${(100 + r * Math.sin(angle)).toFixed(1)}`;

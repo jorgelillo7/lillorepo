@@ -2,7 +2,7 @@
 // typed reaches the page as text nodes, never as HTML.
 
 import { COUNTS_AS, DRINK, DRINKS, OTHER, OTHERS, PASS, mixed } from "./drinks.js";
-import { backIcon, bellIcon, capArt, drinkColour, drinkIcon } from "./icons.js";
+import { backIcon, bellIcon, capArt, drinkColour, drinkIcon, photoArt } from "./icons.js";
 import { accounts, billOf, billShares, lineName, lineShares, linesOf, moveOrder, order, orderMark, owing, potOf, roundsOf, settle, shares, toReview, usual } from "./money.js";
 import { allowed, canRing, forgetAddress, hushBell, needsHomeScreen, pushAddress, refused, rememberTable } from "./bell.js";
 import { MOST, amountFault, euros, parseEuros } from "./euros.js";
@@ -297,9 +297,10 @@ function drinkMenu(round, person, then) {
 /**
  * `live` follows the table; `keep` stays open when somebody calls a round, for what is being typed,
  * and `follow` hears of each change to the table.
- * @param {{ title: string, live?: boolean, keep?: boolean, follow?: () => void, body: () => (Node | null)[] }} view
+ * @param {{ title: string, live?: boolean, keep?: boolean, follow?: () => void, leave?: () => void, body: () => (Node | null)[] }} view
  */
 function openSheet(view) {
+  if (sheetView !== view) sheetView?.leave?.();
   sheetView = view;
   if (!unsent) hush();
   drawSheet();
@@ -328,6 +329,7 @@ function drawSheet() {
 
 const closeSheet = () => sheet.close();
 sheet.addEventListener("close", () => {
+  sheetView?.leave?.();
   sheetView = null;
   sheetBody.replaceChildren();
   saidInSheet.textContent = "";
@@ -720,6 +722,7 @@ function followOrders(draft, join = false) {
     line.uid ??= lineCount++;
   }
   if (changed) draft.spread = false;
+  if (gone) draft.ticket = null;
   return gone || (changed ? "order-changed" : fresh);
 }
 
@@ -761,6 +764,347 @@ function linesList(lines, cents, asked = false) {
   );
 }
 
+/* ---- The ticket's photo ---- */
+
+/** What is wrong with a photo that could not be read, and what to do about it. */
+const UNREAD = {
+  nothing: "No he sabido leerlo. Prueba con más luz, sin arrugas, y que el ticket llene la foto.",
+  photo: "Este móvil no puede abrir esa foto. Prueba con otra.",
+  offline: "No se ha podido bajar el lector. ¿Hay cobertura?",
+  slow: "Está tardando demasiado.",
+  reader: "El lector no ha arrancado.",
+  unable: "Este navegador es demasiado antiguo para leer tickets. En un iPhone hace falta iOS 16.4.",
+};
+/** What reads a photo is only asked for when somebody wants one. */
+const tools = async () => Object.assign({}, ...(await Promise.all([import("./photo.js"), import("./ticket.js"), import("./match.js")])));
+/** The whole photo but for its very edge, where the corners could not be touched. */
+const EDGES = () => [[0.04, 0.03], [0.96, 0.03], [0.96, 0.97], [0.04, 0.97]];
+const CORNERS = ["de arriba a la izquierda", "de arriba a la derecha", "de abajo a la derecha", "de abajo a la izquierda"];
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+/** Whether four corners still go round a ticket, in order and with something inside. */
+const goRound = (corners) =>
+  corners.every(([x, y], i) => {
+    const [[ax, ay], [bx, by]] = [corners[(i + 1) % 4], corners[(i + 2) % 4]];
+    return (ax - x) * (by - ay) - (ay - y) * (bx - ax) > 0.008;
+  });
+
+/** The way in to the photo: large for a whole bill, smaller for one round. */
+const photoCard = (draft, back, small = false) =>
+  h(
+    "button",
+    { type: "button", class: small ? "photo-card small" : "photo-card", key: "photo", on: () => (draft.rounds().length ? openSheet(photoSheet(draft, back)) : complain("which-rounds")) },
+    photoArt(),
+    h("span", {}, h("strong", {}, "Foto del ticket"), h("small", {}, "Lee los precios, y cada uno paga justo lo suyo.")),
+  );
+
+/** From the photo of a ticket to the bar's prices: taking it, saying where the ticket is and reading it. */
+function photoSheet(draft, back) {
+  let step = "take";
+  let fault = "nothing";
+  let canvas = null;
+  let corners = EDGES();
+  let reader = null;
+  let gone = false;
+  const progress = h("progress", { id: "reading", max: 1 });
+  const doing = h("label", { for: "reading" });
+  const go = (next) => {
+    step = next;
+    if (!gone) openSheet(view);
+  };
+  const fail = (reason) => {
+    if (reason === "cancelled") return;
+    fault = UNREAD[reason] ? reason : "reader";
+    reader?.stop();
+    reader = null;
+    go("failed");
+  };
+  let loaded = false;
+  let attempt = 0;
+  const show = (what, part) => {
+    if (what === "loading" && !loaded) {
+      doing.textContent = part < 1 ? "Bajando el lector…" : "Preparando el lector…";
+      progress.value = part;
+    } else if (what === "reading") {
+      doing.textContent = attempt < 3 ? "Leyendo el ticket…" : "Probando del revés…";
+      progress.value = Math.max(progress.value, Math.min(0.98, (attempt + part) / 3));
+    }
+  };
+  const start = (kit) => {
+    loaded = false;
+    reader = kit.startReader(show);
+    reader.ready.then(
+      () => {
+        loaded = true;
+        progress.value = 0;
+        storage.set("reader", 1);
+      },
+      () => {},
+    );
+  };
+  async function open(file) {
+    if (!file) return;
+    go("opening");
+    try {
+      const kit = await tools().catch(() => fail("offline"));
+      if (!kit || gone) return;
+      if (!kit.canRead()) return fail("unable");
+      canvas = await kit.openPhoto(file);
+      if (gone) return;
+      corners = EDGES();
+      // The reader comes down while whoever took the photo moves the corners.
+      if (!reader) start(kit);
+      go("corners");
+    } catch ({ reason = "photo" }) {
+      fail(reason);
+    }
+  }
+  async function read() {
+    attempt = 0;
+    progress.value = 0;
+    doing.textContent = "Preparando la foto…";
+    go("reading");
+    // The sheet is on screen before the phone gets busy with the photo.
+    await new Promise((then) => setTimeout(then, 60));
+    if (gone) return;
+    try {
+      const kit = await tools();
+      if (!reader) start(kit);
+      const grey = kit.greyOf(canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height));
+      const ticket = await kit.readPhoto(reader, grey, corners, kit.readTicket, (part) => (attempt = Math.round(part * 3)));
+      if (gone) return;
+      if (!ticket) {
+        fault = "nothing";
+        return go("failed");
+      }
+      const news = followOrders(draft);
+      if (!draft.rounds().length) return openSheet(back()), complain(news || "which-rounds");
+      takeTicket(draft, ticket, kit);
+      openSheet(barSheet(draft, back));
+      if (news) complain(news);
+    } catch ({ reason = "reader" }) {
+      if (!gone) fail(reason);
+    }
+  }
+  function turn() {
+    const next = h("canvas", { width: canvas.height, height: canvas.width });
+    const context = next.getContext("2d", { willReadFrequently: true });
+    context.translate(next.width, 0);
+    context.rotate(Math.PI / 2);
+    context.drawImage(canvas, 0, 0);
+    canvas.width = canvas.height = 0;
+    canvas = next;
+    corners = [corners[3], corners[0], corners[1], corners[2]].map(([x, y]) => [1 - y, x]);
+    drawSheet();
+  }
+  function cornersField() {
+    const outline = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    outline.setAttribute("viewBox", "0 0 100 100");
+    outline.setAttribute("preserveAspectRatio", "none");
+    outline.setAttribute("aria-hidden", "true");
+    const [shade, edge] = ["shade", "edge"].map((name) => {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("class", name);
+      return path;
+    });
+    outline.append(shade, edge);
+    const place = () => {
+      handles.forEach((handle, i) => ([handle.style.left, handle.style.top] = corners[i].map((at) => `${at * 100}%`)));
+      const round = `M${corners.map(([x, y]) => `${x * 100} ${y * 100}`).join("L")}Z`;
+      edge.setAttribute("d", round);
+      shade.setAttribute("d", `M0 0H100V100H0Z${round}`);
+    };
+    const move = (i, x, y) => {
+      const next = corners.with(i, [x, y].map((at) => Math.max(0, Math.min(1, at))));
+      if (!goRound(next)) return;
+      corners = next;
+      place();
+    };
+    const handles = CORNERS.map((which, i) => {
+      const handle = h("button", { type: "button", class: "corner", key: `corner-${i}`, "aria-label": `Esquina ${which}. Muévela con las flechas.` });
+      let grip = null;
+      handle.addEventListener("pointerdown", (event) => {
+        const box = field.getBoundingClientRect();
+        grip = { box, dx: corners[i][0] - event.clientX / box.width, dy: corners[i][1] - event.clientY / box.height };
+        handle.setPointerCapture(event.pointerId);
+      });
+      handle.addEventListener("pointermove", (event) => grip && move(i, event.clientX / grip.box.width + grip.dx, event.clientY / grip.box.height + grip.dy));
+      for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) handle.addEventListener(end, () => (grip = null));
+      handle.addEventListener("keydown", (event) => {
+        const by = ARROWS[event.key];
+        if (!by) return;
+        event.preventDefault();
+        move(i, corners[i][0] + by[0] * 0.01, corners[i][1] + by[1] * 0.01);
+      });
+      return handle;
+    });
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "La foto del ticket");
+    const field = h("div", { class: "corners" }, canvas, outline, handles);
+    // As tall as fits with the buttons in sight, whatever the shape of the photo.
+    field.style.aspectRatio = `${canvas.width} / ${canvas.height}`;
+    field.style.maxInlineSize = `calc(var(--tall) * ${canvas.width / canvas.height})`;
+    place();
+    return field;
+  }
+  const chooser = (more) => {
+    const input = h("input", { type: "file", hidden: true, ...more });
+    input.addEventListener("change", () => open(input.files[0]));
+    return input;
+  };
+  const takers = (again) => {
+    const camera = chooser({ accept: "image/*", capture: "environment" });
+    // Naming the kinds makes an iPhone turn its own into one that every browser opens.
+    const album = chooser({ accept: "image/jpeg,image/png,image/webp" });
+    return [
+      h("button", { type: "button", class: again ? "wide" : "main", key: "camera", on: () => camera.click() }, again ? "Hacer otra foto" : "Hacer la foto"),
+      h("button", { type: "button", class: "wide", key: "album", on: () => album.click() }, "Elegir una que ya tengo"),
+      camera,
+      album,
+    ];
+  };
+  const byHand = (text) => h("button", { type: "button", class: "link", key: "by-hand", on: () => openSheet(barSheet(draft, back)) }, text);
+  const STEPS = {
+    take: () => [
+      h("div", { class: "photo-top" }, photoArt(), h("p", {}, "Que se vea entero, estirado y con luz. Desde arriba, mejor.")),
+      h("p", { class: "muted" }, h("strong", {}, "La foto no sale de este móvil:"), " se lee aquí, no se envía ni se guarda."),
+      !storage.get("reader", 0) && h("p", { class: "muted" }, "La primera vez se baja el lector: 2,2 MB."),
+      takers(false),
+      byHand("Poner los precios a mano"),
+    ],
+    opening: () => [h("p", { role: "status" }, "Abriendo la foto…")],
+    corners: () => [
+      h("p", {}, "Lleva las esquinas a las del ticket. Tiene que quedar derecho."),
+      cornersField(),
+      h("div", { class: "halves" }, h("button", { type: "button", key: "turn", on: turn }, "Girar"), h("button", { type: "button", key: "again", on: () => go("take") }, "Otra foto")),
+      h("div", { class: "bar" }, h("button", { type: "button", class: "main", key: "read", on: read }, "Leer el ticket")),
+    ],
+    reading: () => [
+      h("div", { class: "field" }, doing, progress),
+      h("p", { class: "muted" }, "Se lee en este móvil. Puede tardar unos segundos."),
+      h("button", { type: "button", class: "wide", key: "by-hand", on: () => openSheet(barSheet(draft, back)) }, "Cancelar y ponerlos a mano"),
+    ],
+    failed: () => [
+      h("p", { class: "down" }, UNREAD[fault]),
+      fault === "nothing" && h("p", {}, "Si ha salido torcida o del revés, puedes ajustarla."),
+      fault !== "unable" && [
+        canvas && fault !== "photo" && h("button", { type: "button", class: "main", key: "retry", on: () => (fault === "nothing" ? go("corners") : read()) }, fault === "nothing" ? "Ajustar esta foto" : "Probar otra vez"),
+        takers(true),
+      ],
+      h("button", { type: "button", class: fault === "unable" ? "main" : "wide", key: "by-hand", on: () => openSheet(barSheet(draft, back)) }, "Poner los precios a mano"),
+    ],
+  };
+  const TITLES = { corners: "¿Dónde está el ticket?", reading: "Leyendo el ticket", failed: "No se ha podido leer" };
+  const view = {
+    get title() {
+      return TITLES[step] ?? "Foto del ticket";
+    },
+    keep: true,
+    draft,
+    leave() {
+      gone = true;
+      reader?.stop();
+      if (canvas) canvas.width = canvas.height = 0;
+    },
+    body: () => STEPS[step]().flat(2),
+  };
+  return view;
+}
+
+/** Fills in the prices with what a ticket says; what was typed by hand and is not in it stays. */
+function takeTicket(draft, ticket, kit) {
+  const typed = new Map((draft.lines ?? []).filter(({ of, text, before, how }) => of && text && !before && !how).map((line) => [line.of, readLine(line).cents]));
+  const lines = [...orderedIn(draft).map((line) => ({ ...line, cents: typed.get(line.of) ?? null, before: false })), ...(draft.lines ?? []).filter(({ of, ticket: read }) => !of && !read).map(readLine)];
+  const known = kit.namesKnown([...state.rounds, ...state.bills].flatMap((one) => one.lines ?? []));
+  const found = kit.linesFrom(ticket.items, lines, here().map(({ id }) => id), known);
+  draft.lines = found.lines.map((line) => ({ ...typedLine(line), touched: true }));
+  Object.assign(draft, { ticket, groups: found.groups, kit });
+  if (!draft.total && ticket.total !== null) draft.total = euros(ticket.total, false).replace(".", "");
+  // A discount or the VAT apart is a difference that the ticket itself explains.
+  const { off } = sharesOf(draft);
+  draft.spread = off !== 0 && typedTotal(draft) === ticket.total && (ticket.tax || ticket.discount > 0) && off === (ticket.off ?? 0) - ticket.discount;
+}
+
+/** Says that a line of the ticket is this order. */
+function joinLine(draft, line, order) {
+  const group = Math.max(-1, ...draft.groups.keys()) + 1;
+  const item = { n: line.n, name: line.name, cents: readLine(line).cents, unit: null, doubt: line.doubt };
+  draft.groups.set(group, { items: [item], of: [order.of] });
+  const [joined] = draft.kit.joined([item], [order], { group, how: "hand" });
+  draft.lines[draft.lines.indexOf(order)] = { ...typedLine(joined), touched: true };
+  draft.lines.splice(draft.lines.indexOf(line), 1);
+  draft.spread = false;
+}
+
+/** Takes apart what the ticket and the orders were thought to have in common. */
+function partLines(draft, group) {
+  const { items, of } = draft.groups.get(group);
+  const ordered = orderedIn(draft);
+  draft.lines = [
+    ...draft.lines.flatMap((line) => {
+      if (line.group !== group) return [line];
+      const order = ordered.find((one) => one.of === line.of);
+      return order && of.includes(line.of) ? [{ ...typedLine({ ...order, cents: null }), before: false, absent: true, touched: true }] : [];
+    }),
+    ...items.map((item) => ({ ...typedLine(draft.kit.alone(item, here().map(({ id }) => id))), touched: true })),
+  ];
+  draft.groups.delete(group);
+  draft.spread = false;
+}
+
+const DOUBTS = {
+  price: "En el ticket no se lee su precio.",
+  amount: "Ese precio no se lee bien: míralo.",
+  fixed: "No se leía bien: es lo que falta para el total. Míralo.",
+  sum: "En el ticket, las unidades por el precio no dan ese importe. Míralo.",
+};
+/** How many orders are offered for a line of the ticket nobody has a place for. */
+const OFFERED = 4;
+
+/** What the ticket says of one line, with the ways to put it right in one tap. */
+function ticketNotes(draft, line) {
+  if (!draft.ticket) return [];
+  const redraw = (change) => () => {
+    change();
+    drawSheet();
+  };
+  const first = line.group === undefined || draft.lines.find(({ group }) => group === line.group) === line;
+  const waiting = line.ask && !draft.kit.isFood(line.name) ? draft.lines.filter((one) => one.absent && !one.text).slice(0, OFFERED) : [];
+  const notes = [
+    line.doubt && !line.inside && first && h("span", { class: "guess-text" }, DOUBTS[line.doubt]),
+    line.ask && "Está en el ticket y nadie lo ha pedido aquí: va entre todos.",
+    line.absent && !line.text && h("span", { class: "guess-text" }, "No lo encuentro en el ticket."),
+    line.inside && `Va dentro de «${line.inside}».`,
+    line.asked && `En el ticket hay ${line.n}, y aquí ${line.asked === 1 ? "se pidió 1" : `se pidieron ${line.asked}`}.`,
+    line.how === "guess" && !line.inside && first && h("span", { class: "guess-text" }, line.ordered ? `Creo que es lo que pedisteis: ${line.ordered}.` : `Creo que en el ticket es: ${line.from}.`),
+    line.how === "hand" && line.ordered && `Aquí lo pedisteis como ${line.ordered}.`,
+  ].filter(Boolean);
+  const actions = [
+    line.how && line.how !== "sure" && first && !line.inside && h("button", { type: "button", key: `part-${line.uid}`, on: redraw(() => partLines(draft, line.group)) }, "No es eso"),
+    line.absent && !line.text && h("button", { type: "button", key: `free-${line.uid}`, on: redraw(() => Object.assign(line, { text: "0", absent: false, touched: true })) }, "No lo cobraron"),
+    line.ask && h("button", { type: "button", key: `who-${line.uid}`, on: () => openSheet(lineSheet(draft, line, draft.back)) }, "¿Quién lo tomó?"),
+    ...waiting.map((order) => h("button", { type: "button", key: `join-${line.uid}-${order.uid}`, on: redraw(() => joinLine(draft, line, order)) }, `Es: ${lineTitle(order)}`)),
+  ].filter(Boolean);
+  return notes.length || actions.length ? [h("div", { class: "notes" }, notes.map((note) => h("p", {}, note)), actions.length > 0 && h("div", { class: "chips" }, actions))] : [];
+}
+
+/** What was read of the whole ticket, and what does not add up in it. */
+function ticketCard(draft, back) {
+  const { items, total, off, discount, tax, notax } = draft.ticket;
+  const lacks = off !== null && off !== 0 && !tax;
+  return h(
+    "div",
+    { class: "card old" },
+    h("p", {}, h("strong", {}, `Del ticket: ${items.length === 1 ? "1 línea" : `${items.length} líneas`}${total === null ? "" : ` y ${euros(total)}`}.`), " Mira que esté bien antes de darle a «Listo»."),
+    total === null && h("p", {}, "No se lee el total: ponlo tú en la hoja de antes."),
+    lacks && h("p", { class: "down" }, off > 0 ? `Lo leído suma ${euros(off)} menos que el ticket: puede que falte una línea.` : `Lo leído suma ${euros(-off)} más que el ticket: puede que sobre algo.`),
+    discount > 0 && h("p", {}, `Tiene un descuento de ${euros(discount)}, que se reparte entre todos.`),
+    tax && h("p", {}, `El IVA va aparte: ${euros(off)}, que se reparten.`),
+    notax && off === 0 && h("p", {}, "Dice que el IVA no está incluido. Si os cobran más, cambia el total."),
+    h("button", { type: "button", class: "link", key: "photo", on: () => openSheet(photoSheet(draft, back)) }, "Hacer otra foto"),
+  );
+}
+
 /** The bar's price for each thing ordered: what is asked is only what one costs. `back` gives the sheet to go back to. */
 const barSheet = (draft, back) => ({
   title: "Precios del bar",
@@ -769,6 +1113,7 @@ const barSheet = (draft, back) => ({
   follow: follower(draft),
   body() {
     draft.lines ??= orderedIn(draft);
+    draft.back = back;
     const { lines } = draft;
     /** What was ordered and is on no line, because somebody took it away. */
     const left = orderedIn(draft).filter(({ of }) => !lines.some((line) => line.of === of));
@@ -782,7 +1127,7 @@ const barSheet = (draft, back) => ({
       const same = h("button", { type: "button", class: "link", hidden: true, on: () => fill(line) });
       input.addEventListener("input", () => {
         line.text = input.value;
-        line.before = false;
+        Object.assign(line, { before: false, doubt: null });
         draft.spread = false;
         refresh();
       });
@@ -792,6 +1137,7 @@ const barSheet = (draft, back) => ({
         h("button", { type: "button", class: "who", key: `line-${line.uid}`, on: () => openSheet(lineSheet(draft, line, back)) }, line.of ? drinkIcon(line.of.split(":")[0], "glass sticker") : null, h("span", {}, h("strong", {}, lineTitle(line)), h("small", {}, hadBy(line), " ✎"))),
         h("div", { class: "unit" }, h("label", { for: unit }, line.n === 1 ? "Precio" : line.whole ? "Todo junto" : "Cada uno", h("span", { class: "visually-hidden" }, `, ${lineName(line)}`)), h("div", { class: "euro" }, input, h("span", { "aria-hidden": true }, "€")), amount),
         same,
+        ...ticketNotes(draft, line),
       );
       return { line, input, amount, same, node };
     });
@@ -835,6 +1181,7 @@ const barSheet = (draft, back) => ({
           // Nothing was said about any price: it is as if nobody had come in here.
           draft.ready = !lines.every((line) => line.of && !line.text && !line.touched);
           if (!draft.ready) draft.lines = null;
+          if (!draft.ready) draft.ticket = null;
           openSheet(back());
         },
       },
@@ -859,7 +1206,10 @@ const barSheet = (draft, back) => ({
       next.input.focus();
     });
     return [
-      lines.some(({ before }) => before)
+      draft.ticket ? ticketCard(draft, back) : photoCard(draft, back, true),
+      draft.ticket
+        ? null
+        : lines.some(({ before }) => before)
         ? h(
             "div",
             { class: "card old" },
@@ -878,7 +1228,7 @@ const barSheet = (draft, back) => ({
               "Borrarlos: es otro bar",
             ),
           )
-        : h("p", {}, "Pon lo que cuesta uno de cada. Se suma solo, y cada uno paga lo suyo. Si no sabes alguno, déjalo vacío."),
+        : h("p", {}, "O pon tú lo que cuesta uno de cada. Se suma solo. Si no sabes alguno, déjalo vacío."),
       form,
     ];
   },
@@ -945,7 +1295,7 @@ const lineSheet = (draft, line, back) => {
               const fault = amountFault(now.text, now.whole ? 1 : now.n);
               if (fault) return complain(fault, price);
               if (!Object.keys(now.who).length) return complain("who-had");
-              now.touched = true;
+              Object.assign(now, { touched: true, ask: false });
               draft.spread = false;
               if (line) Object.assign(line, now);
               else draft.lines.push({ ...now, uid: lineCount++ });
@@ -972,7 +1322,7 @@ const lineSheet = (draft, line, back) => {
           how,
           h("div", { class: "bar" }, h("button", { class: "main" }, line ? "Guardar" : "Añadir")),
         ),
-        line && h("button", { type: "button", class: "link", key: "drop", on: () => (draft.lines.splice(draft.lines.indexOf(line), 1), (draft.spread = false), draft.lines.length || Object.assign(draft, { lines: null, ready: false }), leave()) }, "Quitar esta línea"),
+        line && h("button", { type: "button", class: "link", key: "drop", on: () => (draft.lines.splice(draft.lines.indexOf(line), 1), (draft.spread = false), draft.lines.length || Object.assign(draft, { lines: null, ready: false, ticket: null }), leave()) }, "Quitar esta línea"),
         h("button", { type: "button", class: "link", key: "leave-line", on: leave }, "Volver sin cambiar nada"),
       ];
     },
@@ -983,7 +1333,7 @@ const lineSheet = (draft, line, back) => {
  * An amount, or the bar's prices, and who paid it. `explain` says in words what comes of the
  * amount typed so far, and `view` gives this same sheet to come back to.
  */
-function moneyForm(draft, { optional, explain, view, action }) {
+function moneyForm(draft, { optional, explain, view, action, small }) {
   const input = h("input", { id: "total", key: "total", inputmode: "decimal", autocomplete: "off", enterkeyhint: "done", "aria-describedby": "how" });
   input.value = draft.total;
   const how = h("div", { class: "stack muted", id: "how" });
@@ -1042,16 +1392,17 @@ function moneyForm(draft, { optional, explain, view, action }) {
         });
       },
     },
-    h("div", { class: "field" }, h("label", { for: "total" }, "¿Cuánto ha sido?"), h("div", { class: "amount" }, input, h("span", { "aria-hidden": true }, "€"))),
+    !draft.ready && photoCard(draft, view, small),
+    h("div", { class: "field" }, h("label", { for: "total" }, draft.ready ? "¿Cuánto ha sido?" : "O solo el total: ¿cuánto ha sido?"), h("div", { class: "amount" }, input, h("span", { "aria-hidden": true }, "€"))),
     draft.ready
       ? h(
           "section",
           { class: "till" },
           h("h2", {}, h("span", {}, "Precios del bar")),
           noted,
-          h("div", { class: "halves" }, h("button", { type: "button", key: "bar-prices", on: prices }, "Cambiar"), h("button", { type: "button", key: "no-prices", on: () => (Object.assign(draft, { lines: null, ready: false, spread: false }), drawSheet()) }, "Quitarlos")),
+          h("div", { class: "halves" }, h("button", { type: "button", key: "bar-prices", on: prices }, "Cambiar"), h("button", { type: "button", key: "no-prices", on: () => (Object.assign(draft, { lines: null, ready: false, spread: false, ticket: null }), drawSheet()) }, "Quitarlos")),
         )
-      : h("button", { type: "button", class: "option", key: "bar-prices", on: prices }, h("strong", {}, "Poner los precios del bar"), h("span", {}, "Lo que cuesta cada cosa: se suma solo y cada uno paga justo lo suyo.")),
+      : h("button", { type: "button", class: "link", key: "bar-prices", on: prices }, "Poner los precios a mano"),
     difference,
     who.node,
     how,
@@ -1072,6 +1423,7 @@ const paySheet = (n, back) => {
     body: () => [
       moneyForm(draft, {
         optional: true,
+        small: true,
         view: () => view,
         explain(cents, fromPot, priced) {
           const { total, estimate } = shares(state, find());
@@ -1472,14 +1824,17 @@ function detail(all, transfers, others, rounds, guesses) {
 }
 
 /** What is still to be noted down: one button per round, or one for all when the bar charges at the end. */
+const photoHint = () => h("p", { class: "photo-hint" }, photoArt(), h("span", {}, "Con una foto del ticket, cada uno paga justo lo suyo."));
+
 function toPay() {
   const rounds = liveRounds().filter(owing);
   if (!rounds.length) return null;
   const whole = (kind) => h("button", { type: "button", class: kind, key: "whole", on: () => openSheet(wholeBillSheet(billSheet)) }, rounds.length === 1 ? "Ya tenemos la cuenta" : `Ya tenemos la cuenta (${rounds.length} rondas)`);
-  if (state.atEnd || rounds.every((round) => round.served)) return whole("main");
+  if (state.atEnd || rounds.every((round) => round.served)) return [whole("main"), photoHint()];
   return [
     rounds.map((round) => h("button", { type: "button", class: "main", key: `unpaid-${round.n}`, on: () => openSheet(paySheet(round.n, billSheet)) }, `¿Quién pagó la ronda ${place(round)}?`)),
     rounds.length > 1 && whole("wide"),
+    photoHint(),
   ];
 }
 
@@ -2133,7 +2488,7 @@ function renderStart() {
       h("h1", {}, "La penúltima"),
       tables.length > 0
         ? h("section", { class: "stack", "aria-labelledby": "mine" }, h("h2", { id: "mine" }, "Tus mesas"), now.length > 0 && rows(now), settled.length > 0 && fold("settled", `En paz: ${settled.length}`, rows(settled)), h("h2", {}, "¿Otra mesa?"))
-        : h("p", { class: "line" }, "Cada uno pide desde su móvil. Tú solo lees la lista en la barra, y al final salen las cuentas."),
+        : h("p", { class: "line" }, "Cada uno pide desde su móvil. Tú solo lees la lista en la barra. Al final, haz una foto al ticket y salen las cuentas."),
       nameForm("Abrir mesa", (button, name) =>
         run(
           button,

@@ -20,6 +20,27 @@ test("the page's policy takes scripts, styles and requests from this site only",
   expect(policy).not.toMatch(/unsafe|https?:|\*/);
 });
 
+test("only the script that reads a ticket may run the reader's program, and it asks for nothing outside", () => {
+  const [page, reader, ...more] = [...read("_headers").matchAll(/^ +Content-Security-Policy: (.+)/gm)].map(([, policy]) => policy);
+  expect(more).toEqual([]);
+  expect(page).not.toContain("wasm");
+  expect(read("_headers")).toMatch(/^\/reader\.js\n {2}! Content-Security-Policy\n/m);
+  expect(reader).toBe("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'");
+});
+
+test("what reads a ticket is only asked for when somebody wants a photo", () => {
+  const later = ["photo.js", "ticket.js", "match.js", "reader.js"];
+  const page = read("index.html");
+  const app = read("app.js");
+  for (const file of later) {
+    expect(page).not.toContain(file);
+    expect(app).not.toMatch(new RegExp(`from "\\./${file}"`));
+    expect(served(file), file).toBe(true);
+  }
+  // Every one it loads itself exists: a wrong name would only show on somebody's phone.
+  expect([...app.matchAll(/import\("\.\/([\w-]+\.js)"\)/g)].map(([, file]) => file).sort()).toEqual(["match.js", "photo.js", "qr.js", "ticket.js"]);
+});
+
 test("the page names its Android app, with whole certificate fingerprints", () => {
   const statements = JSON.parse(read(".well-known/assetlinks.json"));
   expect(statements).toHaveLength(1);
