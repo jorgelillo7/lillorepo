@@ -217,6 +217,7 @@ def evening(site, ana, beto, caro):
     orders_that_move(ana, beto, caro)
     ticket_photo(ana, beto, caro)
     ticket_gap(ana, beto, caro)
+    ticket_gone(ana, beto, caro)
     another_round(ana, beto, caro)
 
 
@@ -524,6 +525,52 @@ def ticket_gap(ana, beto, caro):
     ana.tap("Pagado")
     page.locator("button.cap").wait_for()
     ana.paid([780, 780, 600])
+
+
+PAY = """async () => {
+  const table = await (await fetch(`/api${location.pathname}?v=0`)).json();
+  const round = table.rounds.at(-2).n;
+  const what = { type: "pay", round, payer: table.me, cents: 540 };
+  const body = { id: crypto.randomUUID(), ...what };
+  const headers = { "Content-Type": "application/json" };
+  const sent = { method: "POST", headers, body: JSON.stringify(body) };
+  return (await fetch(`/api${location.pathname}/act`, sent)).status;
+}"""
+
+
+def ticket_gone(ana, beto, caro):
+    """A round paid elsewhere takes the ticket with it, and all it had filled in."""
+    for last in ("cana", "tercio"):
+        ana.round({ana: "cana", beto: "cana", caro: last})
+        ana.page.locator('[data-key="serve"]').click()
+        for phone in (ana, beto, caro):
+            phone.page.locator("button.cap").wait_for()
+    page, sheet = ana.page, ana.page.locator("#sheet")
+    page.locator('[data-key="bill"]').click()
+    ana.tap("Ya tenemos la cuenta")
+    ana.tap("Foto del ticket")
+    with page.expect_file_chooser() as chooser:
+        ana.tap("Elegir una que ya tengo")
+    photo = base64.b64decode(page.evaluate(DRAWN, LOST))
+    chooser.value.set_files(
+        {"name": "ticket.jpg", "mimeType": "image/jpeg", "buffer": photo}
+    )
+    ana.tap("Leer el ticket")
+    expect(sheet).to_contain_text("Del ticket: 1 línea y 21,60 €", timeout=60_000)
+    ana.tap("Listo", exact=True)
+    expect(sheet).to_contain_text("Faltan 18,00 €")
+    if beto.page.evaluate(PAY) != 200:
+        ana.problems.append("Beto could not pay a round of the bill")
+    expect(page.locator("#toast")).to_contain_text("el ticket ya no vale")
+    expect(page.locator("#total")).to_have_value("")
+    expect(page.locator("button.photo-card")).to_be_visible()
+    expect(sheet).not_to_contain_text("18,00")
+    ana.shot("ticket_gone")
+    page.locator("#total").fill("12")
+    ana.tap("Pago yo")
+    ana.tap("Pagado")
+    expect(sheet).to_contain_text("La dolorosa")
+    ana.tap("Cerrar", exact=True)
 
 
 def main():

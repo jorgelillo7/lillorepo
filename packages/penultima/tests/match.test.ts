@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { alike, couldBe, explains, gapOf, linesFrom, mainOf, matchTicket, namesKnown, nameKey, pending } from "../web/match.js";
+import { alike, couldBe, explains, gapOf, handOnly, linesFrom, mainOf, matchTicket, namesKnown, nameKey, pending, theirPrices } from "../web/match.js";
 import { linesOf } from "../web/money.js";
 import { readTicket } from "../web/ticket.js";
 import type { Drafted } from "../web/match.js";
@@ -211,4 +211,44 @@ test("a remembered name is not that of the one without alcohol, nor that of the 
   expect(known.get(nameKey("Rubia especial"))).toBe("tercio");
   expect(known.get(nameKey("MAHOU 0,0"))).toBe(undefined);
   expect(nameKey("0,0")).toBe("");
+});
+
+test("what several missing orders are given leaves the discount and the VAT for everybody", () => {
+  const orders = [order("cana", 1, "Caña"), order("vermu", 1, "Vermú"), order("mosto", 1, "Mosto")];
+  const tab = { people: [1, 2, 3].map((id) => ({ id })), rounds: [], payments: [], prices: {} };
+  for (const [text, missing] of [["1 CAÑA 2,00\nDTO -1,00\nTOTAL 20,00", 1900], ["1 CAÑA 2,00\nSUBTOTAL 10,00\nIVA 10% 1,00\nTOTAL 11,00", 800]] as const) {
+    const ticket = readTicket(text.split("\n"))!;
+    const { lines } = linesFrom(ticket.items, orders, [1, 2, 3]);
+    // The VAT is explained only once somebody has read it so.
+    const gap = { ...gapOf(ticket, lines, ticket.total)!, explained: ticket.total! - 200 - missing, missing };
+    const prices = theirPrices(tab, lines, gap, ticket.total!);
+    expect(prices).toHaveLength(2);
+    expect(prices[0] + prices[1]).toBe(missing);
+  }
+});
+
+describe("a ticket that no longer goes with the rounds", () => {
+  const typed = (line: Partial<Drafted>, text: string, read?: string) => ({ ...order("cana", 1, "Caña"), uid: 1, whole: false, text, ...(read === undefined ? {} : { read }), ...line }) as Drafted;
+  const orders = [order("cana", 1, "Caña"), order("vermu", 1, "Vermú")];
+
+  test("takes its prices and its lines with it", () => {
+    const lines = [typed({ uid: 1, n: 2, cents: 400, how: "sure" }, "2,00", "2,00"), typed({ uid: 2, of: "vermu", name: "Vermú", absent: true }, ""), typed({ uid: 3, of: undefined, name: "Bravas", ticket: true, ask: true }, "6,00", "6,00")];
+    expect(handOnly(lines, orders, new Set())).toMatchObject([{ of: "cana", n: 1, cents: null, text: "" }, { of: "vermu", text: "", absent: false }]);
+    expect(handOnly(lines, orders, new Set())).toHaveLength(2);
+  });
+
+  test("leaves what was typed by hand", () => {
+    const lines = [
+      typed({ uid: 1, how: "sure" }, "2,50", "2,00"),
+      typed({ uid: 2, of: "vermu", name: "Vermú", absent: true, kept: true, who: { 2: 1 } }, "3,00"),
+      typed({ uid: 3, of: undefined, name: "Bravas", ticket: true }, "7,00", "6,00"),
+      typed({ uid: 4, of: undefined, name: "Pan" }, "1,00"),
+    ];
+    expect(handOnly(lines, orders, new Set([1, 3])).map(({ name, text }) => [name, text])).toEqual([["Caña", "2,50"], ["Vermú", "3,00"], ["Bravas", "7,00"], ["Pan", "1,00"]]);
+  });
+
+  test("does not give one drink the price of the bucket, nor keeps an order that is gone", () => {
+    expect(handOnly([typed({ uid: 1, how: "guess", bucket: true }, "15,00", "12,00")], orders, new Set([1]))).toMatchObject([{ of: "cana", text: "" }]);
+    expect(handOnly([typed({ uid: 1, of: "tercio", how: "sure" }, "2,50", "2,00")], orders, new Set([1]))).toEqual([]);
+  });
 });

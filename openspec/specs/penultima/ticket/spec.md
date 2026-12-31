@@ -171,6 +171,16 @@ wait for somebody to say so. A total somebody typed SHALL NOT be replaced: the d
 - **THEN** the 18.00 € are not the vermú's until somebody says so: the sheet that pays says them in red and does not go on until one tap shares them among all, as a line of their own with the vermú at 0 €, or makes them the vermú's price, or goes back to the prices
 - *Verifies:* `match.test.ts: is not put in silence on an order that is not in it`, `match.test.ts: is asked too when what has no price is on the ticket`, `match.test.ts: is no question with every price in its place, or no total`, `scripts/evening.py`
 
+#### Scenario: several orders are not on the ticket
+- **WHEN** somebody says that what was not read is theirs, and the ticket has a discount or the VAT apart
+- **THEN** they are given only what was not read; the discount or the VAT goes to everybody
+- *Verifies:* `match.test.ts: what several missing orders are given leaves the discount and the VAT for everybody`
+
+#### Scenario: a round of the ticket goes away
+- **WHEN** another phone pays or takes away one of the rounds the ticket was read for
+- **THEN** its prices, its lines and its total go with it, what was typed by hand stays, and the page asks for another photo or the prices by hand
+- *Verifies:* `match.test.ts: takes its prices and its lines with it`, `match.test.ts: leaves what was typed by hand`, `match.test.ts: does not give one drink the price of the bucket, nor keeps an order that is gone`, `scripts/evening.py`
+
 #### Scenario: the ticket adds up without an order
 - **WHEN** an order is not on a ticket whose lines, discount and VAT are its total
 - **THEN** it takes none of it: the sheet asks whether it was charged

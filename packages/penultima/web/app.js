@@ -104,6 +104,7 @@ const REASONS = {
   link: "Ese no es el enlace de una mesa.",
   lines: "Revisa los precios: hay algo que no cuadra.",
   "lines-total": "Los precios no suman la cuenta. Corrígelos, o reparte la diferencia.",
+  "ticket-gone": "Han cambiado las rondas y el ticket ya no vale para estas. Haz otra foto, o pon los precios a mano.",
   "ticket-gap": "Falta una respuesta sobre el ticket. Elige una de estas.",
   "too-many-lines": "En la mesa ya no caben más precios. Apunta solo el total.",
   "order-changed": "Acaba de cambiar un pedido. Mira los precios otra vez.",
@@ -742,19 +743,23 @@ function followOrders(draft, join = false) {
   if (fresh) unfolded.add("which-rounds");
   const now = new Map(draft.rounds().map(({ n, picks }) => [n, picks]));
   const before = draft.picks;
-  const gone = [...before.keys()].some((n) => !draft.out.has(n) && !now.has(n)) && (draft.noted ? "order-changed" : "round-gone");
+  const gone = [...before.keys()].some((n) => !draft.out.has(n) && !now.has(n)) && (draft.ticket ? "ticket-gone" : draft.noted ? "order-changed" : "round-gone");
+  /** The prices somebody has typed over those of the ticket, before any order moves. */
+  const typed = new Set((draft.lines ?? []).filter(({ text, read }) => read !== undefined && text && text !== read).map(({ uid }) => uid));
   // One that comes back later is a new one again.
   const still = new Set(draft.all().map(({ n }) => n));
   for (const n of draft.known) if (!still.has(n)) (draft.known.delete(n), draft.out.delete(n));
   if (!now.size) {
     // None is marked for now: the prices wait for the next one. With none left there is nothing to price.
     if (gone) {
+      dropTicket(draft);
       Object.assign(draft, { lines: null, ready: false, spread: false });
       match(draft);
     }
     return gone || fresh;
   }
   match(draft);
+  if (gone && !draft.lines) dropTicket(draft);
   if (!draft.lines) return gone || fresh;
   const known = new Map(draft.lines.filter(({ of, whole, text }) => of && !whole && text).map(({ of, text }) => [of, text]));
   let changed = false;
@@ -769,8 +774,18 @@ function followOrders(draft, join = false) {
     line.uid ??= lineCount++;
   }
   if (changed) draft.spread = false;
-  if (gone) draft.ticket = null;
+  if (gone && draft.ticket) {
+    draft.lines = draft.kit.handOnly(draft.lines, orderedIn(draft), typed);
+    dropTicket(draft);
+    if (!draft.lines.some(({ text }) => text)) Object.assign(draft, { lines: null, ready: false });
+  }
   return gone || (changed ? "order-changed" : fresh);
+}
+
+/** Forgets the ticket and its total; one that somebody typed stays. What it says of the lines is for whoever calls. */
+function dropTicket(draft) {
+  if (draft.read !== undefined && draft.total === draft.read) draft.total = "";
+  Object.assign(draft, { ticket: null, groups: null, read: undefined, agreed: undefined, spread: false });
 }
 
 /** For a sheet with a draft: a table that changes under it is said, never taken in silence. */
@@ -1062,13 +1077,20 @@ function photoSheet(draft, back) {
   return view;
 }
 
+/** A line whose price comes from the ticket, or from what somebody answered about it. */
+const readAs = (line) => Object.assign(line, { read: line.text });
+
 /** Fills in the prices with what a ticket says; what was typed by hand and is not in it stays. */
 function takeTicket(draft, ticket, kit) {
-  const typed = new Map((draft.lines ?? []).filter(({ of, text, before, how }) => of && text && !before && !how).map((line) => [line.of, readLine(line).cents]));
+  const typed = new Map((draft.lines ?? []).filter(({ of, text, read, before, how }) => of && text && text !== read && !before && !how).map((line) => [line.of, readLine(line).cents]));
   const lines = [...orderedIn(draft).map((line) => ({ ...line, cents: typed.get(line.of) ?? null, before: false })), ...(draft.lines ?? []).filter(({ of, ticket: read }) => !of && !read).map(readLine)];
   const known = kit.namesKnown([...state.rounds, ...state.bills].flatMap((one) => one.lines ?? []));
   const found = kit.linesFrom(ticket.items, lines, here().map(({ id }) => id), known);
-  draft.lines = found.lines.map((line) => ({ ...typedLine(line), touched: true }));
+  /** What was added by hand and is not on the ticket keeps the very line it was. */
+  draft.lines = found.lines.map((line) => {
+    const now = { ...typedLine(line), read: undefined, touched: true };
+    return line.absent || lines.includes(line) ? now : readAs(now);
+  });
   Object.assign(draft, { ticket, groups: found.groups, kit });
   // What somebody typed stays; what another photo said does not.
   if (ticket.total !== null && (!draft.total || draft.total === draft.read)) draft.total = draft.read = euros(ticket.total, false).replace(".", "");
@@ -1083,7 +1105,7 @@ function joinLine(draft, line, order) {
   const item = { n: line.n, name: line.name, cents: readLine(line).cents, unit: null, doubt: line.doubt };
   draft.groups.set(group, { items: [item], of: [order.of] });
   const [joined] = draft.kit.joined([item], [order], { group, how: "hand" });
-  draft.lines[draft.lines.indexOf(order)] = { ...typedLine(joined), touched: true };
+  draft.lines[draft.lines.indexOf(order)] = readAs({ ...typedLine(joined), touched: true });
   draft.lines.splice(draft.lines.indexOf(line), 1);
   draft.spread = false;
 }
@@ -1098,7 +1120,7 @@ function partLines(draft, group) {
       const order = ordered.find((one) => one.of === line.of);
       return order && of.includes(line.of) ? [{ ...typedLine({ ...order, cents: null }), before: false, absent: true, touched: true }] : [];
     }),
-    ...items.map((item) => ({ ...typedLine(draft.kit.alone(item, here().map(({ id }) => id))), touched: true })),
+    ...items.map((item) => readAs({ ...typedLine(draft.kit.alone(item, here().map(({ id }) => id))), touched: true })),
   ];
   draft.groups.delete(group);
   draft.spread = false;
@@ -1144,7 +1166,7 @@ function ticketNotes(draft, line) {
   const actions = [
     line.text && main && !line.ask && (line.doubt || line.asked || line.kept || line.how === "guess") && h("button", { type: "button", key: `fine-${line.uid}`, on: redraw(agree) }, "Está bien"),
     line.how && line.how !== "sure" && main && h("button", { type: "button", key: `part-${line.uid}`, on: redraw(() => partLines(draft, line.group)) }, "No es eso"),
-    missing && h("button", { type: "button", key: `free-${line.uid}`, on: redraw(() => Object.assign(line, { text: "0", absent: false, kept: false, touched: true })) }, "No lo cobraron"),
+    missing && h("button", { type: "button", key: `free-${line.uid}`, on: redraw(() => Object.assign(line, { text: "0", read: "0", absent: false, kept: false, touched: true })) }, "No lo cobraron"),
     line.ask && h("button", { type: "button", key: `who-${line.uid}`, on: () => openSheet(lineSheet(draft, line, draft.back)) }, "¿Quién lo tomó?"),
     ...waiting.map((order) => h("button", { type: "button", key: `join-${line.uid}-${order.uid}`, on: redraw(() => joinLine(draft, line, order), order) }, `Es: ${lineTitle(order)}`)),
   ].filter(Boolean);
@@ -1447,16 +1469,18 @@ function moneyForm(draft, { optional, explain, view, action, small }) {
     };
     /** The orders that are not on the ticket cost nothing, and its discount or its VAT goes to all. */
     const free = () => {
-      for (const line of blank) Object.assign(line, { text: "0", whole: false, absent: false, kept: false, touched: true });
+      for (const line of blank) Object.assign(line, { text: "0", read: "0", whole: false, absent: false, kept: false, touched: true });
       draft.spread = explained !== 0;
     };
     const share = () => {
       free();
-      draft.lines.push({ ...typedLine({ name: "Sin leer en el ticket", n: 1, cents: missing, who: Object.fromEntries(here().map(({ id }) => [id, 1])) }), touched: true });
+      draft.lines.push(readAs({ ...typedLine({ name: "Sin leer en el ticket", n: 1, cents: missing, who: Object.fromEntries(here().map(({ id }) => [id, 1])) }), ticket: true, touched: true }));
     };
     const theirs = () => {
-      if (blank.length > 1) return void (draft.agreed = gapMark(gap));
-      Object.assign(blank[0], typedLine({ ...blank[0], cents: missing }), { uid: blank[0].uid, absent: false, kept: false, touched: true });
+      // Several with nothing else to share stay as a guess, and say so.
+      if (blank.length > 1 && !explained) return void (draft.agreed = gapMark(gap));
+      const prices = draft.kit.theirPrices(state, draft.lines, gap, typedTotal(draft));
+      blank.forEach((line, i) => readAs(Object.assign(line, typedLine({ ...line, cents: prices[i] }), { uid: line.uid, absent: false, kept: false, touched: true })));
       draft.spread = explained !== 0;
     };
     const way = (key, title, text, on) => h("button", { type: "button", class: "option", key, on }, h("strong", {}, title), h("span", {}, text));

@@ -2,16 +2,18 @@
 // rest is suggested when nothing else fits, or left for somebody to say.
 
 import { DRINK, OTHER } from "./drinks.js";
-import { split } from "./money.js";
+import { lineShares, split } from "./money.js";
 
 /**
  * @typedef {import("./ticket.js").Item} Item
  * A line of the prices as the page has it while it is typed. `group` is the pair it came from, for
  * it to be taken apart; `ask`: nobody has said yet who had it; `absent`: ordered, and not on the
  * ticket, and `kept` when it has the price typed before; `inside` is the bucket it was in; `asked` how many had been ordered, if they are others;
- * `ordered` what the table calls it, when the line has the ticket's name; `ticket`: it is only there.
+ * `ordered` what the table calls it, when the line has the ticket's name; `ticket`: it is only there;
+ * `bucket`: its price is of a whole bucket; `text` is the price as typed and `read` as the ticket gave it.
  * @typedef {import("./money.js").Line & { group?: number, how?: "sure" | "known" | "guess" | "hand", from?: string, doubt?: Item["doubt"],
- *   ask?: boolean, absent?: boolean, inside?: string, asked?: number, ordered?: string, kept?: boolean, ticket?: boolean, before?: boolean }} Drafted
+ *   ask?: boolean, absent?: boolean, inside?: string, asked?: number, ordered?: string, kept?: boolean, ticket?: boolean, before?: boolean,
+ *   bucket?: boolean, uid?: number, whole?: boolean, text?: string, read?: string }} Drafted
  * An order as `linesOf` gives it: `of` tells it from the others.
  * @typedef {{ name: string, n: number, of?: string }} Ordered
  * Lines of the ticket that are the same orders, by their places in each list. `known`: the table
@@ -297,7 +299,7 @@ export function joined(items, orders, { group, how, bucket = false }) {
     /** @type {Record<string, number>} */
     const who = {};
     for (const order of orders) for (const [id, units] of Object.entries(order.who)) who[id] = (who[id] ?? 0) + units;
-    return [{ ...first, ...same, name: cut(items[0].name), ordered, n, cents, who }, ...rest.map((order) => ({ ...order, ...same, cents: cents === null ? null : 0, inside: items[0].name }))];
+    return [{ ...first, ...same, name: cut(items[0].name), ordered, n, cents, who, bucket: true }, ...rest.map((order) => ({ ...order, ...same, cents: cents === null ? null : 0, inside: items[0].name }))];
   }
   if (orders.length === 1) return [{ ...orders[0], ...same, name: name ?? orders[0].name, ...(name ? { ordered } : {}), n, cents, ...(n === asked ? {} : { asked }) }];
   const parts = cents === null ? null : split(cents, orders.map((order) => order.n));
@@ -342,6 +344,39 @@ export function gapOf(ticket, lines, cents) {
   if (rest <= 0) return null;
   return { kind: absent && missing > 0 ? "lost" : "unread", missing, explained, blank };
 }
+
+/**
+ * What each order of the gap comes to when what is missing is theirs: only that, since the
+ * discount and the VAT are everybody's.
+ * @param {Parameters<typeof lineShares>[0]} tab
+ * @param {Drafted[]} lines
+ * @param {{ blank: Drafted[], explained: number }} gap
+ * @param {number} cents the total
+ */
+export function theirPrices(tab, lines, { blank, explained }, cents) {
+  const { amounts } = lineShares(tab, lines, cents - explained);
+  return blank.map((line) => amounts[lines.indexOf(line)]);
+}
+
+/**
+ * The lines without anything the ticket said, for when it no longer goes with the rounds: its own
+ * lines go and its prices are left empty. What was typed by hand stays; `typed` are the lines whose
+ * price somebody changed after the ticket.
+ * @param {Drafted[]} lines
+ * @param {Drafted[]} orders the ones there are now
+ * @param {Set<number | undefined>} typed
+ * @returns {Drafted[]}
+ */
+export const handOnly = (lines, orders, typed) =>
+  lines.flatMap((line) => {
+    if (line.read === undefined && !line.ticket) return [{ ...line, absent: false, kept: false }];
+    const mine = typed.has(line.uid);
+    if (!line.of) return mine ? [{ ...line, ticket: false, ask: false, doubt: null, read: undefined }] : [];
+    const order = orders.find(({ of }) => of === line.of);
+    if (!order) return [];
+    const keeps = mine && !line.bucket && (!line.whole || line.n === order.n);
+    return [{ ...order, uid: line.uid, before: false, cents: null, text: keeps ? line.text : "", whole: keeps ? line.whole : false }];
+  });
 
 /**
  * The lines of the prices once a ticket is read: each order with its price, the ones the ticket
