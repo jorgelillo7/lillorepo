@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { alike, couldBe, explains, linesFrom, mainOf, matchTicket, namesKnown, nameKey, pending } from "../web/match.js";
+import { alike, couldBe, explains, gapOf, linesFrom, mainOf, matchTicket, namesKnown, nameKey, pending } from "../web/match.js";
 import { linesOf } from "../web/money.js";
 import { readTicket } from "../web/ticket.js";
 import type { Drafted } from "../web/match.js";
@@ -173,4 +173,42 @@ describe("a difference shared without asking", () => {
     expect(explains(ticket, 300, -200)).toBe(false);
     expect(explains(ticket, 400, -100)).toBe(false);
   });
+});
+
+describe("what the ticket leaves without explaining", () => {
+  const vermouth = order("vermu", 1, "Vermú");
+  const gap = (text: string, orders: Drafted[], total?: number | null) => {
+    const ticket = readTicket(text.split("\n"))!;
+    return gapOf(ticket, linesFrom(ticket.items, orders, [1, 2]).lines, total === undefined ? ticket.total : total);
+  };
+
+  test("is not put in silence on an order that is not in it", () => {
+    expect(gap("1 CAÑA 2,00\nTOTAL 20,00", [order("cana", 1, "Caña"), vermouth])).toMatchObject({ kind: "lost", missing: 1800, blank: [{ of: "vermu" }] });
+    expect(gap("1 CAÑA 2,00\nDTO -1,00\nTOTAL 19,00", [order("cana", 1, "Caña"), vermouth])).toMatchObject({ kind: "lost", missing: 1800 });
+  });
+
+  test("is nothing when it adds up: then the order was not charged, and does not take the VAT either", () => {
+    expect(gap("1 CAÑA 2,00\nTOTAL 2,00", [order("cana", 1, "Caña"), vermouth])).toMatchObject({ kind: "free", missing: 0 });
+    expect(gap("1 CAÑA 2,00\nSUBTOTAL 2,00\nIVA 10% 0,20\nTOTAL 2,20", [order("cana", 1, "Caña"), vermouth])).toMatchObject({ kind: "free", missing: 0 });
+  });
+
+  test("is asked too when what has no price is on the ticket", () => {
+    expect(gap("1 Caña 2,00 2,00\n1 Vermut\n1 Bravas\nTOTAL 20,00", [order("cana", 1, "Caña"), vermouth])).toMatchObject({ kind: "unread", missing: 1800 });
+  });
+
+  test("is no question with every price in its place, or no total", () => {
+    expect(gap("1 CAÑA 2,00\nTOTAL 20,00", [order("cana", 1, "Caña")])).toBe(null);
+    expect(gap("1 CAÑA 2,00\n1 PAN 1,00", [order("cana", 1, "Caña"), vermouth])).toBe(null);
+  });
+});
+
+test("a remembered name is not that of the one without alcohol, nor that of the bottle", () => {
+  for (const [said, other] of [["Mahou", "Mahou 0,0"], ["Mahou 0.0", "Mahou"], ["Verdejo", "Botella Verdejo"], ["Cerveza sin", "Cerveza"], ["Agua con gas", "Agua sin gas"]]) {
+    expect(nameKey(said), `${said} / ${other}`).not.toBe(nameKey(other));
+    expect(alike(nameKey(said), nameKey(other)), `${said} / ${other}`).toBe(false);
+  }
+  const known = namesKnown([{ name: "RUBIA ESPECIAL 33CL", of: "tercio" }, { name: "Mahou", of: "cana" }]);
+  expect(known.get(nameKey("Rubia especial"))).toBe("tercio");
+  expect(known.get(nameKey("MAHOU 0,0"))).toBe(undefined);
+  expect(nameKey("0,0")).toBe("");
 });

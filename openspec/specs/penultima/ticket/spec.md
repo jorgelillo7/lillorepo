@@ -56,7 +56,8 @@ by hand from the same sheet with what had been typed. With no news from the down
 the reading for `QUIET` (`web/photo.js`) it SHALL stop and say so. A browser that cannot
 run the reader SHALL be told before downloading it. A photo larger than `MOST_DECODED`
 (`web/photo.js`) SHALL be refused before it is opened, saying what to do. What is being
-typed SHALL survive the phone closing the page while its camera is open, in that tab only;
+typed SHALL survive the phone closing the page while its camera is open, in that tab only,
+and until its sheet is opened again;
 prices already read from a photo do not, and are read again.
 
 #### Scenario: a browser or a photo it cannot work with
@@ -98,6 +99,11 @@ name cut in two lines SHALL be read. A text that is not a ticket SHALL give noth
 - **THEN** it gives the two lines and the total
 - *Verifies:* `ticket.test.ts: reads quantity, name, price and amount, and nothing of what is round them`
 
+#### Scenario: cash, and what was free
+- **WHEN** the ticket was paid "AL CONTADO", or has something free at "0,00 0,00"
+- **THEN** the payment is not a line, and what was free has no doubt
+- *Verifies:* `ticket.test.ts: what was paid in cash is not something sold, and what was free has no doubt`
+
 #### Scenario: words of a tax or a discount in what was sold
 - **WHEN** the ticket has a "PROMO CUBO", a "Pizza base fina", a "CAFE DESC." or a beer "0,0"
 - **THEN** each is a line with its own amount
@@ -105,7 +111,7 @@ name cut in two lines SHALL be read. A text that is not a ticket SHALL give noth
 
 #### Scenario: the total by another name
 - **WHEN** it is "TOTAL (IVA INCLUIDO)", or a last "IMPORTE" alone with no other total
-- **THEN** it is the total
+- **THEN** it is the total, wherever the amount is in the line
 - *Verifies:* `ticket.test.ts: with the VAT in it`, `ticket.test.ts: as an amount alone, when nothing else is the total`
 
 #### Scenario: read badly
@@ -130,7 +136,8 @@ total, and SHALL be marked for somebody to look at. With several ways, or no tot
 doubt SHALL be left and said beside its line. The page SHALL say when no total was read
 and how much the lines are off from it. A discount and VAT charged apart SHALL be told
 from an error: the VAT only when its printed quotas, at a rate that exists, are the whole
-difference, and never on a ticket that says it is included. The difference SHALL be shared
+difference and the ticket has a subtotal or says that the VAT is not included. With neither,
+the page SHALL say that it may be the VAT or a line that is missing, and ask. The difference SHALL be shared
 without asking only when the discount or that VAT explains it to the cent; any other SHALL
 wait for somebody to say so. A total somebody typed SHALL NOT be replaced: the difference SHALL be said.
 
@@ -157,7 +164,17 @@ wait for somebody to say so. A total somebody typed SHALL NOT be replaced: the d
 #### Scenario: a line was lost
 - **WHEN** a line was not read and the ticket also has a discount, or a VAT whose rate, base or quota is not the difference
 - **THEN** the difference is not taken for either, and it is not shared until somebody says so
-- *Verifies:* `ticket.test.ts: a discount does not hide a line that was lost`, `ticket.test.ts: the rate, the base or any other number of the VAT is not its quota`, `ticket.test.ts: the VAT of two rates is its two quotas over what the lines add up to`, `match.test.ts: is only the discount or the VAT the ticket explains to the cent`, `match.test.ts: is not when the lines or the total are no longer those of the ticket`
+- *Verifies:* `ticket.test.ts: a discount does not hide a line that was lost`, `ticket.test.ts: the rate, the base or any other number of the VAT is not its quota`, `ticket.test.ts: the VAT of two rates is its two quotas over what the lines add up to`, `ticket.test.ts: a VAT that would explain it is not taken for it unless the ticket says it goes apart`, `match.test.ts: is only the discount or the VAT the ticket explains to the cent`, `match.test.ts: is not when the lines or the total are no longer those of the ticket`
+
+#### Scenario: a line was lost and an order is not on the ticket
+- **WHEN** a caña and a vermú were ordered and the ticket reads "1 CAÑA 2,00 / TOTAL 20,00"
+- **THEN** the 18.00 € are not the vermú's until somebody says so: the sheet that pays says them in red and does not go on until one tap shares them among all, as a line of their own with the vermú at 0 €, or makes them the vermú's price, or goes back to the prices
+- *Verifies:* `match.test.ts: is not put in silence on an order that is not in it`, `match.test.ts: is asked too when what has no price is on the ticket`, `match.test.ts: is no question with every price in its place, or no total`, `scripts/evening.py`
+
+#### Scenario: the ticket adds up without an order
+- **WHEN** an order is not on a ticket whose lines, discount and VAT are its total
+- **THEN** it takes none of it: the sheet asks whether it was charged
+- *Verifies:* `match.test.ts: is nothing when it adds up: then the order was not charged, and does not take the VAT either`
 
 #### Scenario: the amount fits the total but not its own price
 - **WHEN** the lines add up and one of them is not so many times its price
@@ -210,6 +227,11 @@ line SHALL offer the orders it could be. Food SHALL NOT be taken for a drink.
 - **WHEN** the table has already noted that name as an order
 - **THEN** it is taken for it the next time, saying so and with the way to undo it
 - *Verifies:* `match.test.ts: remembers what the table said a name was`
+
+#### Scenario: a remembered name with another drink's mark
+- **WHEN** the table has noted "Mahou" as a caña and the ticket has a "Mahou 0,0", or a bottle of what was a glass
+- **THEN** it is not the remembered one
+- *Verifies:* `match.test.ts: a remembered name is not that of the one without alcohol, nor that of the bottle`
 
 ### Requirement: Nothing is dropped
 

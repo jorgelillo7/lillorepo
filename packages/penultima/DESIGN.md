@@ -81,6 +81,8 @@ only the total and, as a link, the prices by hand.
   news, with small buttons for the answers that take one tap.
 - **What is left in doubt** is one button with a red edge over the prices in the sheet that pays, "Quedan 2
   cosas del ticket por mirar", which goes back to them. It never stops "Pagado".
+- **What the ticket does not explain** does stop it, when an order without a price would take it: the
+  amount in red and two or three `.option` buttons, each saying what it does and to whom.
 
 ## The red shout
 

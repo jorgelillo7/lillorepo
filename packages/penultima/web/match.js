@@ -174,8 +174,12 @@ function explained(read, asked) {
   return read.words.every((word) => isIn(NEEDLESS, word) || has(asked.words, word) || said(own, [word]).length > 0) || alike(read.words.join(""), asked.words.join(""));
 }
 
-/** How a name is remembered, whatever its accents, order or figures. */
-export const nameKey = (/** @type {string} */ name) => wordsOf(name).sort().join(" ");
+/** How a name is remembered, whatever its accents, order or figures; empty when there is nothing in it to know it by. */
+export function nameKey(/** @type {string} */ name) {
+  const words = wordsOf(name).sort().join(" ");
+  const marks = marksOf(name).trim();
+  return words && marks ? `${words} (${marks})` : words;
+}
 
 /**
  * Matches the lines of a ticket with the orders it covers. `known` are the names somebody at the
@@ -315,6 +319,29 @@ export const pending = (/** @type {Drafted[]} */ lines) =>
  * @param {number} off
  */
 export const explains = (ticket, total, off) => ticket.total !== null && total === ticket.total && off === (ticket.off ?? 0) - ticket.discount && (ticket.tax || (ticket.off === 0 && ticket.discount > 0));
+
+/**
+ * What an order without a price would take in silence of a ticket's total: what the ticket has over
+ * the prices, less its discount and its VAT. `lost`: there is something the ticket does not explain
+ * and only orders that are not in it to put it on; `free`: it adds up without them; `unread`: some
+ * of what has no price is on the ticket. Null when no line is left without its price or no order
+ * takes anything.
+ * @param {import("./ticket.js").Ticket} ticket
+ * @param {Drafted[]} lines
+ * @param {number | null} cents the total
+ * @returns {{ kind: "lost" | "free" | "unread", missing: number, explained: number, blank: Drafted[] } | null}
+ */
+export function gapOf(ticket, lines, cents) {
+  const blank = lines.filter((line) => line.cents === null);
+  if (cents === null || !blank.length) return null;
+  const explained = (ticket.tax ? Number(ticket.off) : 0) - ticket.discount;
+  const rest = cents - total(lines.map((line) => line.cents ?? 0));
+  const missing = rest - explained;
+  const absent = blank.every((line) => line.absent);
+  if (absent && missing === 0) return { kind: "free", missing, explained, blank };
+  if (rest <= 0) return null;
+  return { kind: absent && missing > 0 ? "lost" : "unread", missing, explained, blank };
+}
 
 /**
  * The lines of the prices once a ticket is read: each order with its price, the ones the ticket

@@ -216,6 +216,7 @@ def evening(site, ana, beto, caro):
     bar_prices(ana, beto, caro)
     orders_that_move(ana, beto, caro)
     ticket_photo(ana, beto, caro)
+    ticket_gap(ana, beto, caro)
     another_round(ana, beto, caro)
 
 
@@ -448,6 +449,9 @@ def ticket_photo(ana, beto, caro):
     page.locator("#total").fill("13,75")
     # The camera may make the phone close the tab: what was typed is still there after.
     page.reload()
+    page.get_by_role("button", name="¿Quién paga?").wait_for()
+    # Nor does locking the phone before opening the sheet again lose it.
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     ana.tap("¿Quién paga?")
     expect(page.locator("#total")).to_have_value("13,75")
     page.locator("#total").fill("")
@@ -471,6 +475,10 @@ def ticket_photo(ana, beto, caro):
     expect(sheet).to_contain_text("Creo que es lo que pedisteis: 1 Tercio")
     ana.shot("ticket")
     ana.tap("No es eso")
+    if not page.evaluate("document.activeElement.dataset.key ?? ''").startswith(
+        "line-"
+    ):
+        ana.problems.append("an answer about a line lost the focus")
     expect(sheet).to_contain_text("No lo encuentro en el ticket")
     ana.tap("Es: 1 Tercio")
     expect(sheet).to_contain_text("Cuadra con los 12,50 €")
@@ -480,6 +488,42 @@ def ticket_photo(ana, beto, caro):
     ana.tap("Pagado")
     page.locator("button.cap").wait_for()
     ana.paid([380, 380, 490])
+
+
+LOST = [
+    "BAR INVENTADO",
+    "UD ARTICULO         PRECIO IMPORTE",
+    " 2 CAÑA               1,80    3,60",
+    "TOTAL                        21,60",
+]
+
+
+def ticket_gap(ana, beto, caro):
+    """What was not read of a ticket is not put on the one order it does not have."""
+    ana.round({ana: "cana", beto: "cana", caro: "tercio"})
+    page, sheet = ana.page, ana.page.locator("#sheet")
+    ana.tap("¿Quién paga?")
+    ana.tap("Foto del ticket")
+    with page.expect_file_chooser() as chooser:
+        ana.tap("Elegir una que ya tengo")
+    photo = base64.b64decode(page.evaluate(DRAWN, LOST))
+    chooser.value.set_files(
+        {"name": "ticket.jpg", "mimeType": "image/jpeg", "buffer": photo}
+    )
+    ana.tap("Leer el ticket")
+    expect(sheet).to_contain_text("Del ticket: 1 línea y 21,60 €", timeout=60_000)
+    ana.tap("Listo", exact=True)
+    ana.tap("Pagado")
+    expect(sheet).to_contain_text("Faltan 18,00 € que no he sabido leer")
+    ana.shot("ticket_gap")
+    ana.tap("Volver a los precios")
+    ana.tap("Listo", exact=True)
+    ana.tap("Repartirlos entre todos")
+    expect(sheet).to_contain_text("Sin leer en el ticket")
+    ana.shot("ticket_gap_shared")
+    ana.tap("Pagado")
+    page.locator("button.cap").wait_for()
+    ana.paid([780, 780, 600])
 
 
 def main():

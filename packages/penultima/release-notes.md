@@ -2,7 +2,7 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
-### **v1.8.0 - A Photo of the Ticket (31 December 2026)**
+### **v1.8.0 - A Photo of the Ticket (1 January 2027)**
 
 * **📸 «Foto del ticket»**: take a photo of the bar's ticket, in a round or in the final bill, and the prices fill in by themselves. Everybody pays what they had.
 * **🔒 The photo stays on your phone**: it is read there, not sent and not kept. The first time it downloads what reads it, 2.2 MB.

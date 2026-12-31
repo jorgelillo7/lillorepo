@@ -124,8 +124,16 @@ describe("a difference the ticket does not explain", () => {
     expect(read("2 Caña 2,00 4,00\n1 Tapa 1,20 9,40\nIVA 4,00 % 1,00\nTOTAL 17,40")?.items[1].doubt).toBe("sum");
   });
 
+  test("a VAT that would explain it is not taken for it unless the ticket says it goes apart", () => {
+    expect(read("2 Caña 2,00 4,00\nIVA 10% 0,40\nTOTAL 4,40")).toMatchObject({ off: 40, tax: false, vat: true });
+    expect(read("2 Caña 2,00 4,00\nBASE 4,00 IVA 10% 0,40\nTOTAL 4,40")).toMatchObject({ off: 40, tax: false, vat: true });
+    expect(read("2 Caña 2,00 4,00\nSUBTOTAL 4,00\nIVA 10% 0,40\nTOTAL 4,40")).toMatchObject({ off: 40, tax: true, vat: false });
+    expect(read("2 Caña 2,00 4,00\nIVA 10% 0,40\nTOTAL 4,40\nPRECIOS SIN IVA")).toMatchObject({ off: 40, tax: true });
+    expect(read("2 Caña 2,00 4,00\nTOTAL 9,00")).toMatchObject({ tax: false, vat: false });
+  });
+
   test("the VAT of two rates is its two quotas over what the lines add up to", () => {
-    expect(read("2 Copa 5,00 10,00\n1 Racion 20,00 20,00\nBASE 10,00 IVA 21% 2,10\nBASE 20,00 IVA 10% 2,00\nTOTAL 34,10")).toMatchObject({ off: 410, tax: true });
+    expect(read("2 Copa 5,00 10,00\n1 Racion 20,00 20,00\nSUBTOTAL 30,00\nBASE 10,00 IVA 21% 2,10\nBASE 20,00 IVA 10% 2,00\nTOTAL 34,10")).toMatchObject({ off: 410, tax: true });
     expect(explained("2 Copa 5,00 10,00\n1 Pan 5,00 5,00\nBASE 10,00 IVA 21% 2,10\nBASE 20,00 IVA 10% 2,00\nTOTAL 34,10")).toBe(false);
   });
 
@@ -144,10 +152,18 @@ test("the 0,0 of a beer is its name and not an amount", () => {
   expect(read("1 Cerveza 3,50 3,50\n1 Mahou 0.0 3,00 3,00\n2 Estrella 0,0 6,00\nTOTAL 12,50")?.items).toMatchObject([{}, { name: "Mahou 0.0", cents: 300, doubt: null }, { name: "Estrella 0,0", n: 2, cents: 600 }]);
 });
 
+test("what was paid in cash is not something sold, and what was free has no doubt", () => {
+  for (const paid of ["METALICO 5,00", "Metálico 5,00", "CONTADO 5,00", "AL CONTADO 5,00"]) expect(brief(`2 Caña 2,00 4,00\n1 Pan 1,00 1,00\n${paid}`), paid).toHaveLength(2);
+  expect(read("2 Caña 2,00 4,00\n1 Pan 1,00 1,00\nCONTADO 5,00")?.total).toBe(null);
+  expect(brief("2 Caña 2,00 4,00\n1 Tapa 0,00 0,00\n2 Pan 0,00 0,00")).toEqual([[2, "Caña", 400], [1, "Tapa", 0], [2, "Pan", 0]]);
+  expect(brief("2 Caña 2,00 4,00\n1 Tapa 2,00 0,00")?.[1]).toEqual([1, "Tapa", 0, "sum"]);
+});
+
 describe("the total by its other names", () => {
   test("with the VAT in it", () => {
     expect(read("2 Caña 2,00 4,00\nTOTAL (IVA INCLUIDO) 13,00")).toMatchObject({ total: 1300, off: 900 });
     expect(read("2 Caña 2,00 4,00\nTotal IVA incl.: 4,00")?.total).toBe(400);
+    for (const line of ["TOTAL 13,00 (IVA INCLUIDO)", "TOTAL 13,00 € IVA INCL.", "Total: 13,00 € I.V.A. incluido", "TOTAL 13,00 IVA 10% INCLUIDO", "TOTAL 13,00 € (Impuestos incluidos)"]) expect(read(`2 Caña 2,00 4,00\n${line}`)?.total, line).toBe(1300);
     expect(read("2 Caña 2,00 4,00\nTOTAL IVA 0,36\nTOTAL 4,00")?.total).toBe(400);
   });
 
