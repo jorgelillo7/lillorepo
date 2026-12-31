@@ -44,6 +44,13 @@
         "cafeteria-mesh.glb": "17b4632c637a1abe3497193b975ffba563626e6bd648f8f7c93e72dc080c87dc"
       }
     },
+    "campo": {
+      "folder": "own-worlds/campo",
+      "files": {
+        "campo-mesh-light.glb": "a868cf56a122449ad6b1b92c96db8d792a8f1d4c3cbb8fe439860bf13cf0585c",
+        "campo-mesh.glb": "57e61a441fd1b03b69fc14d479df2af06e41bfbfc9dee1ae1bd8075f3e26f78e"
+      }
+    },
     "consulta": {
       "folder": "marble-worlds/consulta",
       "files": {
@@ -66,12 +73,40 @@
         "epilogo-mesh.glb": "65310641d8e6cc157fe58789f50b1de952641fbb4c0bc998e7368645c955febf"
       }
     },
+    "epilogo-mesa": {
+      "folder": "own-worlds/epilogo-mesa",
+      "files": {
+        "epilogo-mesa-mesh-light.glb": "6879d105de7e68371b4a2610935cdebb15bd00c026514ef69c249ae8d0b7c613",
+        "epilogo-mesa-mesh.glb": "04a717925c342b094720d0e87f4309f497b41d2e7f7b25e433aa7f6d74deb221"
+      }
+    },
     "escalera": {
       "folder": "marble-worlds/escalera",
       "files": {
         "escalera-100k.spz": "b0bcc6181ccf9d5df4d974e91422b56fc4e3c3e72f3f1810c6e45e78ac1be171",
         "escalera-500k.spz": "4cbe7bc8509a2c03460491b084b3f3880dd8b51397e1bdb5b9bf74715b676d1d",
         "escalera-collider.glb": "73299956cf21bd353cab337f5c09fdc162ef6a783766becd315f38256203130d"
+      }
+    },
+    "exterior-puerta": {
+      "folder": "own-worlds/exterior-puerta",
+      "files": {
+        "exterior-puerta-mesh-light.glb": "cdd92ffb8ced1d0984b8475e4e1bfaac6f6a6796c53ce311315a54adb23c35dc",
+        "exterior-puerta-mesh.glb": "81e096aa8496ea51de22096349186e2011e84013dbc65e938d7652d21d61cc04"
+      }
+    },
+    "exterior-valla": {
+      "folder": "own-worlds/exterior-valla",
+      "files": {
+        "exterior-valla-mesh-light.glb": "c3ef71d3da3aba0fdd4f4c99777fc279c409223ac920aa87a1b5b4f6f65d7a90",
+        "exterior-valla-mesh.glb": "f57eaca9a75ba721f341cf8253e0cab7295f6206cc2591c8e6d50823ea059c83"
+      }
+    },
+    "fachada": {
+      "folder": "own-worlds/fachada",
+      "files": {
+        "fachada-mesh-light.glb": "ddb53d22d7917f6373bc7d9da2d1f87f458a2a56393da2ef69c999ce9fbf0d27",
+        "fachada-mesh.glb": "70891e3e4ebfe4bd019c33d8f3f09d329a6f12eb1dee44cd837e0a14a03b8aec"
       }
     },
     "fin": {
@@ -127,6 +162,34 @@
       "files": {
         "hall-mesh-light.glb": "fc3d783ac46e9d3e32b5cc836157a7aaed19ad81643dce9097a9737806b989ba",
         "hall-mesh.glb": "48724aefe1d384a8ec7b9df0b778c36b4e489bb9839df26fca05d4b92b227dc3"
+      }
+    },
+    "lago": {
+      "folder": "own-worlds/lago",
+      "files": {
+        "lago-mesh-light.glb": "5a31f5f06111d0576e711c30c90eb2cd4ff45bdcb0d8081cb5895a88fd1c017d",
+        "lago-mesh.glb": "8c16f701b767dfeee9b9713223ad479d754e5456d301acf5bd8fd29023de767d"
+      }
+    },
+    "mirador": {
+      "folder": "own-worlds/mirador",
+      "files": {
+        "mirador-mesh-light.glb": "a0cf166894414e4cdddb4f2913c1d8f6bae8b3d6155252d153c9d291d4b1d8f4",
+        "mirador-mesh.glb": "b860ac1c019ae6543e1ec145697eaecb16d2421e1dfc0ad8b28c40915fb7d343"
+      }
+    },
+    "papeles": {
+      "folder": "own-worlds/papeles",
+      "files": {
+        "papeles-mesh-light.glb": "365b115f39ada7390085315a12e3c2df4eb6cf904360029c97fc8ef18f11ab76",
+        "papeles-mesh.glb": "f3ade12195c66e66b80046babb58ffac4f03506e973d4fbbd639cfce70ce22c6"
+      }
+    },
+    "papeles-lectura": {
+      "folder": "own-worlds/papeles",
+      "files": {
+        "papeles-mesh-light.glb": "365b115f39ada7390085315a12e3c2df4eb6cf904360029c97fc8ef18f11ab76",
+        "papeles-mesh.glb": "f3ade12195c66e66b80046babb58ffac4f03506e973d4fbbd639cfce70ce22c6"
       }
     },
     "pasillo-derecho-p2": {
@@ -228,6 +291,13 @@
         "cafeteria-mesh.glb": "17b4632c637a1abe3497193b975ffba563626e6bd648f8f7c93e72dc080c87dc"
       }
     },
+    "campo": {
+      "folder": "own-worlds/campo",
+      "files": {
+        "campo-mesh-light.glb": "a868cf56a122449ad6b1b92c96db8d792a8f1d4c3cbb8fe439860bf13cf0585c",
+        "campo-mesh.glb": "57e61a441fd1b03b69fc14d479df2af06e41bfbfc9dee1ae1bd8075f3e26f78e"
+      }
+    },
     "consulta-escritorio": {
       "folder": "own-worlds/consulta-escritorio",
       "files": {
@@ -242,6 +312,34 @@
         "epilogo-mesh.glb": "65310641d8e6cc157fe58789f50b1de952641fbb4c0bc998e7368645c955febf"
       }
     },
+    "epilogo-mesa": {
+      "folder": "own-worlds/epilogo-mesa",
+      "files": {
+        "epilogo-mesa-mesh-light.glb": "6879d105de7e68371b4a2610935cdebb15bd00c026514ef69c249ae8d0b7c613",
+        "epilogo-mesa-mesh.glb": "04a717925c342b094720d0e87f4309f497b41d2e7f7b25e433aa7f6d74deb221"
+      }
+    },
+    "exterior-puerta": {
+      "folder": "own-worlds/exterior-puerta",
+      "files": {
+        "exterior-puerta-mesh-light.glb": "cdd92ffb8ced1d0984b8475e4e1bfaac6f6a6796c53ce311315a54adb23c35dc",
+        "exterior-puerta-mesh.glb": "81e096aa8496ea51de22096349186e2011e84013dbc65e938d7652d21d61cc04"
+      }
+    },
+    "exterior-valla": {
+      "folder": "own-worlds/exterior-valla",
+      "files": {
+        "exterior-valla-mesh-light.glb": "c3ef71d3da3aba0fdd4f4c99777fc279c409223ac920aa87a1b5b4f6f65d7a90",
+        "exterior-valla-mesh.glb": "f57eaca9a75ba721f341cf8253e0cab7295f6206cc2591c8e6d50823ea059c83"
+      }
+    },
+    "fachada": {
+      "folder": "own-worlds/fachada",
+      "files": {
+        "fachada-mesh-light.glb": "ddb53d22d7917f6373bc7d9da2d1f87f458a2a56393da2ef69c999ce9fbf0d27",
+        "fachada-mesh.glb": "70891e3e4ebfe4bd019c33d8f3f09d329a6f12eb1dee44cd837e0a14a03b8aec"
+      }
+    },
     "habitacion": {
       "folder": "own-worlds/habitacion",
       "files": {
@@ -254,6 +352,34 @@
       "files": {
         "hall-mesh-light.glb": "fc3d783ac46e9d3e32b5cc836157a7aaed19ad81643dce9097a9737806b989ba",
         "hall-mesh.glb": "48724aefe1d384a8ec7b9df0b778c36b4e489bb9839df26fca05d4b92b227dc3"
+      }
+    },
+    "lago": {
+      "folder": "own-worlds/lago",
+      "files": {
+        "lago-mesh-light.glb": "5a31f5f06111d0576e711c30c90eb2cd4ff45bdcb0d8081cb5895a88fd1c017d",
+        "lago-mesh.glb": "8c16f701b767dfeee9b9713223ad479d754e5456d301acf5bd8fd29023de767d"
+      }
+    },
+    "mirador": {
+      "folder": "own-worlds/mirador",
+      "files": {
+        "mirador-mesh-light.glb": "a0cf166894414e4cdddb4f2913c1d8f6bae8b3d6155252d153c9d291d4b1d8f4",
+        "mirador-mesh.glb": "b860ac1c019ae6543e1ec145697eaecb16d2421e1dfc0ad8b28c40915fb7d343"
+      }
+    },
+    "papeles": {
+      "folder": "own-worlds/papeles",
+      "files": {
+        "papeles-mesh-light.glb": "365b115f39ada7390085315a12e3c2df4eb6cf904360029c97fc8ef18f11ab76",
+        "papeles-mesh.glb": "f3ade12195c66e66b80046babb58ffac4f03506e973d4fbbd639cfce70ce22c6"
+      }
+    },
+    "papeles-lectura": {
+      "folder": "own-worlds/papeles",
+      "files": {
+        "papeles-mesh-light.glb": "365b115f39ada7390085315a12e3c2df4eb6cf904360029c97fc8ef18f11ab76",
+        "papeles-mesh.glb": "f3ade12195c66e66b80046babb58ffac4f03506e973d4fbbd639cfce70ce22c6"
       }
     },
     "patio": {
