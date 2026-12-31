@@ -129,6 +129,9 @@ three steps to add the page to the home screen.
   under a price brought from an earlier round, with "Borrarlos: es otro bar" in a card
   above them all. Closing the sheet loses nothing typed while the page stays open. Something ordered whose
   line was taken away is named in cherry, with a button that puts it back.
+- **What changes under whoever is typing** is said in the strip at the top, and the focus
+  stays on the same drink. A round that arrives while a bill is open shows unmarked, with
+  the list of rounds unfolded.
 - **A difference** between the prices and the total is written in cherry, with one option
   that shares it out; "Pagado" does not go on until it is pressed or put right.
 - **The pot** never asks anything of a table that has none: it is a link until somebody

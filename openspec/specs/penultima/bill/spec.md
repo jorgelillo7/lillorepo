@@ -131,7 +131,8 @@ say how much is missing or left over.
 
 The page SHALL start the lines from what was ordered in the rounds covered, one per drink
 as in the list for the bar, each with the latest price the table noted for that same
-drink. It SHALL show that they are the ones of before and SHALL clear them in one tap.
+drink. The price of a line that was shared, whose units are not those who had it, as a
+bucket, SHALL NOT be offered for each drink. It SHALL show that they are the ones of before and SHALL clear them in one tap.
 Noting prices SHALL NOT change any other round, and neither SHALL changing the
 approximate ones.
 
@@ -145,6 +146,11 @@ approximate ones.
 - **THEN** there is one line for each drink, with how many each person had
 - *Verifies:* `prices.test.ts: the lines start as the list for the bar, one of each drink in all the rounds of a bill`
 
+#### Scenario: a bucket, then the same beers
+- **WHEN** three tercios are noted at 3.50 € each, then as one bucket for 9.00 €, and are ordered again
+- **THEN** each one starts at 3.50 €
+- *Verifies:* `prices.test.ts: the price of a bucket is not offered as the price of each drink`
+
 ### Requirement: Prices follow an order that changes, and it is seen
 
 When an order of a round with lines changes, one unit SHALL go from the line it was in to
@@ -152,7 +158,9 @@ the line of what it is now, at that line's price, or to a new one with no price;
 that is shared SHALL keep its price and change only who shares it. A round taken back
 SHALL leave the lines of its bill the same way. A total typed SHALL stay. The round or the
 bill SHALL be marked (`moved`), the accounts SHALL say so, and noting its prices again
-SHALL take the mark away.
+SHALL take the mark away. What a pot already shared out paid can no longer change, and
+SHALL NOT be asked about. A bill with no total whose lines have all gone this way SHALL be
+estimated by its orders, and the accounts SHALL ask for what it cost.
 
 #### Scenario: it was a caña
 - **WHEN** one of two cubatas is corrected to a caña, and a caña to a vermú nobody had a price for
@@ -163,6 +171,41 @@ SHALL take the mark away.
 - **WHEN** an order changes in a round with a typed total, in a bucket shared by three, and in a bill of two rounds one of which is then taken back
 - **THEN** the total stays; the bucket keeps its price; and the bill loses only what was in that round
 - *Verifies:* `prices.test.ts: the total typed stays what the bar charged`, `prices.test.ts: a line that is shared keeps its price: only who shares it changes`, `prices.test.ts: in a bill of several rounds, and a round of it taken back`
+
+#### Scenario: a bill left with no price
+- **WHEN** the only drink of a bill with no total typed is changed to a pass and then to a doble
+- **THEN** it is worth nothing and then an estimated 3.50 €, and is to be looked at until it has an amount
+- *Verifies:* `prices.test.ts: a bill left with no price by its orders is worth a guess, and somebody is told, until it has an amount`
+
+#### Scenario: the pot is shared out
+- **WHEN** orders change in a round and a bill the pot paid and in a round somebody paid, and the pot is shared out
+- **THEN** only the last one is still to be looked at
+- *Verifies:* `prices.test.ts: what changed is to be looked at until the pot that paid it is shared out`
+
+### Requirement: Nothing changes in silence under whoever is typing
+
+The lines being typed SHALL be matched to the orders they were made from, and SHALL be sent
+with the mark of those. When an order changes, the page SHALL bring them up to date and say
+so: at once in the prices and in who pays, on coming back from the sheet of one line, and
+when the answer arrives if they were on their way. What is being typed SHALL stay in the
+field of the same drink. A round served while a bill is open SHALL be left out of it, and
+one paid or taken back meanwhile SHALL leave it, both said on the page. An amount over
+`LIMITS.cents` SHALL be refused beside its field.
+
+#### Scenario: orders that move
+- **WHEN** an order changes while a price is being typed, while something is being added and while the payment is on its way
+- **THEN** each time it is said, the lines are those of the new orders, and the parts noted at the end are theirs
+- *Verifies:* `scripts/evening.py`
+
+#### Scenario: another round
+- **WHEN** a third round is served while the bill of two has its total typed
+- **THEN** the page says so, shows it unmarked, and the bill noted has the first two
+- *Verifies:* `scripts/evening.py`
+
+#### Scenario: too much
+- **WHEN** 2,500 € are typed as a total, or a price that comes to more than 2,000 € for all its units
+- **THEN** the field says how much it takes at most
+- *Verifies:* `scripts/evening.py`, `prices.test.ts: an amount the table would not take is told from one that is not an amount`
 
 ### Requirement: Only closed rounds that are paid or billed move money
 

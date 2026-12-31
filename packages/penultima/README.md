@@ -114,7 +114,8 @@ Spanish.
   such and cleared in one tap in another bar; they never change an earlier round. An
   order that changes afterwards moves to its new line and the round is marked
   (`moved`) until somebody looks at its prices; prices sent for orders that have changed
-  meanwhile (`seen`) are refused.
+  meanwhile (`seen`) are refused, and the page matches them again and says so
+  (`followOrders` in `web/app.js`).
 - **One bill at the end.** When the bar charges everything together, "Nos lo cobran
   todo al final" (`serve`) puts the round on the table with nobody paying it, and the
   table remembers it (`atEnd`): the following rounds ask only "Ya está pedida".

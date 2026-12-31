@@ -65,6 +65,40 @@ class Phone:
             }"""
         )
 
+    def table(self, expression):
+        """Something of the `table` as the server has it."""
+        return self.page.evaluate(
+            f"""async () => {{
+              const {{ shares }} = await import("/money.js");
+              const answer = await fetch(`/api${{location.pathname}}?v=0`);
+              const table = await answer.json();
+              return {expression};
+            }}"""
+        )
+
+    def paid(self, parts):
+        """What each one has in the last round."""
+        got = self.table("[...shares(table, table.rounds.at(-1)).parts.values()]")
+        if got != parts:
+            self.problems.append(f"the bar's prices came out as {got}, not {parts}")
+
+    def change(self, person, kind):
+        """Puts right an order of the round at the bar."""
+        self.page.locator('[data-key="fix"]').click()
+        self.page.locator(f'[data-key="edit-{person}"]').click()
+        self.page.locator(f'#sheet [data-key="drink-{kind}"]').click()
+        self.page.wait_for_timeout(400)
+        if self.page.locator("#sheet[open]").count():
+            self.tap("Cerrar", exact=True)
+
+    def round(self, orders):
+        """Calls a round, these phones order and it goes to the bar."""
+        self.call()
+        for phone, kind in orders.items():
+            phone.drink(kind)
+        self.page.get_by_text(f"Ya han pedido: {len(orders) - 1}").wait_for()
+        self.tap("Voy a la barra")
+
     def call(self):
         self.tap("¡Otra ronda!")
         self.page.get_by_text("La has pedido tú").wait_for()
@@ -179,6 +213,8 @@ def evening(site, ana, beto, caro):
     expect(caro.page.get_by_text("Estás en paz")).to_be_visible()
     lost_taps(ana, beto)
     bar_prices(ana, beto, caro)
+    orders_that_move(ana, beto, caro)
+    another_round(ana, beto, caro)
 
 
 def called_by_mistake(ana, beto):
@@ -273,9 +309,7 @@ def bar_prices(ana, beto, caro):
     ana.refused(re.compile("Cada uno, Dobles"), "3,,", "Listo", "Revisa", "3,20")
     expect(sheet).to_contain_text("unos 9,40")
     ana.shot("bar_prices")
-    beto.page.locator('[data-key="fix"]').click()
-    beto.page.locator('[data-key="edit-2"]').click()
-    beto.page.locator('#sheet [data-key="drink-doble"]').click()
+    beto.change(2, "doble")
     expect(ana.page.locator("#toast")).to_contain_text("Acaba de cambiar un pedido")
     expect(sheet).to_contain_text("3 Dobles")
     expect(sheet).to_contain_text("Suman 9,60")
@@ -294,15 +328,89 @@ def bar_prices(ana, beto, caro):
     ana.shot("priced")
     ana.tap("Pagado")
     ana.page.locator("button.cap").wait_for()
-    parts = ana.page.evaluate(
-        """async () => {
-          const { shares } = await import("/money.js");
-          const table = await (await fetch(`/api${location.pathname}?v=0`)).json();
-          return [...shares(table, table.rounds.at(-1)).parts.values()];
-        }"""
-    )
-    if parts != [320, 720, 720]:
-        ana.problems.append(f"the bar's prices came out as {parts}")
+    ana.paid([320, 720, 720])
+
+
+def orders_that_move(ana, beto, caro):
+    """No price goes to an order it was not put for, whenever that order changes."""
+    ana.round({ana: "doble", beto: "cana", caro: "vermu"})
+    ana.tap("¿Quién paga?")
+    ana.tap("Poner los precios del bar")
+    ana.tap("Borrarlos: es otro bar")
+    sheet, toast = ana.page.locator("#sheet"), ana.page.locator("#toast")
+    changed = "Acaba de cambiar un pedido"
+
+    # The line above the one being typed goes away.
+    vermouth = ana.page.get_by_label("Precio, Vermú")
+    vermouth.click()
+    ana.page.keyboard.type("4")
+    beto.change(2, "doble")
+    expect(toast).to_contain_text(changed)
+    expect(vermouth).to_be_focused()
+    ana.page.keyboard.type(",5")
+    expect(vermouth).to_have_value("4,5")
+    expect(ana.page.get_by_label("Cada uno, Dobles")).to_have_value("")
+    toast.get_by_role("button", name="Cerrar aviso").click()
+    ana.refused("Cada uno, Dobles", "1100", "Listo", "Como mucho, 2000 €", "3")
+
+    # While something else is being added.
+    ana.tap("+ Añadir algo")
+    ana.write("¿Qué es?", "Bravas")
+    beto.change(2, "vermu")
+    ana.page.wait_for_timeout(1500)
+    ana.write("¿Cuánto cuesta?", "6")
+    ana.tap("Añadir", exact=True)
+    expect(toast).to_contain_text(changed)
+    expect(sheet).to_contain_text("2 Vermús")
+    expect(sheet).to_contain_text("1 Doble")
+    ana.shot("moved_meanwhile")
+    ana.tap("Listo", exact=True)
+
+    # While the payment is on its way.
+    held = []
+    ana.page.route("**/api/m/*/act", held.append, times=1)
+    ana.refusing = True
+    ana.tap("Pago yo")
+    ana.tap("Pagado")
+    beto.change(2, "doble")
+    ana.page.wait_for_timeout(1500)
+    held[0].continue_()
+    expect(toast).to_contain_text(changed)
+    expect(sheet).to_contain_text("2 Dobles")
+    expect(sheet).to_contain_text("6,50")
+    ana.refusing = False
+    ana.shot("moved_on_the_way")
+    ana.tap("Pagado")
+    ana.page.locator("button.cap").wait_for()
+    ana.paid([500, 500, 650])
+
+
+def another_round(ana, beto, caro):
+    """A round served while a bill is being typed stays out of it until it is marked."""
+    for phones in ((ana, beto, caro), (beto, caro, ana)):
+        phones[0].round({phone: "cana" for phone in phones})
+        phones[0].page.locator('[data-key="serve"]').click()
+        for phone in phones:
+            phone.page.locator("button.cap").wait_for()
+    ana.page.locator('[data-key="bill"]').click()
+    ana.tap("Ya tenemos la cuenta")
+    sheet = ana.page.locator("#sheet")
+    expect(sheet).to_contain_text("De las 2 rondas")
+    ana.refused("¿Cuánto ha sido?", "2500", "Pagado", "Como mucho, 2000 €", "20")
+    ana.tap("Pago yo")
+    beto.round({beto: "vermu", caro: "vermu"})
+    beto.tap("Me voy a la barra")
+    beto.page.locator('[data-key="serve"]').click()
+    expect(ana.page.locator("#toast")).to_contain_text("Hay otra ronda sin pagar")
+    expect(sheet).to_contain_text("De 2 de las 3 rondas")
+    unmarked = sheet.locator('[aria-pressed="false"][data-key^="covers-"]')
+    expect(unmarked).to_have_count(1)
+    ana.shot("another_round")
+    ana.tap("Pagado")
+    expect(sheet).to_contain_text("La dolorosa")
+    bills = ana.table("table.rounds.slice(-3).map(({ bill }) => bill !== undefined)")
+    if bills != [True, True, False]:
+        ana.problems.append(f"the bill took these of the last three rounds: {bills}")
 
 
 def main():

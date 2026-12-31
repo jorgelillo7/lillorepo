@@ -15,7 +15,8 @@ import { DRINK, DRINKS, OTHER, PASS } from "./drinks.js";
  * @typedef {{ n: number, by: number, state: "open" | "closed" | "void", payer: number | null,
  *   cents: number | null, picks: Record<string, Pick>, closer?: number, served?: boolean, bill?: number, pot?: boolean,
  *   lines?: Line[], moved?: boolean }} Round
- * `cents` is null only with `lines`, when nobody typed the total.
+ * `cents` is null when nobody typed the total: it is what the `lines` add up to or, once orders
+ * that changed have left none, an estimate.
  * @typedef {{ id: number, payer: number, cents: number | null, pot?: boolean, lines?: Line[], moved?: boolean }} Bill
  * @typedef {{ keeper: number, puts: { id: number, person: number, cents: number }[], closed?: boolean }} Pot
  * @typedef {{ id: number, from: number, to: number, cents: number }} Payment
@@ -149,8 +150,22 @@ export const roundsOf = (/** @type {Tab} */ tab, /** @type {Bill} */ bill) => ta
  */
 export function billOf(tab, bill) {
   if (bill.lines) return lineShares(tab, bill.lines, bill.cents);
-  const total = bill.cents ?? 0;
-  return { total, estimated: false, parts: billShares(tab, roundsOf(tab, bill), total) };
+  const rounds = roundsOf(tab, bill);
+  const total = bill.cents ?? sum(rounds.map((round) => shares(tab, round).estimate));
+  return { total, estimated: bill.cents === null, parts: billShares(tab, rounds, total) };
+}
+
+/**
+ * The rounds and the bills somebody has to look at: an order changed after their prices were
+ * noted, or left a bill without any. What a pot already shared out paid stays as it is.
+ * @param {Tab} tab
+ */
+export function toReview(tab) {
+  const stays = (/** @type {Round | Bill} */ { pot }) => pot && tab.pot?.closed;
+  return {
+    rounds: tab.rounds.filter((round) => round.state === "closed" && round.moved && round.payer !== null && !stays(round)),
+    bills: (tab.bills ?? []).filter((bill) => (bill.moved || (bill.cents === null && !bill.lines)) && billOf(tab, bill).parts.size > 0 && !stays(bill)),
+  };
 }
 
 /**
@@ -305,14 +320,17 @@ export function lineName(/** @type {Line} */ { name, n, of }) {
   return drink && (name === drink.one || name === drink.many) ? (n === 1 ? drink.one : drink.many) : name;
 }
 
-/** The latest price noted at the table for one of what was ordered as `of`; null if there is none. */
+/**
+ * The latest price noted at the table for one of what was ordered as `of`; null if there is none.
+ * A line that was shared, as a bucket, says nothing of what one costs.
+ */
 function lastPrice(/** @type {Tab} */ tab, /** @type {string} */ of) {
   const noted = [
     ...tab.rounds.map(({ n, lines }) => ({ n, lines })),
     ...(tab.bills ?? []).map(({ id, lines }) => ({ n: Math.max(0, ...tab.rounds.filter(({ bill }) => bill === id).map(({ n }) => n)), lines })),
   ].sort((a, b) => b.n - a.n);
   for (const { lines } of noted) {
-    const line = lines?.find((one) => one.of === of && one.cents !== null);
+    const line = lines?.find((one) => one.of === of && one.cents !== null && sum(Object.values(one.who)) === one.n);
     if (line) return Math.round(/** @type {number} */ (line.cents) / line.n);
   }
   return null;

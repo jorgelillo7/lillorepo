@@ -2,6 +2,7 @@
 // Pure, so two actions at once are settled by applying them one after the other.
 
 import { COUNTS_AS, DRINK, OTHER, PASS } from "../web/drinks.js";
+import { MOST } from "../web/euros.js";
 import { accounts, lineShares, linesOf, moveOrder, orderMark, owing, roundsOf, settle, usual } from "../web/money.js";
 import type { Bill, Line, Person, Pick, Round, Tab } from "./types.ts";
 
@@ -14,7 +15,7 @@ export const LIMITS = {
   payments: 200,
   bills: 20,
   puts: 120,
-  cents: 200_000,
+  cents: MOST,
   seats: 6,
   /** The bar's prices: the characters of a line's name, the units in one, the lines of a round or a bill and of a table. */
   line: 40,

@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { LIMITS, act, addPerson, newTab, sit } from "../src/tab.ts";
 import type { Line, Round, Tab } from "../src/types.ts";
-import { accounts, billOf, lineName, lineShares, linesOf, order, orderMark, potOf, settle, shares } from "../web/money.js";
+import { accounts, billOf, lineName, lineShares, linesOf, order, orderMark, potOf, settle, shares, toReview } from "../web/money.js";
+import { MOST, amountFault } from "../web/euros.js";
 import { environment, phone, tokenHash } from "./support.ts";
 
 const [ANA, BETO, CARO, DANI] = [1, 2, 3, 4];
@@ -262,6 +263,49 @@ describe("an order that changes after its prices were noted", () => {
     expect(balances(tab)).toEqual([0, 0, 0, 0]);
   });
 
+  test("a bill left with no price by its orders is worth a guess, and somebody is told, until it has an amount", () => {
+    const { tab, as, drink, priced } = table();
+    drink({ [ANA]: "cubata" });
+    as("bill", { payer: BETO, ...priced([1], { cubata: 1200 }) });
+    as("pick", { round: 1, person: ANA, d: "paso" });
+    expect([balances(tab), toReview(tab).bills]).toEqual([[0, 0, 0, 0], []]);
+    as("pick", { round: 1, person: ANA, d: "doble" });
+    expect(billOf(tab, tab.bills![0])).toMatchObject({ total: 350, estimated: true });
+    expect(balances(tab)).toEqual([-350, 350, 0, 0]);
+    expect(toReview(tab).bills).toHaveLength(1);
+    as("bill", { bill: tab.bills![0].id, payer: BETO, cents: 400 });
+    expect(billOf(tab, tab.bills![0])).toMatchObject({ total: 400, estimated: false });
+    expect(toReview(tab).bills).toEqual([]);
+  });
+
+  test("what changed is to be looked at until the pot that paid it is shared out", () => {
+    const { tab, as, drink, priced } = table();
+    as("put", { cents: 2000, people: [ANA, BETO], after: 0 });
+    drink(NIGHT);
+    as("pay", { round: 1, pot: true, ...priced([1], { cubata: 1200, cana: 180 }) });
+    drink(NIGHT);
+    as("bill", { pot: true, ...priced([2], { cubata: 1200, cana: 180 }) });
+    drink(NIGHT);
+    as("pay", { round: 3, payer: ANA, ...priced([3], { cubata: 1200, cana: 180 }) });
+    for (const round of [1, 2, 3]) as("pick", { round, person: BETO, d: "cana" });
+    const seen = () => [toReview(tab).rounds.map(({ n }) => n), toReview(tab).bills.length];
+    expect(seen()).toEqual([[1, 3], 1]);
+    as("share");
+    expect(seen()).toEqual([[3], 0]);
+  });
+
+  test("the price of a bucket is not offered as the price of each drink", () => {
+    const { tab, as, drink, priced } = table();
+    const beers = { [ANA]: "tercio", [BETO]: "tercio", [CARO]: "tercio" };
+    drink(beers);
+    as("pay", { round: 1, payer: ANA, ...priced([1], { tercio: 350 }) });
+    drink(beers);
+    const { seen, lines } = priced([2], {});
+    as("pay", { round: 2, payer: ANA, seen, lines: [{ ...lines[0], name: "Cubo", n: 1, cents: 900 }] });
+    drink(beers);
+    expect(linesOf(tab, [tab.rounds[2]])[0].cents).toBe(3 * 350);
+  });
+
   test("prices put to an order that has just changed are refused, and nothing is noted", () => {
     const { tab, as, drink, priced } = table();
     drink(NIGHT);
@@ -272,6 +316,14 @@ describe("an order that changes after its prices were noted", () => {
     as("pay", { round: 1, payer: ANA, ...priced([1], { cubata: 1200, cana: 180 }) });
     expect(balances(tab)).toEqual([2580, -1200, -180, -1200]);
   });
+});
+
+test("an amount the table would not take is told from one that is not an amount", () => {
+  expect(["", "0", "1,80", "2000"].map((text) => amountFault(text))).toEqual([null, null, null, null]);
+  expect(["2000,01", "9999"].map((text) => amountFault(text))).toEqual(["too-much", "too-much"]);
+  expect(["x", "1,805", "12000"].map((text) => amountFault(text))).toEqual(["cents", "cents", "cents"]);
+  expect([amountFault("700", 2), amountFault("700", 3)]).toEqual([null, "too-much"]);
+  expect(MOST).toBe(LIMITS.cents);
 });
 
 describe("the prices on the server", () => {
