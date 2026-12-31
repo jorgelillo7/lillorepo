@@ -1260,6 +1260,7 @@ function ticketCard(draft, back) {
     h("p", {}, h("strong", {}, `Del ticket: ${items.length === 1 ? "1 línea" : `${items.length} líneas`}${total === null ? "" : ` y ${euros(total)}`}.`), " Mira que esté bien antes de darle a «Listo»."),
     total === null && h("p", {}, "No se lee el total: ponlo tú en la hoja de antes."),
     total !== null && typedTotal(draft) !== null && typedTotal(draft) !== total && h("p", { class: "down" }, `Has puesto que son ${euros(typedTotal(draft))}, y el ticket dice ${euros(total)}.`),
+    draft.ticket.other !== null && h("p", { class: "down" }, `En otras partes del ticket pone ${euros(draft.ticket.other)}: mira si el total es ese.`),
     lacks && h("p", { class: "down" }, vat ? `Lo leído suma ${euros(off)} menos que el ticket, lo mismo que pone de IVA: puede que vaya aparte, o que falte una línea.` : off > 0 ? `Lo leído suma ${euros(off)} menos que el ticket: puede que falte una línea o que un precio esté mal leído.` : `Lo leído suma ${euros(-off)} más que el ticket: puede que sobre algo o que un precio esté mal leído.`),
     discount > 0 && h("p", {}, `Tiene un descuento de ${euros(discount)}, para repartir entre todos.`),
     tax && h("p", {}, `El IVA va aparte: ${euros(off)}. ${draft.spread ? "Se reparte entre todos." : "Mira los precios antes de repartirlo."}`),

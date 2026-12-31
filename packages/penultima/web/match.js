@@ -338,6 +338,8 @@ export function joined(items, orders, { group, how, bucket = false }) {
     for (const order of orders) for (const [id, units] of Object.entries(order.who)) who[id] = (who[id] ?? 0) + units;
     return [{ ...first, ...same, name: cut(items[0].name), ordered, n, cents, who, bucket: true }, ...rest.map((order) => ({ ...order, ...same, cents: cents === null ? null : 0, inside: items[0].name }))];
   }
+  // What the table ordered says how many as well as the ticket does.
+  if (how === "sure" && items.length === 1 && n === asked && same.doubt === "count" && orders.length === 1) same.doubt = null;
   if (orders.length === 1) return [{ ...orders[0], ...same, name: name ?? orders[0].name, ...(name ? { ordered } : {}), n, cents, ...(n === asked ? {} : { asked }) }];
   const parts = cents === null ? null : split(cents, orders.map((order) => order.n));
   return orders.map((order, i) => ({ ...order, ...same, cents: parts && parts[i] }));

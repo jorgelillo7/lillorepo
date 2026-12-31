@@ -313,7 +313,7 @@ const TRIES = [
 /**
  * Reads what is inside the corners in several ways and keeps the one whose sums are right or, with
  * none, the one with fewest doubts. Null when no way gives a ticket.
- * @template {{ items: { doubt: unknown, cents: number | null }[], off: number | null, tax: boolean }} T
+ * @template {{ items: { doubt: unknown, cents: number | null }[], off: number | null, tax: boolean, other?: number | null }} T
  * @param {{ read: (grey: Grey, layout: "6" | "4") => Promise<string[]> }} reader
  * @param {Grey} grey
  * @param {Corners} corners
@@ -326,7 +326,7 @@ export async function readPhoto(reader, grey, corners, understand, tell = () => 
   const since = Date.now();
   /** @type {T | null} */
   let best = null;
-  const good = (/** @type {T | null} */ ticket) => ticket !== null && (ticket.off === 0 || ticket.tax) && ticket.items.every(({ doubt }) => !doubt);
+  const good = (/** @type {T | null} */ ticket) => ticket !== null && (ticket.off === 0 || ticket.tax) && !ticket.other && ticket.items.every(({ doubt }) => !doubt);
   const worth = (/** @type {T | null} */ ticket) => (ticket ? ticket.items.filter(({ cents, doubt }) => cents !== null && !doubt).length * 2 + ticket.items.length / 100 + (ticket.off === 0 ? 1000 : ticket.off === null ? 0 : 2) : -1);
   for (const [i, attempt] of TRIES.entries()) {
     // A slow phone is not kept trying: whoever took the photo can turn it or take another.

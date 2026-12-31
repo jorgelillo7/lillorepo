@@ -148,6 +148,67 @@ describe("a difference the ticket does not explain", () => {
   });
 });
 
+describe("what is misread and still adds up", () => {
+  const doubts = (text: string) => read(text)?.items.map(({ doubt }) => doubt);
+
+  test("the VAT line with its letters spoiled is not something sold", () => {
+    for (const line of ["0VA 10% 1,00", "IV0A 10 % 1,00", "9V4 10,00% 1,00", "x 10% 1,00"]) expect(read(`2 Caña 2,00 4,00\n1 Tortilla 6,00 6,00\n${line}\nTOTAL 11,00`), line).toMatchObject({ off: 100, tax: true, items: [{}, { name: "Tortilla" }] });
+    expect(read("1 Tortilla 6,00 6,00\n1 Vino 5,00 5,00\nVA 10% 1,00\nTOTAL 11,00")).toMatchObject({ off: 0, tax: false, items: [{}, { name: "Vino" }] });
+    // The rate spoiled too: under a subtotal, nothing sold is a tenth of the rest.
+    for (const line of ["IVA910% 1,00", "I1A 0% 1,00", "IVA10 1,00"]) expect(read(`2 Caña 2,00 4,00\n1 Tortilla 6,00 6,00\nSUBTOTAL 10,00\n${line}\nTOTAL 11,00`), line).toMatchObject({ off: 100, tax: true, items: [{}, {}] });
+    expect(read("2 Caña 2,00 4,00\n1 Tortilla 6,00 6,00\n1 Pan 1,00 1,00\nTOTAL 11,00")?.items).toHaveLength(3);
+    // The rate has to be the one of what is sold, and a beer without alcohol has none.
+    expect(brief("Caña 2,00\nTostada 10% 3,00\nTOTAL 5,00")).toHaveLength(2);
+    expect(brief("1 Mahou 0,0% 3,00\nTOTAL 3,00")).toHaveLength(1);
+  });
+
+  test("how many is in doubt when the amount does not part into so many", () => {
+    expect(brief("4 Tinto 21,20\n9 Doble 49,80\nTOTAL 71,00")).toEqual([[4, "Tinto", 2120], [9, "Doble", 4980, "count"]]);
+    // The bar's other prices end in 0 or 5.
+    expect(doubts("4 Tinto 21,20\n2 Agua 3,00\n6 Doble 9,96\nTOTAL 34,16")).toEqual([null, null, "count"]);
+    expect(doubts("4 Tinto 7,96\n2 Agua 2,98\n6 Doble 9,96\nTOTAL 20,90")).toEqual([null, null, null]);
+  });
+
+  test("how many is in doubt when each would be nearly free", () => {
+    expect(doubts("2 Caña 4,00\n78 Gin Tonic 23,40\nTOTAL 27,40")).toEqual([null, "count"]);
+    expect(doubts("2 Caña 4,00\n10 Pan 5,00\nTOTAL 9,00")).toEqual([null, null]);
+  });
+
+  test("how many is in doubt when its figure is stuck to the name", () => {
+    expect(doubts("Radler 7,60\n4ortilla 4,00\nTOTAL 11,60")).toEqual([null, "count"]);
+    expect(brief("2 Caña 4,00\n4.Fanta 8,00\nTOTAL 12,00")).toEqual([[2, "Caña", 400], [4, "Fanta", 800, "count"]]);
+    expect(doubts("2 Caña 4,00\n363oca Cola 7,80\nTOTAL 11,80")).toEqual([null, "count"]);
+    // The price of one says it, or every line is printed so.
+    expect(doubts("Radler 7,60\n4Tortilla 1,00 4,00\nTOTAL 11,60")).toEqual([null, null]);
+    expect(doubts("2Caña 4,00\n4Tortilla 4,00\nTOTAL 8,00")).toEqual([null, null]);
+    expect(doubts("Radler 7,60\n7up 2,30\nTOTAL 9,90")).toEqual([null, null]);
+  });
+
+  test("how many is in doubt when the ticket says it of all the others, ones too", () => {
+    expect(doubts("1 Caña 2,00\n2 Agua 3,00\nDoble 9,00\nTOTAL 14,00")).toEqual([null, null, "count"]);
+    expect(doubts("Caña 2,00\n2 Agua 3,00\nDoble 3,00\nTOTAL 8,00")).toEqual([null, null, null]);
+  });
+
+  test("how many is put right when the total says the amount and the price of one goes into it", () => {
+    expect(brief("35Cafe 5,30 1590\n1 Pan 1,00 1,00\nTOTAL 16,90")?.[0]).toEqual([3, "Cafe", 1590, "count"]);
+  });
+
+  test("a price stuck to its name is read", () => {
+    expect(brief("Ron Cola1,00\nRioja 7,10\nTOTAL 8,10")).toEqual([[1, "Ron Cola", 100], [1, "Rioja", 710]]);
+    expect(brief("Mahou0,0 3,00\nRioja 7,10\nTOTAL 10,10")?.[0].slice(1)).toEqual(["Mahou0,0", 300]);
+  });
+
+  test("another total said twice elsewhere is told", () => {
+    const lines = "1 Agua 1,00\n1 Pan 2,50\nTOTAL 3,50\n";
+    expect(read(`${lines}BASE 12,27 IVA 10% 1,23\nTARJETA 13,50`)).toMatchObject({ total: 350, off: 0, other: 1350 });
+    expect(read(`${lines}BASE 12,27 IVA 10% 1,23\nEFECTIVO 20,00\nCAMBIO 6,50`)).toMatchObject({ other: 1350 });
+    // One alone may be the one misread, or what one of them paid.
+    expect(read(`${lines}TARJETA 13,50`)?.other).toBe(null);
+    expect(read(`${lines}BASE 3,18 IVA 10% 0,32\nTARJETA 13,50`)?.other).toBe(null);
+    expect(read(`${lines}BASE 3,18 IVA 10% 0,32\nTARJETA 3,50`)?.other).toBe(null);
+  });
+});
+
 test("the 0,0 of a beer is its name and not an amount", () => {
   expect(read("1 Cerveza 3,50 3,50\n1 Mahou 0.0 3,00 3,00\n2 Estrella 0,0 6,00\nTOTAL 12,50")?.items).toMatchObject([{}, { name: "Mahou 0.0", cents: 300, doubt: null }, { name: "Estrella 0,0", n: 2, cents: 600 }]);
   expect(read("1 Tostada 0,0 3,00 3,00\n2 0,0 3,50 7,00\n1 Cerveza 00 2,50\n1 Mahou 0,O 3,00 3,00\n1 Heineken 0,0% 3,00\n1 Coca Cola Zero Zero 2,50\nTOTAL 21,00")).toMatchObject({

@@ -390,3 +390,11 @@ describe("what nobody ordered, before paying", () => {
     expect(without(ticket, [{ ...theirs[0], cents: null }])).toBe(null);
   });
 });
+
+test("a count in doubt is certain when the table ordered as many", () => {
+  const read = readTicket(["2 Caña 4,00", "4Vermut 14,00", "TOTAL 18,00"])!;
+  expect(read.items[1].doubt).toBe("count");
+  const doubtWith = (n: number) => linesFrom(read.items, [order("vermu", n, "Vermús")], [1]).lines[0].doubt;
+  expect(doubtWith(4)).toBe(null);
+  expect(doubtWith(3)).toBe("count");
+});

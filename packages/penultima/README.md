@@ -285,6 +285,7 @@ penultima/
 ```bash
 npm ci                                   # once
 npm test && npm run typecheck            # what CI runs
+FUZZ=60000 npx vitest run tests/fuzz.test.ts   # 120,000 spoiled tickets, and each one read wrong in silence
 npm run dev                              # local site with a local D1 at http://localhost:8787
 npm run deploy                           # migrations + upload
 python3 scripts/evening.py               # an evening with three phones, on `npm run dev` or --site

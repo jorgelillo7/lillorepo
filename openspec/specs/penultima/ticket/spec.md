@@ -199,6 +199,26 @@ wait for somebody to say so. A total somebody typed SHALL NOT be replaced: the d
 - **THEN** its doubt stays
 - *Verifies:* `ticket.test.ts: keeps the doubt of a line whose price does not go into an amount that adds up`
 
+#### Scenario: misread, and it still adds up
+- **WHEN** the total is right and how many of something has nothing on its line to prove it, and it is stuck to the name, or lacks where all the others say it, or the amount does not part into so many, or each would cost under `CHEAP` (0.50 €, `web/ticket.js`) or a price that does not end in 0 or 5 as the bar's others do
+- **THEN** how many is marked for somebody to look at, unless as many were ordered and it is certain which order it is
+- *Verifies:* `ticket.test.ts: how many is in doubt when the amount does not part into so many`, `ticket.test.ts: how many is in doubt when each would be nearly free`, `ticket.test.ts: how many is in doubt when its figure is stuck to the name`, `ticket.test.ts: how many is in doubt when the ticket says it of all the others, ones too`, `ticket.test.ts: how many is put right when the total says the amount and the price of one goes into it`, `match.test.ts: a count in doubt is certain when the table ordered as many`
+
+#### Scenario: the word of the VAT is spoiled
+- **WHEN** a line of a few letters has the amount that a rate of the VAT makes of all the others, and the total agrees
+- **THEN** it is the VAT and not something sold
+- *Verifies:* `ticket.test.ts: the VAT line with its letters spoiled is not something sold`
+
+#### Scenario: another total elsewhere on the ticket
+- **WHEN** the lines and the total agree, and the card or the cash less its change agrees with the VAT and its base on another amount
+- **THEN** the page says that amount; one of them alone is not enough
+- *Verifies:* `ticket.test.ts: another total said twice elsewhere is told`
+
+#### Scenario: thousands of spoiled tickets
+- **WHEN** invented tickets have lines lost and figures lost, changed or added, always the same ones
+- **THEN** what is shared is the total to the cent, those read wrong with nothing said and those doubted for nothing stay under the ceilings of the test, and a ticket read whole is never doubted
+- *Verifies:* `fuzz.test.ts: spoiled tickets: what is shared is the total, and hardly any is wrong in silence`
+
 #### Scenario: what is still in doubt when it is going to be paid
 - **WHEN** somebody is done with the prices and some line is a guess, was not read well, is not on the ticket or belongs to nobody
 - **THEN** the sheet that pays says how many are left to look at, with the only way back to them, and lets it be paid; what was free is not one of them
