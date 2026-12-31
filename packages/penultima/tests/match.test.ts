@@ -40,6 +40,7 @@ describe("a ticket against what was ordered", () => {
 
   test("does not take one brand or spirit for another", () => {
     expect(pairs([item(1, "FANTA LIMON")], [order("refresco:coca-cola zero", 1, "Coca-Cola Zero")])).toEqual([]);
+    expect(pairs([item(1, "TONICA")], [order("refresco:coca-cola", 1, "Coca-Cola")])).toEqual([]);
     expect(pairs([item(1, "GIN TONIC")], [order("cubata:ron con coca-cola", 1, "Ron con Coca-Cola")])).toEqual([]);
     expect(pairs([item(1, "JB COLA")], [order("cubata:whisky con coca-cola", 1, "Whisky con Coca-Cola")])).toEqual([["guess", "JB COLA", "Whisky con Coca-Cola"]]);
     expect(pairs([item(1, "Verdejo"), item(1, "Rioja")], [order("vino:vino tinto", 1, "Vino tinto"), order("vino:vino blanco", 1, "Vino blanco")])).toEqual([["guess", "Rioja", "Vino tinto"], ["guess", "Verdejo", "Vino blanco"]]);

@@ -59,6 +59,7 @@ const SORTS = [
   "rosado",
   "coca zero pepsi",
   "fanta kas naranjada limonada",
+  "tonica schweppes",
   "nestea",
   "aquarius",
   "sprite seven",
