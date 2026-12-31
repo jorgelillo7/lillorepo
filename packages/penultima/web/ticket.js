@@ -1,0 +1,285 @@
+// What a bar's ticket says, from the lines of text read in its photo. Nothing is put right in
+// silence: an amount is only repaired when the ticket's own arithmetic leaves one way to do it, and
+// what stays in doubt says so.
+
+/**
+ * One line of the ticket. `cents` is null when its amount could not be read. `doubt`:
+ * `price`, no amount was read; `amount`, it was read badly; `fixed`, it was put right from the
+ * others; `sum`, units by price is not the amount.
+ * @typedef {"price" | "amount" | "fixed" | "sum"} Doubt
+ * @typedef {{ name: string, n: number, cents: number | null, unit: number | null, doubt: Doubt | null }} Item
+ * `off` is what the total has over the lines, less the discounts; null with no total read. `tax`:
+ * that difference is the VAT, charged apart; `notax`: the ticket says it is not in the total.
+ * @typedef {{ items: Item[], total: number | null, discount: number, off: number | null, tax: boolean, notax: boolean }} Ticket
+ * How an amount could be read, the likeliest first; not `sure` when none of them is as printed.
+ * @typedef {{ values: number[], sure: boolean }} Amount
+ */
+
+const plain = (/** @type {string} */ text) => text.normalize("NFD").replace(/\p{Mn}/gu, "").toUpperCase();
+const sum = (/** @type {number[]} */ numbers) => numbers.reduce((a, b) => a + b, 0);
+
+const TOTAL = /\b(?:T[O0]TA[L1I]|A PAGAR)\b/;
+const NOT_THE_TOTAL = /SUB ?-?T[O0]TA[L1I]|\b(?:BASE|NETO|CUOTA|IVA|IGIC|UNIDADES|ARTICULOS|DTO|DESCUENTO)\b/;
+const TAX = /\b[I1L]\.?V\.?A\b|\bIGIC\b|\bCUOTA\b|\bIMPUESTOS?\b|\bBASE\b|\bNETO\b/;
+const PAID = /\b(?:EFECTIVO|TARJETA|VISA|MASTERCARD|TEF|CAMBIO|ENTREGAD?[OA]?|DEVOLUCION|COBRADO|PAGADO|FORMA DE PAGO|BIZUM|CONTACTLESS|POR PERSONA|PROPINA)\b/;
+const HEADING = /\b(?:FACTURA|TICKET|MESA|FECHA|HORA|CAMARER[OA]|ATENDIO|ATENDID[OA]|C\.?I\.?F|N\.?I\.?F|TEL|TLFN?O?|TELEFONO|PAX|COMENSALES|NOMBRE|CALLE|AVDA|PLAZA|GRACIAS|SERIE|PEDIDO)\b|\bC\//;
+const COLUMNS = /\b(?:CANT|CANTIDAD|UDS?|UNID|DESCRIPCION|CONCEPTO|ARTICULO|PRODUCTO|PRECIO|IMPORTE)\b/;
+const DISCOUNT = /\b(?:DTO|DESCUENTO|DESC|INVITACION|INVITADO|PROMO|PROMOCION|CUPON)\b/;
+const WHEN = /\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\b\d{1,2}:\d{2}\b/;
+
+/** The amounts a piece of text can stand for, or null when it is not one; "9,0027,00" is two. */
+function amountsIn(/** @type {string} */ token) {
+  let text = token.replace(/(?:€|EUR|E)+$/i, "").replace(/^[€'"“”‘’`]+|['"“”‘’`;:|]+$/g, "");
+  const minus = /^-|-$/.test(text) ? -1 : 1;
+  text = text.replace(/^-|-$/g, "");
+  if (/^[\dOolISB]+[.,][\dOolISB]+$/.test(text) && /\d/.test(text)) text = text.replace(/[Oo]/g, "0").replace(/[lI]/g, "1").replace(/S/g, "5").replace(/B/g, "8");
+  /** @type {(value: string) => number} */
+  const cents = (value) => minus * Math.round(Number(value.replace(",", ".")) * 100);
+  /** @type {(values: number[], sure: boolean) => Amount} */
+  const as = (values, sure) => ({ values, sure });
+  if (/^\d{1,4}[.,]\d{2}$/.test(text)) return [as([cents(text)], true)];
+  if (/^\d{1,3}\.\d{3},\d{2}$/.test(text)) return [as([cents(text.replace(".", ""))], true)];
+  const two = text.match(/^(\d{1,4}[.,]\d{2})(\d{1,4}[.,]\d{2})$/);
+  if (two) return [as([cents(two[1])], true), as([cents(two[2])], true)];
+  if (/^\d{1,4}[.,]\d$/.test(text)) return [as([cents(text)], false)];
+  // A figure too many: any of the three may be the one that is not there.
+  const three = text.match(/^(\d{1,3})[.,](\d)(\d)(\d)$/);
+  if (three) return [as([...new Set([three[2] + three[3], three[3] + three[4], three[2] + three[4]].map((end) => cents(`${three[1]}.${end}`)))], false)];
+  // The comma was lost, in one amount or in two together.
+  const half = text.length / 2;
+  if (/^\d{6}$|^\d{8}$/.test(text)) return [as([minus * Number(text.slice(0, half))], false), as([minus * Number(text.slice(half))], false)];
+  if (/^\d{3,5}$/.test(text)) return [as([minus * Number(text)], false)];
+  return null;
+}
+const hasPoint = (/** @type {string} */ token) => /\d[.,]\d/.test(token);
+const letters = (/** @type {string} */ text) => (text.match(/\p{L}/gu) ?? []).length;
+
+/**
+ * A line in its parts: how many (null when it does not say), what, and its amounts from left to right.
+ * @returns {{ n: number | null, name: string, amounts: Amount[] }}
+ */
+function partsOf(/** @type {string} */ line) {
+  const tokens = line
+    .replace(/(\d) ?([.,]) (\d{2})(?!\d)/g, "$1$2$3")
+    .replace(/(\d) ([.,]\d{2})(?!\d)/g, "$1$2")
+    .replace(/-\s+(?=\d+[.,]\d{2})/g, "-")
+    .replace(/(\d)\s+(?:€|EUR\b)/gi, "$1€")
+    .trim()
+    .split(/\s+/);
+  let end = tokens.findLastIndex((token) => hasPoint(token) && amountsIn(token));
+  // After the last amount there are only specks, or an amount that has lost its comma.
+  if (end !== -1 && end < tokens.length - 1 && /^\d{3,5}€?$/.test(tokens[end + 1])) end++;
+  if (end === -1) end = tokens.findLastIndex((token) => /^\d{6}$|^\d{8}$/.test(token));
+  if (end !== -1 && letters(tokens.slice(end + 1).join("")) > 6) end = -1;
+  /** @type {Amount[]} */
+  const amounts = [];
+  let start = end;
+  for (; start >= 0 && amounts.length < 3; start--) {
+    const found = amountsIn(tokens[start]);
+    if (!found || (start === 0 && end !== 0 && !hasPoint(tokens[0]))) break;
+    // A bare number is part of the name unless it makes sense of the amount beside it.
+    if (start !== end && !hasPoint(tokens[start]) && !/^0+$/.test(tokens[start])) {
+      const beside = amounts[0]?.values[0];
+      if (!beside || !found.some(({ values }) => values.some((value) => value > 0 && beside % value === 0 && beside / value < 100))) break;
+    }
+    amounts.unshift(...found);
+  }
+  let text = (end === -1 ? tokens : tokens.slice(0, start + 1)).join(" ");
+  /** @type {number | null} */
+  let n = null;
+  const leading =
+    text.match(/^(?:[^\p{L}\d]+|[^\p{L}\d]*\p{L}{1,2}[^\p{L}\d]*\s+)?(\d{1,2})(?:[.,]0{2,3})?(?:\s*(?:x|X|uds?\.?|u\.)\s+|\s*[^\p{L}\d\s]*\s+)(?=.*\p{L}{2})/u) ??
+    // Glued to the name, with or without a speck taken for a letter; not "2x1" nor "7up".
+    text.match(/^[^\p{L}\d]*(\d{1,2})(?!\s*[xX]\s*\d|up\b)(?=\p{Lu}[\p{L}\d]{2})/iu);
+  const times = text.match(/^(.*?)\s*\b(\d{1,2})\s*[xX*]$/) ?? text.match(/^(.*\p{L}.*?)\s+[xX*]\s?(\d{1,2})$/u);
+  const paid = amounts.at(-1)?.values[0] ?? 0;
+  const each = amounts.length > 1 ? amounts[0].values[0] : 0;
+  const second = leading && text.slice(leading[0].length).match(/^(\d{1,2})\s+(?=.*\p{L}{2})/u);
+  const trailing = text.match(/^(.*\p{L}.*?)\s+(\d{1,2})$/u);
+  // Two numbers before the name: the one that makes sense of the amounts is how many.
+  if (leading && second && each && Number(leading[1]) * each !== paid && Number(second[1]) * each === paid) [n, text] = [Number(second[1]), text.slice(leading[0].length + second[0].length)];
+  else if (leading) [n, text] = [Number(leading[1]), text.slice(leading[0].length)];
+  else if (times) [n, text] = [Number(times[2]), times[1]];
+  else if (trailing && each && Number(trailing[2]) * each === paid && Number(trailing[2]) > 1) [n, text] = [Number(trailing[2]), trailing[1]];
+  if (n === 0) n = null;
+  return { n, name: tidy(text, !leading), amounts };
+}
+
+/** A name without the specks round it. `first`: what comes before it may be a quantity read badly. */
+function tidy(/** @type {string} */ text, first = false) {
+  const name = text
+    .replace(/[.·_\-–—=~*]{2,}|[|«»“”"[\]{}<>~^]/g, " ")
+    .replace(first ? /^(?:\s*(?:[^\p{L}\d]+|\p{L})\s+)+/u : /^[^\p{L}\d]+/u, "")
+    .replace(/^(?:\p{L}?[^\p{L}\d\s]+\s+)+/u, "")
+    .replace(/[^\p{L}\d.)%]+$/u, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return name;
+}
+
+/**
+ * The ways of reading a line's units and amounts, the likeliest first. `firm` when units by price
+ * is the amount; `verified` later, by the total.
+ * @param {ReturnType<typeof partsOf>} parts
+ * @returns {{ n: number, options: number[], unit: number | null, firm: boolean, doubt: Doubt | null }}
+ */
+function weigh({ n, amounts }) {
+  if (!amounts.length) return { n: n ?? 1, options: [], unit: null, firm: false, doubt: "price" };
+  const last = /** @type {Amount} */ (amounts.at(-1));
+  const units = amounts.length > 1 ? amounts[0].values : [];
+  for (const paid of last.values) {
+    for (const unit of units) {
+      if (unit > 0 && unit * (n ?? 1) === paid) return { n: n ?? 1, options: [paid], unit, firm: true, doubt: null };
+    }
+  }
+  // How many was not read: price and amount say it.
+  if (n === null && units[0] > 0 && last.sure && last.values[0] % units[0] === 0 && last.values[0] / units[0] < 100) return { n: last.values[0] / units[0], options: [last.values[0]], unit: units[0], firm: true, doubt: null };
+  // A speck beside the quantity was read as one more digit: "74" for 4.
+  const times = units[0] > 0 && last.sure ? last.values[0] / units[0] : 0;
+  if (n !== null && n > 9 && Number.isInteger(times) && times > 0 && String(n).includes(String(times))) return { n: times, options: [last.values[0]], unit: units[0], firm: true, doubt: null };
+  const worked = amounts.length > 1 ? units.map((unit) => unit * (n ?? 1)) : [];
+  return { n: n ?? 1, options: [...new Set([...last.values, ...worked])].filter((cents) => cents >= 0), unit: units[0] ?? null, firm: false, doubt: last.sure ? (units.length ? "sum" : null) : "amount" };
+}
+
+/** The one way of taking an option of each that adds up to `target`; null when there is none or several. */
+function onlyWay(/** @type {number[][]} */ options, /** @type {number} */ target) {
+  /** @type {number[][]} */
+  let found = [];
+  let tries = 0;
+  /** @type {(at: number, left: number, taken: number[]) => void} */
+  const walk = (at, left, taken) => {
+    if (found.length > 1 || ++tries > 20_000) return;
+    if (at === options.length) {
+      if (left === 0) found.push(taken);
+      return;
+    }
+    for (const cents of options[at]) if (cents <= left) walk(at + 1, left - cents, [...taken, cents]);
+  };
+  walk(0, target, []);
+  return found.length === 1 && tries <= 20_000 ? found[0] : null;
+}
+
+/**
+ * Reads the lines of a ticket. Null when they are not one.
+ * @param {string[]} lines
+ * @returns {Ticket | null}
+ */
+export function readTicket(lines) {
+  /** @type {{ parts: ReturnType<typeof partsOf>, name: string }[]} */
+  const read = [];
+  /** @type {{ n: number | null, name: string } | null} */
+  let waiting = null;
+  /** @type {number | null} */
+  let total = null;
+  let subtotal = false;
+  let discount = 0;
+  let notax = false;
+  /** @type {number[]} */
+  const taxes = [];
+  /** @type {number[]} */
+  const paid = [];
+  const counted = () => read.filter(({ parts }) => parts.n !== null).length * 2 >= read.length;
+  /** A name with no amount: the start of the next line, the rest of the one before or something with no price. */
+  const settle = () => {
+    if (!waiting) return;
+    if (waiting.n !== null) read.push({ parts: { n: waiting.n, name: waiting.name, amounts: [] }, name: waiting.name });
+    else if (read.length) read[read.length - 1].name += ` ${waiting.name}`;
+    waiting = null;
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const text = plain(lines[i]);
+    if (/\bIVA\b.*\bNO\b.*\bINCL|\bSIN IVA\b|\bIVA APARTE\b/.test(text)) notax = true;
+    if (TOTAL.test(text) && !NOT_THE_TOTAL.test(text) && !PAID.test(text)) {
+      // Big letters often leave the amount on the line below. The word alone may be the head of a column.
+      const own = partsOf(lines[i]).amounts.at(-1);
+      const below = own ? undefined : partsOf(lines[i + 1] ?? "");
+      const cents = own ?? (below && letters(below.name) < 2 ? below.amounts.at(-1) : undefined);
+      if (!cents) continue;
+      total = Math.max(total ?? 0, cents.values[0]);
+      continue;
+    }
+    const parts = partsOf(lines[i]);
+    if (TAX.test(text) || (subtotal && /^\W*\d{1,2} ?%/.test(text))) {
+      taxes.push(...parts.amounts.flatMap(({ values }) => values));
+      continue;
+    }
+    if (/SUB ?-?T[O0]TA[L1I]/.test(text)) {
+      settle();
+      subtotal = true;
+      continue;
+    }
+    // What was handed over in cash also has the change in it.
+    if (PAID.test(text) && !/EFECTIVO|ENTREG|CAMBIO|PROPINA|PERSONA/.test(text)) paid.push(...parts.amounts.flatMap(({ values }) => values));
+    if (total !== null || PAID.test(text) || WHEN.test(text)) continue;
+    const cents = parts.amounts.at(-1)?.values[0];
+    if (cents !== undefined && (cents < 0 || DISCOUNT.test(text))) {
+      settle();
+      discount += Math.abs(cents);
+      continue;
+    }
+    if (cents === undefined && COLUMNS.test(text)) continue;
+    if (HEADING.test(text) && (parts.n === null || cents === undefined)) continue;
+    const named = letters(parts.name) >= 2;
+    if (cents === undefined) {
+      // Specks read as letters are short; what somebody can order is not.
+      if (!/\p{L}{3}/u.test(parts.name) || (!read.length && parts.n === null && !/\d\s*[xX*]\s*\d/.test(lines[i + 1] ?? ""))) continue;
+      settle();
+      waiting = { n: parts.n, name: parts.name };
+      continue;
+    }
+    if (waiting && (!named || (parts.n === null && (waiting.n !== null || (read.length > 0 && counted()))))) {
+      const name = `${waiting.name} ${named ? parts.name : ""}`.trim();
+      read.push({ parts: { ...parts, n: waiting.n ?? parts.n, name }, name });
+      waiting = null;
+      continue;
+    }
+    settle();
+    if (named || cents > 0) read.push({ parts, name: named ? parts.name : "" });
+  }
+  settle();
+  const priced = read.filter(({ parts }) => parts.amounts.length);
+  // With no total, a page of anything else may have a couple of numbers that look like prices.
+  const solid = priced.filter(({ parts, name }) => name && weigh(parts).doubt === null);
+  if (!priced.length || (total === null && solid.length < 2 && !solid.some(({ parts }) => weigh(parts).firm))) return null;
+  // The bar's name, taken for something with no price, before the lines that already add up.
+  const from = read.indexOf(priced[0]);
+  if (from > 0 && total !== null && sum(priced.map(({ parts }) => weigh(parts).options[0] ?? 0)) - discount === total) read.splice(0, from);
+
+  const weighed = read.map(({ parts }) => weigh(parts));
+  // The total was not seen, or was read badly, and what was paid is what the lines add up to.
+  const lined = sum(weighed.map(({ options }) => options[0] ?? 0)) - discount;
+  if (lined > 0 && lined !== total && paid.includes(lined)) total = lined;
+  /** What the lines may have to add up to: with the VAT in it or, if it is charged apart, without. */
+  const targets = total === null ? [] : [total + discount, ...taxes.filter((tax) => tax > 0 && tax < /** @type {number} */ (total) / 3).map((tax) => /** @type {number} */ (total) + discount - tax)];
+  const first = weighed.map(({ options }) => options[0] ?? 0);
+  const complete = weighed.every(({ options }) => options.length);
+  let cents = first;
+  let right = complete && targets.includes(sum(first));
+  if (!right && complete && total !== null) {
+    // The column was the price of one, and there was no other.
+    const each = weighed.map(({ n, unit, options }) => (unit === null ? options[0] * n : options[0]));
+    const mended = targets.includes(sum(each)) ? each : onlyWay(weighed.map(({ options }) => options), total + discount);
+    if (mended) [cents, right] = [mended, true];
+  }
+  const items = read.map(({ name }, i) => {
+    const { n, unit, options, doubt } = weighed[i];
+    const amount = options.length ? cents[i] : null;
+    /** @type {Doubt | null} */
+    const left = right ? (amount !== first[i] ? "fixed" : null) : doubt;
+    return { name: name || "Sin nombre", n, cents: amount, unit, doubt: left };
+  });
+  // One line without its amount is worth what the others leave, and is said to be worked out.
+  const blank = items.filter((item) => item.cents === null);
+  const known = sum(items.map((item) => item.cents ?? 0));
+  if (blank.length === 1 && total !== null && total + discount > known && weighed.every(({ firm, options }) => firm || !options.length)) Object.assign(blank[0], { cents: total + discount - known, doubt: "fixed" });
+  // The same thing asked for twice is one line with both.
+  for (let i = items.length - 1; i > 0; i--) {
+    const twin = items.findIndex((item) => item.name === items[i].name && item.unit === items[i].unit);
+    if (twin === i || items[i].cents === null || items[twin].cents === null || items[i].doubt || items[twin].doubt) continue;
+    const [{ n, cents }] = items.splice(i, 1);
+    Object.assign(items[twin], { n: items[twin].n + n, cents: Number(items[twin].cents) + Number(cents) });
+  }
+  const added = sum(items.map((item) => item.cents ?? 0));
+  const off = total === null ? null : total + discount - added;
+  return { items, total, discount, off, tax: off !== null && off > 0 && taxes.includes(off), notax };
+}

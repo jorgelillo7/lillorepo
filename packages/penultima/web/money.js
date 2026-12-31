@@ -322,7 +322,7 @@ export function lineName(/** @type {Line} */ { name, n, of }) {
 
 /**
  * The latest price noted at the table for one of what was ordered as `of`; null if there is none.
- * A line that was shared, as a bucket, says nothing of what one costs.
+ * A line that was shared, as a bucket, says nothing of what one costs, nor does one that was free.
  */
 function lastPrice(/** @type {Tab} */ tab, /** @type {string} */ of) {
   const noted = [
@@ -330,8 +330,8 @@ function lastPrice(/** @type {Tab} */ tab, /** @type {string} */ of) {
     ...(tab.bills ?? []).map(({ id, lines }) => ({ n: Math.max(0, ...tab.rounds.filter(({ bill }) => bill === id).map(({ n }) => n)), lines })),
   ].sort((a, b) => b.n - a.n);
   for (const { lines } of noted) {
-    const line = lines?.find((one) => one.of === of && one.cents !== null && sum(Object.values(one.who)) === one.n);
-    if (line) return Math.round(/** @type {number} */ (line.cents) / line.n);
+    const line = lines?.find((one) => one.of === of && one.cents && sum(Object.values(one.who)) === one.n);
+    if (line) return Math.round(Number(line.cents) / line.n);
   }
   return null;
 }

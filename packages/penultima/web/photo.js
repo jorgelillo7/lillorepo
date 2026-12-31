@@ -1,0 +1,246 @@
+// The photo of a ticket, from the file to its lines of text. All of it happens in this phone: the
+// photo is never sent nor kept, and what is downloaded is only the program that reads it.
+
+/** Where the reader's files are; the name changes with them, since the browser keeps them for good. */
+const READER = "/vendor/tesseract-7.0.0/";
+/** What each one takes to download, in bytes. */
+export const PARTS = { "core.wasm.gz": 1_055_812, "spa.traineddata.gz": 1_127_456 };
+export const DOWNLOAD = Object.values(PARTS).reduce((a, b) => a + b, 0);
+
+/** With no news for this long, the download or the reading is given up. */
+const QUIET = 25_000;
+/** After this long, no more ways of reading a photo are tried. */
+const PATIENCE = 12_000;
+/** A phone's photo has far more than the letters need, and an iPhone's canvas takes 16 million at most. */
+const MOST_PIXELS = 6_000_000;
+
+/** A picture in greys, a byte a pixel. @typedef {{ width: number, height: number, data: Uint8Array | Uint8ClampedArray }} Grey */
+/** Corners as parts of the width and the height: top left, top right, bottom right, bottom left. @typedef {[number, number][]} Corners */
+
+/** Why a photo could not be read: `unable`, `photo`, `offline`, `slow`, `reader`, `cancelled`. */
+export class Unread extends Error {
+  /** @param {string} reason */
+  constructor(reason) {
+    super(reason);
+    this.reason = reason;
+  }
+}
+
+/** Whether this browser has what the reader needs; both came to iPhones in iOS 16.4. */
+export const canRead = () => typeof WebAssembly === "object" && typeof DecompressionStream === "function" && typeof createImageBitmap === "function" && typeof Worker === "function";
+
+/* ---- The picture ---- */
+
+export function greyOf(/** @type {{ width: number, height: number, data: Uint8ClampedArray | Uint8Array }} */ { width, height, data }) {
+  const grey = new Uint8Array(width * height);
+  for (let i = 0; i < grey.length; i++) grey[i] = (data[i * 4] * 77 + data[i * 4 + 1] * 150 + data[i * 4 + 2] * 29) >> 8;
+  return { width, height, data: grey };
+}
+
+/** A quarter turn to the right, `times` over. @param {Grey} grey @param {number} times @returns {Grey} */
+export function turned(grey, times) {
+  let { width, height, data } = grey;
+  for (let turn = 0; turn < ((times % 4) + 4) % 4; turn++) {
+    const next = new Uint8Array(data.length);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) next[x * height + (height - 1 - y)] = data[y * width + x];
+    [width, height, data] = [height, width, next];
+  }
+  return { width, height, data };
+}
+
+/** How wide and tall what is inside the corners is, in the photo's own pixels. @param {Grey} grey @param {Corners} corners */
+function sizeOf({ width, height }, corners) {
+  const [a, b, c, d] = corners.map(([x, y]) => [x * width, y * height]);
+  const long = (/** @type {number[]} */ from, /** @type {number[]} */ to) => Math.hypot(to[0] - from[0], to[1] - from[1]);
+  return { wide: Math.max(long(a, b), long(d, c)), tall: Math.max(long(a, d), long(b, c)) };
+}
+
+/**
+ * What is inside four corners, laid flat and `wide` pixels across.
+ * @param {Grey} grey @param {Corners} corners @param {number} wide @returns {Grey}
+ */
+export function flattened(grey, corners, wide) {
+  const size = sizeOf(grey, corners);
+  const width = Math.max(1, Math.round(wide));
+  const height = Math.max(1, Math.min(Math.round((size.tall * width) / Math.max(1, size.wide)), Math.floor(MOST_PIXELS / width)));
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = corners.map(([x, y]) => [x * grey.width, y * grey.height]);
+  // The plane that takes the unit square to the four corners.
+  const [ax, bx, cx, ay, by, cy] = [x1 - x2, x3 - x2, x0 - x1 + x2 - x3, y1 - y2, y3 - y2, y0 - y1 + y2 - y3];
+  const area = ax * by - bx * ay || 1e-9;
+  const [g, h] = [(cx * by - bx * cy) / area, (ax * cy - cx * ay) / area];
+  const [a, b, d, e] = [x1 - x0 + g * x1, x3 - x0 + h * x3, y1 - y0 + g * y1, y3 - y0 + h * y3];
+  const data = new Uint8Array(width * height);
+  const [right, bottom] = [grey.width - 1.001, grey.height - 1.001];
+  // Taking one pixel of every several loses strokes: the mean of a few of them is taken instead.
+  const step = Math.max(1, Math.min(3, Math.round(size.wide / width)));
+  for (let row = 0; row < height; row++) {
+    for (let column = 0; column < width; column++) {
+      let shade = 0;
+      for (let j = 0; j < step; j++) {
+        for (let i = 0; i < step; i++) {
+          const [u, v] = [(column + (i + 0.5) / step) / width, (row + (j + 0.5) / step) / height];
+          const z = g * u + h * v + 1;
+          const x = Math.max(0, Math.min(right, (a * u + b * v + x0) / z - 0.5));
+          const y = Math.max(0, Math.min(bottom, (d * u + e * v + y0) / z - 0.5));
+          const [left, top] = [x | 0, y | 0];
+          const [s, t, at] = [x - left, y - top, top * grey.width + left];
+          shade += (grey.data[at] * (1 - s) + grey.data[at + 1] * s) * (1 - t) + (grey.data[at + grey.width] * (1 - s) + grey.data[at + grey.width + 1] * s) * t;
+        }
+      }
+      data[row * width + column] = shade / (step * step);
+    }
+  }
+  return { width, height, data };
+}
+
+/** Evens out shadows: each point against the paper round it. @param {Grey} grey @returns {Grey} */
+export function lit({ width, height, data }) {
+  const reach = Math.max(12, Math.round(width / 28));
+  const line = width + 1;
+  const sums = new Float64Array(line * (height + 1));
+  for (let y = 0; y < height; y++) {
+    let row = 0;
+    for (let x = 0; x < width; x++) {
+      row += data[y * width + x];
+      sums[(y + 1) * line + x + 1] = sums[y * line + x + 1] + row;
+    }
+  }
+  const even = new Uint8Array(data.length);
+  for (let y = 0; y < height; y++) {
+    const [top, bottom] = [Math.max(0, y - reach) * line, Math.min(height, y + reach + 1) * line];
+    for (let x = 0; x < width; x++) {
+      const [left, right] = [Math.max(0, x - reach), Math.min(width, x + reach + 1)];
+      const paper = (sums[bottom + right] - sums[top + right] - sums[bottom + left] + sums[top + left]) / (((bottom - top) / line) * (right - left));
+      even[y * width + x] = Math.max(0, Math.min(255, (data[y * width + x] / Math.max(paper, 1) - 0.5) * 567));
+    }
+  }
+  return { width, height, data: even };
+}
+
+/** The photo of a file, upright as its camera says and no bigger than needed. @param {Blob} file */
+export async function openPhoto(file) {
+  /** @type {ImageBitmap} */
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    try {
+      // The whole of a very large one may not fit in the phone's memory.
+      bitmap = await createImageBitmap(file, { imageOrientation: "from-image", resizeWidth: 1600, resizeQuality: "high" });
+    } catch {
+      throw new Unread("photo");
+    }
+  }
+  const scale = Math.min(1, Math.sqrt(MOST_PIXELS / (bitmap.width * bitmap.height)));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Unread("photo");
+  context.imageSmoothingQuality = "high";
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas;
+}
+
+/* ---- The reader ---- */
+
+/**
+ * Starts the reader, which downloads itself the first time. It lives until `stop`. `tell` hears how
+ * it goes, from 0 to 1, of `loading` and of `reading`.
+ * @param {(what: "loading" | "reading", part: number) => void} tell
+ */
+export function startReader(tell) {
+  const worker = new Worker("/reader.js");
+  /** @type {{ resolve: (value: any) => void, reject: (error: Unread) => void } | null} */
+  let asked = null;
+  /** @type {Unread | null} */
+  let broken = null;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let quiet;
+  const fail = (/** @type {string} */ reason) => {
+    if (broken) return;
+    broken = new Unread(reason);
+    clearTimeout(quiet);
+    worker.terminate();
+    asked?.reject(broken);
+    asked = null;
+  };
+  const wait = () => {
+    clearTimeout(quiet);
+    quiet = setTimeout(() => fail("slow"), QUIET);
+  };
+  const ask = (/** @type {object} */ message, /** @type {Transferable[]} */ move = []) =>
+    new Promise((resolve, reject) => {
+      if (broken) return reject(broken);
+      asked = { resolve, reject };
+      wait();
+      worker.postMessage(message, move);
+    });
+  worker.addEventListener("error", (event) => (event.preventDefault(), fail("reader")));
+  worker.addEventListener("message", ({ data }) => {
+    if (data.failed) return fail(data.failed);
+    if (data.part !== undefined) {
+      wait();
+      return tell(data.what, data.part);
+    }
+    clearTimeout(quiet);
+    asked?.resolve(data.done);
+    asked = null;
+  });
+  const ready = ask({ load: READER, parts: PARTS });
+  // Whoever is still looking at the corners hears of a failure when the reading is asked for.
+  ready.catch(() => {});
+  return {
+    /** The lines of text of a picture. `columns`: taken as a table with one font size per line or not. */
+    read: async (/** @type {Grey} */ { width, height, data }, /** @type {"6" | "4"} */ layout) => {
+      await ready;
+      const copy = new Uint8Array(data);
+      return /** @type {string[]} */ (await ask({ width, height, grey: copy, layout }, [copy.buffer]));
+    },
+    ready,
+    stop: () => fail("cancelled"),
+  };
+}
+
+/** The ways a photo is tried, until one of them adds up. The turns are only for one that says nothing. */
+/** @type {{ wide: number, layout: "6" | "4", turn: number }[]} */
+const TRIES = [
+  { wide: 1100, layout: "6", turn: 0 },
+  { wide: 1600, layout: "4", turn: 0 },
+  { wide: 1300, layout: "6", turn: 0 },
+  { wide: 1100, layout: "6", turn: 2 },
+  { wide: 1100, layout: "6", turn: 1 },
+  { wide: 1100, layout: "6", turn: 3 },
+];
+
+/**
+ * Reads what is inside the corners in several ways and keeps the one whose sums are right or, with
+ * none, the one with fewest doubts. Null when no way gives a ticket.
+ * @template {{ items: { doubt: unknown, cents: number | null }[], off: number | null, tax: boolean }} T
+ * @param {{ read: (grey: Grey, layout: "6" | "4") => Promise<string[]> }} reader
+ * @param {Grey} grey
+ * @param {Corners} corners
+ * @param {(lines: string[]) => T | null} understand
+ * @param {(part: number) => void} [tell]
+ * @returns {Promise<T | null>}
+ */
+export async function readPhoto(reader, grey, corners, understand, tell = () => {}) {
+  const { wide } = sizeOf(grey, corners);
+  const since = Date.now();
+  /** @type {T | null} */
+  let best = null;
+  const good = (/** @type {T | null} */ ticket) => ticket !== null && (ticket.off === 0 || ticket.tax) && ticket.items.every(({ doubt }) => !doubt);
+  const worth = (/** @type {T | null} */ ticket) => (ticket ? ticket.items.filter(({ cents, doubt }) => cents !== null && !doubt).length * 2 + ticket.items.length / 100 + (ticket.off === 0 ? 1000 : ticket.off === null ? 0 : 2) : -1);
+  for (const [i, attempt] of TRIES.entries()) {
+    // A slow phone is not kept trying: whoever took the photo can turn it or take another.
+    if (i && (attempt.turn ? best || Date.now() - since > PATIENCE : Date.now() - since > PATIENCE * 1.5)) break;
+    // A small photo gains nothing past twice its size.
+    const flat = lit(flattened(grey, corners, Math.min(attempt.wide, wide * 2)));
+    const ticket = understand(await reader.read(turned(flat, attempt.turn), attempt.layout));
+    if (worth(ticket) > worth(best)) best = ticket;
+    tell((i + 1) / 3);
+    if (good(best)) break;
+  }
+  return best;
+}
