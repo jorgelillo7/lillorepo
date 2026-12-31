@@ -53,12 +53,23 @@ SHALL be able to ask for nothing outside the site.
 Typing only the total and putting the prices by hand SHALL stay in the same sheet as the
 photo. Reading SHALL show how far it is and SHALL be cancellable at any moment, going on
 by hand from the same sheet with what had been typed. With no news from the download or
-the reading for `QUIET` (`web/photo.js`) it SHALL stop and say so. A browser that cannot
+the reading for `QUIET` (`web/photo.js`) it SHALL stop and say so; the time the phone spends
+looking at something else does not count. Whatever fails SHALL be said with what to do, and
+trying again SHALL use the same photo when it could be opened or only the reader was missing. A browser that cannot
 run the reader SHALL be told before downloading it. A photo larger than `MOST_DECODED`
 (`web/photo.js`) SHALL be refused before it is opened, saying what to do. What is being
-typed SHALL survive the phone closing the page while its camera is open, in that tab only,
-and until its sheet is opened again;
-prices already read from a photo do not, and are read again.
+typed, and the prices already read from a photo with their doubts, SHALL survive the phone
+closing the page, in that tab only, and until its sheet is opened again; the photo does not.
+
+#### Scenario: something fails on the way
+- **WHEN** the reader's download is cut or stops halfway, the reader breaks, or the file is of a kind this browser does not open, too large, empty or not a ticket
+- **THEN** each says what happened, the amount typed is still there, and the same photo is read at the next try when it can be
+- *Verifies:* `photo.test.ts: with no news for a while is given up, and stopped`, `photo.test.ts: one that breaks halfway says so, and so does what is asked of it later`, `scripts/mishaps.py`
+
+#### Scenario: the phone looks at something else
+- **WHEN** the page is in the background for minutes while it reads, and when the phone closes it with a ticket read and not yet paid
+- **THEN** the reading goes on when somebody comes back; and the prices, the doubts and what was answered about them are there again
+- *Verifies:* `photo.test.ts: a phone looking at something else stops it, and it goes on when somebody comes back`, `scripts/mishaps.py`
 
 #### Scenario: a browser or a photo it cannot work with
 - **WHEN** the browser lacks something the photo needs, and when the first bytes of a photo say its size

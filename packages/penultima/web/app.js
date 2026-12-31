@@ -3,7 +3,7 @@
 
 import { COUNTS_AS, DRINK, DRINKS, OTHER, OTHERS, PASS, mixed } from "./drinks.js";
 import { backIcon, bellIcon, capArt, drinkColour, drinkIcon, photoArt } from "./icons.js";
-import { accounts, billOf, billShares, lineName, lineShares, linesOf, moveOrder, order, orderMark, owing, potOf, roundsOf, settle, shares, toReview, usual } from "./money.js";
+import { accounts, billOf, billShares, lineName, lineShares, linesOf, moveOrder, order, orderMark, owing, paidMark, potOf, roundsOf, settle, shares, toReview, usual } from "./money.js";
 import { allowed, canRing, forgetAddress, hushBell, needsHomeScreen, pushAddress, refused, rememberTable } from "./bell.js";
 import { MOST, amountFault, euros, parseEuros } from "./euros.js";
 import { QUESTIONS, STEPS, WAYS, story } from "./help.js";
@@ -97,7 +97,7 @@ const REASONS = {
   payer: "Di quién paga.",
   billed: "Esa ronda ya está en una cuenta. Deshaz la cuenta para cambiarla.",
   "debt-changed": "Las cuentas acaban de cambiar. Mira cómo han quedado.",
-  "no-rounds": "No hay rondas por pagar.",
+  "no-rounds": "No queda ninguna ronda por pagar: mira las cuentas.",
   people: "Di quién pone.",
   puts: "En el bote no caben más apuntes.",
   "pot-closed": "El bote ya está repartido.",
@@ -108,6 +108,7 @@ const REASONS = {
   "ticket-gone": "Han cambiado las rondas y el ticket ya no vale para estas. Haz otra foto, o pon los precios a mano.",
   "ticket-gap": "Falta una respuesta sobre el ticket. Elige una de estas.",
   "too-many-lines": "En la mesa ya no caben más precios. Apunta solo el total.",
+  "paid-already": "Acaban de apuntar quién pagó. Cierra para verlo, o dale otra vez para cambiarlo.",
   "order-changed": "Acaba de cambiar un pedido. Mira los precios otra vez.",
   "round-new": "Hay otra ronda sin pagar. Si entra en esta cuenta, márcala.",
   "round-gone": "Una de estas rondas ya está pagada o anulada. Mira cuáles quedan.",
@@ -643,9 +644,10 @@ const drafts = new Map();
 let lineCount = 0;
 
 /** The draft for a bill or a round that is `held` already, or new; `rounds` gives the ones it covers. */
-function draftOf(key, held, payer, rounds) {
+function draftOf(key, now, payer, rounds) {
+  const held = now();
   const base = JSON.stringify([held?.cents, held?.lines, held?.payer, held?.pot, held?.moved]);
-  const kept = drafts.get(key) ?? leftOver(key, base, rounds);
+  const kept = drafts.get(key) ?? leftOver(key, base, rounds, now);
   if (kept?.base === base) {
     const { mark } = kept;
     const news = followOrders(kept, !kept.total && !kept.lines);
@@ -660,6 +662,8 @@ function draftOf(key, held, payer, rounds) {
     base,
     had: Boolean(held?.lines),
     noted: Boolean(held),
+    /** Who had paid and how much, as whoever is typing saw it. */
+    was: held && paidMark(held),
     /** The rounds the sheet has shown, and those of them left out of this bill. */
     known: new Set(rounds().map(({ n }) => n)),
     out: new Set(),
@@ -672,14 +676,15 @@ function draftOf(key, held, payer, rounds) {
     spread: false,
     sending: false,
   };
-  covering(draft, rounds);
+  covering(draft, rounds, now);
   match(draft);
   drafts.set(key, draft);
   return draft;
 }
 
 /** Ties a draft to the rounds it may cover. */
-function covering(draft, rounds) {
+function covering(draft, rounds, held) {
+  draft.held = held;
   draft.all = rounds;
   draft.rounds = () => rounds().filter(({ n }) => draft.known.has(n) && !draft.out.has(n));
 }
@@ -687,12 +692,13 @@ function covering(draft, rounds) {
 /** Where a draft waits while the phone is on something else, as the camera: it may close this tab meanwhile. */
 let away = false;
 const leftKey = () => `left:${location.pathname}`;
-/** Puts away what is being typed. What came from a photo has more to it than its prices, and is not kept. */
+/** Puts away what is being typed, and what a ticket said; the photo is not kept. */
 function putAway(draft) {
-  if (!draft || draft.ticket || draft.sending || !(draft.total || draft.lines)) return;
-  const { key, base, had, noted, known, out, total, payer, lines, ready, picks, mark } = draft;
+  if (!draft || draft.sending || !(draft.total || draft.lines)) return;
+  const { key, base, had, noted, was, known, out, total, payer, lines, ready, picks, mark, ticket, read, agreed, spread } = draft;
+  const fromTicket = ticket ? { ticket, groups: [...draft.groups], read, agreed, spread } : {};
   try {
-    sessionStorage.setItem(leftKey(), JSON.stringify({ key, base, had, noted, known: [...known], out: [...out], total, payer, lines, ready, picks: [...picks], mark }));
+    sessionStorage.setItem(leftKey(), JSON.stringify({ key, base, had, noted, was, known: [...known], out: [...out], total, payer, lines, ready, picks: [...picks], mark, ...fromTicket }));
     away = true;
   } catch {
     // With no room or no permission, it is as if nothing had been kept.
@@ -709,15 +715,26 @@ function forgetLeft() {
   }
 }
 document.addEventListener("visibilitychange", () => (document.hidden ? putAway(sheetView?.draft) : forgetLeft()));
+/** What a ticket put away needs to go on, asked for as the page opens. */
+let ticketTools = null;
+async function readyTools() {
+  try {
+    if (JSON.parse(sessionStorage.getItem(leftKey()))?.ticket) ticketTools = await tools();
+  } catch {
+    // Without them the sheet starts anew.
+  }
+}
 /** The draft that was put away for this same bill, if the page has been opened again since. */
-function leftOver(key, base, rounds) {
+function leftOver(key, base, rounds, held) {
   try {
     const left = JSON.parse(sessionStorage.getItem(leftKey()));
-    if (left?.key !== key) return undefined;
+    if (left?.key !== key || (left.ticket && !ticketTools)) return undefined;
     sessionStorage.removeItem(leftKey());
     if (left.base !== base) return undefined;
-    const draft = { ...left, known: new Set(left.known), out: new Set(left.out), picks: new Map(left.picks), lines: left.lines?.map((line) => ({ ...line, uid: lineCount++ })) ?? null, spread: false, sending: false };
-    covering(draft, rounds);
+    const draft = { ...left, known: new Set(left.known), out: new Set(left.out), picks: new Map(left.picks), lines: left.lines ?? null, spread: Boolean(left.ticket && left.spread), sending: false };
+    if (left.ticket) Object.assign(draft, { groups: new Map(left.groups), kit: ticketTools });
+    lineCount = Math.max(lineCount, ...(left.lines ?? []).map(({ uid }) => uid + 1));
+    covering(draft, rounds, held);
     drafts.set(key, draft);
     return draft;
   } catch {
@@ -760,6 +777,14 @@ const sharesOf = (draft) => lineShares(state, draft.lines.map(readLine), typedTo
  */
 function followOrders(draft, join = false) {
   if (draft.sending) return null;
+  const held = draft.held();
+  const was = draft.was;
+  draft.was = held && paidMark(held);
+  const news = followRounds(draft, join);
+  // What this phone sent and never heard of is no news.
+  return held && was !== draft.was && draft.was !== draft.sent ? "paid-already" : news;
+}
+function followRounds(draft, join) {
   const met = draft.all().filter(({ n }) => !draft.known.has(n));
   for (const { n } of met) {
     draft.known.add(n);
@@ -864,7 +889,7 @@ const UNREAD = {
   huge: "Esa foto es demasiado grande para este móvil. Hazla con menos resolución, o haz una captura de pantalla de ella.",
   offline: "No se ha podido bajar el lector. ¿Hay cobertura?",
   slow: "Está tardando demasiado.",
-  reader: "El lector no ha arrancado.",
+  reader: "El lector se ha parado. Prueba otra vez.",
   unable: "Este navegador es demasiado antiguo para leer tickets. En un iPhone hace falta iOS 16.4.",
 };
 /** What reads a photo is only asked for when somebody wants one. */
@@ -906,6 +931,8 @@ function photoSheet(draft, back, again = false) {
   let fault = "nothing";
   let { canvas, corners, bend } = again ? lastPhoto : { canvas: null, corners: EDGES(), bend: undefined };
   let reader = null;
+  /** The photo chosen, for one that could not be opened for want of the reader. */
+  let chosen = null;
   let gone = false;
   /** Which reading is on: one that was left halfway says nothing when it ends. */
   let run = 0;
@@ -948,6 +975,9 @@ function photoSheet(draft, back, again = false) {
   const greyOfCanvas = (kit) => kit.greyOf(canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height));
   async function open(file) {
     if (!file) return;
+    chosen = file;
+    if (canvas && canvas !== lastPhoto?.canvas) canvas.width = canvas.height = 0;
+    canvas = null;
     go("opening");
     try {
       const kit = await tools().catch(() => fail("offline"));
@@ -1113,7 +1143,7 @@ function photoSheet(draft, back, again = false) {
       h("p", { class: "down" }, UNREAD[fault]),
       fault === "nothing" && h("p", {}, "Si ha salido torcida o del revés, puedes ajustarla."),
       fault !== "unable" && [
-        canvas && fault !== "photo" && fault !== "huge" && h("button", { type: "button", class: "main", key: "retry", on: () => (fault === "nothing" ? go("corners") : read()) }, fault === "nothing" ? "Ajustar esta foto" : "Probar otra vez"),
+        (canvas || fault === "offline") && h("button", { type: "button", class: "main", key: "retry", on: () => (fault === "nothing" ? go("corners") : canvas ? read() : open(chosen)) }, fault === "nothing" ? "Ajustar esta foto" : "Probar otra vez"),
         takers(true),
       ],
       h("button", { type: "button", class: fault === "unable" ? "main" : "wide", key: "by-hand", on: () => openSheet(barSheet(draft, back)) }, "Poner los precios a mano"),
@@ -1656,7 +1686,8 @@ function moneyForm(draft, { optional, explain, view, action, small }) {
         const lines = draft.ready && draft.lines.map(({ name, n, cents, who, of }) => ({ name, n, cents, who, ...(of ? { of } : {}) }));
         const more = lines ? { lines, seen: draft.mark, ...(draft.spread ? { spread: true } : {}) } : draft.had ? { lines: null } : {};
         draft.sending = true;
-        action(event, { ...paidBy(who.get()), cents, ...more }).finally(() => {
+        draft.sent = paidMark(who.get() === POT ? { payer: state.pot.keeper, pot: true, cents } : { payer: who.get(), cents });
+        action(event, { ...paidBy(who.get()), cents, ...(draft.was ? { was: draft.was } : {}), ...more }).finally(() => {
           draft.sending = false;
           // What changed while it was on its way, unless it is noted already.
           if (drafts.get(draft.key) === draft && sheetView?.draft === draft) sheetView.follow?.();
@@ -1674,7 +1705,7 @@ function moneyForm(draft, { optional, explain, view, action, small }) {
           noted,
           h("div", { class: "halves" }, doubts === 0 && toPrices, h("button", { type: "button", key: "no-prices", on: () => (Object.assign(draft, { lines: null, ready: false, spread: false, ticket: null }), drawSheet()) }, "Quitarlos")),
         )
-      : h("button", { type: "button", class: "link", key: "bar-prices", on: prices }, "Poner los precios a mano"),
+      : h("button", { type: "button", class: draft.ticket ? "wide" : "link", key: "bar-prices", on: prices }, draft.ticket ? "Seguir con los precios del ticket" : "Poner los precios a mano"),
     difference,
     who.node,
     how,
@@ -1686,7 +1717,7 @@ const paySheet = (n, back) => {
   const find = () => state.rounds.find((one) => one.n === n);
   const round = find();
   const payer = round.pot || (round.payer === null && potOpen()) ? POT : round.payer ?? (round === current() && round.closer === state.me ? state.me : null);
-  const draft = draftOf(`round-${n}`, round, payer, () => [find()]);
+  const draft = draftOf(`round-${n}`, find, payer, () => [find()]);
   const view = {
     title: round.payer === null && round !== current() ? `¿Quién pagó la ronda ${place(round)}?` : "¿Quién paga?",
     keep: true,
@@ -1714,7 +1745,7 @@ const paySheet = (n, back) => {
 const wholeBillSheet = (back, id) => {
   const old = state.bills.find((bill) => bill.id === id);
   const covers = () => (old ? roundsOf(state, state.bills.find((bill) => bill.id === id) ?? old) : liveRounds().filter(owing));
-  const draft = draftOf(`bill-${id ?? `after-${state.bills.map((bill) => bill.id).join()}`}`, old, old ? (old.pot ? POT : old.payer) : potOpen() ? POT : null, covers);
+  const draft = draftOf(`bill-${id ?? `after-${state.bills.map((bill) => bill.id).join()}`}`, () => state.bills.find((bill) => bill.id === id), old ? (old.pot ? POT : old.payer) : potOpen() ? POT : null, covers);
   const view = {
     title: "La cuenta",
     keep: true,
@@ -2889,7 +2920,7 @@ function enter(token, then) {
 REASONS["offline-news"] = "Sin conexión con la mesa. Puede faltar algo.";
 
 const address = location.pathname.match(/^\/m\/([\w-]{22})$/);
-if (address) enter(address[1]);
+if (address) readyTools().then(() => enter(address[1]));
 else renderStart();
 window.addEventListener("popstate", () => location.reload());
 // Coming back to the start page shows it as it was left: its tables are read again.

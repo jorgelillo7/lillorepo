@@ -8,6 +8,7 @@ What changed for whoever sits at a table, newest first. 🍻
 * **🔒 The photo stays on your phone**: it is read there, not sent and not kept. The first time it downloads what reads it, 2.2 MB.
 * **🤔 It says what it is not sure of**: «Creo que es lo que pedisteis…» can be undone with «No es eso», and what did not read well is marked. A curled or creased ticket is read too, and one it cannot read well asks for another photo. If the lines do not add up to the total, it asks before sharing the difference. A «botellín» nobody ordered is offered as the caña that is missing, and another table's lunch goes out of the bill in one tap. Before paying it tells how many things are left to look at. Nothing on the ticket is left out: what nobody ordered is shared by all until you say who had it.
 * **🍺 Cerveza 0,0 has its own card**, and Coca-Cola Zero Zero is in Refresco and in the cubatas.
+* **🤝 Two people noting who paid at once**: the first one stays, and the second is told instead of replacing it. And if the phone closes the page, what the ticket said is still there.
 * **💡 «Cómo funciona»**: how a round goes, how the bill is worked out, with an example, and the usual questions, in one sheet to read when you want.
 * **✍️ No ticket, no problem**: typing only the total, or the prices by hand, is still in the same place.
 

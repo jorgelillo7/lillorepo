@@ -397,6 +397,9 @@ export function moveOrder(lines, person, before, after) {
   return true;
 }
 
+/** A mark of who paid and how much, for whoever changes it to say what they were looking at. */
+export const paidMark = (/** @type {{ payer: number | null, pot?: boolean, cents: number | null }} */ { payer, pot = false, cents }) => JSON.stringify([payer, pot, cents]);
+
 /**
  * A short mark of who ordered what in `rounds`: prices are noted for what somebody was looking at,
  * and are refused if it has changed since.

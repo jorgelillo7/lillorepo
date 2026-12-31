@@ -3,7 +3,7 @@
 
 import { COUNTS_AS, DRINK, OTHER, PASS } from "../web/drinks.js";
 import { MOST } from "../web/euros.js";
-import { accounts, lineShares, linesOf, moveOrder, orderMark, owing, roundsOf, settle, usual } from "../web/money.js";
+import { accounts, lineShares, linesOf, moveOrder, orderMark, owing, paidMark, roundsOf, settle, usual } from "../web/money.js";
 import type { Bill, Line, Person, Pick, Round, Tab } from "./types.ts";
 
 export const LIMITS = {
@@ -104,6 +104,12 @@ function payerOf(tab: Tab, body: Body): { payer: number; pot?: true } {
 function potStays(tab: Tab, touched?: { pot?: boolean; bill?: number }): void {
   if (!touched || potOpen(tab)) return;
   if (touched.pot || tab.bills?.find(({ id }) => id === touched.bill)?.pot) throw new Refused("pot-closed");
+}
+
+/** Two phones noting the same round or bill at once: the first stays, unless both say the same. `was` is what the second saw. */
+function firstStays(one: { payer: number | null; pot?: boolean; cents: number | null }, body: Body, said: { payer: number; pot?: true }): void {
+  const now = paidMark(one);
+  if (body.was !== undefined && body.was !== now && now !== paidMark({ ...said, cents: (body.cents ?? null) as number | null })) throw new Refused("paid-already");
 }
 
 const whole = (value: unknown, least: number, most: number) => Number.isSafeInteger(value) && (value as number) >= least && (value as number) <= most;
@@ -227,6 +233,7 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
     if (one.bill !== undefined) throw new Refused("billed");
     potStays(tab, one);
     const { payer, pot } = payerOf(tab, body);
+    firstStays(one, body, { payer, pot });
     charge(tab, one, body, [one]);
     // Paying the round just served, and not an old one put right, is paying as they go.
     if (one.payer === null && one === tab.rounds.at(-1)) tab.atEnd = false;
@@ -244,6 +251,7 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
     if (body.bill !== undefined && !old) throw new Refused("no-bill");
     potStays(tab, old);
     const { payer, pot } = payerOf(tab, body);
+    if (old) firstStays(old, body, { payer, pot });
     const bill: Bill = { id: old?.id ?? tab.next, payer, cents: old?.cents ?? null, ...(pot ? { pot } : {}), ...(old?.lines ? { lines: old.lines } : {}), ...(old?.moved ? { moved: true } : {}) };
     const rounds = old ? roundsOf(tab, old) : tab.rounds.filter((one) => owing(one) && (body.rounds === undefined || (Array.isArray(body.rounds) && body.rounds.includes(one.n))));
     if (!old && !rounds.length) throw new Refused("no-rounds");

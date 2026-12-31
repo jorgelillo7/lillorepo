@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { TABS_PER_DAY } from "../src/app.ts";
 import { KEPT_DAYS } from "../src/tab.ts";
+import { paidMark } from "../web/money.js";
 import { environment, phone } from "./support.ts";
 
 let world: ReturnType<typeof environment>;
@@ -209,6 +210,29 @@ describe("rounds", () => {
     await ana.act(token, "pay", { round: 1, payer: ANA, cents: 1200 });
     const { rounds } = await beto.act(token, "pay", { round: 1, payer: BETO });
     expect(rounds[0]).toMatchObject({ state: "closed", payer: BETO, cents: null });
+  });
+
+  test("two phones paying the same round at once: the first stays, and the second is told", async () => {
+    await ana.act(token, "call", { after: 0 });
+    const was = paidMark((await ana.act(token, "pick", { round: 1, person: ANA, d: "cana" })).rounds[0]);
+    await ana.act(token, "pay", { round: 1, payer: ANA, cents: 700, was });
+    expect((await beto.act(token, "pay", { round: 1, payer: BETO, cents: 800, was })).error).toBe("paid-already");
+    expect((await state()).rounds[0]).toMatchObject({ payer: ANA, cents: 700 });
+    // Both said the same: nobody needs to hear of it.
+    expect((await beto.act(token, "pay", { round: 1, payer: ANA, cents: 700, was })).error).toBeUndefined();
+    const now = paidMark((await state()).rounds[0]);
+    expect((await beto.act(token, "pay", { round: 1, payer: BETO, cents: 800, was: now })).rounds[0]).toMatchObject({ payer: BETO, cents: 800 });
+  });
+
+  test("two phones putting the same bill right at once: the first stays, and the second is told", async () => {
+    await ana.act(token, "call", { after: 0 });
+    await ana.act(token, "pick", { round: 1, person: ANA, d: "cana" });
+    await ana.act(token, "close", { round: 1 });
+    const [bill] = (await ana.act(token, "bill", { payer: ANA, cents: 700 })).bills;
+    const was = paidMark(bill);
+    await ana.act(token, "bill", { bill: bill.id, payer: ANA, cents: 900, was });
+    expect((await beto.act(token, "bill", { bill: bill.id, payer: BETO, cents: 800, was })).error).toBe("paid-already");
+    expect((await state()).bills).toMatchObject([{ payer: ANA, cents: 900 }]);
   });
 });
 

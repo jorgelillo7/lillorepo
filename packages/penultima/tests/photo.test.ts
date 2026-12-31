@@ -1,8 +1,8 @@
 import { readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
-import { describe, expect, test, vi } from "vitest";
-import { MOST_DECODED, PARTS, canRead, findPaper, flattened, greyOf, imageSize, lit, paperIn, readPhoto, turned } from "../web/photo.js";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { MOST_DECODED, PARTS, canRead, findPaper, flattened, greyOf, imageSize, lit, paperIn, readPhoto, startReader, turned } from "../web/photo.js";
 
 const folder = new URL("../web/vendor/tesseract-7.0.0/", import.meta.url);
 const whole: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]];
@@ -165,5 +165,63 @@ describe("reading a photo", () => {
     const read = vi.fn(async () => ["x"]);
     expect((await readPhoto({ read }, grey, whole, () => all.shift() ?? null))?.items.map(({ doubt }) => doubt)).toEqual([null, "count"]);
     expect(read).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the reader", () => {
+  /** A worker that says only what the test makes it say. */
+  function fake() {
+    const heard: Record<string, ((event: unknown) => void)[]> = {};
+    const page: Record<string, () => void> = {};
+    const terminate = vi.fn();
+    vi.stubGlobal("Worker", class {
+      postMessage() {}
+      terminate = terminate;
+      addEventListener(type: string, on: (event: unknown) => void) {
+        (heard[type] ??= []).push(on);
+      }
+    });
+    const screen = { hidden: false, addEventListener: (type: string, on: () => void) => (page[type] = on), removeEventListener: vi.fn() };
+    vi.stubGlobal("document", screen);
+    const says = (data: unknown) => heard.message.forEach((on) => on({ data }));
+    const look = (hidden: boolean) => ((screen.hidden = hidden), page.visibilitychange?.());
+    return { says, look, terminate, breaks: () => heard.error.forEach((on) => on({ preventDefault() {} })) };
+  }
+  const picture = { width: 1, height: 1, data: new Uint8Array(1) };
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => (vi.useRealTimers(), vi.unstubAllGlobals()));
+
+  test("with no news for a while is given up, and stopped", async () => {
+    const { terminate } = fake();
+    const { ready } = startReader(() => {});
+    const end = expect(ready).rejects.toMatchObject({ reason: "slow" });
+    await vi.advanceTimersByTimeAsync(26_000);
+    await end;
+    expect(terminate).toHaveBeenCalledTimes(1);
+  });
+
+  test("a phone looking at something else stops it, and it goes on when somebody comes back", async () => {
+    const { says, look } = fake();
+    const reader = startReader(() => {});
+    says({ done: undefined });
+    const lines = reader.read(picture, "6");
+    await vi.advanceTimersByTimeAsync(5_000);
+    look(true);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    look(false);
+    await vi.advanceTimersByTimeAsync(20_000);
+    says({ done: ["1 Pan 1,00"] });
+    expect(await lines).toEqual(["1 Pan 1,00"]);
+  });
+
+  test("one that breaks halfway says so, and so does what is asked of it later", async () => {
+    const { says, breaks } = fake();
+    const reader = startReader(() => {});
+    says({ done: undefined });
+    const end = expect(reader.read(picture, "6")).rejects.toMatchObject({ reason: "reader" });
+    await vi.advanceTimersByTimeAsync(0);
+    breaks();
+    await end;
+    await expect(reader.read(picture, "6")).rejects.toMatchObject({ reason: "reader" });
   });
 });

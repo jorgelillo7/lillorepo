@@ -275,6 +275,7 @@ penultima/
 ├── scripts/icon.py       # Draws the icons from web/icons.js
 ├── scripts/evening.py    # Plays an evening with three phones in a browser, here or on the live site
 ├── scripts/hard_photos.py  # Draws photos of tickets that are hard to read, and reads them
+├── scripts/mishaps.py    # What goes wrong while a ticket is read or a round is paid
 ├── tests/                # Vitest; the Worker runs against Node's SQLite
 ├── wrangler.toml         # Worker, assets, D1, the Durable Object, the crons and `LIVE_SWITCH`
 ├── docs/screens.png      # The screens at the top of this page
@@ -290,6 +291,7 @@ FUZZ=60000 npx vitest run tests/fuzz.test.ts   # 120,000 spoiled tickets, and ea
 npm run dev                              # local site with a local D1 at http://localhost:8787
 npm run deploy                           # migrations + upload
 python3 scripts/evening.py               # an evening with three phones, on `npm run dev` or --site
+python3 scripts/mishaps.py               # lost signal, broken readers, two paying at once; --browser webkit
 python3 scripts/hard_photos.py --seed 2  # 96 hard photos of tickets through the real reader, a minute or two
 npm run icon                             # redraw the icons and the notification badge
 ```

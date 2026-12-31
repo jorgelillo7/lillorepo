@@ -191,11 +191,24 @@ Paying SHALL record who paid a round and, optionally, its amount in whole cents,
 SHALL close the round. Paying again SHALL replace both, and no amount SHALL leave the
 round on the table's approximate prices. A round that is in a bill SHALL NOT be paid
 on its own: the write is refused with `billed`.
+Whoever notes it SHALL say what they were looking at: if another phone noted something else
+meanwhile, that SHALL stay and the second SHALL be told, and may then change it knowingly. A
+page that does not say it, as those from before, is taken as it comes.
 
 #### Scenario: the wrong payer
 - **WHEN** a round is paid by one person with an amount, then by another with none
 - **THEN** the round is closed, paid by the second, with no amount
 - *Verifies:* `worker.test.ts: who paid and how much can be corrected afterwards`
+
+#### Scenario: two phones pay the same round at once
+- **WHEN** two people note who paid the same round, or correct the same bill, each without having seen the other's
+- **THEN** the first stays and the second is told; when both say the same, nobody hears of it
+- *Verifies:* `worker.test.ts: two phones paying the same round at once: the first stays, and the second is told`, `worker.test.ts: two phones putting the same bill right at once: the first stays, and the second is told`, `scripts/mishaps.py`
+
+#### Scenario: the answer to «Pagado» is lost
+- **WHEN** a payment is noted and the phone does not hear so, and it is sent again, or «Pagado» is pressed again
+- **THEN** there is one payment and one bill
+- *Verifies:* `worker.test.ts: the same action sent twice counts once`, `prices.test.ts: a bill with prices sent twice is one bill`, `scripts/mishaps.py`
 
 ### Requirement: One person carries a round, and a bar may charge at the end
 

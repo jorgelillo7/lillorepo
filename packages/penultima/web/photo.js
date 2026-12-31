@@ -284,14 +284,18 @@ export function startReader(tell) {
     if (broken) return;
     broken = new Unread(reason);
     clearTimeout(quiet);
+    document.removeEventListener("visibilitychange", look);
     worker.terminate();
     asked?.reject(broken);
     asked = null;
   };
   const wait = () => {
     clearTimeout(quiet);
-    quiet = setTimeout(() => fail("slow"), QUIET);
+    if (!document.hidden) quiet = setTimeout(() => fail("slow"), QUIET);
   };
+  /** A phone looking at something else stops the reader too: that time does not count. */
+  const look = () => (document.hidden ? clearTimeout(quiet) : asked && wait());
+  document.addEventListener("visibilitychange", look);
   const ask = (/** @type {object} */ message, /** @type {Transferable[]} */ move = []) =>
     new Promise((resolve, reject) => {
       if (broken) return reject(broken);
@@ -370,5 +374,6 @@ export async function readPhoto(reader, grey, corners, understand, tell = () => 
   }
   // Its sums are right, and they do not tell how many: another way of reading it has to agree.
   if (!best || !good(best) || !hasLooseCounts(best) || Date.now() - since > PATIENCE) return best;
+  tell(2 / 3);
   return agreed(best, understand(await reader.read(lit(flattened(grey, corners, Math.min(CHECK, wide * 2), bend)), "6")));
 }
