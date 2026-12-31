@@ -186,6 +186,11 @@ wait for somebody to say so. A total somebody typed SHALL NOT be replaced: the d
 - **THEN** each is told, the total may come from a card payment, and never from the cash handed over
 - *Verifies:* `ticket.test.ts: says what is off, the discount and the VAT charged apart`, `ticket.test.ts: takes the total from the line below, or from what was paid by card, never from the cash handed over`, `ticket.test.ts: the card pays part of it: the total that was read stays`
 
+#### Scenario: part of it was paid before
+- **WHEN** a ticket has a payment on account ("ENTREGA A CUENTA", "ANTICIPO", "SEÑAL"), with its total before or after taking it off
+- **THEN** it is not a discount: the whole bill is shared, and the page says how much was paid before and that whoever pays now owes it to whoever put it, as a bill has one payer; "ENTREGA" beside a "CAMBIO" is the cash handed over
+- *Verifies:* `ticket.test.ts: is neither a discount nor something sold, and the bill stays whole`, `ticket.test.ts: goes back into a total printed without it`, `ticket.test.ts: is not the cash handed over, nor something with those words`
+
 #### Scenario: a line was lost
 - **WHEN** a line was not read and the ticket also has a discount, or a VAT whose rate, base or quota is not the difference
 - **THEN** the difference is not taken for either, and it is not shared until somebody says so

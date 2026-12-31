@@ -275,6 +275,31 @@ test("what was paid in cash is not something sold, and what was free has no doub
   expect(brief("2 Caña 2,00 4,00\n1 Tapa 2,00 0,00")?.[1]).toEqual([1, "Tapa", 0, "sum"]);
 });
 
+describe("what was paid before, on account", () => {
+  const lines = "4 Caña 2,00 8,00\n2 Menu 15,00 30,00\n";
+
+  test("is neither a discount nor something sold, and the bill stays whole", () => {
+    for (const words of ["ENTREGA A CUENTA", "ENTREGADO A CUENTA", "A CUENTA", "ANTICIPO", "SEÑAL", "Señal reserva", "PAGO A CUENTA", "ENTREGA"]) {
+      for (const amount of ["20,00", "-20,00"]) expect(read(`${lines}${words} ${amount}\nTOTAL 38,00`), `${words} ${amount}`).toMatchObject({ total: 3800, off: 0, discount: 0, advance: 2000, items: [{}, {}] });
+    }
+    expect(read(`${lines}TOTAL 38,00\nENTREGA A CUENTA -20,00\nPENDIENTE 18,00`)).toMatchObject({ total: 3800, off: 0, advance: 2000 });
+  });
+
+  test("goes back into a total printed without it", () => {
+    expect(read(`${lines}ENTREGA A CUENTA -20,00\nTOTAL 18,00`)).toMatchObject({ total: 3800, off: 0, advance: 2000 });
+    expect(read(`${lines}ANTICIPO 20,00\nTOTAL A PAGAR 18,00\nTARJETA 18,00`)).toMatchObject({ total: 3800, off: 0, advance: 2000 });
+    // With a line lost it is not known which of the two it is.
+    expect(read(`2 Menu 15,00 30,00\nENTREGA A CUENTA -20,00\nTOTAL 18,00`)).toMatchObject({ total: 1800, advance: 2000, off: -1200 });
+  });
+
+  test("is not the cash handed over, nor something with those words", () => {
+    expect(read(`${lines}TOTAL 38,00\nENTREGADO 50,00\nCAMBIO 12,00`)?.advance).toBe(0);
+    expect(read(`${lines}TOTAL 38,00\nENTREGA 50,00\nCAMBIO 12,00`)?.advance).toBe(0);
+    expect(read(`${lines}1 Tarta Señal 4,00 4,00\nTOTAL 42,00`)).toMatchObject({ off: 0, advance: 0, items: [{}, {}, { cents: 400 }] });
+    expect(read(`${lines}TOTAL 38,00`)?.advance).toBe(0);
+  });
+});
+
 describe("the total by its other names", () => {
   test("with the VAT in it", () => {
     expect(read("2 Caña 2,00 4,00\nTOTAL (IVA INCLUIDO) 13,00")).toMatchObject({ total: 1300, off: 900 });

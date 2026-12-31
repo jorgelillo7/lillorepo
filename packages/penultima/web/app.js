@@ -1285,7 +1285,7 @@ function ticketNotes(draft, line) {
 
 /** What was read of the whole ticket, and what does not add up in it. */
 function ticketCard(draft, back) {
-  const { items, total, off, discount, tax, vat, notax } = draft.ticket;
+  const { items, total, off, discount, tax, vat, notax, advance } = draft.ticket;
   const lacks = off !== null && off !== 0 && !tax;
   return h(
     "div",
@@ -1296,6 +1296,7 @@ function ticketCard(draft, back) {
     draft.ticket.other !== null && h("p", { class: "down" }, `En otras partes del ticket pone ${euros(draft.ticket.other)}: mira si el total es ese.`),
     lacks && h("p", { class: "down" }, vat ? `Lo leído suma ${euros(off)} menos que el ticket, lo mismo que pone de IVA: puede que vaya aparte, o que falte una línea.` : off > 0 ? `Lo leído suma ${euros(off)} menos que el ticket: puede que falte una línea o que un precio esté mal leído.` : `Lo leído suma ${euros(-off)} más que el ticket: puede que sobre algo o que un precio esté mal leído.`),
     (lacks || total === null || items.filter(({ doubt }) => doubt && doubt !== "count").length > 1) && h("p", {}, "No se ha leído bien del todo. Prueba con otra foto: más cerca, estirado y con luz."),
+    advance > 0 && h("p", {}, `Pone que ya había ${euros(advance)} pagados a cuenta. ${total === null || lacks ? "Mira que el total los lleve dentro: se reparte la cuenta entera." : `Se reparte la cuenta entera, ${euros(total)}.`} Aquí no se puede apuntar que pagan dos: si esos ${euros(advance)} los puso otra persona, quien pague ahora se los debe.`),
     discount > 0 && h("p", {}, `Tiene un descuento de ${euros(discount)}, para repartir entre todos.`),
     tax && h("p", {}, `El IVA va aparte: ${euros(off)}. ${draft.spread ? "Se reparte entre todos." : "Mira los precios antes de repartirlo."}`),
     notax && off === 0 && h("p", {}, "Dice que el IVA no está incluido. Si os cobran más, cambia el total."),

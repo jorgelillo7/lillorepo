@@ -12,8 +12,9 @@
  * `off` is what the total has over the lines, less the discounts; null with no total read. `tax`:
  * that difference is the VAT, charged apart: the quotas printed add up to it, and there is a
  * subtotal or it says so. `vat`: they add up to it and nothing says it goes apart. `notax`: the
- * ticket says it is not in the total. `other`: another total that two more figures of the ticket agree on.
- * @typedef {{ items: Item[], total: number | null, discount: number, off: number | null, tax: boolean, vat: boolean, notax: boolean, other: number | null }} Ticket
+ * ticket says it is not in the total. `advance`: what was paid before, on account; the total is
+ * the whole bill, with it in. `other`: another total that two more figures of the ticket agree on.
+ * @typedef {{ items: Item[], total: number | null, discount: number, off: number | null, tax: boolean, vat: boolean, notax: boolean, advance: number, other: number | null }} Ticket
  * How an amount could be read, the likeliest first; not `sure` when none of them is as printed.
  * @typedef {{ values: number[], sure: boolean }} Amount
  */
@@ -38,6 +39,8 @@ const PAID = /\b(?:EFECTIVO|METALICO|CONTADO|TARJETA|VISA|MASTERCARD|TEF|CAMBIO|
 const HEADING = /\b(?:FACTURA|TICKET|MESA|FECHA|HORA|CAMARER[OA]|ATENDIO|ATENDID[OA]|C\.?I\.?F|N\.?I\.?F|TEL|TLFN?O?|TELEFONO|PAX|COMENSALES|NOMBRE|CALLE|AVDA|PLAZA|GRACIAS|SERIE|PEDIDO)\b|\bC\//;
 const COLUMNS = /\b(?:CANT|CANTIDAD|UDS?|UNID|DESCRIPCION|CONCEPTO|ARTICULO|PRODUCTO|PRECIO|IMPORTE)\b/;
 const DISCOUNT = /^[^\p{L}]*(?:DTO|DESCUENTO|DESC)\b/u;
+/** What was paid before the day; "ENTREGA" alone may also be the cash handed over. */
+const ADVANCE = /^[^\p{L}]*(?:(?:(?:ENTREGAD?[OA]?|PAG[OA]D?[OA]?|DEJAD[OA]) )?A CUENTA|ANTICIPO|SENAL|ENTREGA)\b/u;
 const WHEN = /\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\b\d{1,2}:\d{2}\b/;
 
 /** The amounts a piece of text can stand for, or null when it is not one; "9,0027,00" is two. */
@@ -275,6 +278,7 @@ export function readTicket(lines) {
   let [clear, cash] = [false, false];
   let subtotal = false;
   let discount = 0;
+  let advance = 0;
   let notax = false;
   let included = false;
   /** An amount alone under the lines: the total, when nothing else says it is. @type {number | null} */
@@ -311,6 +315,12 @@ export function readTicket(lines) {
     const amount = parts.amounts.at(-1)?.values[0];
     // Something with how many and an amount is something sold, whatever its words.
     const sold = parts.n !== null && amount !== undefined && amount > 0 && isNamed(parts.name) && !RATED.test(text);
+    if (!sold && amount !== undefined && ADVANCE.test(text)) {
+      settle();
+      if (!/ENTREGA\W*$/.test(plain(parts.name)) || amount < 0 || !lines.some((line) => CHANGE.test(plain(line)))) advance += Math.abs(amount);
+      else given.push(amount);
+      continue;
+    }
     if (!sold && (TAX.test(whole) || (subtotal && RATED.test(text)))) {
       taxes.push(amountsOf(lines[i]));
       continue;
@@ -391,6 +401,11 @@ export function readTicket(lines) {
   if (lined > 0 && !clear && !cash && paid.length > 0 && paid.every((cents) => cents === lined)) total = lined;
   const bases = new Map(taxes.flatMap((amounts) => (amounts.length > 1 && isQuota(amounts[amounts.length - 1], amounts[amounts.length - 2]) ? [[amounts.join(" "), amounts[amounts.length - 2] + amounts[amounts.length - 1]]] : [])));
   const taxed = bases.size ? sum([...bases.values()]) : null;
+  // The total may be what was left to pay.
+  if (total !== null && advance) {
+    const fits = (/** @type {number} */ all) => lined === all || quotasOf(taxes, all).includes(all - lined);
+    if (!fits(total) && fits(total + advance)) total += advance;
+  }
   /** The total printed, when it was read badly: the lines add up to the VAT and its base. @type {number | null} */
   let misread = null;
   if (total !== null && lined > 0 && lined !== total && lined === taxed) [misread, total] = [total, lined];
@@ -436,5 +451,5 @@ export function readTicket(lines) {
   // What was paid by card, or in cash less the change, and the VAT with its base.
   const said = [cash ? null : paid.length === 1 ? paid[0] : null, given.length === 1 && change.length === 1 && !paid.length ? given[0] - change[0] : null, taxed].filter((cents) => cents !== null);
   const other = total !== null && said.length > 1 && said[0] !== total && said.every((cents) => cents === said[0]) ? said[0] : misread;
-  return { items, total, discount, off, tax: off !== null && off > 0 && quotas.includes(off), vat: off !== null && off > 0 && !quotas.length && could.includes(off), notax, other };
+  return { items, total, discount, off, tax: off !== null && off > 0 && quotas.includes(off), vat: off !== null && off > 0 && !quotas.length && could.includes(off), notax, advance, other };
 }
