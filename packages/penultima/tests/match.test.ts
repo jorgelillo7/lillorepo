@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { alike, couldBe, linesFrom, matchTicket, namesKnown, nameKey } from "../web/match.js";
+import { alike, couldBe, explains, linesFrom, mainOf, matchTicket, namesKnown, nameKey, pending } from "../web/match.js";
+import { linesOf } from "../web/money.js";
+import { readTicket } from "../web/ticket.js";
 import type { Drafted } from "../web/match.js";
 import type { Item } from "../web/ticket.js";
 
@@ -46,6 +48,28 @@ describe("a ticket against what was ordered", () => {
     expect(pairs([item(1, "Verdejo"), item(1, "Rioja")], [order("vino:vino tinto", 1, "Vino tinto"), order("vino:vino blanco", 1, "Vino blanco")])).toEqual([["guess", "Rioja", "Vino tinto"], ["guess", "Verdejo", "Vino blanco"]]);
   });
 
+  test("does not take for certain a dish or another drink with the name in it", () => {
+    const wine = order("vino:vino tinto", 1, "Vino tinto");
+    const sure = (name: string, of: Drafted) => pairs([item(1, name)], [of]).some(([how]) => how === "sure");
+    expect(pairs([item(1, "Rioja"), item(1, "Carrillera al vino tinto", 1400)], [wine])).toEqual([["guess", "Rioja", "Vino tinto"]]);
+    expect(pairs([item(1, "Rioja"), item(1, "Carrillera vino tinto", 1400)], [wine])).toEqual([["guess", "Rioja", "Vino tinto"]]);
+    expect(sure("Carrillera vino tinto", wine)).toBe(false);
+    expect(sure("Botella vino tinto", wine)).toBe(false);
+    expect(sure("Solomillo al whisky", order("cubata:whisky", 1, "Whisky"))).toBe(false);
+    expect(sure("Chorizo a la sidra", order("otra:sidra", 1, "Sidra"))).toBe(false);
+    expect(sure("Tarta de vermut", order("vermu", 1, "Vermú"))).toBe(false);
+    expect(sure("Cafe doble", order("doble", 1, "Doble"))).toBe(false);
+    expect(sure("Cerveza", order("otra:cerveza sin", 1, "Cerveza sin"))).toBe(false);
+    expect(sure("Caña 0,0", order("cana", 1, "Caña"))).toBe(false);
+    expect(sure("CERVEZA SIN ALCOHOL", order("otra:cerveza sin", 1, "Cerveza sin"))).toBe(true);
+    expect(sure("AGUA MINERAL SIN GAS 50CL", order("agua:agua sin gas", 1, "Agua sin gas"))).toBe(true);
+    expect(sure("AGUA CON GAS", order("agua:agua sin gas", 1, "Agua sin gas"))).toBe(false);
+  });
+
+  test("the beer without goes with the one without", () => {
+    expect(pairs([item(1, "Cerveza"), item(1, "Mahou 0.0")], [order("otra:cerveza sin", 1, "Cerveza sin"), order("tercio", 1, "Tercio")])).toEqual([["guess", "Cerveza", "Tercio"], ["guess", "Mahou 0.0", "Cerveza sin"]]);
+  });
+
   test("offers for a line only the orders it could be", () => {
     const [red, beer] = [order("vino:vino tinto", 1, "Vino tinto"), order("cana", 1, "Caña")];
     expect([red, beer].map((one) => couldBe("Copa de Rioja", one))).toEqual([true, false]);
@@ -61,7 +85,7 @@ describe("a ticket against what was ordered", () => {
   test("remembers what the table said a name was", () => {
     const known = namesKnown([{ name: "Rubia Especial", of: "tercio" }, { name: "Cañas", of: "cana" }, { name: "Pan" }]);
     expect([...known]).toEqual([[nameKey("rubia especial"), "tercio"]]);
-    expect(pairs([item(4, "RUBIA ESPECIAL")], [order("tercio", 2, "Tercios"), order("cana", 2, "Cañas")], known)).toEqual([["sure", "RUBIA ESPECIAL", "Tercios"]]);
+    expect(pairs([item(4, "RUBIA ESPECIAL")], [order("tercio", 2, "Tercios"), order("cana", 2, "Cañas")], known)).toEqual([["known", "RUBIA ESPECIAL", "Tercios"]]);
   });
 });
 
@@ -100,9 +124,53 @@ describe("the lines a ticket leaves", () => {
     expect(lines).toMatchObject([{ name: "Bravas", cents: 650, who: { 2: 1 } }, { name: "Pan", cents: 100 }]);
   });
 
+  test("says on the line that has the price that a bucket is a guess", () => {
+    const beer = { d: "tercio" };
+    const rounds = [{ 1: beer, 2: beer, 3: { d: "cana" } }, { 1: beer, 2: beer, 3: beer }].map((picks, i) => ({ n: i + 1, by: 1, state: "closed" as const, payer: null, cents: null, picks }));
+    const ordered = linesOf({ people: everybody.map((id) => ({ id })), rounds, payments: [], prices: {} }, rounds);
+    expect(ordered[0].of).toBe("cana");
+    const { lines } = linesFrom([item(1, "Cubo 5 Tercios", 1500)], ordered, everybody);
+    expect(lines.filter((line) => mainOf(lines, line)).map(({ of, cents, how }) => [of, cents, how])).toEqual([["tercio", 1500, "guess"]]);
+  });
+
+  test("counts what nobody has looked at yet", () => {
+    const { lines } = linesFrom([item(3, "Caña", 540), item(1, "Tortilla", 900), item(1, "Mahou", 300)], [order("cana", 3, "Cañas"), order("tercio", 1, "Tercio"), order("vermu", 1, "Vermú")], everybody);
+    expect(pending(lines).map(({ name }) => name)).toEqual(["Mahou", "Vermú", "Tortilla"]);
+    expect(pending(linesFrom([item(3, "Caña", 540)], [order("cana", 3, "Cañas")], everybody).lines)).toEqual([]);
+    expect(pending(linesFrom([item(4, "Caña", 540)], [order("cana", 3, "Cañas")], everybody).lines)).toHaveLength(1);
+    expect(pending(linesFrom([{ ...item(3, "Caña", 540), doubt: "fixed" }], [order("cana", 3, "Cañas")], everybody).lines)).toHaveLength(1);
+  });
+
+  test("keeps a price typed before for what the ticket does not have, and counts it to be looked at", () => {
+    const { lines } = linesFrom([item(3, "Caña", 540)], [order("cana", 3, "Cañas"), { ...order("vermu", 1, "Vermú"), cents: 350 }], everybody);
+    expect(lines[1]).toMatchObject({ of: "vermu", cents: 350, absent: true, kept: true });
+    expect(pending(lines)).toHaveLength(1);
+  });
+
   test("adds up to the ticket, whatever fits", () => {
     const items = [item(2, "Caña", 361), item(4, "Cubo Lager", 2801), item(3, "Combinados", 2000), item(1, "Pan", 77)];
     const orders = [order("doble", 5, "Dobles"), order("cubata:ron", 1, "Ron"), order("cubata:gin", 2, "Gin"), order("cana", 2, "Cañas")];
     expect(total(linesFrom(items, orders, everybody).lines)).toBe(361 + 2801 + 2000 + 77);
+  });
+});
+
+describe("a difference shared without asking", () => {
+  const shared = (text: string, off: number) => {
+    const ticket = readTicket(text.split("\n"))!;
+    return explains(ticket, ticket.total, off);
+  };
+
+  test("is only the discount or the VAT the ticket explains to the cent", () => {
+    expect(shared("2 Caña 2,00 4,00\nDTO -1,00\nTOTAL 3,00", -100)).toBe(true);
+    expect(shared("2 Caña 2,00 4,00\nSUBTOTAL 4,00\nIVA 10% 0,40\nTOTAL 4,40", 40)).toBe(true);
+    expect(shared("3 Caña 2,00 6,00\nDTO -1,00\nTOTAL 11,00", 500)).toBe(false);
+    expect(shared("2 Caña 2,00 4,00\nTOTAL 14,00\nIVA 10,00 12,73 1,27", 1000)).toBe(false);
+    expect(shared("2 Caña 2,00 4,00\nTOTAL 9,00", 500)).toBe(false);
+  });
+
+  test("is not when the lines or the total are no longer those of the ticket", () => {
+    const ticket = readTicket(["2 Caña 2,00 4,00", "DTO -1,00", "TOTAL 3,00"])!;
+    expect(explains(ticket, 300, -200)).toBe(false);
+    expect(explains(ticket, 400, -100)).toBe(false);
   });
 });

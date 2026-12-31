@@ -14,10 +14,15 @@ const PATIENCE = 12_000;
 /** A phone's photo has far more than the letters need, and an iPhone's canvas takes 16 million at most. */
 const MOST_PIXELS = 6_000_000;
 
+/** The largest photo that is opened: whole in memory it takes four bytes a pixel. */
+export const MOST_DECODED = 80_000_000;
+/** The heaviest one, for those that do not say their size at the start. */
+const MOST_BYTES = 40_000_000;
+
 /** A picture in greys, a byte a pixel. @typedef {{ width: number, height: number, data: Uint8Array | Uint8ClampedArray }} Grey */
 /** Corners as parts of the width and the height: top left, top right, bottom right, bottom left. @typedef {[number, number][]} Corners */
 
-/** Why a photo could not be read: `unable`, `photo`, `offline`, `slow`, `reader`, `cancelled`. */
+/** Why a photo could not be read: `unable`, `photo`, `huge`, `offline`, `slow`, `reader`, `cancelled`. */
 export class Unread extends Error {
   /** @param {string} reason */
   constructor(reason) {
@@ -27,7 +32,7 @@ export class Unread extends Error {
 }
 
 /** Whether this browser has what the reader needs; both came to iPhones in iOS 16.4. */
-export const canRead = () => typeof WebAssembly === "object" && typeof DecompressionStream === "function" && typeof createImageBitmap === "function" && typeof Worker === "function";
+export const canRead = () => typeof WebAssembly === "object" && typeof DecompressionStream === "function" && typeof createImageBitmap === "function" && typeof Worker === "function" && typeof Array.prototype.findLast === "function";
 
 /* ---- The picture ---- */
 
@@ -180,8 +185,26 @@ export function paperIn(grey) {
   return corners.map(([x, y], i) => [(x + (i === 1 || i === 2 ? 1 : 0)) / width, (y + (i > 1 ? 1 : 0)) / height]);
 }
 
+/** The width and height a JPEG or a PNG says it has in its first bytes; null when it does not. @param {Uint8Array} bytes @returns {[number, number] | null} */
+export function imageSize(bytes) {
+  const two = (/** @type {number} */ at) => bytes[at] * 256 + bytes[at + 1];
+  if (bytes.length > 23 && two(0) === 0x8950) return [two(16) * 65536 + two(18), two(20) * 65536 + two(22)];
+  if (two(0) !== 0xffd8) return null;
+  for (let at = 2; at + 8 < bytes.length && bytes[at] === 0xff; at += 2 + two(at + 2)) {
+    const kind = bytes[at + 1];
+    // The start of the picture itself; three of these marks are tables and not that.
+    if (kind >= 0xc0 && kind <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(kind)) return [two(at + 7), two(at + 5)];
+  }
+  return null;
+}
+
 /** The photo of a file, upright as its camera says and no bigger than needed. @param {Blob} file */
 export async function openPhoto(file) {
+  const start = await file.slice(0, 1_000_000).arrayBuffer().catch(() => {
+    throw new Unread("photo");
+  });
+  const size = imageSize(new Uint8Array(start));
+  if (size ? size[0] * size[1] > MOST_DECODED : file.size > MOST_BYTES) throw new Unread("huge");
   /** @type {ImageBitmap} */
   let bitmap;
   try {

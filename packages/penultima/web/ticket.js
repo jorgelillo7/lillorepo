@@ -9,7 +9,8 @@
  * @typedef {"price" | "amount" | "fixed" | "sum" | "count"} Doubt
  * @typedef {{ name: string, n: number, cents: number | null, unit: number | null, doubt: Doubt | null }} Item
  * `off` is what the total has over the lines, less the discounts; null with no total read. `tax`:
- * that difference is the VAT, charged apart; `notax`: the ticket says it is not in the total.
+ * that difference is the VAT, charged apart, and the quotas printed add up to it; `notax`: the
+ * ticket says it is not in the total.
  * @typedef {{ items: Item[], total: number | null, discount: number, off: number | null, tax: boolean, notax: boolean }} Ticket
  * How an amount could be read, the likeliest first; not `sure` when none of them is as printed.
  * @typedef {{ values: number[], sure: boolean }} Amount
@@ -19,17 +20,25 @@ const plain = (/** @type {string} */ text) => text.normalize("NFD").replace(/\p{
 const sum = (/** @type {number[]} */ numbers) => numbers.reduce((a, b) => a + b, 0);
 
 const TOTAL = /\b(?:T[O0]TA[L1I]|A PAGAR)\b/;
-const NOT_THE_TOTAL = /SUB ?-?T[O0]TA[L1I]|\b(?:BASE|NETO|CUOTA|IVA|IGIC|UNIDADES|ARTICULOS|DTO|DESCUENTO)\b/;
-const TAX = /\b[I1L]\.?V\.?A\b|\bIGIC\b|\bCUOTA\b|\bIMPUESTOS?\b|\bBASE\b|\bNETO\b/;
+const NOT_THE_TOTAL = /SUB ?-?T[O0]TA[L1I]|\b(?:BASE|NETO|CUOTA|IVA|IGIC|UNIDADES|ARTICULOS|DTO|DESCUENTO|PUNTOS|AHORRO)\b/;
+/** "Pizza base fina" is not a tax, nor a "Café desc." a discount: those words count where a line starts. */
+const TAX = /\b[I1L]\.?V\.?A\b|\bIGIC\b|\bIMPONIBLE\b|^[^\p{L}]*(?:CUOTA|IMPUESTOS?|BASE|NETO)\b/u;
+/** A rate before its tax looks like how many of something. */
+const RATED = /^\W*\d{1,2}(?:[.,]\d{1,2})? ?(?:%|(?:DE )?(?:[I1L]\.?V\.?A|IGIC)\b)/;
+const WITH_TAX = /\(? ?\b(?:CON )?(?:[I1L]\.?V\.?A\b\.?|IGIC|IMPUESTOS?) ?(?:INCL\w*|INC\b)\.? ?\)?|\bCON [I1L]\.?V\.?A\b/;
+/** The rates of the VAT and of the Canary Islands' own, in parts of a hundred. */
+const RATES = [4, 5, 7, 10, 21];
 const PAID = /\b(?:EFECTIVO|TARJETA|VISA|MASTERCARD|TEF|CAMBIO|ENTREGAD?[OA]?|DEVOLUCION|COBRADO|PAGADO|FORMA DE PAGO|BIZUM|CONTACTLESS|POR PERSONA|PROPINA)\b/;
 const HEADING = /\b(?:FACTURA|TICKET|MESA|FECHA|HORA|CAMARER[OA]|ATENDIO|ATENDID[OA]|C\.?I\.?F|N\.?I\.?F|TEL|TLFN?O?|TELEFONO|PAX|COMENSALES|NOMBRE|CALLE|AVDA|PLAZA|GRACIAS|SERIE|PEDIDO)\b|\bC\//;
 const COLUMNS = /\b(?:CANT|CANTIDAD|UDS?|UNID|DESCRIPCION|CONCEPTO|ARTICULO|PRODUCTO|PRECIO|IMPORTE)\b/;
-const DISCOUNT = /\b(?:DTO|DESCUENTO|DESC|INVITACION|INVITADO|PROMO|PROMOCION|CUPON)\b/;
+const DISCOUNT = /^[^\p{L}]*(?:DTO|DESCUENTO|DESC)\b/u;
 const WHEN = /\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\b\d{1,2}:\d{2}\b/;
 
 /** The amounts a piece of text can stand for, or null when it is not one; "9,0027,00" is two. */
 function amountsIn(/** @type {string} */ token) {
   let text = token.replace(/(?:€|EUR|E)+$/i, "").replace(/^[€'"“”‘’`]+|['"“”‘’`;:|]+$/g, "");
+  // The beer without alcohol.
+  if (/^0[.,]0$/.test(text)) return null;
   const minus = /^-|-$/.test(text) ? -1 : 1;
   text = text.replace(/^-|-$/g, "");
   if (/^[\dOolISB]+[.,][\dOolISB]+$/.test(text) && /\d/.test(text)) text = text.replace(/[Oo]/g, "0").replace(/[lI]/g, "1").replace(/S/g, "5").replace(/B/g, "8");
@@ -159,6 +168,30 @@ function onlyWay(/** @type {number[][]} */ options, /** @type {number} */ target
   return found.length === 1 && tries <= 20_000 ? found[0] : null;
 }
 
+/** The amounts of a line of taxes, wherever they are in it. */
+const amountsOf = (/** @type {string} */ line) => line.split(/\s+/).flatMap((token) => (hasPoint(token) && !token.includes("%") ? (amountsIn(token) ?? []) : [])).map(({ values }) => values[0]);
+const isQuota = (/** @type {number} */ quota, /** @type {number} */ base) => quota > 0 && RATES.some((rate) => Math.abs((base * rate) / 100 - quota) <= 1);
+
+/**
+ * What the VAT charged on top of the lines may be, for a total: one quota, or several each with its
+ * own base. The rate, the base or a quota that is not of this total are nobody's difference.
+ * @param {number[][]} taxes the amounts of each line of taxes
+ * @param {number} total
+ */
+function quotasOf(taxes, total) {
+  const alone = taxes.map((amounts) => amounts.at(-1) ?? 0).filter((quota) => isQuota(quota, total - quota));
+  const rows = new Map(
+    taxes.flatMap((amounts) => {
+      const quota = amounts.at(-1) ?? 0;
+      const base = amounts.slice(0, -1).findLast((cents) => isQuota(quota, cents));
+      return base ? [[`${base} ${quota}`, [base, quota]]] : [];
+    }),
+  );
+  const all = [...rows.values()];
+  const quota = sum(all.map((row) => row[1]));
+  return all.length > 1 && sum(all.map((row) => row[0])) + quota === total ? [...alone, quota] : alone;
+}
+
 /**
  * Reads the lines of a ticket. Null when they are not one.
  * @param {string[]} lines
@@ -171,10 +204,15 @@ export function readTicket(lines) {
   let waiting = null;
   /** @type {number | null} */
   let total = null;
+  /** Whether the total was printed as amounts are, and whether some of it was paid in cash. */
+  let [clear, cash] = [false, false];
   let subtotal = false;
   let discount = 0;
   let notax = false;
-  /** @type {number[]} */
+  let included = false;
+  /** An amount alone under the lines: the total, when nothing else says it is. @type {number | null} */
+  let last = null;
+  /** @type {number[][]} */
   const taxes = [];
   /** @type {number[]} */
   const paid = [];
@@ -187,20 +225,25 @@ export function readTicket(lines) {
     waiting = null;
   };
   for (let i = 0; i < lines.length; i++) {
-    const text = plain(lines[i]);
-    if (/\bIVA\b.*\bNO\b.*\bINCL|\bSIN IVA\b|\bIVA APARTE\b/.test(text)) notax = true;
+    const whole = plain(lines[i]);
+    const text = whole.replace(WITH_TAX, "");
+    if (/\bIVA\b.*\bNO\b.*\bINCL|\bSIN IVA\b|\bIVA APARTE\b/.test(whole)) notax = true;
+    else if (WITH_TAX.test(whole)) included = true;
     if (TOTAL.test(text) && !NOT_THE_TOTAL.test(text) && !PAID.test(text)) {
       // Big letters often leave the amount on the line below. The word alone may be the head of a column.
       const own = partsOf(lines[i]).amounts.at(-1);
       const below = own ? undefined : partsOf(lines[i + 1] ?? "");
       const cents = own ?? (below && letters(below.name) < 2 ? below.amounts.at(-1) : undefined);
       if (!cents) continue;
-      total = Math.max(total ?? 0, cents.values[0]);
+      if (cents.values[0] >= (total ?? 0)) [total, clear] = [cents.values[0], cents.sure];
       continue;
     }
     const parts = partsOf(lines[i]);
-    if (TAX.test(text) || (subtotal && /^\W*\d{1,2} ?%/.test(text))) {
-      taxes.push(...parts.amounts.flatMap(({ values }) => values));
+    const amount = parts.amounts.at(-1)?.values[0];
+    // Something with how many and an amount is something sold, whatever its words.
+    const sold = parts.n !== null && amount !== undefined && amount > 0 && letters(parts.name) >= 2 && !RATED.test(text);
+    if (!sold && (TAX.test(whole) || (subtotal && RATED.test(text)))) {
+      taxes.push(amountsOf(lines[i]));
       continue;
     }
     if (/SUB ?-?T[O0]TA[L1I]/.test(text)) {
@@ -210,14 +253,20 @@ export function readTicket(lines) {
     }
     // What was handed over in cash also has the change in it.
     if (PAID.test(text) && !/EFECTIVO|ENTREG|CAMBIO|PROPINA|PERSONA/.test(text)) paid.push(...parts.amounts.flatMap(({ values }) => values));
+    if (/EFECTIVO/.test(text) && parts.amounts.length) cash = true;
     if (total !== null || PAID.test(text) || WHEN.test(text)) continue;
-    const cents = parts.amounts.at(-1)?.values[0];
-    if (cents !== undefined && (cents < 0 || DISCOUNT.test(text))) {
+    const cents = amount;
+    if (cents !== undefined && (cents < 0 || (!sold && DISCOUNT.test(text)))) {
       settle();
       discount += Math.abs(cents);
       continue;
     }
     if (cents === undefined && COLUMNS.test(text)) continue;
+    if (cents !== undefined && parts.n === null && /^\W*IMPORTE\W*$/.test(plain(parts.name))) {
+      settle();
+      last = cents;
+      continue;
+    }
     if (HEADING.test(text) && (parts.n === null || cents === undefined)) continue;
     const named = letters(parts.name) >= 2;
     if (cents === undefined) {
@@ -234,9 +283,11 @@ export function readTicket(lines) {
       continue;
     }
     settle();
+    last = null;
     if (named || cents > 0) read.push({ parts, name: named ? parts.name : "" });
   }
   settle();
+  total ??= last;
   const priced = read.filter(({ parts }) => parts.amounts.length);
   // With no total, a page of anything else may have a couple of numbers that look like prices.
   const solid = priced.filter(({ parts, name }) => name && weigh(parts).doubt === null);
@@ -246,11 +297,12 @@ export function readTicket(lines) {
   if (from > 0 && total !== null && sum(priced.map(({ parts }) => weigh(parts).options[0] ?? 0)) - discount === total) read.splice(0, from);
 
   const weighed = read.map(({ parts }) => weigh(parts));
-  // The total was not seen, or was read badly, and what was paid is what the lines add up to.
+  // The total was not seen, or was read badly, and the one payment by card is what the lines add up to.
   const lined = sum(weighed.map(({ options }) => options[0] ?? 0)) - discount;
-  if (lined > 0 && lined !== total && paid.includes(lined)) total = lined;
+  if (lined > 0 && !clear && !cash && paid.length > 0 && paid.every((cents) => cents === lined)) total = lined;
   /** What the lines may have to add up to: with the VAT in it or, if it is charged apart, without. */
-  const targets = total === null ? [] : [total + discount, ...taxes.filter((tax) => tax > 0 && tax < /** @type {number} */ (total) / 3).map((tax) => /** @type {number} */ (total) + discount - tax)];
+  const quotas = total === null || included ? [] : quotasOf(taxes, total);
+  const targets = total === null ? [] : [total + discount, ...quotas.map((quota) => Number(total) + discount - quota)];
   const first = weighed.map(({ options }) => options[0] ?? 0);
   const complete = weighed.every(({ options }) => options.length);
   let cents = first;
@@ -265,9 +317,9 @@ export function readTicket(lines) {
     const { n, unit, options, doubt } = weighed[i];
     const amount = options.length ? cents[i] : null;
     /** @type {Doubt | null} */
-    const left = right ? (amount !== first[i] ? "fixed" : null) : doubt;
-    // The amount is right and has the price of one so many times: what was read badly is how many. Not in a "2x1".
-    const times = right && doubt === "sum" && !left && unit && amount && !/\d ?x ?\d/i.test(name) ? amount / unit : 0;
+    const left = right ? (amount !== first[i] ? "fixed" : doubt === "sum" && !/\d ?x ?\d/i.test(name) ? "sum" : null) : doubt;
+    // The amount is right and has the price of one so many times: what was read badly is how many.
+    const times = right && left === "sum" && unit && amount ? amount / unit : 0;
     if (Number.isInteger(times) && times > 0) return { name: name || "Sin nombre", n: times, cents: amount, unit, doubt: "count" };
     return { name: name || "Sin nombre", n, cents: amount, unit, doubt: left };
   });
@@ -284,5 +336,5 @@ export function readTicket(lines) {
   }
   const added = sum(items.map((item) => item.cents ?? 0));
   const off = total === null ? null : total + discount - added;
-  return { items, total, discount, off, tax: off !== null && off > 0 && taxes.includes(off), notax };
+  return { items, total, discount, off, tax: off !== null && off > 0 && quotas.includes(off), notax };
 }

@@ -79,6 +79,8 @@ only the total and, as a link, the prices by hand.
 - **What was read** starts with a card with the edge in orange that says how much and asks to look at it.
   Under each line, in orange what is a doubt or a guess and in grey what is only
   news, with small buttons for the answers that take one tap.
+- **What is left in doubt** is one button with a red edge over the prices in the sheet that pays, "Quedan 2
+  cosas del ticket por mirar", which goes back to them. It never stops "Pagado".
 
 ## The red shout
 

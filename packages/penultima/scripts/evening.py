@@ -443,10 +443,16 @@ DRAWN = """(lines) => {
 def ticket_photo(ana, beto, caro):
     """A made-up ticket is read on the phone, and nothing of it is sent."""
     ana.round({ana: "cana", beto: "cana", caro: "tercio"})
+    page, sheet = ana.page, ana.page.locator("#sheet")
     ana.tap("¿Quién paga?")
+    page.locator("#total").fill("13,75")
+    # The camera may make the phone close the tab: what was typed is still there after.
+    page.reload()
+    ana.tap("¿Quién paga?")
+    expect(page.locator("#total")).to_have_value("13,75")
+    page.locator("#total").fill("")
     ana.shot("pay_with_photo")
     ana.tap("Foto del ticket")
-    page, sheet = ana.page, ana.page.locator("#sheet")
     sent = []
     page.on("request", lambda request: sent.append(request.method))
     with page.expect_file_chooser() as chooser:
@@ -469,6 +475,8 @@ def ticket_photo(ana, beto, caro):
     ana.tap("Es: 1 Tercio")
     expect(sheet).to_contain_text("Cuadra con los 12,50 €")
     ana.tap("Listo", exact=True)
+    expect(sheet).to_contain_text("Queda 1 cosa del ticket por mirar")
+    ana.shot("ticket_doubts")
     ana.tap("Pagado")
     page.locator("button.cap").wait_for()
     ana.paid([380, 380, 490])

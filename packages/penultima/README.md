@@ -111,7 +111,7 @@ Spanish.
   several ways of reading it; `web/reader.js` is the worker with the program;
   `web/ticket.js` turns the text into lines, and uses quantity by price and the total to
   put right what was read badly; `web/match.js` says which line is which order. What is
-  certain is taken, what is likely is suggested ("Creo que…", "No es eso"), and the rest
+  certain is taken, what is likely is suggested ("Creo que…", "Está bien", "No es eso"), and the rest
   is left for somebody to say; nothing on the ticket or ordered is dropped. The result is
   the sheet below, to be looked at before it counts. The table remembers what a name on
   the ticket was by the line it leaves noted.

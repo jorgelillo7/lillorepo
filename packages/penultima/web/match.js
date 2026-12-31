@@ -8,15 +8,15 @@ import { split } from "./money.js";
  * @typedef {import("./ticket.js").Item} Item
  * A line of the prices as the page has it while it is typed. `group` is the pair it came from, for
  * it to be taken apart; `ask`: nobody has said yet who had it; `absent`: ordered, and not on the
- * ticket; `inside` is the bucket it was in; `asked` how many had been ordered, if they are others;
+ * ticket, and `kept` when it has the price typed before; `inside` is the bucket it was in; `asked` how many had been ordered, if they are others;
  * `ordered` what the table calls it, when the line has the ticket's name; `ticket`: it is only there.
- * @typedef {import("./money.js").Line & { group?: number, how?: "sure" | "guess" | "hand", from?: string, doubt?: Item["doubt"],
- *   ask?: boolean, absent?: boolean, inside?: string, asked?: number, ordered?: string, ticket?: boolean, before?: boolean }} Drafted
+ * @typedef {import("./money.js").Line & { group?: number, how?: "sure" | "known" | "guess" | "hand", from?: string, doubt?: Item["doubt"],
+ *   ask?: boolean, absent?: boolean, inside?: string, asked?: number, ordered?: string, kept?: boolean, ticket?: boolean, before?: boolean }} Drafted
  * An order as `linesOf` gives it: `of` tells it from the others.
  * @typedef {{ name: string, n: number, of?: string }} Ordered
- * Lines of the ticket that are the same orders, by their places in each list. `guess`: somebody has
- * to agree. `bucket`: one price for what several drank.
- * @typedef {{ items: number[], orders: number[], how: "sure" | "guess", bucket: boolean }} Pair
+ * Lines of the ticket that are the same orders, by their places in each list. `known`: the table
+ * has called it so before; `guess`: somebody has to agree. `bucket`: one price for what several drank.
+ * @typedef {{ items: number[], orders: number[], how: "sure" | "known" | "guess", bucket: boolean }} Pair
  */
 
 const BEERS = ["cana", "doble", "tercio"];
@@ -67,6 +67,14 @@ const SORTS = [
 /** The mixer is not what tells a drink with a spirit in it. */
 const SPIRITS = 4;
 const EMPTY = new Set("de del con y la el los las al a en un una cl ml copa vaso botella ud uds sin gas casero casera casa".split(" "));
+
+/** What a name says apart from its words: with alcohol or not, with gas or not, a glass or the bottle. */
+function marksOf(/** @type {string} */ name) {
+  const text = name.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase();
+  return [/\bsin(?! gas)\b|\b0 ?[.,] ?0\b/.test(text) ? "sin" : "", /\bsin gas\b/.test(text) ? "still" : /\bcon gas\b/.test(text) ? "gas" : "", /\bbotellas?\b/.test(text) ? "bottle" : ""].join(" ");
+}
+/** Said on a ticket of what goes without saying. */
+const NEEDLESS = "mineral natural alcohol";
 
 /** The words that count, without accents, plurals or figures. */
 export function wordsOf(/** @type {string} */ name) {
@@ -122,11 +130,15 @@ function whatIs(/** @type {string} */ name) {
   // Two words that are both of a mix are a mix: "ron cola" is not a soft drink.
   const kinds = said(KINDS, words);
   const mix = kinds.includes("cubata");
+  const named = said(NAMES, words);
   return {
     words,
+    marks: marksOf(name),
     bucket: isBucket(name),
-    food: words.some((word) => isIn(FOOD, word)),
-    named: mix ? ["cubata"] : said(NAMES, words),
+    // What is cooked "al vino" or "a la sidra" is not the drink.
+    food: words.some((word) => isIn(FOOD, word)) || /\S\s+(?:al|a la)\s/i.test(name),
+    // A coffee may be a "doble" too, and it is no beer.
+    named: mix ? ["cubata"] : named.includes("cafe") ? ["cafe"] : named,
     kinds: mix ? ["cubata"] : kinds,
   };
 }
@@ -135,7 +147,7 @@ function whatIs(/** @type {string} */ name) {
 function whatWas(/** @type {Ordered} */ { name, of = "" }) {
   const drink = of.split(":")[0];
   const words = wordsOf(name);
-  return { words, typed: of.includes(":"), drink, kinds: drink === OTHER ? [...said(NAMES, words), ...said(KINDS, words)] : [drink] };
+  return { words, marks: marksOf(name), food: words.some((word) => isIn(FOOD, word)), typed: of.includes(":"), drink, kinds: drink === OTHER ? [...said(NAMES, words), ...said(KINDS, words)] : [drink] };
 }
 
 /** Whether what the ticket says does not go against what was ordered. @param {ReturnType<typeof whatIs>} read @param {ReturnType<typeof whatWas>} asked */
@@ -150,14 +162,16 @@ export const couldBe = (/** @type {string} */ name, /** @type {Ordered} */ order
   return !read.food && fits(read, whatWas(order));
 };
 
-/** Whether the ticket's words are those of what somebody asked for by name. */
-function sameName(/** @type {string[]} */ ticket, /** @type {string[]} */ asked) {
-  if (!ticket.length || !asked.length) return false;
-  if (alike(ticket.join(""), asked.join(""))) return true;
-  const has = (/** @type {string[]} */ all, /** @type {string} */ word) => all.some((one) => alike(one, word));
-  // "Heineken" is the "Heineken botellín" of the ticket; "Coca-Cola" is not its "Coca-Cola Zero".
-  const extra = ticket.filter((word) => !has(asked, word));
-  return asked.every((word) => has(ticket, word)) && !extra.includes("zero");
+const has = (/** @type {string[]} */ all, /** @type {string} */ word) => all.some((one) => alike(one, word));
+
+/** Whether every word asked for is on the ticket, whatever else it says. */
+const sameName = (/** @type {string[]} */ ticket, /** @type {string[]} */ asked) => asked.length > 0 && (alike(ticket.join(""), asked.join("")) || (asked.every((word) => has(ticket, word)) && !(ticket.includes("zero") && !asked.includes("zero"))));
+
+/** Whether the ticket says no word that the order leaves unexplained: "Carrillera al vino tinto" is no wine. @param {ReturnType<typeof whatIs>} read @param {ReturnType<typeof whatWas>} asked */
+function explained(read, asked) {
+  if (read.marks !== asked.marks) return false;
+  const own = asked.typed ? [] : [...NAMES, ...KINDS].filter(([ids]) => ids.includes(asked.drink));
+  return read.words.every((word) => isIn(NEEDLESS, word) || has(asked.words, word) || said(own, [word]).length > 0) || alike(read.words.join(""), asked.words.join(""));
 }
 
 /** How a name is remembered, whatever its accents, order or figures. */
@@ -179,44 +193,49 @@ export function matchTicket(items, orders, known = new Map()) {
   const freeItems = new Set(items.keys());
   const freeOrders = new Set(orders.keys());
   const units = (/** @type {{ n: number }[]} */ list, /** @type {number[]} */ at) => at.reduce((all, i) => all + list[i].n, 0);
-  const pair = (/** @type {number[]} */ its, /** @type {number[]} */ theirs, /** @type {"sure" | "guess"} */ how, bucket = false) => {
+  const pair = (/** @type {number[]} */ its, /** @type {number[]} */ theirs, /** @type {Pair["how"]} */ how, bucket = false) => {
     pairs.push({ items: its, orders: theirs, how, bucket });
     for (const i of its) freeItems.delete(i);
     for (const o of theirs) freeOrders.delete(o);
   };
   /** Pairs what fits only each other. */
-  const onlyFit = (/** @type {(i: number, o: number) => boolean} */ fit, /** @type {(i: number, o: number) => "sure" | "guess"} */ how) => {
+  const onlyFit = (/** @type {(i: number, o: number) => boolean} */ fit, /** @type {Pair["how"]} */ how) => {
     const [its, theirs] = [[...freeItems], [...freeOrders]];
     const found = its.flatMap((i) => {
       const to = theirs.filter((o) => fit(i, o));
       return to.length === 1 && its.filter((one) => fit(one, to[0])).length === 1 ? [[i, to[0]]] : [];
     });
-    for (const [i, o] of found) pair([i], [o], how(i, o));
+    for (const [i, o] of found) pair([i], [o], how);
   };
 
-  // By its name: one the table has said before, the one somebody typed, or the drink's own.
-  onlyFit((i, o) => !read[i].bucket && known.get(nameKey(items[i].name)) === orders[o].of, () => "sure");
   const mayBe = (/** @type {number} */ i, /** @type {number} */ o) => fits(read[i], asked[o]);
-  onlyFit((i, o) => asked[o].typed && mayBe(i, o) && alike(read[i].words.join(""), asked[o].words.join("")), () => "sure");
-  onlyFit(
-    (i, o) => !read[i].bucket && mayBe(i, o) && (asked[o].typed ? sameName(read[i].words, asked[o].words) : !read[i].food && read[i].named.includes(asked[o].drink)),
-    (i, o) => (items[i].n === orders[o].n || asked[o].typed || read[i].named.length === 1 ? "sure" : "guess"),
-  );
+  const named = (/** @type {number} */ i, /** @type {number} */ o) =>
+    !read[i].bucket && mayBe(i, o) && (!read[i].food || asked[o].food) && (asked[o].typed ? sameName(read[i].words, asked[o].words) : read[i].named.includes(asked[o].drink));
 
-  // By its kind: all the lines of a kind against all its orders.
-  for (const [kind] of KINDS) {
-    const ofKind = (/** @type {string[]} */ ids) => ids.some((id) => kind.includes(id));
-    const theirs = [...freeOrders].filter((o) => ofKind(asked[o].kinds));
-    const its = [...freeItems].filter((i) => !read[i].food && (ofKind(read[i].kinds) || ofKind(read[i].named)));
-    if (!theirs.length || !its.length) continue;
-    const buckets = its.filter((i) => read[i].bucket);
-    if (buckets.length) {
-      if (buckets.length === its.length) pair(its, theirs, "guess", true);
-      continue;
+  // By its name: one the table has said before, the one somebody typed, or the drink's own.
+  onlyFit((i, o) => !read[i].bucket && known.get(nameKey(items[i].name)) === orders[o].of, "known");
+  onlyFit((i, o) => asked[o].typed && mayBe(i, o) && read[i].marks === asked[o].marks && alike(read[i].words.join(""), asked[o].words.join("")), "sure");
+  onlyFit((i, o) => named(i, o) && explained(read[i], asked[o]) && (asked[o].typed || read[i].named.length === 1), "sure");
+
+  // What has a word nobody can place only comes after what has none: it must not hide a better one.
+  const plain = (/** @type {number} */ i) => read[i].words.every((word) => isIn(NEEDLESS, word) || said([...NAMES, ...KINDS], [word]).length > 0);
+  for (const could of [(/** @type {number} */ i, /** @type {number} */ o) => plain(i) && mayBe(i, o) && read[i].marks === asked[o].marks, mayBe]) {
+    onlyFit((i, o) => named(i, o) && could(i, o), "guess");
+    // By its kind: all the lines of a kind against all its orders.
+    for (const [kind] of KINDS) {
+      const ofKind = (/** @type {string[]} */ ids) => ids.some((id) => kind.includes(id));
+      const theirs = [...freeOrders].filter((o) => ofKind(asked[o].kinds));
+      const its = [...freeItems].filter((i) => !read[i].food && (ofKind(read[i].kinds) || ofKind(read[i].named)) && (could === mayBe || plain(i)));
+      if (!theirs.length || !its.length) continue;
+      const buckets = its.filter((i) => read[i].bucket);
+      if (buckets.length) {
+        if (buckets.length === its.length) pair(its, theirs, "guess", true);
+        continue;
+      }
+      const agree = its.every((i) => theirs.every((o) => could(i, o)));
+      if (agree && (its.length === 1 || theirs.length === 1) && (units(items, its) === units(orders, theirs) || its.length === theirs.length)) pair(its, theirs, "guess");
+      else onlyFit((i, o) => its.includes(i) && theirs.includes(o) && could(i, o) && items[i].n === orders[o].n, "guess");
     }
-    const agree = its.every((i) => theirs.every((o) => mayBe(i, o)));
-    if (agree && (its.length === 1 || theirs.length === 1) && (units(items, its) === units(orders, theirs) || its.length === theirs.length)) pair(its, theirs, "guess");
-    else onlyFit((i, o) => its.includes(i) && theirs.includes(o) && mayBe(i, o) && items[i].n === orders[o].n, () => "guess");
   }
 
   // By elimination: one line that could be a drink, one order, and as many of each.
@@ -258,7 +277,7 @@ export const alone = (/** @type {Item} */ item, /** @type {number[]} */ everybod
  * many they had, and its other orders cost nothing more.
  * @param {Item[]} items
  * @param {Drafted[]} orders
- * @param {{ group: number, how: "sure" | "guess" | "hand", bucket?: boolean }} pair
+ * @param {{ group: number, how: Pair["how"] | "hand", bucket?: boolean }} pair
  * @returns {Drafted[]}
  */
 export function joined(items, orders, { group, how, bucket = false }) {
@@ -280,6 +299,22 @@ export function joined(items, orders, { group, how, bucket = false }) {
   const parts = cents === null ? null : split(cents, orders.map((order) => order.n));
   return orders.map((order, i) => ({ ...order, ...same, cents: parts && parts[i] }));
 }
+
+/** Whether what the ticket says of several orders is told on this one: the first that carries its price. */
+export const mainOf = (/** @type {Drafted[]} */ lines, /** @type {Drafted} */ line) => line.group === undefined || lines.find(({ group, inside }) => group === line.group && !inside) === line;
+
+/** The lines with something still in doubt, for somebody to look at. */
+export const pending = (/** @type {Drafted[]} */ lines) =>
+  lines.filter((line) => line.ask || (line.absent && (line.cents === null || line.kept)) || (mainOf(lines, line) && (line.doubt || line.asked || line.how === "guess")));
+
+/**
+ * Whether `off`, what a total has over the lines, is only what the ticket itself explains to the
+ * cent: its discount, or the VAT charged apart. Any other difference is for somebody to share out.
+ * @param {import("./ticket.js").Ticket} ticket
+ * @param {number | null} total
+ * @param {number} off
+ */
+export const explains = (ticket, total, off) => ticket.total !== null && total === ticket.total && off === (ticket.off ?? 0) - ticket.discount && (ticket.tax || (ticket.off === 0 && ticket.discount > 0));
 
 /**
  * The lines of the prices once a ticket is read: each order with its price, the ones the ticket
@@ -305,7 +340,7 @@ export function linesFrom(items, lines, everybody, known) {
     groups.set(group, { items: its, of: theirs.map(({ of }) => /** @type {string} */ (of)) });
     placed.push(...joined(its, theirs, { ...pair, group }));
   });
-  const kept = orders.map((order) => placed.find(({ of }) => of === order.of) ?? { ...order, absent: true });
+  const kept = orders.map((order) => placed.find(({ of }) => of === order.of) ?? { ...order, absent: true, ...(order.cents === null ? {} : { kept: true }) });
   const loose = items.filter((_, i) => !pairs.some((pair) => pair.items.includes(i)));
   for (const line of added) {
     const at = loose.findIndex(({ name }) => alike(nameKey(name), nameKey(line.name)));

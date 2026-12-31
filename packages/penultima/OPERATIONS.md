@@ -360,18 +360,21 @@ to say so before a version that takes photos is deployed.
 | `spa.traineddata.gz` | `spa.traineddata` of [`tessdata_fast`](https://github.com/tesseract-ocr/tessdata_fast), gzipped (2,294,433 unpacked) | 1,127,456 |
 | `core.js` | `tesseract-core-simd-lstm.js` of the same package, as it comes | 89,271 |
 
-Both are under the Apache License 2.0, in `LICENSE` beside them. A phone downloads about
-2.2 MB once: the files are `immutable` for a year, so **a file is never changed in its
+`photo.test.ts` checks the SHA-256 of the three, the two gzipped ones once unpacked, so that
+they are still what their origin published. Both are under the Apache License 2.0, in `LICENSE` beside them. A phone downloads about
+2.2 MB once: the files, each by its name in `web/_headers`, are `immutable` for a year, so **a file is never changed in its
 folder**.
 
 To update it, put the new files in a folder with the new version, gzipped with
-`gzip -9n`, change `READER` and `PARTS` in `web/photo.js` (`photo.test.ts` fails if the
-sizes are not theirs) and the "2,2 MB" of the page if it moved, run `scripts/evening.py`,
+`gzip -9n`, change `READER` and `PARTS` in `web/photo.js`, their names in `web/_headers` and
+their sums in `photo.test.ts` (which fails if the sizes or the sums are not theirs) and the "2,2 MB" of the page if it moved, run `scripts/evening.py`,
 which reads a made-up ticket, and delete the old folder.
 
 `/reader.js` has its own Content-Security-Policy in `web/_headers`, the only one that lets
-WebAssembly run. It needs iOS 16.4 or a Chrome of 2022 on; on anything older the page
-says so and the prices go in by hand.
+WebAssembly run. It needs iOS 16.4 or Chrome 97 (January 2022) on; on anything older the page
+says so and the prices go in by hand. `page.test.ts` keeps newer methods out of these
+scripts. A photo of more than 80 million pixels is refused before opening it: whole in
+memory it would take over 300 MB.
 
 ## Looking at what is stored
 

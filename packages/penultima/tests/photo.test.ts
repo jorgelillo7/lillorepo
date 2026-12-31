@@ -1,7 +1,8 @@
 import { readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, test, vi } from "vitest";
-import { PARTS, flattened, greyOf, lit, paperIn, readPhoto, turned } from "../web/photo.js";
+import { MOST_DECODED, PARTS, canRead, flattened, greyOf, imageSize, lit, paperIn, readPhoto, turned } from "../web/photo.js";
 
 const folder = new URL("../web/vendor/tesseract-7.0.0/", import.meta.url);
 const whole: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]];
@@ -13,6 +14,44 @@ describe("the reader's files", () => {
       expect(statSync(new URL(file, folder)).size, file).toBe(size);
       expect(gunzipSync(readFileSync(new URL(file, folder))).length).toBeGreaterThan(size);
     }
+  });
+});
+
+describe("the reader's files are the ones that were checked", () => {
+  const SUMS = {
+    "core.js": "e48e2f02ddae3716c8dd24bf41cd290d4efa96892d689cdc4013c2545d63f469",
+    "core.wasm.gz": "34e8d50cac216427d86bf397d610fdd9f49492539bbcdfbfccc4eda20c810bea",
+    "spa.traineddata.gz": "6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464",
+  };
+  test("each has its SHA-256 once unpacked", () => {
+    for (const [file, sum] of Object.entries(SUMS)) {
+      const bytes = readFileSync(new URL(file, folder));
+      expect(createHash("sha256").update(file.endsWith(".gz") ? gunzipSync(bytes) : bytes).digest("hex"), file).toBe(sum);
+    }
+  });
+});
+
+describe("before a photo is opened", () => {
+  test("its size is read from its first bytes", () => {
+    const jpeg = [0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 2, 0xff, 0xc4, 0, 3, 9, 0xff, 0xc2, 0, 17, 8, 0x2f, 0xd0, 0x3f, 0xc0, 3];
+    expect(imageSize(new Uint8Array(jpeg))).toEqual([16320, 12240]);
+    const png = [0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 4, 0, 0, 0, 3, 0];
+    expect(imageSize(new Uint8Array(png))).toEqual([1024, 768]);
+    expect(imageSize(new Uint8Array([1, 2, 3]))).toBe(null);
+    expect(8064 * 6048).toBeLessThan(MOST_DECODED);
+    expect(16320 * 12240).toBeGreaterThan(MOST_DECODED);
+  });
+
+  test("a browser that lacks something the photo needs is told so", () => {
+    const has = { WebAssembly: {}, DecompressionStream: class {}, createImageBitmap: () => {}, Worker: class {} };
+    for (const [name, value] of Object.entries(has)) vi.stubGlobal(name, value);
+    expect(canRead()).toBe(true);
+    for (const name of Object.keys(has)) {
+      vi.stubGlobal(name, undefined);
+      expect(canRead(), name).toBe(false);
+      vi.stubGlobal(name, has[name as keyof typeof has]);
+    }
+    vi.unstubAllGlobals();
   });
 });
 

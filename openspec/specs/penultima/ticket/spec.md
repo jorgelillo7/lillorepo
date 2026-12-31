@@ -38,13 +38,31 @@ SHALL be able to ask for nothing outside the site.
 - **THEN** they are what the page counts the progress against, and unpack whole
 - *Verifies:* `photo.test.ts: weigh what the page says they do, and are whole`
 
+#### Scenario: the program is the one that was checked
+- **WHEN** its three files are unpacked
+- **THEN** each has the SHA-256 written down for it
+- *Verifies:* `photo.test.ts: each has its SHA-256 once unpacked`
+
+#### Scenario: only its files are kept
+- **WHEN** the headers are read
+- **THEN** each file kept for a year is there by its own name, so that an address with nothing in it is never kept as if it were one
+- *Verifies:* `page.test.ts: only the reader's own files are kept for a year, by their names`
+
 ### Requirement: The photo never stands in the way
 
 Typing only the total and putting the prices by hand SHALL stay in the same sheet as the
 photo. Reading SHALL show how far it is and SHALL be cancellable at any moment, going on
 by hand from the same sheet with what had been typed. With no news from the download or
 the reading for `QUIET` (`web/photo.js`) it SHALL stop and say so. A browser that cannot
-run the reader SHALL be told before downloading it.
+run the reader SHALL be told before downloading it. A photo larger than `MOST_DECODED`
+(`web/photo.js`) SHALL be refused before it is opened, saying what to do. What is being
+typed SHALL survive the phone closing the page while its camera is open, in that tab only;
+prices already read from a photo do not, and are read again.
+
+#### Scenario: a browser or a photo it cannot work with
+- **WHEN** the browser lacks something the photo needs, and when the first bytes of a photo say its size
+- **THEN** it is known before downloading the reader, and before opening the photo
+- *Verifies:* `photo.test.ts: a browser that lacks something the photo needs is told so`, `photo.test.ts: its size is read from its first bytes`, `page.test.ts: what reads a ticket calls nothing newer than the browsers it says it works in`
 
 #### Scenario: ways of trying
 - **WHEN** the first reading of a photo adds up, when three readings do not, and when none says anything
@@ -70,7 +88,8 @@ What is inside SHALL be laid flat and its shadows evened out.
 ### Requirement: What was sold is told from the rest of the ticket
 
 Each line sold SHALL give what it is, how many and its amount; the header, the VAT, how
-it was paid and the change SHALL NOT be lines. Two amounts read as one SHALL be parted
+it was paid and the change SHALL NOT be lines. Something with how many and an amount SHALL
+be a line whatever its words, as "1 Pizza base fina" or "1 Café desc.". Two amounts read as one SHALL be parted
 and a lost comma put back. A ticket with no price of one, with no quantities, or with a
 name cut in two lines SHALL be read. A text that is not a ticket SHALL give nothing.
 
@@ -78,6 +97,16 @@ name cut in two lines SHALL be read. A text that is not a ticket SHALL give noth
 - **WHEN** it has a header, two lines, a total, the VAT and a card payment
 - **THEN** it gives the two lines and the total
 - *Verifies:* `ticket.test.ts: reads quantity, name, price and amount, and nothing of what is round them`
+
+#### Scenario: words of a tax or a discount in what was sold
+- **WHEN** the ticket has a "PROMO CUBO", a "Pizza base fina", a "CAFE DESC." or a beer "0,0"
+- **THEN** each is a line with its own amount
+- *Verifies:* `ticket.test.ts: a line with how many and an amount is something sold, whatever its words`, `ticket.test.ts: the 0,0 of a beer is its name and not an amount`
+
+#### Scenario: the total by another name
+- **WHEN** it is "TOTAL (IVA INCLUIDO)", or a last "IMPORTE" alone with no other total
+- **THEN** it is the total
+- *Verifies:* `ticket.test.ts: with the VAT in it`, `ticket.test.ts: as an amount alone, when nothing else is the total`
 
 #### Scenario: read badly
 - **WHEN** two amounts come glued, a comma is missing, or there are specks before the quantity
@@ -100,7 +129,10 @@ An amount SHALL be put right only when exactly one way of reading the lines adds
 total, and SHALL be marked for somebody to look at. With several ways, or no total, each
 doubt SHALL be left and said beside its line. The page SHALL say when no total was read
 and how much the lines are off from it. A discount and VAT charged apart SHALL be told
-from an error. A total somebody typed SHALL NOT be replaced: the difference SHALL be said.
+from an error: the VAT only when its printed quotas, at a rate that exists, are the whole
+difference, and never on a ticket that says it is included. The difference SHALL be shared
+without asking only when the discount or that VAT explains it to the cent; any other SHALL
+wait for somebody to say so. A total somebody typed SHALL NOT be replaced: the difference SHALL be said.
 
 #### Scenario: only one way
 - **WHEN** one amount has a figure wrong and the total is right, when the only column is the price of one, or when how many does not fit
@@ -120,7 +152,22 @@ from an error. A total somebody typed SHALL NOT be replaced: the difference SHAL
 #### Scenario: a discount, the VAT and the cash
 - **WHEN** a ticket has a discount, VAT apart or not included, no word for its total, or was paid in cash
 - **THEN** each is told, the total may come from a card payment, and never from the cash handed over
-- *Verifies:* `ticket.test.ts: says what is off, the discount and the VAT charged apart`, `ticket.test.ts: takes the total from the line below, or from what was paid by card, never from the cash handed over`
+- *Verifies:* `ticket.test.ts: says what is off, the discount and the VAT charged apart`, `ticket.test.ts: takes the total from the line below, or from what was paid by card, never from the cash handed over`, `ticket.test.ts: the card pays part of it: the total that was read stays`
+
+#### Scenario: a line was lost
+- **WHEN** a line was not read and the ticket also has a discount, or a VAT whose rate, base or quota is not the difference
+- **THEN** the difference is not taken for either, and it is not shared until somebody says so
+- *Verifies:* `ticket.test.ts: a discount does not hide a line that was lost`, `ticket.test.ts: the rate, the base or any other number of the VAT is not its quota`, `ticket.test.ts: the VAT of two rates is its two quotas over what the lines add up to`, `match.test.ts: is only the discount or the VAT the ticket explains to the cent`, `match.test.ts: is not when the lines or the total are no longer those of the ticket`
+
+#### Scenario: the amount fits the total but not its own price
+- **WHEN** the lines add up and one of them is not so many times its price
+- **THEN** its doubt stays
+- *Verifies:* `ticket.test.ts: keeps the doubt of a line whose price does not go into an amount that adds up`
+
+#### Scenario: what is still in doubt when it is going to be paid
+- **WHEN** somebody is done with the prices and some line is a guess, was not read well, is not on the ticket or belongs to nobody
+- **THEN** the sheet that pays says how many are left to look at, with the way back to them, and lets it be paid
+- *Verifies:* `match.test.ts: counts what nobody has looked at yet`, `scripts/evening.py`
 
 ### Requirement: Only what is certain is taken as an order
 
@@ -128,7 +175,10 @@ The lines SHALL be matched only with what was ordered in the rounds covered. A l
 be taken as an order by the name of the drink, by what somebody typed, slips and accents
 apart, or by a name the table has already said is that order. By its kind or brand, or
 because it is the only one left with the same quantity, it SHALL only be suggested, and
-said to be so with a way to undo it. When two could be it, none SHALL be chosen: the
+said to be so with a way to agree and another to undo it. A word on the ticket that the
+order does not explain SHALL make it a suggestion at most, and one that comes after any
+other line without such words; what is cooked "al vino" or "a la sidra" SHALL be food.
+Without alcohol, without gas and the bottle SHALL be told from the plain one. When two could be it, none SHALL be chosen: the
 line SHALL offer the orders it could be. Food SHALL NOT be taken for a drink.
 
 #### Scenario: by its name
@@ -140,6 +190,11 @@ line SHALL offer the orders it could be. Food SHALL NOT be taken for a drink.
 - **WHEN** a beer brand meets the only beer ordered, five mixed drinks meet two orders that add up to five, and an unknown name is the only one left
 - **THEN** they are suggested
 - *Verifies:* `match.test.ts: only suggests by the brand, and by what is left when nothing else fits`
+
+#### Scenario: a dish with the drink's name
+- **WHEN** a red wine was ordered and the ticket has a Rioja and a "Carrillera vino tinto"
+- **THEN** the Rioja is suggested; and neither a "Café doble" is certain to be a beer nor a "Cerveza" the one without alcohol
+- *Verifies:* `match.test.ts: does not take for certain a dish or another drink with the name in it`, `match.test.ts: the beer without goes with the one without`
 
 #### Scenario: two could be
 - **WHEN** two beers of the ticket could be either of two orders, or the quantities differ
@@ -153,26 +208,32 @@ line SHALL offer the orders it could be. Food SHALL NOT be taken for a drink.
 
 #### Scenario: the same bar again
 - **WHEN** the table has already noted that name as an order
-- **THEN** it is certain the next time
+- **THEN** it is taken for it the next time, saying so and with the way to undo it
 - *Verifies:* `match.test.ts: remembers what the table said a name was`
 
 ### Requirement: Nothing is dropped
 
 Every line of the ticket and every order SHALL be in the prices: a line nobody ordered
 SHALL be shared by all until somebody says who had it, and an order that is not in the
-ticket SHALL be said to be missing from it and SHALL have no price. A bucket SHALL be shared by whoever
+ticket SHALL be said to be missing from it and SHALL have no price but the one somebody
+had typed for it before, which stays and is said to be so. A bucket SHALL be shared by whoever
 drank beer, by how many they had. One amount for several orders SHALL be split by units.
 A different quantity SHALL be said. What was added by hand SHALL stay.
 
 #### Scenario: what does not fit
 - **WHEN** the ticket has a tortilla nobody ordered and lacks a vermú that somebody did
 - **THEN** both are in the list, each saying so
-- *Verifies:* `match.test.ts: drops nothing: neither an order the ticket does not have nor a line nobody ordered`
+- *Verifies:* `match.test.ts: drops nothing: neither an order the ticket does not have nor a line nobody ordered`, `match.test.ts: keeps a price typed before for what the ticket does not have, and counts it to be looked at`
 
 #### Scenario: a bucket
 - **WHEN** three buckets meet twelve tercios of two people and three cañas of one of them
 - **THEN** the buckets are shared 8 and 7, and the cañas cost nothing more
 - *Verifies:* `match.test.ts: shares a bucket among whoever drank beer, by how many they had`
+
+#### Scenario: a bucket with orders of several kinds
+- **WHEN** one bucket is suggested for five tercios and a caña, which comes first in the list
+- **THEN** the suggestion and the way to undo it are on the line that has the price
+- *Verifies:* `match.test.ts: says on the line that has the price that a bucket is a guess`
 
 #### Scenario: one price for two orders, more than ordered, and lines by hand
 - **WHEN** 20.00 € pay one rum and two gins, the ticket has four cañas and three were ordered, and bravas were already added by hand

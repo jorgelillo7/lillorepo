@@ -41,6 +41,19 @@ test("what reads a ticket is only asked for when somebody wants a photo", () => 
   expect([...app.matchAll(/import\("\.\/([\w-]+\.js)"\)/g)].map(([, file]) => file).sort()).toEqual(["match.js", "photo.js", "qr.js", "ticket.js"]);
 });
 
+test("only the reader's own files are kept for a year, by their names", () => {
+  const kept = [...read("_headers").matchAll(/^(\/\S+)\n(?: +.+\n)*? +Cache-Control: .*immutable/gm)].map(([, path]) => path);
+  expect(kept.filter((path) => path.startsWith("/vendor"))).toEqual(["core.js", "core.wasm.gz", "spa.traineddata.gz"].map((file) => `/vendor/tesseract-7.0.0/${file}`));
+  expect(kept.filter((path) => !path.includes("*") && !served(path))).toEqual([]);
+});
+
+test("what reads a ticket calls nothing newer than the browsers it says it works in", () => {
+  // In Chrome from 110 on: https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Array
+  for (const file of ["app.js", "photo.js", "ticket.js", "match.js", "reader.js"]) {
+    expect(read(file), file).not.toMatch(/\.(?:with|toSorted|toReversed|toSpliced|findLastIndexOf|groupBy|isSubsetOf|intersection|union|difference)\(|\bPromise\.(?:try|withResolvers)|\bArray\.fromAsync/);
+  }
+});
+
 test("the page names its Android app, with whole certificate fingerprints", () => {
   const statements = JSON.parse(read(".well-known/assetlinks.json"));
   expect(statements).toHaveLength(1);
