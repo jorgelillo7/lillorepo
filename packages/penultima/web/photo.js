@@ -1,6 +1,8 @@
 // The photo of a ticket, from the file to its lines of text. All of it happens in this phone: the
 // photo is never sent nor kept, and what is downloaded is only the program that reads it.
 
+import { agreed, hasLooseCounts } from "./ticket.js";
+
 /** Where the reader's files are; the name changes with them, since the browser keeps them for good. */
 const READER = "/vendor/tesseract-7.0.0/";
 /** What each one takes to download, in bytes. */
@@ -20,6 +22,7 @@ export const MOST_DECODED = 80_000_000;
 const MOST_BYTES = 40_000_000;
 
 /** A picture in greys, a byte a pixel. @typedef {{ width: number, height: number, data: Uint8Array | Uint8ClampedArray }} Grey */
+/** How much the top and the bottom of a sheet curl, as a part of its height; under zero, upwards. @typedef {[number, number]} Bend */
 /** Corners as parts of the width and the height: top left, top right, bottom right, bottom left. @typedef {[number, number][]} Corners */
 
 /** Why a photo could not be read: `unable`, `photo`, `huge`, `offline`, `slow`, `reader`, `cancelled`. */
@@ -62,9 +65,9 @@ function sizeOf({ width, height }, corners) {
 
 /**
  * What is inside four corners, laid flat and `wide` pixels across.
- * @param {Grey} grey @param {Corners} corners @param {number} wide @returns {Grey}
+ * @param {Grey} grey @param {Corners} corners @param {number} wide @param {Bend} [bend] @returns {Grey}
  */
-export function flattened(grey, corners, wide) {
+export function flattened(grey, corners, wide, [head, foot] = [0, 0]) {
   const size = sizeOf(grey, corners);
   const width = Math.max(1, Math.round(wide));
   const height = Math.max(1, Math.min(Math.round((size.tall * width) / Math.max(1, size.wide)), Math.floor(MOST_PIXELS / width)));
@@ -83,12 +86,13 @@ export function flattened(grey, corners, wide) {
       let shade = 0;
       for (let j = 0; j < step; j++) {
         for (let i = 0; i < step; i++) {
-          const [u, v] = [(column + (i + 0.5) / step) / width, (row + (j + 0.5) / step) / height];
+          const [u, down] = [(column + (i + 0.5) / step) / width, (row + (j + 0.5) / step) / height];
+          const v = down + (head * (1 - down) + foot * down) * 4 * u * (1 - u);
           const z = g * u + h * v + 1;
           const x = Math.max(0, Math.min(right, (a * u + b * v + x0) / z - 0.5));
           const y = Math.max(0, Math.min(bottom, (d * u + e * v + y0) / z - 0.5));
-          const [left, top] = [x | 0, y | 0];
-          const [s, t, at] = [x - left, y - top, top * grey.width + left];
+          const [left, above] = [x | 0, y | 0];
+          const [s, t, at] = [x - left, y - above, above * grey.width + left];
           shade += (grey.data[at] * (1 - s) + grey.data[at + 1] * s) * (1 - t) + (grey.data[at + grey.width] * (1 - s) + grey.data[at + grey.width + 1] * s) * t;
         }
       }
@@ -129,7 +133,7 @@ export const paperIn = (grey) => findPaper(grey)?.corners ?? null;
  * The paper in a photo: the largest bright patch, when it has the shape of a sheet and stands out
  * from what is round it. Null when nothing does. `sure`: its sides are straight and go two by two,
  * so nobody has to look at its corners; it may fill the photo and reach its edges.
- * @param {Grey} grey @returns {{ corners: Corners, sure: boolean } | null}
+ * @param {Grey} grey @returns {{ corners: Corners, bend: Bend, sure: boolean } | null}
  */
 export function findPaper(grey) {
   const scale = Math.max(1, Math.max(grey.width, grey.height) / 240);
@@ -192,7 +196,29 @@ export function findPaper(grey) {
     return Math.min(one, other) / Math.max(one, other) > 0.7;
   };
   const sure = patch.length > all * 0.12 && Math.abs(patch.length / inside - 1) < 0.1 && alike([a, b], [d, c]) && alike([a, d], [b, c]);
-  return { sure, corners: corners.map(([x, y], i) => [(x + (i === 1 || i === 2 ? 1 : 0)) / width, (y + (i > 1 ? 1 : 0)) / height]) };
+  const inPatch = new Uint8Array(all);
+  for (const at of patch) inPatch[at] = 1;
+  const isPaper = (/** @type {number} */ x, /** @type {number} */ y) => x >= 0 && y >= 0 && x < width && y < height && inPatch[Math.round(y) * width + Math.round(x)] === 1;
+  /** How far an edge is from the straight line between its corners, `from` and `to`, looking `away` along the sides. */
+  const bow = (/** @type {number[]} */ from, /** @type {number[]} */ to, /** @type {number[]} */ away) => {
+    const tall = Math.hypot(away[0], away[1]);
+    const found = [0.2, 0.35, 0.5, 0.65, 0.8].map((u) => {
+      const [x, y] = [from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u];
+      for (let far = Math.round(tall * 0.2); far > -tall * 0.2; far--) {
+        const [dx, dy] = [(away[0] / tall) * far, (away[1] / tall) * far];
+        if (isPaper(x + dx, y + dy) && isPaper(x + dx - (away[0] / tall) * 2, y + dy - (away[1] / tall) * 2)) return { u: 4 * u * (1 - u), far: far + 0.5 };
+      }
+      return { u: 0, far: NaN };
+    });
+    const high = found.reduce((total, one) => total + one.u * one.far, 0) / found.reduce((total, one) => total + one.u ** 2, 0);
+    // An arch, and not a torn edge nor one a hand is on.
+    return Math.abs(high) > 2 && found.every((one) => Math.abs(one.far - one.u * high) < Math.max(1.6, Math.abs(high) * 0.3)) ? high / tall : 0;
+  };
+  const up = [(a[0] + b[0] - c[0] - d[0]) / 2, (a[1] + b[1] - c[1] - d[1]) / 2];
+  const [above, below] = [-bow(a, b, up), bow(d, c, [-up[0], -up[1]])];
+  // Paper curls all of it alike: one edge alone is something else.
+  const bend = /** @type {Bend} */ (above * below > 0 ? [above, below] : [0, 0]);
+  return { sure, bend, corners: corners.map(([x, y], i) => [(x + (i === 1 || i === 2 ? 1 : 0)) / width, (y + (i > 1 ? 1 : 0)) / height]) };
 }
 
 /** The width and height a JPEG or a PNG says it has in its first bytes; null when it does not. @param {Uint8Array} bytes @returns {[number, number] | null} */
@@ -310,18 +336,22 @@ const TRIES = [
   { wide: 1100, layout: "6", turn: 3 },
 ];
 
+/** The size at which the counts that nothing proves are read again: a "1" taken for a "4" when large is often a "1" here. */
+const CHECK = 800;
+
 /**
  * Reads what is inside the corners in several ways and keeps the one whose sums are right or, with
  * none, the one with fewest doubts. Null when no way gives a ticket.
- * @template {{ items: { doubt: unknown, cents: number | null }[], off: number | null, tax: boolean, other?: number | null }} T
+ * @template {{ items: { doubt: unknown, cents: number | null, n?: number, unit?: number | null }[], off: number | null, tax: boolean, other?: number | null }} T
  * @param {{ read: (grey: Grey, layout: "6" | "4") => Promise<string[]> }} reader
  * @param {Grey} grey
  * @param {Corners} corners
  * @param {(lines: string[]) => T | null} understand
  * @param {(part: number) => void} [tell]
+ * @param {Bend} [bend]
  * @returns {Promise<T | null>}
  */
-export async function readPhoto(reader, grey, corners, understand, tell = () => {}) {
+export async function readPhoto(reader, grey, corners, understand, tell = () => {}, bend) {
   const { wide } = sizeOf(grey, corners);
   const since = Date.now();
   /** @type {T | null} */
@@ -332,11 +362,13 @@ export async function readPhoto(reader, grey, corners, understand, tell = () => 
     // A slow phone is not kept trying: whoever took the photo can turn it or take another.
     if (i && (attempt.turn ? best || Date.now() - since > PATIENCE : Date.now() - since > PATIENCE * 1.5)) break;
     // A small photo gains nothing past twice its size.
-    const flat = lit(flattened(grey, corners, Math.min(attempt.wide, wide * 2)));
+    const flat = lit(flattened(grey, corners, Math.min(attempt.wide, wide * 2), bend));
     const ticket = understand(await reader.read(turned(flat, attempt.turn), attempt.layout));
     if (worth(ticket) > worth(best)) best = ticket;
     tell((i + 1) / 3);
     if (good(best)) break;
   }
-  return best;
+  // Its sums are right, and they do not tell how many: another way of reading it has to agree.
+  if (!best || !good(best) || !hasLooseCounts(best) || Date.now() - since > PATIENCE) return best;
+  return agreed(best, understand(await reader.read(lit(flattened(grey, corners, Math.min(CHECK, wide * 2), bend)), "6")));
 }

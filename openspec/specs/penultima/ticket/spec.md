@@ -11,7 +11,7 @@ it: what it gets are the same lines as when they are typed.
 - **Verified by:** `packages/penultima/tests/photo.test.ts`,
   `packages/penultima/tests/ticket.test.ts`, `packages/penultima/tests/match.test.ts`
   (Vitest). The sheets, and the reading itself with a ticket drawn for it:
-  `scripts/evening.py`.
+  `scripts/evening.py`; with hundreds of worse ones: `scripts/hard_photos.py`.
 
 ---
 
@@ -77,7 +77,8 @@ its four corners be moved, by touch and with the arrow keys, and the photo be tu
 the paper has four straight sides that go two by two the photo SHALL be read at once, and the
 corners SHALL be offered while it is read and with its result; otherwise, and when nothing
 was read, they SHALL come first.
-What is inside SHALL be laid flat and its shadows evened out.
+What is inside SHALL be laid flat, with the curl of the paper taken out, and its shadows evened
+out.
 
 #### Scenario: a sheet on a dark table
 - **WHEN** a photo has a bright sheet with writing on a darker table, and another is all of one shade
@@ -93,6 +94,11 @@ What is inside SHALL be laid flat and its shadows evened out.
 - **WHEN** a part of a photo is taken by its corners, and a sheet has a shadow across it
 - **THEN** only that part is left, and the paper is white and the ink dark on both sides
 - *Verifies:* `photo.test.ts: lays flat what is inside the corners`, `photo.test.ts: takes a shadow off the paper and keeps the ink`, `photo.test.ts: turns a quarter at a time`
+
+#### Scenario: paper that curls
+- **WHEN** the top and the bottom of a sheet bend the same way, and when they are straight
+- **THEN** the first is read as flat, and the second is left as it is
+- *Verifies:* `photo.test.ts: lays flat a sheet that curls, and leaves a straight one as it is`
 
 ### Requirement: What was sold is told from the rest of the ticket
 
@@ -125,12 +131,12 @@ name cut in two lines SHALL be read. A text that is not a ticket SHALL give noth
 #### Scenario: read badly
 - **WHEN** two amounts come glued, a comma is missing, or there are specks before the quantity
 - **THEN** each line has its own amount and quantity
-- *Verifies:* `ticket.test.ts: parts two amounts read as one, and keeps the figures of a name`, `ticket.test.ts: gives an amount back the comma it lost`, `ticket.test.ts: leaves out the specks before the quantity and round the name`
+- *Verifies:* `ticket.test.ts: parts two amounts read as one, and keeps the figures of a name`, `ticket.test.ts: gives an amount back the comma it lost`, `ticket.test.ts: leaves out the specks before the quantity and round the name`, `ticket.test.ts: the price of one with figures before it is the one that makes the amount`, `ticket.test.ts: a comma read as a bar is one, and half a portion is not`
 
 #### Scenario: other ways of printing it
 - **WHEN** the quantity is missing, after the name or on a line of its own, a name takes two lines, or the same thing is printed twice
 - **THEN** each thing is one line with how many there were
-- *Verifies:* `ticket.test.ts: reads tickets with no price of one, with no quantity, or with it after the name`, `ticket.test.ts: joins a name cut in two lines, whichever has the amount`, `ticket.test.ts: adds up the same thing asked for twice`, `ticket.test.ts: does not take 2x1 for a quantity`
+- *Verifies:* `ticket.test.ts: reads tickets with no price of one, with no quantity, or with it after the name`, `ticket.test.ts: joins a name cut in two lines, whichever has the amount`, `ticket.test.ts: adds up the same thing asked for twice`, `ticket.test.ts: does not take 2x1 for a quantity`, `ticket.test.ts: how many is read after the name when the ticket has it there`, `ticket.test.ts: reads how many by the price of one written together, or with a dash to the name`
 
 #### Scenario: a letter
 - **WHEN** the text is a letter, nothing at all, or noise with a couple of numbers
@@ -204,6 +210,21 @@ wait for somebody to say so. A total somebody typed SHALL NOT be replaced: the d
 - **THEN** how many is marked for somebody to look at, unless as many were ordered and it is certain which order it is
 - *Verifies:* `ticket.test.ts: how many is in doubt when the amount does not part into so many`, `ticket.test.ts: how many is in doubt when each would be nearly free`, `ticket.test.ts: how many is in doubt when its figure is stuck to the name`, `ticket.test.ts: how many is in doubt when the ticket says it of all the others, ones too`, `ticket.test.ts: how many is put right when the total says the amount and the price of one goes into it`, `match.test.ts: a count in doubt is certain when the table ordered as many`
 
+#### Scenario: nothing on the ticket proves how many
+- **WHEN** a ticket has no price of one, says that there are several of something, and its lines add up
+- **THEN** the photo is read once more at another size, and what the two readings count differently is marked
+- *Verifies:* `ticket.test.ts: another reading that counts differently leaves it in doubt`, `photo.test.ts: reads again one whose counts nothing proves, and doubts those that change`
+
+#### Scenario: a line without what the others have
+- **WHEN** at least half of the lines have the price of one, and a line has neither that nor how many
+- **THEN** how many is marked for somebody to look at
+- *Verifies:* `ticket.test.ts: how many is in doubt when only this line has neither that nor the price of one`, `ticket.test.ts: the same when what most of the others have is lost here`
+
+#### Scenario: a photo that is hard to read
+- **WHEN** drawn photos of tickets in several layouts are faded, creased, curled, in the shade, tilted, dim, blurred, small, with a finger over them or all at once
+- **THEN** each reading is counted as right, warned or wrong in silence, and the script fails with any of the last; when the total is missing or not met, or several prices are in doubt, the page asks for another photo
+- *Verifies:* `scripts/hard_photos.py`
+
 #### Scenario: the word of the VAT is spoiled
 - **WHEN** a line of a few letters has the amount that a rate of the VAT makes of all the others, and the total agrees
 - **THEN** it is the VAT and not something sold
@@ -213,6 +234,11 @@ wait for somebody to say so. A total somebody typed SHALL NOT be replaced: the d
 - **WHEN** the lines and the total agree, and the card or the cash less its change agrees with the VAT and its base on another amount
 - **THEN** the page says that amount; one of them alone is not enough
 - *Verifies:* `ticket.test.ts: another total said twice elsewhere is told`
+
+#### Scenario: the total itself is misread
+- **WHEN** the lines add up to the VAT and its base, and the total printed is another
+- **THEN** the total is theirs, and the page says the amount that was printed
+- *Verifies:* `ticket.test.ts: a total that neither the lines nor the VAT with its base say is not taken`
 
 #### Scenario: thousands of spoiled tickets
 - **WHEN** invented tickets have lines lost and figures lost, changed or added, always the same ones

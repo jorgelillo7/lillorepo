@@ -100,6 +100,29 @@ describe("the picture", () => {
     expect(drawn(() => true)).toBe(null);
   });
 
+  test("lays flat a sheet that curls, and leaves a straight one as it is", () => {
+    const [width, height] = [300, 400];
+    const drawn = (bow: number) => {
+      const down = (x: number) => -bow * 4 * ((x - 60) / 180) * (1 - (x - 60) / 180);
+      return { width, height, data: Uint8Array.from({ length: width * height }, (_, i) => {
+        const [x, y] = [i % width, Math.floor(i / width)];
+        const v = y - down(x);
+        return x < 60 || x >= 240 || v < 60 || v >= 340 ? 60 : x > 75 && x < 225 && v >= 198 && v < 202 ? 90 : 220;
+      }) };
+    };
+    const curled = drawn(24);
+    const paper = findPaper(curled)!;
+    expect(paper.sure).toBe(true);
+    expect(paper.bend[0]).toBeCloseTo(-24 / 280, 1);
+    expect(paper.bend[1]).toBeCloseTo(-24 / 280, 1);
+    const darkest = (grey: ReturnType<typeof flattened>, x: number) => [...Array(grey.height).keys()].reduce((best, y) => (grey.data[y * grey.width + x] < grey.data[best * grey.width + x] && y > 30 && y < grey.height - 30 ? y : best), 40);
+    const flat = flattened(curled, paper.corners, 180, paper.bend);
+    expect(Math.abs(darkest(flat, 90) - darkest(flat, 22))).toBeLessThan(5);
+    const bent = flattened(curled, paper.corners, 180);
+    expect(Math.abs(darkest(bent, 90) - darkest(bent, 22))).toBeGreaterThan(12);
+    expect(findPaper(drawn(0))!.bend).toEqual([0, 0]);
+  });
+
   test("takes a shadow off the paper and keeps the ink", () => {
     const [width, height] = [120, 60];
     const data = new Uint8Array(width * height);
@@ -134,5 +157,13 @@ describe("reading a photo", () => {
     const read = vi.fn(async () => []);
     expect(await readPhoto({ read }, grey, whole, () => null)).toBe(null);
     expect(read).toHaveBeenCalledTimes(6);
+  });
+
+  test("reads again one whose counts nothing proves, and doubts those that change", async () => {
+    const loose = (n: number) => ({ items: [{ name: "", n: 6, cents: 600, unit: null, doubt: null }, { name: "", n, cents: 480, unit: null, doubt: null }], off: 0, tax: false });
+    const all = [loose(4), loose(1)];
+    const read = vi.fn(async () => ["x"]);
+    expect((await readPhoto({ read }, grey, whole, () => all.shift() ?? null))?.items.map(({ doubt }) => doubt)).toEqual([null, "count"]);
+    expect(read).toHaveBeenCalledTimes(2);
   });
 });

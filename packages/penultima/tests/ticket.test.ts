@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { readTicket } from "../web/ticket.js";
+import { agreed, hasLooseCounts, readTicket } from "../web/ticket.js";
 
 const read = (text: string) => readTicket(text.trim().split("\n"));
 const brief = (text: string) => read(text)?.items.map(({ n, name, cents, doubt }) => [n, name, cents, ...(doubt ? [doubt] : [])]);
@@ -191,6 +191,57 @@ describe("what is misread and still adds up", () => {
 
   test("how many is put right when the total says the amount and the price of one goes into it", () => {
     expect(brief("35Cafe 5,30 1590\n1 Pan 1,00 1,00\nTOTAL 16,90")?.[0]).toEqual([3, "Cafe", 1590, "count"]);
+  });
+
+  test("the price of one with figures before it is the one that makes the amount", () => {
+    expect(read("RIOJA 1 13,55 3,55\nCLARA 4 613,55 14,20\nPAN 2 71,20 2,40\nTOTAL 20,15")?.items).toEqual([
+      { name: "RIOJA", n: 1, cents: 355, unit: 355, doubt: null },
+      { name: "CLARA", n: 4, cents: 1420, unit: 355, doubt: null },
+      { name: "PAN", n: 2, cents: 240, unit: 120, doubt: null },
+    ]);
+  });
+
+  test("how many is read after the name when the ticket has it there", () => {
+    const text = "TERCIO 1 5,70 5,70\nDOBLE 4 5,30 21,20\nAGUA MINERAL 6 4,58 2700\nTOTAL 53,90";
+    expect(brief(text)).toEqual([[1, "TERCIO", 570], [4, "DOBLE", 2120], [6, "AGUA MINERAL", 2700, "sum"]]);
+    // With no price of one, a number after the name is a part of it.
+    expect(brief("TOSTADA 12 3,50\nMAHOU 5 3,00\nTOTAL 6,50")).toEqual([[1, "TOSTADA 12", 350], [1, "MAHOU 5", 300]]);
+  });
+
+  test("how many is in doubt when only this line has neither that nor the price of one", () => {
+    expect(doubts("CLARA\n5220\n1 PAN 4,70 4,70\n2 AGUA 3,00 6,00\nCOLA 1,45\nTOTAL 12,15")).toEqual([null, null, "count"]);
+    expect(doubts("PAN 1,00\nAGUA 3,00\n2 COLA 1,50 3,00\nTOTAL 7,00")).toEqual([null, null, null]);
+  });
+
+  test("the same when what most of the others have is lost here", () => {
+    expect(doubts("ee PAN 52,20\nDNERA 4,70\n1 AGUA 3,00 3,00\n2 COLA 1,45 2,90\nTOTAL 62,80")).toEqual(["count", "count", null, null]);
+  });
+
+  test("reads how many by the price of one written together, or with a dash to the name", () => {
+    expect(brief("2--TERCIO 10,70\n3 PAN 3,00\nTOTAL 13,70")).toEqual([[2, "TERCIO", 1070], [3, "PAN", 300]]);
+    expect(brief("CLARA LIMON\n6x8,70 52,20\nPAN\n1x4,70 4,70\nTOTAL 56,90")).toEqual([[6, "CLARA LIMON", 5220], [1, "PAN", 470]]);
+  });
+
+  test("another reading that counts differently leaves it in doubt", () => {
+    const [one, two] = ["4", "1"].map((n) => read(`6 DOBLE 29,10\n${n} TERCIO 4,80\nTOTAL 33,90`)!);
+    expect(hasLooseCounts(one)).toBe(true);
+    expect(agreed(one, two).items.map(({ n, doubt }) => [n, doubt])).toEqual([[6, null], [4, "count"]]);
+    expect(agreed(one, one)).toEqual(one);
+    // A reading that is not of the same amounts says nothing.
+    expect(agreed(one, read("1 PAN 2,00\n1 AGUA 3,00\nTOTAL 5,00"))).toEqual(one);
+    expect(agreed(one, null)).toEqual(one);
+    expect(hasLooseCounts(read("2 PAN 2,00 4,00\n1 AGUA 3,00 3,00\nTOTAL 7,00")!)).toBe(false);
+    expect(hasLooseCounts(read("PAN 2,00\nAGUA 3,00\nTOTAL 5,00")!)).toBe(false);
+  });
+
+  test("a total that neither the lines nor the VAT with its base say is not taken", () => {
+    expect(read("PAN 4,25\nVINO 20,15\nTOTAL 74,40\nBASE 22,18 IVA 10% 2,22")).toMatchObject({ total: 2440, off: 0, other: 7440 });
+    expect(read("PAN 4,25\nVINO 20,15\nTOTAL 74,40\nTARJETA 24,40")).toMatchObject({ total: 7440, off: 5000 });
+  });
+
+  test("a comma read as a bar is one, and half a portion is not", () => {
+    expect(brief("MOSTO 6/30\nPAN 3,70\nTOTAL 10,00")).toEqual([[1, "MOSTO", 630], [1, "PAN", 370]]);
+    expect(brief("1/2 BRAVAS 3,70\nPAN 2,00\nTOTAL 5,70")?.map((line) => line[2])).toEqual([370, 200]);
   });
 
   test("a price stuck to its name is read", () => {

@@ -904,7 +904,7 @@ function dropPhoto() {
 function photoSheet(draft, back, again = false) {
   let step = again ? "corners" : "take";
   let fault = "nothing";
-  let { canvas, corners } = again ? lastPhoto : { canvas: null, corners: EDGES() };
+  let { canvas, corners, bend } = again ? lastPhoto : { canvas: null, corners: EDGES(), bend: undefined };
   let reader = null;
   let gone = false;
   /** Which reading is on: one that was left halfway says nothing when it ends. */
@@ -957,6 +957,7 @@ function photoSheet(draft, back, again = false) {
       if (gone) return;
       const paper = kit.findPaper(greyOfCanvas(kit));
       corners = paper?.corners ?? EDGES();
+      bend = paper?.bend;
       // The reader comes down while whoever took the photo moves the corners.
       if (!reader) start(kit);
       if (paper?.sure) await read();
@@ -986,7 +987,7 @@ function photoSheet(draft, back, again = false) {
       const kit = await tools();
       if (!reader) start(kit);
       const grey = greyOfCanvas(kit);
-      const ticket = await kit.readPhoto(reader, grey, corners, kit.readTicket, (part) => over() || (attempt = Math.round(part * 3)));
+      const ticket = await kit.readPhoto(reader, grey, corners, kit.readTicket, (part) => over() || (attempt = Math.round(part * 3)), bend);
       if (over()) return;
       if (!ticket) {
         fault = "nothing";
@@ -996,7 +997,7 @@ function photoSheet(draft, back, again = false) {
       if (!draft.rounds().length) return openSheet(back()), complain(news || "which-rounds");
       takeTicket(draft, ticket, kit);
       if (lastPhoto?.canvas !== canvas) dropPhoto();
-      lastPhoto = { draft, canvas, corners };
+      lastPhoto = { draft, canvas, corners, bend };
       openSheet(barSheet(draft, back));
       if (news) complain(news);
     } catch ({ reason = "reader" }) {
@@ -1013,6 +1014,7 @@ function photoSheet(draft, back, again = false) {
     canvas.width = canvas.height = 0;
     canvas = next;
     corners = [corners[3], corners[0], corners[1], corners[2]].map(([x, y]) => [1 - y, x]);
+    bend = undefined;
     drawSheet();
   }
   function cornersField() {
@@ -1036,6 +1038,7 @@ function photoSheet(draft, back, again = false) {
       const next = corners.map((corner, at) => (at === i ? [x, y].map((to) => Math.max(0, Math.min(1, to))) : corner));
       if (!goRound(next)) return;
       corners = next;
+      bend = undefined;
       place();
     };
     const handles = CORNERS.map((which, i) => {
@@ -1262,6 +1265,7 @@ function ticketCard(draft, back) {
     total !== null && typedTotal(draft) !== null && typedTotal(draft) !== total && h("p", { class: "down" }, `Has puesto que son ${euros(typedTotal(draft))}, y el ticket dice ${euros(total)}.`),
     draft.ticket.other !== null && h("p", { class: "down" }, `En otras partes del ticket pone ${euros(draft.ticket.other)}: mira si el total es ese.`),
     lacks && h("p", { class: "down" }, vat ? `Lo leído suma ${euros(off)} menos que el ticket, lo mismo que pone de IVA: puede que vaya aparte, o que falte una línea.` : off > 0 ? `Lo leído suma ${euros(off)} menos que el ticket: puede que falte una línea o que un precio esté mal leído.` : `Lo leído suma ${euros(-off)} más que el ticket: puede que sobre algo o que un precio esté mal leído.`),
+    (lacks || total === null || items.filter(({ doubt }) => doubt && doubt !== "count").length > 1) && h("p", {}, "No se ha leído bien del todo. Prueba con otra foto: más cerca, estirado y con luz."),
     discount > 0 && h("p", {}, `Tiene un descuento de ${euros(discount)}, para repartir entre todos.`),
     tax && h("p", {}, `El IVA va aparte: ${euros(off)}. ${draft.spread ? "Se reparte entre todos." : "Mira los precios antes de repartirlo."}`),
     notax && off === 0 && h("p", {}, "Dice que el IVA no está incluido. Si os cobran más, cambia el total."),
