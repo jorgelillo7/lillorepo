@@ -5,8 +5,8 @@
 /**
  * One line of the ticket. `cents` is null when its amount could not be read. `doubt`:
  * `price`, no amount was read; `amount`, it was read badly; `fixed`, it was put right from the
- * others; `sum`, units by price is not the amount.
- * @typedef {"price" | "amount" | "fixed" | "sum"} Doubt
+ * others; `sum`, units by price is not the amount; `count`, how many was put right from both.
+ * @typedef {"price" | "amount" | "fixed" | "sum" | "count"} Doubt
  * @typedef {{ name: string, n: number, cents: number | null, unit: number | null, doubt: Doubt | null }} Item
  * `off` is what the total has over the lines, less the discounts; null with no total read. `tax`:
  * that difference is the VAT, charged apart; `notax`: the ticket says it is not in the total.
@@ -266,6 +266,9 @@ export function readTicket(lines) {
     const amount = options.length ? cents[i] : null;
     /** @type {Doubt | null} */
     const left = right ? (amount !== first[i] ? "fixed" : null) : doubt;
+    // The amount is right and has the price of one so many times: what was read badly is how many. Not in a "2x1".
+    const times = right && doubt === "sum" && !left && unit && amount && !/\d ?x ?\d/i.test(name) ? amount / unit : 0;
+    if (Number.isInteger(times) && times > 0) return { name: name || "Sin nombre", n: times, cents: amount, unit, doubt: "count" };
     return { name: name || "Sin nombre", n, cents: amount, unit, doubt: left };
   });
   // One line without its amount is worth what the others leave, and is said to be worked out.

@@ -388,7 +388,8 @@ link to the privacy policy.
 
 The page's Content-Security-Policy SHALL start from `default-src 'none'` and allow
 scripts, styles and requests from the site itself only, plus the site's own address
-as a socket (`wss:`), with no inline or remote source, and SHALL forbid framing. Every file the page, the manifest and the service
+as a socket (`wss:`), with no inline or remote source, and SHALL forbid framing. The
+script that reads a ticket has a policy of its own ([`ticket`](../ticket/spec.md)). Every file the page, the manifest and the service
 worker name SHALL be among the files served.
 
 #### Scenario: the policy

@@ -47,7 +47,24 @@ const FOOD =
   "montadito bocadillo bocata sandwich pan tostada brava patata croqueta tortilla racion media tapa pincho pintxo plato menu queso jamon lomo chorizo ensalada ensaladilla calamar gamba pulpo boqueron sepia mejillon huevo hamburguesa burger pizza nacho aceituna oliva alita pollo ternera carne pescado postre tarta helado flan servicio cubierto terraza suplemento hielo bolsa salsa alioli empanadilla empanada oreja torrezno callo pimiento almendra fruto";
 /** What is said in several ways, by one of them. */
 /** @type {Record<string, string>} */
-const SAME = { ginebra: "gin", whiskey: "whisky", wiski: "whisky", guisqui: "whisky", cocacola: "coca", cola: "coca", coke: "coca", vermut: "vermu", vermouth: "vermu", tinto: "vino", gintonic: "gin tonica", tonic: "tonica", cubalibre: "ron coca", limon: "lemon", light: "zero" };
+const SAME = { ginebra: "gin", whiskey: "whisky", wiski: "whisky", guisqui: "whisky", cocacola: "coca", cola: "coca", coke: "coca", vermut: "vermu", vermouth: "vermu", gintonic: "gin tonica", tonic: "tonica", cubalibre: "ron coca", limon: "lemon", light: "zero" };
+/** What tells two of a kind apart, by the words that say it: a gin is not a rum, nor a verdejo a red. */
+const SORTS = [
+  "ron barcelo brugal havana bacardi cacique",
+  "gin beefeater seagram tanqueray bombay larios nordes",
+  "whisky ballantine jb jack daniel cutty",
+  "vodka absolut smirnoff",
+  "tinto rioja ribera crianza mencia jumilla",
+  "blanco verdejo albarino rueda godello",
+  "rosado",
+  "coca zero pepsi",
+  "fanta kas naranjada limonada",
+  "nestea",
+  "aquarius",
+  "sprite seven",
+];
+/** The mixer is not what tells a drink with a spirit in it. */
+const SPIRITS = 4;
 const EMPTY = new Set("de del con y la el los las al a en un una cl ml copa vaso botella ud uds sin gas casero casera casa".split(" "));
 
 /** The words that count, without accents, plurals or figures. */
@@ -86,6 +103,16 @@ export function alike(/** @type {string} */ a, /** @type {string} */ b) {
 const isIn = (/** @type {string} */ list, /** @type {string} */ word) => list.split(" ").some((known) => word === (SAME[known] ?? known) || (word.length > 5 && known.length > 5 && alike(word, known)));
 const said = (/** @type {[string[], string][]} */ lists, /** @type {string[]} */ words) => lists.filter(([, list]) => words.some((word) => isIn(list, word))).flatMap(([ids]) => ids);
 
+function sortsOf(/** @type {string[]} */ words) {
+  const found = SORTS.flatMap((list, i) => (words.some((word) => isIn(list, word)) ? [i] : []));
+  return found.some((i) => i < SPIRITS) ? found.filter((i) => i < SPIRITS) : found;
+}
+/** Whether each says what it is and they are not the same. */
+const clash = (/** @type {string[]} */ a, /** @type {string[]} */ b) => {
+  const [one, other] = [sortsOf(a), sortsOf(b)];
+  return one.length > 0 && other.length > 0 && !one.some((sort) => other.includes(sort));
+};
+
 const isBucket = (/** @type {string} */ name) => /\b(?:cubos?|cubetas?|pack|torre|barril|\d+ ?(?:botellin|tercio|quinto)\w*)\b/i.test(name.normalize("NFD").replace(/\p{Mn}/gu, ""));
 
 /** What a line of the ticket is: `named` with its own name of the menu, or only of a `kind`. */
@@ -103,6 +130,25 @@ function whatIs(/** @type {string} */ name) {
   };
 }
 
+/** What an order is. What somebody typed counts as a drink only for its price: its own words say what it is. */
+function whatWas(/** @type {Ordered} */ { name, of = "" }) {
+  const drink = of.split(":")[0];
+  const words = wordsOf(name);
+  return { words, typed: of.includes(":"), drink, kinds: drink === OTHER ? [...said(NAMES, words), ...said(KINDS, words)] : [drink] };
+}
+
+/** Whether what the ticket says does not go against what was ordered. @param {ReturnType<typeof whatIs>} read @param {ReturnType<typeof whatWas>} asked */
+function fits({ words, named, kinds }, asked) {
+  const is = [...named, ...kinds];
+  return !clash(words, asked.words) && (!is.length || !asked.kinds.length || asked.kinds.some((kind) => is.includes(kind)));
+}
+
+/** Whether a line of the ticket could be this order, for somebody to say. */
+export const couldBe = (/** @type {string} */ name, /** @type {Ordered} */ order) => {
+  const read = whatIs(name);
+  return !read.food && fits(read, whatWas(order));
+};
+
 /** Whether the ticket's words are those of what somebody asked for by name. */
 function sameName(/** @type {string[]} */ ticket, /** @type {string[]} */ asked) {
   if (!ticket.length || !asked.length) return false;
@@ -112,9 +158,6 @@ function sameName(/** @type {string[]} */ ticket, /** @type {string[]} */ asked)
   const extra = ticket.filter((word) => !has(asked, word));
   return asked.every((word) => has(ticket, word)) && !extra.includes("zero");
 }
-
-/** Whether a name on the ticket is food, which is on no order. */
-export const isFood = (/** @type {string} */ name) => whatIs(name).food;
 
 /** How a name is remembered, whatever its accents, order or figures. */
 export const nameKey = (/** @type {string} */ name) => wordsOf(name).sort().join(" ");
@@ -129,12 +172,7 @@ export const nameKey = (/** @type {string} */ name) => wordsOf(name).sort().join
  */
 export function matchTicket(items, orders, known = new Map()) {
   const read = items.map(({ name }) => whatIs(name));
-  const asked = orders.map(({ name, of = "" }) => {
-    const drink = of.split(":")[0];
-    const words = wordsOf(name);
-    // What somebody typed counts as a drink only for its price: what it is, its own words say.
-    return { words, typed: of.includes(":"), drink, kinds: drink === OTHER ? [...said(NAMES, words), ...said(KINDS, words)] : [drink] };
-  });
+  const asked = orders.map(whatWas);
   /** @type {Pair[]} */
   const pairs = [];
   const freeItems = new Set(items.keys());
@@ -146,22 +184,18 @@ export function matchTicket(items, orders, known = new Map()) {
     for (const o of theirs) freeOrders.delete(o);
   };
   /** Pairs what fits only each other. */
-  const onlyFit = (/** @type {(i: number, o: number) => boolean} */ fits, /** @type {(i: number, o: number) => "sure" | "guess"} */ how) => {
+  const onlyFit = (/** @type {(i: number, o: number) => boolean} */ fit, /** @type {(i: number, o: number) => "sure" | "guess"} */ how) => {
     const [its, theirs] = [[...freeItems], [...freeOrders]];
     const found = its.flatMap((i) => {
-      const to = theirs.filter((o) => fits(i, o));
-      return to.length === 1 && its.filter((one) => fits(one, to[0])).length === 1 ? [[i, to[0]]] : [];
+      const to = theirs.filter((o) => fit(i, o));
+      return to.length === 1 && its.filter((one) => fit(one, to[0])).length === 1 ? [[i, to[0]]] : [];
     });
     for (const [i, o] of found) pair([i], [o], how(i, o));
   };
 
   // By its name: one the table has said before, the one somebody typed, or the drink's own.
   onlyFit((i, o) => !read[i].bucket && known.get(nameKey(items[i].name)) === orders[o].of, () => "sure");
-  /** What the ticket says it is does not go against what was ordered. */
-  const mayBe = (/** @type {number} */ i, /** @type {number} */ o) => {
-    const is = [...read[i].named, ...read[i].kinds];
-    return !is.length || !asked[o].kinds.length || asked[o].kinds.some((kind) => is.includes(kind));
-  };
+  const mayBe = (/** @type {number} */ i, /** @type {number} */ o) => fits(read[i], asked[o]);
   onlyFit((i, o) => asked[o].typed && mayBe(i, o) && alike(read[i].words.join(""), asked[o].words.join("")), () => "sure");
   onlyFit(
     (i, o) => !read[i].bucket && mayBe(i, o) && (asked[o].typed ? sameName(read[i].words, asked[o].words) : !read[i].food && read[i].named.includes(asked[o].drink)),
@@ -179,9 +213,9 @@ export function matchTicket(items, orders, known = new Map()) {
       if (buckets.length === its.length) pair(its, theirs, "guess", true);
       continue;
     }
-    if (units(items, its) === units(orders, theirs) && (its.length === 1 || theirs.length === 1)) pair(its, theirs, "guess");
-    else if (its.length === 1 && theirs.length === 1) pair(its, theirs, "guess");
-    else onlyFit((i, o) => its.includes(i) && theirs.includes(o) && items[i].n === orders[o].n, () => "guess");
+    const agree = its.every((i) => theirs.every((o) => mayBe(i, o)));
+    if (agree && (its.length === 1 || theirs.length === 1) && (units(items, its) === units(orders, theirs) || its.length === theirs.length)) pair(its, theirs, "guess");
+    else onlyFit((i, o) => its.includes(i) && theirs.includes(o) && mayBe(i, o) && items[i].n === orders[o].n, () => "guess");
   }
 
   // By elimination: one line that could be a drink, one order, and as many of each.

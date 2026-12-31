@@ -64,6 +64,22 @@ large in Lilita One, one line per drink with its glass, the names underneath, da
 rules between lines. It is what gets read aloud at the bar, so it is the most legible
 thing on the page.
 
+## The ticket's photo
+
+The way to say what the bar charged that spares the most work, so it is the first thing
+in the sheet: a piece of the same cream paper, with the same zigzag, and `photoArt()` on
+it, a ticket and an orange camera. It is a real `<button class="photo-card">`, large in
+the final bill and in one row (`small`) in a round, and also in one row on a short screen, where
+the total has to be in sight without moving the sheet. It stands out by its paper and its
+drawing, never in orange: the main button is still "Pagado". Under it, in this order,
+only the total and, as a link, the prices by hand.
+
+- **Its corners** are four orange dots with a 3.25rem touch area over the photo, joined by a line,
+  with what is outside darkened. They come already on the paper when it can be found.
+- **What was read** starts with a card with the edge in orange that says how much and asks to look at it.
+  Under each line, in orange what is a doubt or a guess and in grey what is only
+  news, with small buttons for the answers that take one tap.
+
 ## The red shout
 
 When a round is called, every phone with the page open floods `--vermut` red, a
@@ -139,7 +155,7 @@ three steps to add the page to the home screen.
   already marked. When it is open, "El bote" is the first way of paying and comes
   pressed, and the line under it says what will be left, or who adds what is missing.
 - **La dolorosa** starts with this phone: the buttons for what is still to be noted
-  down ("¿Quién pagó la ronda 2?", "Ya tenemos la cuenta"), then "Estás en paz" or
+  down ("¿Quién pagó la ronda 2?", "Ya tenemos la cuenta"), with a line under them that tells of the ticket's photo, then "Estás en paz" or
   its own debts, each with its "Hecho", which asks "¿Seguro?" first; over `MANY` people owing it are one total
   with the list folded. Then how the bill is shared, as one option that says
   the way in use, and everything else in folded lines, one per question: who pays

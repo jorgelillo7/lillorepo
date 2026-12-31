@@ -347,6 +347,32 @@ Not tried yet on a real Android phone or iPhone (`PENDING.md`). An iPhone rings 
 for the page added to its home screen, and a phone that refused the permission has
 to allow it again in its own settings.
 
+## The ticket reader
+
+What reads the photo of a ticket is served as static files, which cost no Worker request,
+and only to whoever uses it. The photo never reaches the Worker, so there is nothing of it
+to look for in the logs or in D1. The privacy page, in the `jorgelillo7.github.io` repo, has
+to say so before a version that takes photos is deployed.
+
+| File in `web/vendor/tesseract-7.0.0/` | What it is | Bytes |
+|---|---|---:|
+| `core.wasm.gz` | `tesseract-core-simd-lstm.wasm` of [`tesseract.js-core`](https://www.npmjs.com/package/tesseract.js-core) 7.0.0, gzipped (2,857,601 unpacked) | 1,055,812 |
+| `spa.traineddata.gz` | `spa.traineddata` of [`tessdata_fast`](https://github.com/tesseract-ocr/tessdata_fast), gzipped (2,294,433 unpacked) | 1,127,456 |
+| `core.js` | `tesseract-core-simd-lstm.js` of the same package, as it comes | 89,271 |
+
+Both are under the Apache License 2.0, in `LICENSE` beside them. A phone downloads about
+2.2 MB once: the files are `immutable` for a year, so **a file is never changed in its
+folder**.
+
+To update it, put the new files in a folder with the new version, gzipped with
+`gzip -9n`, change `READER` and `PARTS` in `web/photo.js` (`photo.test.ts` fails if the
+sizes are not theirs) and the "2,2 MB" of the page if it moved, run `scripts/evening.py`,
+which reads a made-up ticket, and delete the old folder.
+
+`/reader.js` has its own Content-Security-Policy in `web/_headers`, the only one that lets
+WebAssembly run. It needs iOS 16.4 or a Chrome of 2022 on; on anything older the page
+says so and the prices go in by hand.
+
 ## Looking at what is stored
 
 ```bash

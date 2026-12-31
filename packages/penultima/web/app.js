@@ -842,6 +842,7 @@ function photoSheet(draft, back) {
       () => {},
     );
   };
+  const greyOfCanvas = (kit) => kit.greyOf(canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height));
   async function open(file) {
     if (!file) return;
     go("opening");
@@ -851,7 +852,7 @@ function photoSheet(draft, back) {
       if (!kit.canRead()) return fail("unable");
       canvas = await kit.openPhoto(file);
       if (gone) return;
-      corners = EDGES();
+      corners = kit.paperIn(greyOfCanvas(kit)) ?? EDGES();
       // The reader comes down while whoever took the photo moves the corners.
       if (!reader) start(kit);
       go("corners");
@@ -862,7 +863,7 @@ function photoSheet(draft, back) {
   async function read() {
     attempt = 0;
     progress.value = 0;
-    doing.textContent = "Preparando la foto…";
+    doing.textContent = loaded ? "Preparando la foto…" : "Bajando el lector…";
     go("reading");
     // The sheet is on screen before the phone gets busy with the photo.
     await new Promise((then) => setTimeout(then, 60));
@@ -870,7 +871,7 @@ function photoSheet(draft, back) {
     try {
       const kit = await tools();
       if (!reader) start(kit);
-      const grey = kit.greyOf(canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height));
+      const grey = greyOfCanvas(kit);
       const ticket = await kit.readPhoto(reader, grey, corners, kit.readTicket, (part) => (attempt = Math.round(part * 3)));
       if (gone) return;
       if (!ticket) {
@@ -974,7 +975,7 @@ function photoSheet(draft, back) {
     ],
     opening: () => [h("p", { role: "status" }, "Abriendo la foto…")],
     corners: () => [
-      h("p", {}, "Lleva las esquinas a las del ticket. Tiene que quedar derecho."),
+      h("p", {}, "Pon cada esquina en la del ticket. Tiene que quedar derecho."),
       cornersField(),
       h("div", { class: "halves" }, h("button", { type: "button", key: "turn", on: turn }, "Girar"), h("button", { type: "button", key: "again", on: () => go("take") }, "Otra foto")),
       h("div", { class: "bar" }, h("button", { type: "button", class: "main", key: "read", on: read }, "Leer el ticket")),
@@ -1019,7 +1020,8 @@ function takeTicket(draft, ticket, kit) {
   const found = kit.linesFrom(ticket.items, lines, here().map(({ id }) => id), known);
   draft.lines = found.lines.map((line) => ({ ...typedLine(line), touched: true }));
   Object.assign(draft, { ticket, groups: found.groups, kit });
-  if (!draft.total && ticket.total !== null) draft.total = euros(ticket.total, false).replace(".", "");
+  // What somebody typed stays; what another photo said does not.
+  if (ticket.total !== null && (!draft.total || draft.total === draft.read)) draft.total = draft.read = euros(ticket.total, false).replace(".", "");
   // A discount or the VAT apart is a difference that the ticket itself explains.
   const { off } = sharesOf(draft);
   draft.spread = off !== 0 && typedTotal(draft) === ticket.total && (ticket.tax || ticket.discount > 0) && off === (ticket.off ?? 0) - ticket.discount;
@@ -1056,6 +1058,7 @@ const DOUBTS = {
   price: "En el ticket no se lee su precio.",
   amount: "Ese precio no se lee bien: míralo.",
   fixed: "No se leía bien: es lo que falta para el total. Míralo.",
+  count: "En el ticket no se lee bien cuántos son. Míralo.",
   sum: "En el ticket, las unidades por el precio no dan ese importe. Míralo.",
 };
 /** How many orders are offered for a line of the ticket nobody has a place for. */
@@ -1069,7 +1072,7 @@ function ticketNotes(draft, line) {
     drawSheet();
   };
   const first = line.group === undefined || draft.lines.find(({ group }) => group === line.group) === line;
-  const waiting = line.ask && !draft.kit.isFood(line.name) ? draft.lines.filter((one) => one.absent && !one.text).slice(0, OFFERED) : [];
+  const waiting = line.ask ? draft.lines.filter((one) => one.absent && !one.text && draft.kit.couldBe(line.name, one)).slice(0, OFFERED) : [];
   const notes = [
     line.doubt && !line.inside && first && h("span", { class: "guess-text" }, DOUBTS[line.doubt]),
     line.ask && "Está en el ticket y nadie lo ha pedido aquí: va entre todos.",
@@ -1097,9 +1100,10 @@ function ticketCard(draft, back) {
     { class: "card old" },
     h("p", {}, h("strong", {}, `Del ticket: ${items.length === 1 ? "1 línea" : `${items.length} líneas`}${total === null ? "" : ` y ${euros(total)}`}.`), " Mira que esté bien antes de darle a «Listo»."),
     total === null && h("p", {}, "No se lee el total: ponlo tú en la hoja de antes."),
+    total !== null && typedTotal(draft) !== null && typedTotal(draft) !== total && h("p", { class: "down" }, `Has puesto que son ${euros(typedTotal(draft))}, y el ticket dice ${euros(total)}.`),
     lacks && h("p", { class: "down" }, off > 0 ? `Lo leído suma ${euros(off)} menos que el ticket: puede que falte una línea.` : `Lo leído suma ${euros(-off)} más que el ticket: puede que sobre algo.`),
-    discount > 0 && h("p", {}, `Tiene un descuento de ${euros(discount)}, que se reparte entre todos.`),
-    tax && h("p", {}, `El IVA va aparte: ${euros(off)}, que se reparten.`),
+    discount > 0 && h("p", {}, `Tiene un descuento de ${euros(discount)}, para repartir entre todos.`),
+    tax && h("p", {}, `El IVA va aparte: ${euros(off)}. ${draft.lines.some(({ text }) => !text) ? "Cuando no falte ningún precio, se reparte." : "Se reparte entre todos."}`),
     notax && off === 0 && h("p", {}, "Dice que el IVA no está incluido. Si os cobran más, cambia el total."),
     h("button", { type: "button", class: "link", key: "photo", on: () => openSheet(photoSheet(draft, back)) }, "Hacer otra foto"),
   );

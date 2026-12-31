@@ -65,6 +65,11 @@ describe("the sums of a ticket", () => {
     expect(brief("3 Caña 1,80\n2 Pan 1,00\nTOTAL 7,40")).toEqual([[3, "Caña", 540, "fixed"], [2, "Pan", 200, "fixed"]]);
   });
 
+  test("puts right how many there are when the amount and the price of one say it, but not in a 2x1", () => {
+    expect(brief("4 Tostada 1,10 1,10\n2 Pan 1,00 2,00\nTOTAL 3,10")?.[0]).toEqual([1, "Tostada", 110, "count"]);
+    expect(brief("2 Mojito 2x1 8,00 8,00\n2 Pan 1,00 2,00\nTOTAL 10,00")?.[0]).toEqual([2, "Mojito 2x1", 800]);
+  });
+
   test("repairs nothing when several ways would do", () => {
     const ticket = read("1 Caña 2,120\n1 Pan 1,120\nTOTAL 3,32");
     expect(ticket?.items.map(({ doubt }) => doubt)).toEqual(["amount", "amount"]);

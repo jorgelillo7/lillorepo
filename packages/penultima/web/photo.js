@@ -117,6 +117,69 @@ export function lit({ width, height, data }) {
   return { width, height, data: even };
 }
 
+/**
+ * The corners of the paper in a photo: the largest bright patch, when it has the shape of a sheet
+ * and stands out from what is round it. Null when nothing does.
+ * @param {Grey} grey @returns {Corners | null}
+ */
+export function paperIn(grey) {
+  const scale = Math.max(1, Math.max(grey.width, grey.height) / 240);
+  const [width, height] = [Math.floor(grey.width / scale), Math.floor(grey.height / scale)];
+  const [data, counts] = [new Uint8Array(width * height), new Array(256).fill(0)];
+  // The brightest near each point: the letters are not holes in the paper.
+  const step = Math.max(1, Math.floor(scale / 3));
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let most = 0;
+      for (let v = Math.floor(y * scale); v < (y + 1) * scale && v < grey.height; v += step) for (let u = Math.floor(x * scale); u < (x + 1) * scale && u < grey.width; u += step) most = Math.max(most, grey.data[v * grey.width + u]);
+      data[y * width + x] = most;
+      counts[most]++;
+    }
+  }
+  // The level that best parts the photo in two, bright and dark.
+  const all = data.length;
+  const sum = counts.reduce((total, count, shade) => total + count * shade, 0);
+  let [level, best, under, dark] = [0, 0, 0, 0];
+  for (let shade = 0; shade < 255; shade++) {
+    under += counts[shade];
+    dark += counts[shade] * shade;
+    if (!under || under === all) continue;
+    const apart = under * (all - under) * (dark / under - (sum - dark) / (all - under)) ** 2;
+    if (apart > best) [best, level] = [apart, shade];
+  }
+  const seen = new Uint8Array(all);
+  /** @type {number[]} */
+  let patch = [];
+  for (let start = 0; start < all; start++) {
+    if (seen[start] || data[start] <= level) continue;
+    const found = [start];
+    seen[start] = 1;
+    for (let i = 0; i < found.length; i++) {
+      const [at, x] = [found[i], found[i] % width];
+      for (const next of [x > 0 ? at - 1 : -1, x < width - 1 ? at + 1 : -1, at - width, at + width]) {
+        if (next < 0 || next >= all || seen[next] || data[next] <= level) continue;
+        seen[next] = 1;
+        found.push(next);
+      }
+    }
+    if (found.length > patch.length) patch = found;
+  }
+  if (patch.length < all * 0.08 || patch.length > all * 0.92) return null;
+  const furthest = (/** @type {(x: number, y: number) => number} */ far) => {
+    let [most, point] = [-Infinity, [0, 0]];
+    for (const at of patch) {
+      const [x, y] = [at % width, Math.floor(at / width)];
+      if (far(x, y) > most) [most, point] = [far(x, y), [x, y]];
+    }
+    return point;
+  };
+  const corners = [furthest((x, y) => -x - y), furthest((x, y) => x - y), furthest((x, y) => x + y), furthest((x, y) => y - x)];
+  const inside = Math.abs(corners.reduce((total, [x, y], i) => total + x * corners[(i + 1) % 4][1] - corners[(i + 1) % 4][0] * y, 0)) / 2;
+  // A sheet fills its four corners; a stain, a hand or a lit table does not.
+  if (!inside || patch.length / inside < 0.85 || patch.length / inside > 1.2) return null;
+  return corners.map(([x, y], i) => [(x + (i === 1 || i === 2 ? 1 : 0)) / width, (y + (i > 1 ? 1 : 0)) / height]);
+}
+
 /** The photo of a file, upright as its camera says and no bigger than needed. @param {Blob} file */
 export async function openPhoto(file) {
   /** @type {ImageBitmap} */

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { alike, linesFrom, matchTicket, namesKnown, nameKey } from "../web/match.js";
+import { alike, couldBe, linesFrom, matchTicket, namesKnown, nameKey } from "../web/match.js";
 import type { Drafted } from "../web/match.js";
 import type { Item } from "../web/ticket.js";
 
@@ -36,6 +36,20 @@ describe("a ticket against what was ordered", () => {
   test("does not choose when two could be", () => {
     expect(pairs([item(2, "Cerveza"), item(2, "Mahou")], [order("cana", 2, "Cañas"), order("tercio", 2, "Tercios")])).toEqual([]);
     expect(pairs([item(3, "Radler")], [order("otra:clara", 2, "Clara")])).toEqual([]);
+  });
+
+  test("does not take one brand or spirit for another", () => {
+    expect(pairs([item(1, "FANTA LIMON")], [order("refresco:coca-cola zero", 1, "Coca-Cola Zero")])).toEqual([]);
+    expect(pairs([item(1, "GIN TONIC")], [order("cubata:ron con coca-cola", 1, "Ron con Coca-Cola")])).toEqual([]);
+    expect(pairs([item(1, "JB COLA")], [order("cubata:whisky con coca-cola", 1, "Whisky con Coca-Cola")])).toEqual([["guess", "JB COLA", "Whisky con Coca-Cola"]]);
+    expect(pairs([item(1, "Verdejo"), item(1, "Rioja")], [order("vino:vino tinto", 1, "Vino tinto"), order("vino:vino blanco", 1, "Vino blanco")])).toEqual([["guess", "Rioja", "Vino tinto"], ["guess", "Verdejo", "Vino blanco"]]);
+  });
+
+  test("offers for a line only the orders it could be", () => {
+    const [red, beer] = [order("vino:vino tinto", 1, "Vino tinto"), order("cana", 1, "Caña")];
+    expect([red, beer].map((one) => couldBe("Copa de Rioja", one))).toEqual([true, false]);
+    expect(couldBe("Mojito", beer)).toBe(true);
+    expect(couldBe("Bravas", beer)).toBe(false);
   });
 
   test("does not take food for a drink", () => {

@@ -13,6 +13,7 @@ Needs Playwright: pip3 install playwright && python3 -m playwright install chrom
 """
 
 import argparse
+import base64
 import re
 import sys
 import tempfile
@@ -214,6 +215,7 @@ def evening(site, ana, beto, caro):
     lost_taps(ana, beto)
     bar_prices(ana, beto, caro)
     orders_that_move(ana, beto, caro)
+    ticket_photo(ana, beto, caro)
     another_round(ana, beto, caro)
 
 
@@ -304,7 +306,7 @@ def bar_prices(ana, beto, caro):
     ana.page.get_by_text("Ya han pedido: 2").wait_for()
     ana.tap("Voy a la barra")
     ana.tap("¿Quién paga?")
-    ana.tap("Poner los precios del bar")
+    ana.tap("Poner los precios a mano")
     sheet = ana.page.locator("#sheet")
     ana.refused(re.compile("Cada uno, Dobles"), "3,,", "Listo", "Revisa", "3,20")
     expect(sheet).to_contain_text("unos 9,40")
@@ -335,7 +337,7 @@ def orders_that_move(ana, beto, caro):
     """No price goes to an order it was not put for, whenever that order changes."""
     ana.round({ana: "doble", beto: "cana", caro: "vermu"})
     ana.tap("¿Quién paga?")
-    ana.tap("Poner los precios del bar")
+    ana.tap("Poner los precios a mano")
     ana.tap("Borrarlos: es otro bar")
     sheet, toast = ana.page.locator("#sheet"), ana.page.locator("#toast")
     changed = "Acaba de cambiar un pedido"
@@ -411,6 +413,65 @@ def another_round(ana, beto, caro):
     bills = ana.table("table.rounds.slice(-3).map(({ bill }) => bill !== undefined)")
     if bills != [True, True, False]:
         ana.problems.append(f"the bill took these of the last three rounds: {bills}")
+
+
+TICKET = [
+    "BAR INVENTADO",
+    "UD ARTICULO         PRECIO IMPORTE",
+    " 2 CAÑA               1,80    3,60",
+    " 1 RUBIA ESPECIAL     2,90    2,90",
+    " 1 BRAVAS             6,00    6,00",
+    "TOTAL                        12,50",
+]
+DRAWN = """(lines) => {
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [1200, 1500];
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = "#4a3a30";
+  pen.fillRect(0, 0, 1200, 1500);
+  pen.translate(160, 260);
+  pen.rotate(0.03);
+  pen.fillStyle = "#f4f1ea";
+  pen.fillRect(0, 0, 900, 700);
+  pen.fillStyle = "#333";
+  pen.font = "bold 40px 'Courier New', monospace";
+  lines.forEach((line, i) => pen.fillText(line, 40, 110 + i * 80));
+  return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+}"""
+
+
+def ticket_photo(ana, beto, caro):
+    """A made-up ticket is read on the phone, and nothing of it is sent."""
+    ana.round({ana: "cana", beto: "cana", caro: "tercio"})
+    ana.tap("¿Quién paga?")
+    ana.shot("pay_with_photo")
+    ana.tap("Foto del ticket")
+    page, sheet = ana.page, ana.page.locator("#sheet")
+    sent = []
+    page.on("request", lambda request: sent.append(request.method))
+    with page.expect_file_chooser() as chooser:
+        ana.tap("Elegir una que ya tengo")
+    photo = base64.b64decode(page.evaluate(DRAWN, TICKET))
+    chooser.value.set_files(
+        {"name": "ticket.jpg", "mimeType": "image/jpeg", "buffer": photo}
+    )
+    page.get_by_role("button", name="Leer el ticket").wait_for()
+    ana.shot("corners")
+    ana.tap("Leer el ticket")
+    expect(sheet).to_contain_text("Del ticket: 3 líneas y 12,50 €", timeout=60_000)
+    if set(sent) != {"GET"}:
+        ana.problems.append(f"reading a photo made these requests: {sent}")
+    expect(page.get_by_label("Cada uno, Cañas")).to_have_value("1,80")
+    expect(sheet).to_contain_text("Creo que es lo que pedisteis: 1 Tercio")
+    ana.shot("ticket")
+    ana.tap("No es eso")
+    expect(sheet).to_contain_text("No lo encuentro en el ticket")
+    ana.tap("Es: 1 Tercio")
+    expect(sheet).to_contain_text("Cuadra con los 12,50 €")
+    ana.tap("Listo", exact=True)
+    ana.tap("Pagado")
+    page.locator("button.cap").wait_for()
+    ana.paid([380, 380, 490])
 
 
 def main():

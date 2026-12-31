@@ -306,6 +306,16 @@ describe("an order that changes after its prices were noted", () => {
     expect(linesOf(tab, [tab.rounds[2]])[0].cents).toBe(3 * 350);
   });
 
+  test("what was free once is not offered as free the next time", () => {
+    const { tab, as, drink, priced } = table();
+    drink({ [ANA]: "cana" });
+    as("pay", { round: 1, payer: ANA, ...priced([1], { cana: 180 }) });
+    drink({ [ANA]: "cana" });
+    as("pay", { round: 2, payer: ANA, ...priced([2], { cana: 0 }) });
+    drink({ [ANA]: "cana" });
+    expect(linesOf(tab, [tab.rounds[2]])[0].cents).toBe(180);
+  });
+
   test("prices put to an order that has just changed are refused, and nothing is noted", () => {
     const { tab, as, drink, priced } = table();
     drink(NIGHT);

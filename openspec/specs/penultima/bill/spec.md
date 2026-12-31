@@ -132,7 +132,7 @@ say how much is missing or left over.
 The page SHALL start the lines from what was ordered in the rounds covered, one per drink
 as in the list for the bar, each with the latest price the table noted for that same
 drink. The price of a line that was shared, whose units are not those who had it, as a
-bucket, SHALL NOT be offered for each drink. It SHALL show that they are the ones of before and SHALL clear them in one tap.
+bucket, SHALL NOT be offered for each drink, and neither SHALL that of something free. It SHALL show that they are the ones of before and SHALL clear them in one tap.
 Noting prices SHALL NOT change any other round, and neither SHALL changing the
 approximate ones.
 
@@ -150,6 +150,11 @@ approximate ones.
 - **WHEN** three tercios are noted at 3.50 € each, then as one bucket for 9.00 €, and are ordered again
 - **THEN** each one starts at 3.50 €
 - *Verifies:* `prices.test.ts: the price of a bucket is not offered as the price of each drink`
+
+#### Scenario: on the house, then paid
+- **WHEN** a caña is noted at 1.80 €, then at nothing, and is ordered again
+- **THEN** it starts at 1.80 €
+- *Verifies:* `prices.test.ts: what was free once is not offered as free the next time`
 
 ### Requirement: Prices follow an order that changes, and it is seen
 

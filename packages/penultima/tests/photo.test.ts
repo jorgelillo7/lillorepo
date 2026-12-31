@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, test, vi } from "vitest";
-import { PARTS, flattened, greyOf, lit, readPhoto, turned } from "../web/photo.js";
+import { PARTS, flattened, greyOf, lit, paperIn, readPhoto, turned } from "../web/photo.js";
 
 const folder = new URL("../web/vendor/tesseract-7.0.0/", import.meta.url);
 const whole: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]];
@@ -36,6 +36,18 @@ describe("the picture", () => {
     expect([inside.width, inside.height]).toEqual([16, 16]);
     expect(Math.min(...inside.data)).toBe(200);
     expect(Math.min(...flattened(grey, whole, 40).data)).toBe(0);
+  });
+
+  test("finds the paper on a darker table, and says nothing when there is none", () => {
+    const [width, height] = [300, 400];
+    const data = new Uint8Array(width * height).fill(70);
+    for (let y = 80; y < 320; y++) for (let x = 60; x < 240; x++) data[y * width + x] = y % 12 < 3 && x > 80 && x < 220 ? 60 : 215;
+    const corners = paperIn({ width, height, data })!;
+    [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]].forEach(([x, y], i) => {
+      expect(corners[i][0]).toBeCloseTo(x, 1);
+      expect(corners[i][1]).toBeCloseTo(y, 1);
+    });
+    expect(paperIn({ width, height, data: new Uint8Array(width * height).fill(200) })).toBe(null);
   });
 
   test("takes a shadow off the paper and keeps the ink", () => {
