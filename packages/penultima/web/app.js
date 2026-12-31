@@ -2161,7 +2161,11 @@ function waitScreen(round) {
   const leads = round.by === state.me;
   const favourites = missing.filter((person) => usual(state, person.id, round.n)).length;
   const group = (key, title, ...children) => (leads ? h("section", { class: `card ${key}` }, h("h2", {}, title), children) : h("section", { class: `card ${key}` }, fold(key, title, children)));
-  const close = (event) => send(event, "close", { round: round.n }, closeSheet);
+  const close = (event) => {
+    // The news may come before the answer, and another sheet be open by then: that one stays.
+    const from = sheetView;
+    return send(event, "close", { round: round.n }, () => sheetView === from && closeSheet());
+  };
   return [
     leads && cancelButton(round),
     h(
