@@ -3,7 +3,7 @@
 
 import { COUNTS_AS, DRINK, DRINKS, OTHER, OTHERS, PASS, isOddPrice, mixed } from "./drinks.js";
 import { backIcon, bellIcon, capArt, drinkColour, drinkIcon, photoArt } from "./icons.js";
-import { accounts, billOf, billShares, lineName, lineShares, linesOf, moveOrder, order, orderMark, owing, paidMark, potOf, roundsOf, settle, shares, toReview, usual } from "./money.js";
+import { accounts, billOf, billShares, keyOf, lineName, lineShares, linesOf, moveOrder, order, orderMark, owing, paidMark, potOf, roundsOf, settle, shares, toReview, usual } from "./money.js";
 import { allowed, canRing, forgetAddress, hushBell, needsHomeScreen, pushAddress, refused, rememberTable } from "./bell.js";
 import { MOST, amountFault, euros, parseEuros } from "./euros.js";
 import { QUESTIONS, STEPS, WAYS, story } from "./help.js";
@@ -279,7 +279,7 @@ function fold(key, title, ...children) {
   return part;
 }
 
-const stickerOf = (pick) => (pick.d === PASS ? null : drinkIcon(pick.d, "glass sticker"));
+const stickerOf = (pick) => (pick.d === PASS ? null : drinkIcon(keyOf(pick), "glass sticker"));
 
 /** Every drink, for `person` in `round`; `then` runs once the server has it. */
 function drinkMenu(round, person, then) {
@@ -423,7 +423,7 @@ const whichSheet = (id, round, person, then) => ({
     );
     const group = (label, names, isOn, on) => {
       const buttons = names.map((name) => {
-        const button = h("button", { type: "button", class: "kind", "aria-pressed": String(isOn(name)), on: (event) => on(event, name, buttons) }, name);
+        const button = h("button", { type: "button", class: "kind", "aria-pressed": String(isOn(name)), on: (event) => on(event, name, buttons) }, name.startsWith("Coca") && drinkIcon(`refresco:${name.toLocaleLowerCase("es")}`), h("span", {}, name));
         button.style.background = drinkColour(id);
         return button;
       });
@@ -1340,7 +1340,7 @@ const barSheet = (draft, back) => ({
       const node = h(
         "li",
         { class: "price" },
-        h("button", { type: "button", class: "who", key: `line-${line.uid}`, on: () => openSheet(lineSheet(draft, line, back)) }, line.of ? drinkIcon(line.of.split(":")[0], "glass sticker") : null, h("span", {}, h("strong", {}, lineTitle(line)), h("small", {}, hadBy(line), " ✎"))),
+        h("button", { type: "button", class: "who", key: `line-${line.uid}`, on: () => openSheet(lineSheet(draft, line, back)) }, line.of ? drinkIcon(line.of, "glass sticker") : null, h("span", {}, h("strong", {}, lineTitle(line)), h("small", {}, hadBy(line), " ✎"))),
         h("div", { class: "unit" }, h("label", { for: unit }, line.n === 1 ? "Precio" : line.whole ? "Todo junto" : "Cada uno", h("span", { class: "visually-hidden" }, `, ${lineName(line)}`)), h("div", { class: "euro" }, input, h("span", { "aria-hidden": true }, "€")), amount),
         same,
         ...ticketNotes(draft, line),
@@ -2438,7 +2438,7 @@ function askScreen(round) {
       h(
         "button",
         { type: "button", class: "main same", key: "same", on: (event) => send(event, "pick", { round: round.n, person: state.me, ...favourite }, answered) },
-        drinkIcon(favourite.d),
+        drinkIcon(keyOf(favourite)),
         h("span", {}, h("small", {}, "Lo mismo"), drinkName(favourite)),
       ),
     ...drinkMenu(round, state.me, answered),
@@ -2452,7 +2452,7 @@ function answered() {
 }
 
 function sameFor(person, favourite, on) {
-  const button = h("button", { type: "button", class: "coaster", key: `same-${person.id}`, "aria-label": `Lo mismo para ${person.name}: ${drinkName(favourite)}`, on }, drinkIcon(favourite.d));
+  const button = h("button", { type: "button", class: "coaster", key: `same-${person.id}`, "aria-label": `Lo mismo para ${person.name}: ${drinkName(favourite)}`, on }, drinkIcon(keyOf(favourite)));
   button.style.background = drinkColour(favourite.d);
   return button;
 }
@@ -2568,13 +2568,13 @@ function ticketScreen(round) {
         : h(
             "ul",
             {},
-            lines.map(({ d, name, count, people, late }) =>
+            lines.map(({ key, name, count, people, late }) =>
               h(
                 "li",
                 {},
                 h("span", { class: "count" }, String(count)),
                 h("span", { class: "what" }, name, late && h("span", {}, " ", h("span", { class: "late" }, "¡De última hora!"))),
-                drinkIcon(d),
+                drinkIcon(key),
                 h("span", { class: "names" }, list(people.map(nameOf))),
               ),
             ),

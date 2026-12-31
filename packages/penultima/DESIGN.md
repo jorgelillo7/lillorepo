@@ -54,7 +54,9 @@ One glass per drink, drawn by hand as SVG paths in a 64 × 64 box with a thick
 `--barra` outline (`drinkIcon()` in `web/icons.js`): the caña with its foam, the
 vermouth with its olive and orange slice, the can, the grapes for a mosto. They are the
 drink buttons, the sticker next to what somebody ordered, and the three glasses over
-the title on the way in. No drink is a picture file, and no emoji stands for one.
+the title on the way in. The three colas are the same can in three looks, for who reads the
+list from afar: red, black with a white ring (no sugar) and white with two red ones (nor
+caffeine), without any brand's drawing. No drink is a picture file, and no emoji stands for one.
 
 ## The paper ticket
 

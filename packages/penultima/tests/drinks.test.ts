@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { DRINKS, isOddPrice } from "../web/drinks.js";
+import { looksOf } from "../web/icons.js";
 
 test("a price nobody charges for a drink is told, and no usual one is", () => {
   const odd: [string, number][] = [["refresco:coca-cola", 2800], ["refresco", 20], ["cubata:ron con coca-cola", 25], ["cubata", 150], ["cana", 1600], ["cafe", 1500], ["agua", 5], ["vino", 4500]];
@@ -15,4 +16,9 @@ test("what was free, has no price or is no drink of the menu is never odd", () =
   expect(isOddPrice("cana", null)).toBe(false);
   expect(isOddPrice(undefined, 9000)).toBe(false);
   expect(isOddPrice("otra:mariscada", 9000)).toBe(false);
+});
+
+test("each cola has a can of its own, and every other drink the one of its card", () => {
+  expect(["coca-cola", "coca-cola zero", "coca-cola zero zero"].map((name) => looksOf(`refresco:${name}`))).toEqual(["refresco", "zero", "zerozero"]);
+  expect(["refresco", "refresco:fanta naranja", "cubata:ron con coca-cola zero", "otra:coca-cola zero", "sin:cerveza 0,0"].map(looksOf)).toEqual(["refresco", "refresco", "cubata", "otra", "sin"]);
 });

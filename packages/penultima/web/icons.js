@@ -12,6 +12,8 @@ const ART = {
   vermu: ["#ff6b5e", `<path d="M13 20h38l-4 32c0 3-2 5-5 5H22c-3 0-5-2-5-5z" fill="#ffe9dc"/><path d="M14.600 31h34.800L47 52c0 3-2 5-5 5H22c-3 0-5-2-5-5z" fill="#a3161c"/><path d="M22 36l9-3 3 9-9 3z" fill="#ffd2c4"/><circle cx="46" cy="18" r="11" fill="#ff9f1c"/><path d="M46 11v14M39 18h14" stroke="#ffe2a3"/><path d="M16 8l20 38" /><circle cx="33" cy="41" r="5.500" fill="#c5e04a"/>`],
   vino: ["#ff9fbe", `<path d="M19 8h26c3 14-1 27-13 27S16 22 19 8z" fill="#fff"/><path d="M17.800 19h28.400C46 28 41 35 32 35s-14-7-14.200-16z" fill="#8f1239"/><path d="M32 35v20M21 56h22" fill="none"/><path d="M24 24c1 3 3 5 5 6" stroke="#ff9fbe" fill="none"/>`],
   refresco: ["#5cc8ff", `<path d="M18 15l5-6h18l5 6v35l-5 6H23l-5-6z" fill="#e5383b"/><path d="M18 15h28M18 50h28" fill="none"/><path d="M18 38c9 0 9-12 18-12h10v9c-10 0-10 11-19 11h-9z" fill="#fff"/><path d="M28 9h8" />`],
+  zero: ["#5cc8ff", `<path d="M18 15l5-6h18l5 6v35l-5 6H23l-5-6z" fill="#3b3432"/><path d="M18 15h28M18 50h28" stroke="#fff" stroke-width="2.500"/><path d="M32 21c5 0 7.500 4 7.500 11S37 43 32 43s-7.500-4-7.500-11S27 21 32 21z" stroke="#fff" stroke-width="5"/><path d="M28 9h8"/>`],
+  zerozero: ["#5cc8ff", `<path d="M18 15l5-6h18l5 6v35l-5 6H23l-5-6z" fill="#fff"/><path d="M18 15h28M18 50h28" fill="none"/><path d="M26 24c2.500 0 3.500 3 3.500 8s-1 8-3.500 8-3.500-3-3.500-8 1-8 3.500-8zM38 24c2.500 0 3.500 3 3.500 8s-1 8-3.500 8-3.500-3-3.500-8 1-8 3.500-8z" stroke="#e5383b" stroke-width="3.800"/><path d="M28 9h8"/>`],
   mosto: ["#c5e04a", `<path d="M33 17c0-5 2-8 6-10" fill="none"/><path d="M33 15c5-6 13-6 18-2-4 6-12 7-18 2z" fill="#4c9f38"/><g fill="#8a4fff"><circle cx="21" cy="24" r="7"/><circle cx="33" cy="23" r="7"/><circle cx="45" cy="25" r="7"/><circle cx="27" cy="35" r="7"/><circle cx="39" cy="35" r="7"/><circle cx="33" cy="47" r="7"/></g>`],
   cubata: ["#ff8ad8", `<path d="M43 4L36 40" fill="none"/><path d="M17 15h30l-3 43H20z" fill="#fff"/><path d="M17.700 24h28.600L44 58H20z" fill="#5b2b17"/><path d="M22 28l9-2 2 9-9 2zM32 39l9 1-1 9-9-1z" fill="#d9f3ff"/><path d="M4 23a12 12 0 0 1 24-3z" fill="#c5e04a"/><path d="M16 21v-7" stroke="#fff"/>`],
   agua: ["#8fe3ff", `<path d="M26 5h12v8c0 4 7 6 7 13v28c0 3-2 5-5 5H24c-3 0-5-2-5-5V26c0-7 7-9 7-13z" fill="#fff"/><path d="M19 34c5-4 8 3 13 0s8-3 13 0v20c0 3-2 5-5 5H24c-3 0-5-2-5-5z" fill="#2f9df4"/><path d="M26 12h12" fill="none"/>`],
@@ -19,8 +21,14 @@ const ART = {
   otra: ["#cbbcff", `<path d="M7 11h50L32 37z" fill="#fff"/><path d="M15.700 20h32.600L32 37z" fill="#ff5da2"/><path d="M32 37v19M20 57h24" fill="none"/><path d="M47 3L34 26" fill="none"/><circle cx="35" cy="24" r="4.500" fill="#c5e04a"/>`],
 };
 
-/** @param {string} id @param {string} [className] */
-export function drinkIcon(id, className = "glass") {
+/** Colas that have a can of their own, by the key of their order. @type {Record<string, string>} */
+const CANS = { "refresco:coca-cola zero": "zero", "refresco:coca-cola zero zero": "zerozero" };
+/** The drawing of an order, from its key: the drink and, when it has one, its name. */
+export const looksOf = (/** @type {string} */ of) => CANS[of] ?? of.split(":")[0];
+
+/** @param {string} of @param {string} [className] */
+export function drinkIcon(of, className = "glass") {
+  const id = looksOf(of);
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("viewBox", "0 0 64 64");
   svg.setAttribute("class", className);

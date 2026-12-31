@@ -70,7 +70,6 @@ Where a chapter stands: `npm run chapter`; the order of work is the package's [`
 | 👤 | Notifications on real phones: an Android phone with the page closed and with it locked, and an iPhone from the home screen; that the tap opens the table and answering clears it. Also, in the iPhone's installed app, that the link to "Tus mesas" stays inside it. Only a desktop Chromium has shown one | You · [OPERATIONS § Notifications](packages/penultima/OPERATIONS.md#notifications) |
 | 🚧 | A queue for taps made without coverage, instead of only the last one | A real evening that loses taps: count the «No se ha enviado» people saw on the 31st · [parked-work § A queue of taps](docs/technical/parked-work.md#a-queue-of-taps-for-la-penúltima) |
 | 🚧 | No code shared between the Node packages: `penultima` repeats `wishlist`'s response helpers, `sha256`, same-site check and D1-over-SQLite test harness, about 60 lines. The piece to extract then is those `http` and `d1` helpers | A third Worker, or a fix to the same-site check needed in both · [parked-work § Shared code for the Node packages](docs/technical/parked-work.md#shared-code-for-the-node-packages) |
-| 🚧 | The ticket's photo, left for later: telling the three colas apart by more than their text | Somebody meeting one of them · [spec](openspec/specs/penultima/ticket/spec.md) |
 
 ## Dependencies
 
