@@ -179,6 +179,11 @@ the PR that did it; the free tier, not taste, is what to re-check first.
 No idle compute billing. All services are request-driven or job-driven.
 Acceptable because this is a private league intranet, not a latency-sensitive product.
 
+### max-instances = 3 on all services
+The budget alert warns but never stops anything, so the ceiling is here: a flood
+of requests reaches three instances of a service and the rest get a 429, instead
+of scaling to Cloud Run's default. Normal use never needs more than one or two.
+
 ### Bots with cpu=0.5 + concurrency=1
 `biwenger-bot` and `chucknorris-bot` are webhook handlers that do at most one
 HTTP call per request (call to `biwenger-api`, or fetch from chucknorris.io).
@@ -211,7 +216,7 @@ passes without merges, run it manually.
 
 ### Cloud Run instead of GCE/GKE
 Serverless — no VM management, no always-on cost. Free tier: 2M requests/month,
-360k vCPU-seconds, 180k GiB-seconds (shared across all services and jobs).
+180k vCPU-seconds, 360k GiB-seconds, added up across every project of the billing account.
 
 ### europe-southwest1 (Madrid) — single-region policy
 Chosen for latency to users (all Spanish), not for cost. Pricing is equivalent to
@@ -252,6 +257,7 @@ pipeline using the shared WIF service account
 ```bash
 bash scripts/check-gcp-costs.sh                       # both projects + account-wide secrets
 bash scripts/check-gcp-costs.sh --project=be-water-app  # single project
+python3 scripts/gcp_usage.py --month 2026-12            # real use of one month
 ```
 
 Covers: Cloud Storage (with per-bucket free-tier eligibility — the always-free
@@ -259,4 +265,15 @@ Covers: Cloud Storage (with per-bucket free-tier eligibility — the always-free
 Firestore, Secret Manager and Artifact Registry (per-project detail + billing-account total — both free tiers are per account, not per project),
 Cloud Scheduler, Cloud Logging, budgets, log retention and Cloud Run config
 drift. Shows free-tier usage % and OK/WARN/OVER status.
+The account-wide run closes with `gcp_usage.py`: real use of the month and where
+it is heading. The Cloud Run report shows a cost *before* the free tier, so a
+figure there is not a charge; the exact line of one is in Reports, grouped by SKU.
+
+**Images pulled out of Google are billed.** Cloud Run reads them free from the
+same region, but every download to a laptop or a CI runner is internet traffic,
+~128 MB for the base. Tests never need it; building an image does, and so does
+any Bazel command that loads the image targets: `bazel build //...`, or a query
+over `deps(//...)` or `rdeps(//..., …)`. Leave image builds to CI, run `bazel
+test --build_tests_only //...` locally and query over `tests(//...)`.
+
 For Cloud Build and Monitoring billing, check Cloud Console > Billing.

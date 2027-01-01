@@ -139,3 +139,11 @@ def test_a_reference_resolves_against_a_file_as_well_as_a_function():
     assert "def (test_[A-Za-z0-9_]+)" in src
     assert "ls-files" in src
     assert "Path(p).stem" in src
+
+
+def test_the_query_never_loads_the_image_targets():
+    """A universe of `//...` would download the base image from the registry."""
+    answer = CompletedProcess([], 0, stdout="", stderr="")
+    with patch.object(at.subprocess, "run", return_value=answer) as run:
+        at.query_tests(["//core:utils.py"])
+    assert "rdeps(tests(//...)," in run.call_args.args[0][2]
