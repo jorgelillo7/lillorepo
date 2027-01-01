@@ -3,7 +3,7 @@
 // one pays exactly what they had. Amounts are whole cents, and nothing here is stored: it is worked
 // out again from the rounds and the payments every time.
 
-import { DRINK, DRINKS, OTHER, PASS } from "./drinks.js";
+import { DRINK, DRINKS, OTHER, PASS, drinkOf } from "./drinks.js";
 
 /**
  * @typedef {{ d: string, t?: string, as?: string, late?: boolean }} Pick
@@ -90,6 +90,14 @@ export function lineShares(tab, lines, cents) {
     parts: new Map(people.map(({ id }, index) => /** @type {[number, number]} */ ([id, parts[index]]))),
   };
 }
+
+/**
+ * Whether a total typed can go with the prices already noted, which then stay.
+ * @param {Tab} tab
+ * @param {{ cents: number | null, lines?: Line[] }} held
+ * @param {number | null} cents
+ */
+export const pricesFit = (tab, held, cents) => !held.lines || cents === held.cents || lineShares(tab, held.lines, cents).off === 0;
 
 /**
  * What a round cost and each person's part of it. `estimated` when nobody knows what the bar charged.
@@ -305,9 +313,9 @@ export function order(round) {
     line.count++;
     line.people.push(Number(person));
     line.late ||= pick.late === true;
-    const drink = DRINK.get(pick.d);
+    const drink = drinkOf(key);
     line.name ||= pick.t ?? "";
-    if (drink && !pick.t) line.name = line.count === 1 ? drink.one : drink.many;
+    if (drink) line.name = line.count === 1 ? drink.one : drink.many;
     lines.set(key, line);
   }
   const place = (/** @type {string} */ d) => (DRINK.has(d) ? DRINKS.findIndex((drink) => drink.id === d) : DRINKS.length);
@@ -316,13 +324,13 @@ export function order(round) {
 
 /** A line's name for how many there are, when it is a drink of the menu. */
 export function lineName(/** @type {Line} */ { name, n, of }) {
-  const drink = DRINK.get(of ?? "");
+  const drink = drinkOf(of);
   return drink && (name === drink.one || name === drink.many) ? (n === 1 ? drink.one : drink.many) : name;
 }
 
 /**
  * The latest price noted at the table for one of what was ordered as `of`; null if there is none.
- * A line that was shared, as a bucket, says nothing of what one costs.
+ * A line that was shared, as a bucket, says nothing of what one costs, nor does one that was free.
  */
 function lastPrice(/** @type {Tab} */ tab, /** @type {string} */ of) {
   const noted = [
@@ -330,8 +338,8 @@ function lastPrice(/** @type {Tab} */ tab, /** @type {string} */ of) {
     ...(tab.bills ?? []).map(({ id, lines }) => ({ n: Math.max(0, ...tab.rounds.filter(({ bill }) => bill === id).map(({ n }) => n)), lines })),
   ].sort((a, b) => b.n - a.n);
   for (const { lines } of noted) {
-    const line = lines?.find((one) => one.of === of && one.cents !== null && sum(Object.values(one.who)) === one.n);
-    if (line) return Math.round(/** @type {number} */ (line.cents) / line.n);
+    const line = lines?.find((one) => one.of === of && one.cents && sum(Object.values(one.who)) === one.n);
+    if (line) return Math.round(Number(line.cents) / line.n);
   }
   return null;
 }
@@ -397,13 +405,28 @@ export function moveOrder(lines, person, before, after) {
   return true;
 }
 
+function hashOf(/** @type {string} */ text) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return hash.toString(36);
+}
+
+/**
+ * A mark of who paid, how much and at what prices, for whoever changes it to say what they were
+ * looking at. A name counts by its letters and digits: the server tidies the rest up.
+ */
+export function paidMark(/** @type {{ payer: number | null, pot?: boolean, cents: number | null, lines?: Line[] | null }} */ { payer, pot = false, cents, lines }) {
+  const prices = lines?.map(({ name, n, cents, who, of }) => [name.replace(/[^\p{L}\p{N}]+/gu, ""), n, cents, Object.entries(who), of ?? null]);
+  return JSON.stringify([payer, pot, cents, prices ? hashOf(JSON.stringify(prices)) : null]);
+}
+
+/** Whether two marks differ in nothing but the prices. */
+export const samePayment = (/** @type {string} */ one, /** @type {string} */ other) => String(JSON.parse(one).slice(0, 3)) === String(JSON.parse(other).slice(0, 3));
+
 /**
  * A short mark of who ordered what in `rounds`: prices are noted for what somebody was looking at,
  * and are refused if it has changed since.
  */
 export function orderMark(/** @type {Round[]} */ rounds) {
-  const text = JSON.stringify(rounds.map(({ n, picks }) => [n, ...Object.entries(picks).flatMap(([id, pick]) => (pick.d === PASS ? [] : [id, keyOf(pick)]))]));
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
-  return hash.toString(36);
+  return hashOf(JSON.stringify(rounds.map(({ n, picks }) => [n, ...Object.entries(picks).flatMap(([id, pick]) => (pick.d === PASS ? [] : [id, keyOf(pick)]))])));
 }

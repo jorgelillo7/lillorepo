@@ -13,6 +13,7 @@ Needs Playwright: pip3 install playwright && python3 -m playwright install chrom
 """
 
 import argparse
+import base64
 import re
 import sys
 import tempfile
@@ -131,6 +132,7 @@ class Phone:
 
 def evening(site, ana, beto, caro):
     ana.page.goto(site)
+    how_it_works(ana)
     ana.refused("Tu nombre", " ", "Abrir mesa", "Escribe un nombre", "Ana")
     ana.write("Tu nombre", "Ana")
     ana.tap("Abrir mesa")
@@ -146,6 +148,7 @@ def evening(site, ana, beto, caro):
         phone.page.locator(".cap").wait_for()
     ana.page.get_by_text("Sois 3").wait_for()
     ana.shot("table")
+    expect(beto.page.get_by_role("button", name="¿Primera vez?")).to_be_visible()
     ana.page.locator(".faces").click()
     expect(ana.page.get_by_role("dialog").get_by_text("Caro")).to_be_visible()
     ana.shot("people")
@@ -169,6 +172,7 @@ def evening(site, ana, beto, caro):
     ana.refused("¿Cuánto ha sido?", "9,,", "Pagado", "Revisa el importe", "9")
     ana.shot("pay")
     ana.tap("Pagado")
+    sums_explained(ana)
 
     ana.call()
     ana.page.locator('[data-key="same"]').click()
@@ -214,7 +218,42 @@ def evening(site, ana, beto, caro):
     lost_taps(ana, beto)
     bar_prices(ana, beto, caro)
     orders_that_move(ana, beto, caro)
+    ticket_photo(ana, beto, caro)
+    ticket_gap(ana, beto, caro)
+    ticket_stray(ana, beto, caro)
+    ticket_gone(ana, beto, caro)
     another_round(ana, beto, caro)
+
+
+def how_it_works(ana):
+    """The help opens from the start page, and the focus goes back to its link."""
+    link = ana.page.get_by_role("button", name="Cómo funciona")
+    link.press("Enter")
+    sheet = ana.page.get_by_role("dialog", name="Cómo funciona")
+    expect(sheet.get_by_role("heading", level=1)).to_be_focused()
+    expect(sheet).to_contain_text("queda un solo pago: Marta le da 6")
+    ana.shot("help")
+    question = sheet.locator('[data-key="fold-help-seen"]')
+    question.press("Enter")
+    expect(sheet.get_by_text("Quien tenga el enlace")).to_be_visible()
+    ana.shot("help_question")
+    ana.page.keyboard.press("Escape")
+    expect(link).to_be_focused()
+
+
+def sums_explained(ana):
+    """Once there is a round only the accounts offer the help, open at the sums."""
+    ana.page.locator("button.cap").wait_for()
+    expect(ana.page.get_by_role("button", name="¿Primera vez?")).to_have_count(0)
+    ana.page.locator('[data-key="bill"]').click()
+    ana.tap("¿Cómo se calcula?")
+    heading = ana.page.get_by_role("heading", name="Cómo se hacen las cuentas")
+    expect(heading).to_be_focused()
+    expect(heading).to_be_in_viewport()
+    ana.shot("help_sums")
+    ana.tap("Volver a las cuentas")
+    expect(ana.page.locator("#sheet-title")).to_have_text("La dolorosa")
+    ana.tap("Cerrar", exact=True)
 
 
 def called_by_mistake(ana, beto):
@@ -304,10 +343,16 @@ def bar_prices(ana, beto, caro):
     ana.page.get_by_text("Ya han pedido: 2").wait_for()
     ana.tap("Voy a la barra")
     ana.tap("¿Quién paga?")
-    ana.tap("Poner los precios del bar")
+    ana.tap("Poner los precios a mano")
     sheet = ana.page.locator("#sheet")
     ana.refused(re.compile("Cada uno, Dobles"), "3,,", "Listo", "Revisa", "3,20")
     expect(sheet).to_contain_text("unos 9,40")
+    doubles = ana.page.get_by_label(re.compile("Cada uno, Dobles"))
+    doubles.fill("32")
+    expect(sheet).to_contain_text("¿Seguro que son 32,00 € cada uno?")
+    ana.shot("odd_price")
+    doubles.fill("3,20")
+    expect(sheet).not_to_contain_text("¿Seguro que son")
     ana.shot("bar_prices")
     beto.change(2, "doble")
     expect(ana.page.locator("#toast")).to_contain_text("Acaba de cambiar un pedido")
@@ -335,7 +380,7 @@ def orders_that_move(ana, beto, caro):
     """No price goes to an order it was not put for, whenever that order changes."""
     ana.round({ana: "doble", beto: "cana", caro: "vermu"})
     ana.tap("¿Quién paga?")
-    ana.tap("Poner los precios del bar")
+    ana.tap("Poner los precios a mano")
     ana.tap("Borrarlos: es otro bar")
     sheet, toast = ana.page.locator("#sheet"), ana.page.locator("#toast")
     changed = "Acaba de cambiar un pedido"
@@ -398,8 +443,9 @@ def another_round(ana, beto, caro):
     expect(sheet).to_contain_text("De las 2 rondas")
     ana.refused("¿Cuánto ha sido?", "2500", "Pagado", "Como mucho, 2000 €", "20")
     ana.tap("Pago yo")
-    beto.round({beto: "vermu", caro: "vermu"})
+    beto.round({beto: "sin", caro: "vermu"})
     beto.tap("Me voy a la barra")
+    expect(beto.page.locator(".ticket")).to_contain_text("Cerveza 0,0")
     beto.page.locator('[data-key="serve"]').click()
     expect(ana.page.locator("#toast")).to_contain_text("Hay otra ronda sin pagar")
     expect(sheet).to_contain_text("De 2 de las 3 rondas")
@@ -411,6 +457,204 @@ def another_round(ana, beto, caro):
     bills = ana.table("table.rounds.slice(-3).map(({ bill }) => bill !== undefined)")
     if bills != [True, True, False]:
         ana.problems.append(f"the bill took these of the last three rounds: {bills}")
+
+
+TICKET = [
+    "BAR INVENTADO",
+    "UD ARTICULO         PRECIO IMPORTE",
+    " 2 CAÑA               1,80    3,60",
+    " 1 RUBIA ESPECIAL     2,90    2,90",
+    " 1 BRAVAS             6,00    6,00",
+    "TOTAL                        12,50",
+]
+DRAWN = """(lines) => {
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [1200, 1500];
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = "#4a3a30";
+  pen.fillRect(0, 0, 1200, 1500);
+  pen.translate(160, 260);
+  pen.rotate(0.03);
+  pen.fillStyle = "#f4f1ea";
+  pen.fillRect(0, 0, 900, 700);
+  pen.fillStyle = "#333";
+  pen.font = "bold 40px 'Courier New', monospace";
+  lines.forEach((line, i) => pen.fillText(line, 40, 110 + i * 80));
+  return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+}"""
+
+
+def ticket_photo(ana, beto, caro):
+    """A made-up ticket is read on the phone, and nothing of it is sent."""
+    ana.round({ana: "cana", beto: "cana", caro: "tercio"})
+    page, sheet = ana.page, ana.page.locator("#sheet")
+    ana.tap("¿Quién paga?")
+    page.locator("#total").fill("13,75")
+    # The camera may make the phone close the tab: what was typed is still there after.
+    page.reload()
+    page.get_by_role("button", name="¿Quién paga?").wait_for()
+    # Nor does locking the phone before opening the sheet again lose it.
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    ana.tap("¿Quién paga?")
+    expect(page.locator("#total")).to_have_value("13,75")
+    page.locator("#total").fill("")
+    ana.shot("pay_with_photo")
+    ana.tap("Foto del ticket")
+    sent = []
+    page.on("request", lambda request: sent.append(request.method))
+    with page.expect_file_chooser() as chooser:
+        ana.tap("Elegir una que ya tengo")
+    photo = base64.b64decode(page.evaluate(DRAWN, TICKET))
+    chooser.value.set_files(
+        {"name": "ticket.jpg", "mimeType": "image/jpeg", "buffer": photo}
+    )
+    # Paper found with no doubt is read at once; its corners can still be put right.
+    expect(sheet).to_contain_text("Del ticket: 3 líneas y 12,50 €", timeout=60_000)
+    ana.tap("Ajustar las esquinas")
+    page.get_by_role("button", name="Leer el ticket").wait_for()
+    ana.shot("corners")
+    ana.tap("Leer el ticket")
+    expect(sheet).to_contain_text("Del ticket: 3 líneas y 12,50 €", timeout=60_000)
+    if set(sent) != {"GET"}:
+        ana.problems.append(f"reading a photo made these requests: {sent}")
+    expect(page.get_by_label("Cada uno, Cañas")).to_have_value("1,80")
+    expect(sheet).to_contain_text("Creo que es lo que pedisteis: 1 Tercio")
+    ana.shot("ticket")
+    ana.tap("No es eso")
+    if not page.evaluate("document.activeElement.dataset.key ?? ''").startswith(
+        "line-"
+    ):
+        ana.problems.append("an answer about a line lost the focus")
+    expect(sheet).to_contain_text("No lo encuentro en el ticket")
+    ana.tap("Es: 1 Tercio")
+    expect(sheet).to_contain_text("Cuadra con los 12,50 €")
+    ana.tap("Listo", exact=True)
+    expect(sheet).to_contain_text("Queda 1 cosa del ticket por mirar")
+    ana.shot("ticket_doubts")
+    ana.tap("Pagado")
+    page.locator("button.cap").wait_for()
+    ana.paid([380, 380, 490])
+
+
+LOST = [
+    "BAR INVENTADO",
+    "UD ARTICULO         PRECIO IMPORTE",
+    " 2 CAÑA               1,80    3,60",
+    "TOTAL                        21,60",
+]
+
+
+def ticket_gap(ana, beto, caro):
+    """What was not read of a ticket is not put on the one order it does not have."""
+    ana.round({ana: "cana", beto: "cana", caro: "tercio"})
+    page, sheet = ana.page, ana.page.locator("#sheet")
+    ana.tap("¿Quién paga?")
+    ana.tap("Foto del ticket")
+    with page.expect_file_chooser() as chooser:
+        ana.tap("Elegir una que ya tengo")
+    photo = base64.b64decode(page.evaluate(DRAWN, LOST))
+    chooser.value.set_files(
+        {"name": "ticket.jpg", "mimeType": "image/jpeg", "buffer": photo}
+    )
+    expect(sheet).to_contain_text("Del ticket: 1 línea y 21,60 €", timeout=60_000)
+    ana.tap("Listo", exact=True)
+    ana.tap("Pagado")
+    expect(sheet).to_contain_text("Faltan 18,00 € que no he sabido leer")
+    question = page.locator("#gap")
+    expect(question).to_be_in_viewport(ratio=1)
+    expect(sheet).to_contain_text("Falta una respuesta sobre el ticket")
+    expect(page.locator("#toast")).to_be_empty()
+    ana.shot("ticket_gap")
+    ana.tap("Volver a los precios")
+    ana.tap("Listo", exact=True)
+    ana.tap("Repartirlos entre todos")
+    expect(sheet).to_contain_text("Sin leer en el ticket")
+    ana.shot("ticket_gap_shared")
+    ana.tap("Pagado")
+    page.locator("button.cap").wait_for()
+    ana.paid([780, 780, 600])
+
+
+STRAY = [
+    "BAR INVENTADO",
+    "UD ARTICULO         PRECIO IMPORTE",
+    " 2 BOTELLIN           1,80    3,60",
+    " 1 CERVEZA 0,0        2,50    2,50",
+    " 2 MENU DEL DIA      12,50   25,00",
+    "TOTAL                        31,10",
+]
+
+
+def ticket_stray(ana, beto, caro):
+    """A beer by another name is the one ordered; another table's lunch goes out."""
+    ana.round({ana: "cana", beto: "cana", caro: "sin"})
+    page, sheet = ana.page, ana.page.locator("#sheet")
+    ana.tap("¿Quién paga?")
+    ana.tap("Foto del ticket")
+    with page.expect_file_chooser() as chooser:
+        ana.tap("Elegir una que ya tengo")
+    photo = base64.b64decode(page.evaluate(DRAWN, STRAY))
+    chooser.value.set_files(
+        {"name": "ticket.jpg", "mimeType": "image/jpeg", "buffer": photo}
+    )
+    expect(sheet).to_contain_text("Del ticket: 3 líneas y 31,10 €", timeout=60_000)
+    ana.tap("Listo", exact=True)
+    ana.tap("Pagado")
+    expect(sheet).to_contain_text("¿Es lo que pedisteis como 2 Cañas?")
+    ana.shot("ticket_stray")
+    ana.tap("Sí: 2 Cañas")
+    expect(sheet).to_contain_text("25,00 € del ticket que nadie ha pedido aquí")
+    ana.shot("ticket_not_ours")
+    ana.tap("No es nuestro")
+    expect(page.locator("#total")).to_have_value("6,10")
+    ana.tap("Pagado")
+    page.locator("button.cap").wait_for()
+    ana.paid([180, 180, 250])
+
+
+PAY = """async () => {
+  const table = await (await fetch(`/api${location.pathname}?v=0`)).json();
+  const round = table.rounds.at(-2).n;
+  const what = { type: "pay", round, payer: table.me, cents: 540 };
+  const body = { id: crypto.randomUUID(), ...what };
+  const headers = { "Content-Type": "application/json" };
+  const sent = { method: "POST", headers, body: JSON.stringify(body) };
+  return (await fetch(`/api${location.pathname}/act`, sent)).status;
+}"""
+
+
+def ticket_gone(ana, beto, caro):
+    """A round paid elsewhere takes the ticket with it, and all it had filled in."""
+    for last in ("cana", "tercio"):
+        ana.round({ana: "cana", beto: "cana", caro: last})
+        ana.page.locator('[data-key="serve"]').click()
+        for phone in (ana, beto, caro):
+            phone.page.locator("button.cap").wait_for()
+    page, sheet = ana.page, ana.page.locator("#sheet")
+    page.locator('[data-key="bill"]').click()
+    ana.tap("Ya tenemos la cuenta")
+    ana.tap("Foto del ticket")
+    with page.expect_file_chooser() as chooser:
+        ana.tap("Elegir una que ya tengo")
+    photo = base64.b64decode(page.evaluate(DRAWN, LOST))
+    chooser.value.set_files(
+        {"name": "ticket.jpg", "mimeType": "image/jpeg", "buffer": photo}
+    )
+    expect(sheet).to_contain_text("Del ticket: 1 línea y 21,60 €", timeout=60_000)
+    ana.tap("Listo", exact=True)
+    expect(sheet).to_contain_text("Faltan 18,00 €")
+    if beto.page.evaluate(PAY) != 200:
+        ana.problems.append("Beto could not pay a round of the bill")
+    expect(page.locator("#toast")).to_contain_text("el ticket ya no vale")
+    expect(page.locator("#total")).to_have_value("")
+    expect(page.locator("button.photo-card")).to_be_visible()
+    expect(sheet).not_to_contain_text("18,00")
+    ana.shot("ticket_gone")
+    page.locator("#total").fill("12")
+    ana.tap("Pago yo")
+    ana.tap("Pagado")
+    expect(sheet).to_contain_text("La dolorosa")
+    ana.tap("Cerrar", exact=True)
 
 
 def main():

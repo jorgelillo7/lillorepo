@@ -246,7 +246,11 @@ export function follow(token, onState, onGone, onSignal) {
   window.addEventListener("pageshow", (event) => event.persisted && wake(event));
 
   const post = async (where, body) => {
-    const answer = await ask(path + where, body);
+    const answer = await ask(path + where, body).catch((error) => {
+      // Refused, because the table is not what this page thinks: it asks how it is now.
+      if (!["offline", "busy", "table", "day-over"].includes(error.reason)) poll();
+      throw error;
+    });
     onSignal(true);
     take(answer);
     // One that is refused keeps its own rests between tries, however many taps there are.

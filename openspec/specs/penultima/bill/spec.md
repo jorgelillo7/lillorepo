@@ -8,7 +8,8 @@ noted, each person pays exactly what they had.
 
 - **Source:** `packages/penultima/web/money.js`, `packages/penultima/web/drinks.js`,
   `packages/penultima/web/euros.js`
-- **Verified by:** `packages/penultima/tests/money.test.ts` (Vitest; its tables share
+- **Verified by:** `packages/penultima/tests/drinks.test.ts`,
+  `packages/penultima/tests/money.test.ts` (Vitest; its tables share
   by drink unless a test says otherwise). How the page
   shows the bill, and reading an amount as typed (`parseEuros`), are not covered by the
   tests. The bar's prices: `packages/penultima/tests/prices.test.ts`, and on the page
@@ -115,6 +116,18 @@ lines and the part of each person who had one.
 - **THEN** each caña counts 2.50 €, as a guess, and the round is estimated
 - *Verifies:* `prices.test.ts: with some prices and no total, the others count at their approximate price, as a guess`
 
+### Requirement: A price nobody would charge is pointed out
+
+When what one of a drink costs is outside `USUAL` (`web/drinks.js`), typed or read from a
+ticket, the page SHALL say so beside it and SHALL take it all the same. The limits SHALL be
+wide enough for any bar. What was free, what is not on the menu
+and a line with fewer units than were drunk of it, as a bucket or a bottle, SHALL NOT be judged.
+
+#### Scenario: 28.00 € for a soft drink
+- **WHEN** a refresco costs 28.00 €, a cubata 0.25 €, and usual prices of cheap and dear bars are typed
+- **THEN** the first two are asked about and the others are not
+- *Verifies:* `drinks.test.ts: a price nobody charges for a drink is told, and no usual one is`, `drinks.test.ts: what was free, has no price or is no drink of the menu is never odd`, `drinks.test.ts: a bucket or a bottle between several is not judged as one drink, and one for each is`, `scripts/evening.py`
+
 ### Requirement: A difference with the total is shared out only when somebody says so
 
 When the lines do not add up to the total typed, or already pass it with prices missing,
@@ -132,7 +145,7 @@ say how much is missing or left over.
 The page SHALL start the lines from what was ordered in the rounds covered, one per drink
 as in the list for the bar, each with the latest price the table noted for that same
 drink. The price of a line that was shared, whose units are not those who had it, as a
-bucket, SHALL NOT be offered for each drink. It SHALL show that they are the ones of before and SHALL clear them in one tap.
+bucket, SHALL NOT be offered for each drink, and neither SHALL that of something free. It SHALL show that they are the ones of before and SHALL clear them in one tap.
 Noting prices SHALL NOT change any other round, and neither SHALL changing the
 approximate ones.
 
@@ -150,6 +163,11 @@ approximate ones.
 - **WHEN** three tercios are noted at 3.50 € each, then as one bucket for 9.00 €, and are ordered again
 - **THEN** each one starts at 3.50 €
 - *Verifies:* `prices.test.ts: the price of a bucket is not offered as the price of each drink`
+
+#### Scenario: on the house, then paid
+- **WHEN** a caña is noted at 1.80 €, then at nothing, and is ordered again
+- **THEN** it starts at 1.80 €
+- *Verifies:* `prices.test.ts: what was free once is not offered as free the next time`
 
 ### Requirement: Prices follow an order that changes, and it is seen
 

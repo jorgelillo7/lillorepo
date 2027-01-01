@@ -3,7 +3,7 @@
 
 import { COUNTS_AS, DRINK, OTHER, PASS } from "../web/drinks.js";
 import { MOST } from "../web/euros.js";
-import { accounts, lineShares, linesOf, moveOrder, orderMark, owing, roundsOf, settle, usual } from "../web/money.js";
+import { accounts, lineShares, linesOf, moveOrder, orderMark, owing, paidMark, roundsOf, settle, usual } from "../web/money.js";
 import type { Bill, Line, Person, Pick, Round, Tab } from "./types.ts";
 
 export const LIMITS = {
@@ -22,6 +22,8 @@ export const LIMITS = {
   units: 999,
   lines: 40,
   allLines: 400,
+  /** What a page says it was looking at, by `paidMark`. */
+  mark: 64,
 };
 const REMEMBERED = 60;
 
@@ -106,6 +108,23 @@ function potStays(tab: Tab, touched?: { pot?: boolean; bill?: number }): void {
   if (touched.pot || tab.bills?.find(({ id }) => id === touched.bill)?.pot) throw new Refused("pot-closed");
 }
 
+/** Two phones noting the same round or bill at once: the first stays, unless both say the same. `was` is what the second saw. */
+function firstStays(tab: Tab, one: { payer: number | null; pot?: boolean; cents: number | null; lines?: Line[] }, body: Body, said: { payer: number; pot?: true }, rounds: Round[]): void {
+  if (body.was === undefined) return;
+  if (typeof body.was !== "string" || body.was.length > LIMITS.mark) throw new Refused("was");
+  const now = paidMark(one);
+  if (body.was === now) return;
+  const next = { cents: one.cents, lines: one.lines };
+  try {
+    charge(tab, next, body, rounds);
+  } catch (error) {
+    // An order that moved took its price with it: nobody has paid again.
+    if (error instanceof Refused && error.message === "order-changed") throw error;
+    throw new Refused("paid-already");
+  }
+  if (paidMark({ ...next, ...said }) !== now) throw new Refused("paid-already");
+}
+
 const whole = (value: unknown, least: number, most: number) => Number.isSafeInteger(value) && (value as number) >= least && (value as number) <= most;
 
 /** One line of the bar's prices. What it was ordered as, if anything, has to be among `ordered`. */
@@ -165,7 +184,7 @@ function pickOf(body: Body): Pick {
   if (body.d === PASS) return { d: PASS };
   const text = clean(body.t, LIMITS.drink);
   const drink = typeof body.d === "string" ? DRINK.get(body.d) : undefined;
-  if (drink) return { d: drink.id, ...(drink.kinds && text ? { t: text } : {}) };
+  if (drink) return { d: drink.id, ...(drink.told ? { t: drink.one } : drink.kinds && text ? { t: text } : {}) };
   if (body.d !== OTHER) throw new Refused("drink");
   if (!text) throw new Refused("drink");
   return { d: OTHER, t: text, as: COUNTS_AS.includes(body.as as string) ? (body.as as string) : COUNTS_AS[0] };
@@ -227,6 +246,7 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
     if (one.bill !== undefined) throw new Refused("billed");
     potStays(tab, one);
     const { payer, pot } = payerOf(tab, body);
+    firstStays(tab, one, body, { payer, pot }, [one]);
     charge(tab, one, body, [one]);
     // Paying the round just served, and not an old one put right, is paying as they go.
     if (one.payer === null && one === tab.rounds.at(-1)) tab.atEnd = false;
@@ -244,6 +264,7 @@ const ACTIONS: Record<string, (tab: Tab, body: Body, me: Person) => void> = {
     if (body.bill !== undefined && !old) throw new Refused("no-bill");
     potStays(tab, old);
     const { payer, pot } = payerOf(tab, body);
+    if (old) firstStays(tab, old, body, { payer, pot }, roundsOf(tab, old));
     const bill: Bill = { id: old?.id ?? tab.next, payer, cents: old?.cents ?? null, ...(pot ? { pot } : {}), ...(old?.lines ? { lines: old.lines } : {}), ...(old?.moved ? { moved: true } : {}) };
     const rounds = old ? roundsOf(tab, old) : tab.rounds.filter((one) => owing(one) && (body.rounds === undefined || (Array.isArray(body.rounds) && body.rounds.includes(one.n))));
     if (!old && !rounds.length) throw new Refused("no-rounds");

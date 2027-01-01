@@ -142,7 +142,9 @@ late and one sent again from a sheet against a running site.
 An order SHALL be one of the drinks of `web/drinks.js`, a pass, or free text of up to
 `LIMITS.drink` characters that counts as one of `COUNTS_AS` when the bill is split. A
 drink that has kinds SHALL keep the name it was ordered by, cleaned and cut to the same
-length; any other drink SHALL drop a name sent with it. Any
+length; any other drink SHALL drop a name sent with it. A drink that is `told` SHALL be
+stored with its own name, so that a page opened before it was on the menu reads it. What was
+ordered as something that is no longer offered SHALL keep its name and its share. Any
 seated person SHALL be able to order for any person at the table and to add a person by
 name. An order for a round that is closed and still on its way (no payer, not served
 and in no bill) SHALL be kept and marked late, unless it is a pass.
@@ -162,6 +164,21 @@ and in no bill) SHALL be kept and marked late, unless it is a pass.
 - **THEN** the refresco keeps «Fanta limón» and nothing else, and the caña has no name
 - *Verifies:* `worker.test.ts: a soft drink keeps which one it is; a beer takes no name`
 
+#### Scenario: a beer without alcohol
+- **WHEN** two people order the card «Cerveza 0,0» and a third has the older «Cerveza sin»
+- **THEN** the list says 2 «Cervezas 0,0» and 1 «Cerveza sin», the three pay the same, and a page that does not know the card reads its name
+- *Verifies:* `worker.test.ts: a page that does not know the 0,0 yet still reads its name`, `match.test.ts: has its own card beside the beers, and what was ordered by its old name stays as it was`
+
+#### Scenario: a cola with neither sugar nor caffeine
+- **WHEN** somebody opens Refresco, or the mixers of a cubata
+- **THEN** «Coca-Cola Zero Zero» comes right after «Coca-Cola Zero»
+- *Verifies:* `match.test.ts: comes right after the Zero, alone and in a cubata`
+
+#### Scenario: three colas in one list
+- **WHEN** a round has a cola, one without sugar and one with neither sugar nor caffeine
+- **THEN** each has a can of its own wherever it is drawn: where it is chosen, beside who ordered it, in the list for the bar and in its prices
+- *Verifies:* `drinks.test.ts: each cola has a can of its own, and every other drink the one of its card`
+
 ### Requirement: The usual for everybody in one go
 
 In an open round, one action SHALL order for each person still at the table who has not
@@ -179,11 +196,39 @@ Paying SHALL record who paid a round and, optionally, its amount in whole cents,
 SHALL close the round. Paying again SHALL replace both, and no amount SHALL leave the
 round on the table's approximate prices. A round that is in a bill SHALL NOT be paid
 on its own: the write is refused with `billed`.
+Whoever notes it SHALL say what they were looking at: if another phone noted something else
+meanwhile, that SHALL stay and the second SHALL be told, and may then change it knowingly. A
+page that does not say it, as those from before, is taken as it comes.
 
 #### Scenario: the wrong payer
 - **WHEN** a round is paid by one person with an amount, then by another with none
 - **THEN** the round is closed, paid by the second, with no amount
 - *Verifies:* `worker.test.ts: who paid and how much can be corrected afterwards`
+
+#### Scenario: two phones pay the same round at once
+- **WHEN** two people note who paid the same round, or correct the same bill, each without having seen the other's: the payer, the total or the prices
+- **THEN** the first stays and the second is told; when both say the same, prices included, nobody hears of it
+- *Verifies:* `worker.test.ts: two phones paying the same round at once: the first stays, and the second is told`, `worker.test.ts: two phones putting the same bill right at once: the first stays, and the second is told`, `prices.test.ts: putting right its prices: the first stays, and the second is told`, `prices.test.ts: changing only who paid does not bring old prices back`, `prices.test.ts: both with the same prices: nobody hears of it, and the same in a bill`, `prices.test.ts: the mark is short however long the bill is, the page and the table make the same one, and nothing else is taken for it`, `scripts/mishaps.py`
+
+#### Scenario: a total typed over prices another phone put
+- **WHEN** one phone has only a total typed when another notes the prices, and «Pagado» is pressed after being told
+- **THEN** the prices stay if the total agrees with them; if not, the page says they would be taken away, and only pressing again does it
+- *Verifies:* `prices.test.ts: a total typed over somebody's prices keeps them when they agree, and the table takes it`, `scripts/mishaps.py`
+
+#### Scenario: a payment refused with its sheet closed
+- **WHEN** what was sent with no network arrives after another phone noted who paid, and its sheet is no longer open
+- **THEN** the page says it was not noted, and «Verlo» opens what is
+- *Verifies:* `scripts/mishaps.py`
+
+#### Scenario: the pot goes away while it is chosen
+- **WHEN** the last money of a pot is taken back with the pot chosen in an open sheet, or on the way of «Pagado»
+- **THEN** the page says there is no pot, keeps the amount typed and asks who pays
+- *Verifies:* `scripts/mishaps.py`
+
+#### Scenario: the answer to «Pagado» is lost
+- **WHEN** a payment is noted and the phone does not hear so, and it is sent again, or «Pagado» is pressed again
+- **THEN** there is one payment and one bill
+- *Verifies:* `worker.test.ts: the same action sent twice counts once`, `prices.test.ts: a bill with prices sent twice is one bill`, `scripts/mishaps.py`
 
 ### Requirement: One person carries a round, and a bar may charge at the end
 
@@ -388,7 +433,8 @@ link to the privacy policy.
 
 The page's Content-Security-Policy SHALL start from `default-src 'none'` and allow
 scripts, styles and requests from the site itself only, plus the site's own address
-as a socket (`wss:`), with no inline or remote source, and SHALL forbid framing. Every file the page, the manifest and the service
+as a socket (`wss:`), with no inline or remote source, and SHALL forbid framing. The
+script that reads a ticket has a policy of its own ([`ticket`](../ticket/spec.md)). Every file the page, the manifest and the service
 worker name SHALL be among the files served.
 
 #### Scenario: the policy
@@ -436,6 +482,23 @@ SHALL stop after some hours with no change (`pace` in `web/sync.js`).
 - **WHEN** a round is open, when none is, when nothing has changed for a while, and when nothing has for hours
 - **THEN** the wait is shortest with a round open, never shorter the longer the table has been quiet, and in the end there is none: the page stops asking
 - *Verifies:* `sync.test.ts: the page asks often only while something is going on, and in the end stops`
+
+### Requirement: How it works can be read, and nobody is made to
+
+"Cómo funciona" SHALL be one sheet with the steps of a round, the ways of sharing with a worked
+example, and the usual questions folded. It SHALL be offered on the start page, on a table while
+it has no round, and in the accounts, where it opens at the sums and SHALL go back to them. It
+SHALL NOT open by itself, and nothing about it SHALL be kept on the server.
+
+#### Scenario: the example is true
+- **WHEN** the example of the sheet, two rounds of 12 € with three people, is worked out as any table is
+- **THEN** each figure it says is what `accounts`, `shares` and `settle` give, and its four debts come to one payment
+- *Verifies:* `help.test.ts: the worked example says what the accounts work out`
+
+#### Scenario: short, and true about how long a table lasts
+- **WHEN** the sheet is read
+- **THEN** what is in sight has fewer than 240 words, and the days it says a table is kept are those of `KEPT_DAYS`
+- *Verifies:* `help.test.ts: the help says how long a table is kept, and is read in under a minute`
 
 ### Requirement: Tables expire, and a day has room for only so many
 

@@ -54,7 +54,9 @@ One glass per drink, drawn by hand as SVG paths in a 64 × 64 box with a thick
 `--barra` outline (`drinkIcon()` in `web/icons.js`): the caña with its foam, the
 vermouth with its olive and orange slice, the can, the grapes for a mosto. They are the
 drink buttons, the sticker next to what somebody ordered, and the three glasses over
-the title on the way in. No drink is a picture file, and no emoji stands for one.
+the title on the way in. The three colas are the same can in three looks, for who reads the
+list from afar: red, black with a white ring (no sugar) and white with two red ones (nor
+caffeine), without any brand's drawing. No drink is a picture file, and no emoji stands for one.
 
 ## The paper ticket
 
@@ -63,6 +65,29 @@ zigzag edges above and below (two `conic-gradient` pseudo-elements). Counts are 
 large in Lilita One, one line per drink with its glass, the names underneath, dashed
 rules between lines. It is what gets read aloud at the bar, so it is the most legible
 thing on the page.
+
+## The ticket's photo
+
+The way to say what the bar charged that spares the most work, so it is the first thing
+in the sheet: a piece of the same cream paper, with the same zigzag, and `photoArt()` on
+it, a ticket and an orange camera. It is a real `<button class="photo-card">`, large in
+the final bill and in one row (`small`) in a round, and also in one row on a short screen, where
+the total has to be in sight without moving the sheet. It stands out by its paper and its
+drawing, never in orange: the main button is still "Pagado". Under it, in this order,
+only the total and, as a link, the prices by hand.
+
+- **Its corners** are four orange dots with a 3.25rem touch area over the photo, joined by a line,
+  with what is outside darkened. They come already on the paper when it can be found. When it is found with
+  no doubt this step is skipped: the photo is read at once, with "Ajustar las esquinas" as a link meanwhile and in the result.
+- **What was read** starts with a card with the edge in orange that says how much and asks to look at it.
+  Under each line, in orange what is a doubt or a guess and in grey what is only
+  news, with small buttons for the answers that take one tap.
+- **What is left in doubt** is, in place of "Cambiar", one button with a red edge over the prices in the sheet that pays, "Quedan 2
+  cosas del ticket por mirar", which goes back to them. It never stops "Pagado".
+- **What the ticket does not explain** does stop it, when an order without a price would take it, and so does
+  what nobody ordered when it may be an order that is missing or is most of the total: one question at a time,
+  what it is about in red and up to a few `.option` buttons, each saying what it does and to whom. Pressing "Pagado" brings the
+  question to the top of the sheet with its notice in it, never over it.
 
 ## The red shout
 
@@ -100,7 +125,9 @@ three steps to add the page to the home screen.
 - **The drinks** are a grid of coloured cards that fills the width; "Lo mismo" sits
   above it as the main button when there is a latest drink. A drink that comes in
   kinds opens a sheet of chips in that drink's colour, the usual ones first and a
-  field for any other; a cubata takes two taps, the spirit and what goes with it.
+  field for any other; a cubata takes two taps, the spirit and what goes with it. The
+  beer without alcohol is told from the others by its green and by the "0,0" on its bottle.
+  "Esta la paso" closes the grid across its whole width.
 - **The footer** of the missing and ticket screens is sticky and holds their one main
   action. On a phone held sideways neither it nor the header stays: there is no
   height to spare.
@@ -139,7 +166,7 @@ three steps to add the page to the home screen.
   already marked. When it is open, "El bote" is the first way of paying and comes
   pressed, and the line under it says what will be left, or who adds what is missing.
 - **La dolorosa** starts with this phone: the buttons for what is still to be noted
-  down ("¿Quién pagó la ronda 2?", "Ya tenemos la cuenta"), then "Estás en paz" or
+  down ("¿Quién pagó la ronda 2?", "Ya tenemos la cuenta"), with a line under them that tells of the ticket's photo, then "Estás en paz" or
   its own debts, each with its "Hecho", which asks "¿Seguro?" first; over `MANY` people owing it are one total
   with the list folded. Then how the bill is shared, as one option that says
   the way in use, and everything else in folded lines, one per question: who pays
@@ -149,6 +176,10 @@ three steps to add the page to the home screen.
   suyo", each with one line saying what it means, the chosen one pressed. It is
   reached from La dolorosa only. Under them it says that the exact way is the bar's
   prices, with a button to put them.
+- **"Cómo funciona"** is a sheet to read when somebody wants it: four steps with the
+  page's own drawings, the ways of sharing with an example in a frame, and the questions
+  folded. Its links are quiet: on the start page, on a table that has ordered nothing yet
+  and in La dolorosa, where it opens at the sums. Nothing opens by itself or is in the header.
 - **Sheets** rise from the bottom as a `<dialog>`: the invitation, the bill, who pays,
   a round to correct, prices. They close by the ✕, by a tap outside and by Esc.
 

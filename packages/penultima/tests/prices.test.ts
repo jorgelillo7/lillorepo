@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { LIMITS, act, addPerson, newTab, sit } from "../src/tab.ts";
 import type { Line, Round, Tab } from "../src/types.ts";
-import { accounts, billOf, lineName, lineShares, linesOf, order, orderMark, potOf, settle, shares, toReview } from "../web/money.js";
+import { accounts, billOf, lineName, lineShares, linesOf, order, orderMark, paidMark, pricesFit, potOf, settle, shares, toReview } from "../web/money.js";
 import { MOST, amountFault } from "../web/euros.js";
 import { environment, phone, tokenHash } from "./support.ts";
 
@@ -306,6 +306,16 @@ describe("an order that changes after its prices were noted", () => {
     expect(linesOf(tab, [tab.rounds[2]])[0].cents).toBe(3 * 350);
   });
 
+  test("what was free once is not offered as free the next time", () => {
+    const { tab, as, drink, priced } = table();
+    drink({ [ANA]: "cana" });
+    as("pay", { round: 1, payer: ANA, ...priced([1], { cana: 180 }) });
+    drink({ [ANA]: "cana" });
+    as("pay", { round: 2, payer: ANA, ...priced([2], { cana: 0 }) });
+    drink({ [ANA]: "cana" });
+    expect(linesOf(tab, [tab.rounds[2]])[0].cents).toBe(180);
+  });
+
   test("prices put to an order that has just changed are refused, and nothing is noted", () => {
     const { tab, as, drink, priced } = table();
     drink(NIGHT);
@@ -457,4 +467,82 @@ test("the lines start as the list for the bar, one of each drink in all the roun
   expect(lines.at(-1)).toMatchObject({ of: "otra:clara", d: "cana" });
   expect(sum(lines.map(({ n }) => n))).toBe(sum(tab.rounds.flatMap((round: Round) => order(round).map(({ count }) => count))));
   expect([lineName({ ...lines[0], n: 1 }), lineName({ ...lines[0], name: "Cubo", n: 1 })]).toEqual(["Caña", "Cubo"]);
+});
+
+describe("two phones at the same bill", () => {
+  const seen = (tab: Tab) => paidMark(tab.rounds[0]);
+  const paid = () => {
+    const all = table();
+    all.drink(NIGHT);
+    all.as("pay", { round: 1, payer: ANA, cents: null, ...all.priced([1], { cubata: 1000, cana: 200 }) });
+    return all;
+  };
+
+  test("putting right its prices: the first stays, and the second is told", () => {
+    const { tab, as, priced } = paid();
+    const was = seen(tab);
+    as("pay", { round: 1, payer: ANA, cents: null, was, ...priced([1], { cubata: 1200, cana: 200 }) });
+    const first = structuredClone(tab.rounds);
+    const second = { round: 1, payer: ANA, cents: null, ...priced([1], { cubata: 1000, cana: 250 }) };
+    expect(() => as("pay", { ...second, was })).toThrow("paid-already");
+    expect(tab.rounds).toEqual(first);
+    as("pay", { ...second, was: seen(tab) });
+    expect(tab.rounds[0].lines?.map(({ cents }) => cents)).toEqual([500, 2000]);
+  });
+
+  test("a total typed over somebody's prices keeps them when they agree, and the table takes it", () => {
+    const { tab, as, priced } = paid();
+    const [one] = tab.rounds;
+    const again = (cents: number | null) => as("pay", { round: 1, payer: BETO, cents, was: seen(tab) });
+    const fits = (cents: number | null) => pricesFit(tab, one, cents);
+    // The prices add up to 24.00 €, with no total noted.
+    expect([null, 2400, 2500, 2300].map(fits)).toEqual([true, true, false, false]);
+    again(2400);
+    expect([one.payer, one.cents, one.lines?.length]).toEqual([BETO, 2400, 2]);
+    expect(() => again(2500)).toThrow("lines-total");
+    // One price missing takes what the total leaves, if it leaves something.
+    as("pay", { round: 1, payer: ANA, cents: null, ...priced([1], { cubata: 1000, cana: null }) });
+    expect([2500, 1900].map(fits)).toEqual([true, false]);
+    // A discount shared out: the same total is the same bill, and the whole price takes it away.
+    as("pay", { round: 1, payer: ANA, cents: 2000, spread: true, ...priced([1], { cubata: 1000, cana: 200 }) });
+    expect([2000, 2400, 2100].map(fits)).toEqual([true, true, false]);
+    again(2000);
+    again(2400);
+    expect(one.lines).toHaveLength(2);
+  });
+
+  test("changing only who paid does not bring old prices back", () => {
+    const { tab, as, priced } = paid();
+    const was = seen(tab);
+    as("pay", { round: 1, payer: ANA, cents: null, was, ...priced([1], { cubata: 1200, cana: 200 }) });
+    expect(() => as("pay", { round: 1, payer: BETO, cents: null, was, ...priced([1], { cubata: 1000, cana: 200 }) })).toThrow("paid-already");
+    expect(tab.rounds[0].payer).toBe(ANA);
+  });
+
+  test("both with the same prices: nobody hears of it, and the same in a bill", () => {
+    const { tab, as, priced } = paid();
+    const was = seen(tab);
+    const same = { payer: ANA, cents: null, ...priced([1], { cubata: 1200, cana: 200 }) };
+    as("pay", { round: 1, was, ...same });
+    expect(() => as("pay", { round: 1, was, ...same })).not.toThrow();
+    const other = table();
+    other.drink(NIGHT);
+    other.as("bill", { payer: ANA, ...other.priced([1], { cubata: 1000, cana: 200 }) });
+    const [bill] = other.tab.bills!;
+    const old = paidMark(bill);
+    other.as("bill", { bill: bill.id, payer: ANA, was: old, ...other.priced([1], { cubata: 1200, cana: 200 }) });
+    expect(() => other.as("bill", { bill: bill.id, payer: ANA, was: old, ...other.priced([1], { cubata: 900, cana: 200 }) })).toThrow("paid-already");
+    expect(() => other.as("bill", { bill: bill.id, payer: ANA, was: old, ...other.priced([1], { cubata: 1200, cana: 200 }) })).not.toThrow();
+  });
+
+  test("the mark is short however long the bill is, the page and the table make the same one, and nothing else is taken for it", () => {
+    const { as } = paid();
+    const lines = Array.from({ length: 40 }, (_, i) => ({ name: ` Tapa  ${i}`, n: 1, cents: i, who: { 2: 1, 1: 1 } }));
+    const mark = paidMark({ payer: ANA, cents: null, lines });
+    expect(mark.length).toBeLessThan(64);
+    expect(paidMark({ payer: ANA, cents: null, lines: lines.map((line) => ({ ...line, name: line.name.trim().replace("  ", " "), who: { 1: 1, 2: 1 }, d: "cana" })) })).toBe(mark);
+    for (const was of [7, {}, "x".repeat(65), null]) expect(() => as("pay", { round: 1, payer: BETO, cents: 100, was })).toThrow("was");
+    // A page from before says nothing of it.
+    expect(() => as("pay", { round: 1, payer: BETO, cents: 100, lines: null })).not.toThrow();
+  });
 });

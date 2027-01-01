@@ -233,6 +233,7 @@ main:focus {
 
 /* The drawings have dark lines: on the dark bar they stand on a cream edge, like a sticker. */
 .cheers .glass,
+.steps .photo-art,
 .sticker {
   filter: drop-shadow(1.5px 0 0 var(--crema)) drop-shadow(-1.5px 0 0 var(--crema)) drop-shadow(0 1.5px 0 var(--crema))
     drop-shadow(0 -1.5px 0 var(--crema));
@@ -559,7 +560,7 @@ button.drink {
 }
 
 button.drink.pass {
-  grid-column-end: span 2;
+  grid-column: 1 / -1;
   color: var(--crema);
 }
 
@@ -935,6 +936,21 @@ button.kind {
   font: 400 1.2rem/1.1 var(--cartel);
 }
 
+/* The three colas, told apart by their can */
+.kind:has(.glass) {
+  display: grid;
+  grid-template-columns: 1.9rem 1fr;
+  gap: 0.2rem;
+  padding-inline: 0.35rem;
+  align-items: center;
+  text-align: start;
+}
+
+.kind .glass {
+  inline-size: 1.9rem;
+  block-size: 2.5rem;
+}
+
 button.kind:hover {
   filter: brightness(1.08);
 }
@@ -1067,12 +1083,54 @@ button.pick-one[aria-pressed="true"] {
   display: grid;
 }
 
-.folds > .fold + .fold {
+.folds > * + .fold {
   border-block-start: 1px solid var(--liston);
 }
 
 .folds > .fold[open] {
   padding-block-end: 1rem;
+}
+
+.folds > .link {
+  justify-self: start;
+}
+
+/* How it works */
+
+.steps,
+.ways {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.steps svg {
+  inline-size: 3rem;
+  block-size: 3rem;
+}
+
+.steps strong,
+.ways strong,
+.example h3 {
+  display: block;
+  font: 400 1.15rem/1.2 var(--cartel);
+}
+
+.example {
+  display: grid;
+  gap: 0.6rem;
+  border: 2px solid var(--borde);
+  border-radius: 1.4rem;
+  padding: 1rem 1.2rem;
 }
 
 .price > label {
@@ -1086,6 +1144,204 @@ button.pick-one[aria-pressed="true"] {
   inline-size: 6.5rem;
   min-block-size: 3rem;
   text-align: end;
+}
+
+/* The ticket's photo: a piece of its paper, the brightest thing on the sheet after the main button */
+
+button.photo-card {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  inline-size: 100%;
+  margin-block: 0.5rem;
+  border-radius: 0;
+  padding: 0.75rem 1rem;
+  position: relative;
+  background: var(--crema);
+  color: var(--barra);
+  text-align: center;
+}
+
+.photo-card::before,
+.photo-card::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  block-size: 0.5rem;
+}
+
+.photo-card::before {
+  inset-block-end: calc(100% - 0.5px);
+  background: conic-gradient(from 135deg at 50% 0, var(--crema) 90deg, #0000 0) 0 0 / 1rem 0.5rem repeat-x;
+}
+
+.photo-card::after {
+  inset-block-start: calc(100% - 0.5px);
+  background: conic-gradient(from -45deg at 50% 100%, var(--crema) 90deg, #0000 0) 0 0 / 1rem 0.5rem repeat-x;
+}
+
+.photo-card > span {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.photo-card strong {
+  font: 400 1.8rem/1.05 var(--cartel);
+}
+
+.photo-card small {
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.photo-art {
+  inline-size: 8.4rem;
+  block-size: 7rem;
+}
+
+button.photo-card.small {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  justify-items: start;
+  gap: 0.75rem;
+  text-align: start;
+}
+
+.photo-card.small strong {
+  font-size: 1.4rem;
+}
+
+.small > .photo-art,
+.photo-top .photo-art {
+  inline-size: 4.8rem;
+  block-size: 4rem;
+}
+
+/* On a short screen the total is still in sight without moving the sheet. */
+@media (max-height: 44rem) {
+  button.photo-card:not(.small) {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    justify-items: start;
+    text-align: start;
+  }
+
+  .photo-card:not(.small) .photo-art {
+    inline-size: 6rem;
+    block-size: 5rem;
+  }
+
+  .photo-card:not(.small) strong {
+    font-size: 1.6rem;
+  }
+}
+
+.photo-top,
+.photo-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.photo-top .photo-art,
+.photo-hint .photo-art {
+  flex: none;
+}
+
+.photo-hint .photo-art {
+  inline-size: 3rem;
+  block-size: 2.5rem;
+}
+
+.corners {
+  --tall: 52dvh;
+  position: relative;
+  inline-size: 100%;
+  justify-self: center;
+  user-select: none;
+}
+
+@media (max-height: 44rem) {
+  .corners {
+    --tall: 38dvh;
+  }
+}
+
+.corners canvas,
+.corners svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.shade {
+  fill: rgb(10 5 4 / 0.55);
+  fill-rule: evenodd;
+}
+
+.edge {
+  fill: none;
+  stroke: var(--naranja);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+button.corner {
+  position: absolute;
+  inline-size: 3.25rem;
+  block-size: 3.25rem;
+  min-inline-size: 0;
+  padding: 0;
+  translate: -50% -50%;
+  background: none;
+  touch-action: none;
+}
+
+.corner::before {
+  content: "";
+  position: absolute;
+  inset: 0.8rem;
+  border: 4px solid var(--barra);
+  border-radius: 50%;
+  background: var(--naranja);
+  box-shadow: 0 0 0 3px var(--crema);
+}
+
+progress {
+  inline-size: 100%;
+  block-size: 1rem;
+  accent-color: var(--naranja);
+}
+
+/* What the ticket says of a line */
+
+.notes {
+  flex: 1 0 100%;
+  display: grid;
+  gap: 0.5rem;
+  font-size: 1rem;
+  color: var(--corcho);
+}
+
+.notes button {
+  font-size: 1rem;
+}
+
+.links {
+  column-gap: 1.25rem;
+}
+
+.links > .link {
+  padding-inline: 0;
+}
+
+.guess-text {
+  color: var(--naranja);
+}
+
+.odd {
+  display: block;
 }
 
 /* The bar's prices: what it is and who had it, and what one costs */

@@ -38,6 +38,7 @@ Spanish.
 | Server | TypeScript on Cloudflare Workers | Always on, with no machine to look after, inside the free plan |
 | Data | D1 (SQLite), one JSON document per table | A whole table is one row, so two taps at once cannot leave half a change |
 | News at once | WebSockets, one Durable Object per table | A round reaches the other phones without them asking |
+| The ticket's photo | [Tesseract](https://github.com/tesseract-ocr/tesseract) in WebAssembly, its Spanish model | Read on the phone: no photo is sent and no service is paid |
 | Notifications | Web Push signed with VAPID | A standard: no Firebase and no server of its own |
 | Android app | Kotlin, a [Trusted Web Activity](#android) | The same page full screen: a deploy updates it too |
 | Tests | Vitest, with the Worker on Node's SQLite | The rules and the money run without the network |
@@ -102,7 +103,19 @@ Spanish.
   round with no amount counts with the table's approximate prices. Both can be
   corrected afterwards, any order can be changed, and the other phones can note the
   payer too ("Apuntar quién paga").
-- **The bar's prices.** "Poner los precios del bar", where a round or a bill is noted,
+- **The ticket's photo.** "Foto del ticket", where a round or a bill is noted, fills in
+  the bar's prices by itself. The photo is read on the phone and goes nowhere: Tesseract
+  compiled to WebAssembly (`web/vendor/`), served by the site itself and downloaded the
+  first time somebody uses it ([sizes](OPERATIONS.md#the-ticket-reader)). `web/photo.js`
+  finds the paper and, when it is in no doubt, goes straight to reading; it lays it flat between its four corners, evens out the light and tries
+  several ways of reading it; `web/reader.js` is the worker with the program;
+  `web/ticket.js` turns the text into lines, and uses quantity by price and the total to
+  put right what was read badly; `web/match.js` says which line is which order. What is
+  certain is taken, what is likely is suggested ("Creo que…", "Está bien", "No es eso"), and the rest
+  is left for somebody to say; nothing on the ticket or ordered is dropped. The result is
+  the sheet below, to be looked at before it counts. The table remembers what a name on
+  the ticket was by the line it leaves noted.
+- **The bar's prices.** "Poner los precios a mano", where a round or a bill is noted,
   lists what was ordered, one line per drink, and asks what one costs: it adds up by
   itself and each one pays exactly what they had, however the table shares (`lines`,
   `lineShares` in `web/money.js`). Everything can be put by hand: a line can be added for
@@ -149,6 +162,8 @@ Spanish.
   debts: to its keeper it is money received, and its rounds are money they paid, so what
   is left over or was missing comes out of the same sums (`accounts`, `potOf`).
 - **Lo mismo para todos** (`same`) orders the usual for everybody who has not answered.
+- **"Cómo funciona"** (`web/help.js`) explains a round, the ways of sharing and the usual
+  questions. The figures of its example come from `web/money.js`, like any table's.
 - **Getting even.** The bill proposes the payments that leave everybody at zero, at
   most one fewer than people; "Hecho" records one and says so with a way to undo it, only while that debt is still
   owed, so two people noting the same payment note it once, and it can be undone.
@@ -239,6 +254,7 @@ penultima/
 ├── web/money.js          # Shares, balances, payments, the list for the bar
 ├── web/drinks.js         # The drinks and their weights; the Worker imports it too
 ├── web/icons.js          # The drawings: a glass per drink, the bottle cap
+├── web/help.js           # What "Cómo funciona" says, and the table of its example
 ├── web/bell.js           # Asking to be notified: permission, the push address, `PUBLIC_KEY`
 ├── web/sw.js             # The service worker: shows the round that was called, nothing else
 ├── web/tables.js         # The tables this browser has sat at, and their order on the start page
@@ -258,6 +274,8 @@ penultima/
 ├── migrations/           # D1 schema: the one table, and when each row expires
 ├── scripts/icon.py       # Draws the icons from web/icons.js
 ├── scripts/evening.py    # Plays an evening with three phones in a browser, here or on the live site
+├── scripts/hard_photos.py  # Draws photos of tickets that are hard to read, and reads them
+├── scripts/mishaps.py    # What goes wrong while a ticket is read or a round is paid
 ├── tests/                # Vitest; the Worker runs against Node's SQLite
 ├── wrangler.toml         # Worker, assets, D1, the Durable Object, the crons and `LIVE_SWITCH`
 ├── docs/screens.png      # The screens at the top of this page
@@ -269,9 +287,12 @@ penultima/
 ```bash
 npm ci                                   # once
 npm test && npm run typecheck            # what CI runs
+FUZZ=60000 npx vitest run tests/fuzz.test.ts   # 120,000 spoiled tickets, and each one read wrong in silence
 npm run dev                              # local site with a local D1 at http://localhost:8787
 npm run deploy                           # migrations + upload
 python3 scripts/evening.py               # an evening with three phones, on `npm run dev` or --site
+python3 scripts/mishaps.py               # lost signal, broken readers, two paying at once; --browser webkit
+python3 scripts/hard_photos.py --seed 2  # 96 hard photos of tickets through the real reader, a minute or two
 npm run icon                             # redraw the icons and the notification badge
 ```
 

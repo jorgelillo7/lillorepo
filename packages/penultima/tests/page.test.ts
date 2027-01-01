@@ -20,6 +20,40 @@ test("the page's policy takes scripts, styles and requests from this site only",
   expect(policy).not.toMatch(/unsafe|https?:|\*/);
 });
 
+test("only the script that reads a ticket may run the reader's program, and it asks for nothing outside", () => {
+  const [page, reader, ...more] = [...read("_headers").matchAll(/^ +Content-Security-Policy: (.+)/gm)].map(([, policy]) => policy);
+  expect(more).toEqual([]);
+  expect(page).not.toContain("wasm");
+  expect(read("_headers")).toMatch(/^\/reader\.js\n {2}! Content-Security-Policy\n/m);
+  expect(reader).toBe("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'");
+});
+
+test("what reads a ticket is only asked for when somebody wants a photo", () => {
+  const later = ["photo.js", "ticket.js", "match.js", "reader.js"];
+  const page = read("index.html");
+  const app = read("app.js");
+  for (const file of later) {
+    expect(page).not.toContain(file);
+    expect(app).not.toMatch(new RegExp(`from "\\./${file}"`));
+    expect(served(file), file).toBe(true);
+  }
+  // Every one it loads itself exists: a wrong name would only show on somebody's phone.
+  expect([...app.matchAll(/import\("\.\/([\w-]+\.js)"\)/g)].map(([, file]) => file).sort()).toEqual(["match.js", "photo.js", "qr.js", "ticket.js"]);
+});
+
+test("only the reader's own files are kept for a year, by their names", () => {
+  const kept = [...read("_headers").matchAll(/^(\/\S+)\n(?: +.+\n)*? +Cache-Control: .*immutable/gm)].map(([, path]) => path);
+  expect(kept.filter((path) => path.startsWith("/vendor"))).toEqual(["core.js", "core.wasm.gz", "spa.traineddata.gz"].map((file) => `/vendor/tesseract-7.0.0/${file}`));
+  expect(kept.filter((path) => !path.includes("*") && !served(path))).toEqual([]);
+});
+
+test("what reads a ticket calls nothing newer than the browsers it says it works in", () => {
+  // In Chrome from 110 on: https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Array
+  for (const file of ["app.js", "photo.js", "ticket.js", "match.js", "reader.js"]) {
+    expect(read(file), file).not.toMatch(/\.(?:with|toSorted|toReversed|toSpliced|findLastIndexOf|groupBy|isSubsetOf|intersection|union|difference)\(|\bPromise\.(?:try|withResolvers)|\bArray\.fromAsync/);
+  }
+});
+
 test("the page names its Android app, with whole certificate fingerprints", () => {
   const statements = JSON.parse(read(".well-known/assetlinks.json"));
   expect(statements).toHaveLength(1);
