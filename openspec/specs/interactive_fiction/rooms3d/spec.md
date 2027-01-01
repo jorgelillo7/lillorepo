@@ -170,6 +170,26 @@ the view SHALL follow without easing or sway.
 - **THEN** the view turns one step that way and stops at the room's bounds
 - *Verifies:* `rooms3d.test.ts: the arrow keys turn the view a step at a time, within the room's bounds`
 
+### Requirement: A character is in the room only while the story has them there
+
+A cut-out MAY say when it shows (`when`): on some passages only (`passages`),
+not on some (`except`), and while a value of the story's state is one of a list
+(`variable`, `is`). It SHALL be in the room only when all it gives holds, read
+from the state the passage is entered with, before the passage sets anything; a
+cut-out that says nothing SHALL always be there. The stories build SHALL fail on
+a `when` that names a passage no chapter has, a variable no chapter sets, or a
+variable without its values.
+
+#### Scenario: someone who comes along, stays behind or leaves
+- **WHEN** the same room is entered with them along, and later without them
+- **THEN** their cut-out is there the first time and not the second
+- *Verifies:* `rooms3d.test.ts: a cut-out is in the room only on its passages and while the state it was entered with says so`
+
+#### Scenario: a condition that fits no chapter
+- **WHEN** a cut-out's `when` names something the story does not have
+- **THEN** the build says which
+- *Verifies:* `worlds.test.ts: a cut-out that depends on the story names passages and a variable its chapters have, and the values it shows with`
+
 ### Requirement: Worlds are checked against the story at build
 
 A world is useless if its scene, its splats or a cut-out is gone, and the host

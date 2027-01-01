@@ -186,7 +186,10 @@ built by [`tools/worlds/own`](tools/worlds/own/README.md) — one textured
 `mesh` (`worlds/<scene>-mesh.glb`) that is drawn and cast onto alike; the
 camera that reproduces the picture (`crop`, `fovY`, `pitch`), how far the
 view may turn (`bounds`), and the characters laid in as cut-outs
-(`figures`). `npm run stories` checks it against the story — a scene no
+(`figures`), each with its `rect` in percent of the picture and, for someone who
+is not always there, a `when`: `passages` it only shows on, `except` ones it does
+not, and a `variable` of the story (`$state's who`) with the values it shows with
+(`is`), all read as the passage is entered. `npm run stories` checks it against the story — a scene no
 chapter has, a missing file, a file over the host's 25 MiB, a world with both
 splats and a mesh or with neither, a cut-out without a rectangle, and a
 published chapter with a scene that has no world all stop the build — and

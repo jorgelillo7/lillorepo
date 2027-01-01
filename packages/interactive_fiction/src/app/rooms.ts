@@ -6,8 +6,9 @@
  * tested without a browser.
  */
 
-import type { SeriesEntry, ServedWorld } from "../contract.ts";
-import type { Action } from "../engine/runtime.ts";
+import type { FigureWhen, SeriesEntry, ServedWorld } from "../contract.ts";
+import { valueAt } from "../engine/address.ts";
+import type { Action, Vars } from "../engine/runtime.ts";
 import type { ShownHotspot } from "../engine/scenes.ts";
 
 /** How a passage's scene is on screen: its 3D room, its still picture, or nothing behind the text. */
@@ -32,6 +33,14 @@ export function showingFor(scene: { world: boolean } | undefined, device: Device
 export function stageHotspots(shown: ShownHotspot[], showing: Showing, placed?: string[]): ShownHotspot[] {
   if (showing !== "room") return [];
   return placed ? shown.filter((h) => placed.includes(h.hotspot.label)) : shown;
+}
+
+/** Whether a cut-out is in its room on `passage`, entered with `vars`; one that says no `when` always is. */
+export function figureShown(when: FigureWhen | undefined, passage: string, vars: Vars): boolean {
+  if (!when) return true;
+  if (when.passages && !when.passages.includes(passage)) return false;
+  if (when.except?.includes(passage)) return false;
+  return when.variable === undefined || (when.is ?? []).some((v) => v === valueAt(vars, when.variable!));
 }
 
 /** The scenes whose worlds are worth holding: the one on screen and those one choice away. */

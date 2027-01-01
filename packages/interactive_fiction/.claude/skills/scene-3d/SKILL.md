@@ -113,6 +113,10 @@ them up close. For a scene with a character (the Cheshire room):
    the picture's camera — sharp at any distance the reader allows. Set the
    world's `dolly` to 0: moving the camera shifts the room against the flat
    cut-out (a rail crossing her legs).
+5. Someone who is not always there gets a `when` (passages, or a value of the
+   story's state): read the chapter for every room they talk in, and play it once
+   with them and once without. On a phone the text covers the lower half, so
+   stand them close enough for the face to stay above it.
 
 # Step 2 — Generate the world
 

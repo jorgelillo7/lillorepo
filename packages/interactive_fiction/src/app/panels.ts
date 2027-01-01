@@ -9,7 +9,8 @@ import { achievements, summarize, type ChapterDiscoveries, type Found } from "..
 import { applyVolume, unlock } from "./audio.ts";
 import { openModal, shortTitle } from "./dom.ts";
 import { choicesOf, endingOf, type Progress } from "./progression.ts";
-import { load, loadFound } from "./save.ts";
+import { picture } from "./picture.ts";
+import { lastPlayed, load, loadFound } from "./save.ts";
 import { settings, updateSettings, type Settings } from "./settings.ts";
 
 /** An element with a class and its children: what every panel is built from. */
@@ -54,24 +55,43 @@ export function openSheet(heading: string, content: Node[], actions: { label: st
   return dialog;
 }
 
-function chapterState(series: SeriesEntry, c: ChapterSummary): string {
-  const saved = load(series.id, c.id);
-  return saved?.finished ? "Terminado" : saved ? "En curso" : "Sin empezar";
+/** Where the reader is in a chapter. Endings found outlive a restart, so a chapter once finished never reads as untouched. */
+export function chapterState(saved: Pick<Progress, "finished"> | null, endings: number): { state: "new" | "reading" | "finished"; label: string } {
+  const found = endings ? `\u00a0· ${endings} ${endings === 1 ? "final" : "finales"}` : "";
+  if (saved && !saved.finished) return { state: "reading", label: `En curso${found}` };
+  return saved || endings ? { state: "finished", label: `Terminado${found}` } : { state: "new", label: "Sin empezar" };
 }
 
+/** How wide a chapter's card shows its picture: a quarter of the screen, half of an upright one. */
+const CARD_SIZES = "(orientation: portrait) 46vw, 24vw";
+
 export function openChapters(series: SeriesEntry, pick: (chapter: string) => void): void {
-  const list = make("div", { className: "title-menu" });
-  const dialog = openSheet("Capítulos", [list]);
-  for (const c of series.chapters) {
-    const b = make("button", { className: "title-start" }, chapterName(c), " ", make("span", { className: "title-chapter" }, `· ${chapterState(series, c)}`)) as HTMLButtonElement;
+  const found = loadFound(series.id);
+  const last = lastPlayed();
+  const current = (last?.series === series.id && series.chapters.find((c) => c.id === last.chapter)) || series.chapters[0];
+  let dialog: HTMLDialogElement;
+  const cards = series.chapters.map((c) => {
+    const { state, label } = chapterState(load(series.id, c.id), found[c.id]?.endings.length ?? 0);
+    const b = make("button", { className: "chapter-card" }) as HTMLButtonElement;
     b.type = "button";
     b.dataset.chapter = c.id;
+    b.dataset.state = state;
+    b.autofocus = c === current;
+    if (c.cover) b.innerHTML = picture(series.images ?? {}, c.cover, `class="chapter-picture" alt="" draggable="false" decoding="async"`, CARD_SIZES);
+    b.append(
+      make("span", { className: "chapter-number" }, chapterLabel(c)),
+      " ",
+      make("span", { className: "chapter-name" }, shortTitle(c.title)),
+      " ",
+      make("span", { className: "chapter-state" }, label),
+    );
     b.addEventListener("click", () => {
       dialog.close();
       pick(c.id);
     });
-    list.append(b);
-  }
+    return make("li", {}, b);
+  });
+  dialog = openSheet("Capítulos", [make("ol", { className: "chapter-cards" }, ...cards)]);
 }
 
 function endingChips(endings: (string | null)[], current?: string): HTMLElement {

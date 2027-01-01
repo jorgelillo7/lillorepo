@@ -40,6 +40,8 @@ export interface ChapterEntry extends ChapterSettings {
   draft?: boolean;
   /** Point-and-click scene file for this chapter, relative to the series folder. */
   scenes?: string;
+  /** The scene whose picture stands for the chapter in the list of chapters; by default the one it opens on. */
+  cover?: string;
 }
 
 export interface SeriesManifest {

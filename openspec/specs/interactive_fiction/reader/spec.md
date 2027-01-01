@@ -943,8 +943,11 @@ passages, their order and the chapter versions are the author's.
   set. A translucent background counts as the colour it makes over what is
   under it.
 - **Front matter.** The title screen names the author (the first credit)
-  under the title; the chapters panel lists each chapter with its number, its
-  title and where the reader is in it; the credits show the author first.
+  under the title; the chapters panel shows each chapter as a card with
+  its picture (the scene its `cover` names, else the one it opens on), its number,
+  its title and where the reader is in it — untouched, under way or finished, with
+  how many endings they have found, which a restart does not forget — and opens on
+  the chapter last read; the credits show the author first.
 - **Operation.** Every control has an accessible name and a visible focus
   ring; the menu's panels and the sheets (the status, "Tu camino") are modal
   dialogs that keep focus inside, close on Escape or on a click around them,

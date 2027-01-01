@@ -18,7 +18,8 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import type { ChapterData, Point, Served, ServedWorld } from "../src/contract.ts";
+import type { ChapterData, FigureWhen, Point, Served, ServedWorld } from "../src/contract.ts";
+import { addressOf } from "../src/engine/address.ts";
 
 /** A world as `worlds.json` in the series' `3d/` folder describes it. */
 export interface WorldSource {
@@ -34,10 +35,16 @@ export interface WorldSource {
   fovY: number;
   pitch: number;
   bounds?: [number, number];
-  figures?: { image: string; rect?: [number, number, number, number] }[];
+  figures?: { image: string; rect?: [number, number, number, number]; when?: FigureWhen }[];
   dolly?: number;
   camera?: Point;
   anchors?: Record<string, [number, number]>;
+}
+
+/** Every passage and every variable of a series' chapters. */
+export interface StoryNames {
+  passages: ReadonlySet<string>;
+  variables: ReadonlySet<string>;
 }
 
 /** The host refuses a larger file. */
@@ -64,9 +71,9 @@ export function lightPath(world: Pick<WorldSource, "splats" | "mesh" | "light">)
 
 /**
  * Problems in a worlds manifest, by scene. `scenes` is every scene id some chapter of the series
- * has; `size` gives a file's bytes, or null when it is missing.
+ * has, `size` gives a file's bytes, or null when it is missing, and `story` is what a cut-out may name.
  */
-export function worldProblems(worlds: Record<string, WorldSource>, scenes: ReadonlySet<string>, size: (path: string) => number | null): string[] {
+export function worldProblems(worlds: Record<string, WorldSource>, scenes: ReadonlySet<string>, size: (path: string) => number | null, story?: StoryNames): string[] {
   const problems: string[] = [];
   for (const [id, world] of Object.entries(worlds)) {
     if (!scenes.has(id)) problems.push(`${id}: no chapter has a scene of this name.`);
@@ -83,6 +90,10 @@ export function worldProblems(worlds: Record<string, WorldSource>, scenes: Reado
     }
     for (const f of world.figures ?? []) {
       if (!Array.isArray(f.rect) || f.rect.length !== 4) problems.push(`${id}: cut-out "${f.image}" has no rectangle.`);
+      const { variable, is } = f.when ?? {};
+      if ((variable === undefined) !== (is === undefined) || is?.length === 0) problems.push(`${id}: cut-out "${f.image}" needs a variable and the values it shows with.`);
+      if (variable !== undefined && story && !story.variables.has(addressOf(variable).variable)) problems.push(`${id}: cut-out "${f.image}" reads a variable no chapter sets, "${variable}".`);
+      for (const p of [...(f.when?.passages ?? []), ...(f.when?.except ?? [])]) if (story && !story.passages.has(p)) problems.push(`${id}: cut-out "${f.image}" names a passage no chapter has, "${p}".`);
     }
   }
   return problems;
@@ -330,6 +341,7 @@ export async function publishWorlds(
   knownScenes: ReadonlySet<string>,
   pins: Record<string, ScenePin> | undefined,
   previewPins?: Record<string, ScenePin>,
+  story?: StoryNames,
 ): Promise<PublishedWorlds> {
   const art = join(seriesDir, "3d");
   const manifest = join(art, "worlds.json");
@@ -354,8 +366,8 @@ export async function publishWorlds(
     return found ? statSync(found).size : null;
   };
   const problems = [
-    ...worldProblems(worlds, knownScenes, size),
-    ...(previewed ? worldProblems(previewed, knownScenes, size).map((p) => `preview — ${p}`) : []),
+    ...worldProblems(worlds, knownScenes, size, story),
+    ...(previewed ? worldProblems(previewed, knownScenes, size, story).map((p) => `preview — ${p}`) : []),
     ...scenesWithoutWorld(chapters.map((c) => ({ id: c.id, draft: c.draft, scenes: sceneIds(c) })), worlds).map(
       (c) => `chapter ${c} — no world: a published chapter ships with every scene in 3D (mark it draft to preview it).`,
     ),

@@ -25,6 +25,7 @@ import { discoveriesOf } from "../src/engine/discoveries.ts";
 import { exploreSeriesCached } from "./explore-cache.ts";
 import { copyMedia, encodeImages } from "./images.ts";
 import type { SceneFile } from "../src/engine/scenes.ts";
+import { variablesSet } from "../src/engine/validate.ts";
 import { checkChapter, checkShared, loadScenes } from "./series-checks.ts";
 import { loadSeries, publishedPictures, resourceFolders, seriesIds, servedGame, servedScenes, servedStory, storyVersion, type Series } from "./series.ts";
 import { publishProblems } from "./source-guard.ts";
@@ -97,7 +98,7 @@ async function buildSeries(series: Series): Promise<SeriesEntry> {
     };
     writeFileSync(join(OUT, chapterFile(id, entry.id)), JSON.stringify(data));
     built.push({ id: entry.id, draft: Boolean(entry.draft), data });
-    const opening = sceneFile?.scenes[sceneFile.passages[series.stories[i].start]] ?? Object.values(sceneFile?.scenes ?? {})[0];
+    const opening = sceneFile?.scenes[entry.cover ?? sceneFile.passages[series.stories[i].start]] ?? Object.values(sceneFile?.scenes ?? {})[0];
     published.push({ id: entry.id, title: series.stories[i].title, draft: Boolean(entry.draft), ...(opening ? { cover: opening.image } : {}) });
   });
 
@@ -108,7 +109,10 @@ async function buildSeries(series: Series): Promise<SeriesEntry> {
   // After the encoding, so a cut-out is served as the one file its world's texture loads.
   const knownScenes = new Set(scenes.flatMap((f) => Object.keys(f?.scenes ?? {})));
   const lock = readLock();
-  const rooms = await publishWorlds(series.dir, outDir, served, built, knownScenes, lock[id], lock[previewLockKey(id)]);
+  const rooms = await publishWorlds(series.dir, outDir, served, built, knownScenes, lock[id], lock[previewLockKey(id)], {
+    passages: new Set(series.stories.flatMap((s) => s.passages.map((p) => p.name))),
+    variables: new Set(series.stories.flatMap((s) => [...variablesSet(s)])),
+  });
   report(rooms.problems.map((m) => `${id} [worlds] ${m}`));
   writeFileSync(join(OUT, worldsFile(id)), JSON.stringify(rooms.served));
   if (rooms.preview) {
