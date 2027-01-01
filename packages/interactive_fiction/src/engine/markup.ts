@@ -2,7 +2,7 @@
 
 import { hookName, isPossessive, parseArgs, type Expr } from "./expr.ts";
 import { canonical, kindOf } from "./macros.ts";
-import { StoryError } from "./values.ts";
+import { escapeHtml, StoryError } from "./values.ts";
 
 export type Node =
   | { t: "text"; s: string }
@@ -23,6 +23,9 @@ const NAMED_HOOK = /^\|([\w-]+)>\[(?!\[(?!\[))/;
 
 /** The other ways Harlowe names a hook: hidden until shown, or with the name after it. */
 const OTHER_NAMED_HOOK = /^(?:\|[\w-]+\)\[|\](?:<[\w-]+\||\([\w-]+\|))/;
+
+/** Text between backticks, as many on each side: printed as it is written, with no markup in it. */
+const VERBATIM = /^(`+)(?!`)([^]*?[^`])\1(?!`)/;
 
 /** The changers whose hook may have a name. */
 const NAMED_BY = ["if", "unless", "else", "else-if", "text-colour"];
@@ -88,6 +91,16 @@ class MarkupParser {
     while (this.pos < this.src.length) {
       if (stops.some((s) => this.at(s))) break;
       const rest = this.src.slice(this.pos);
+      const verbatim = VERBATIM.exec(rest);
+      if (verbatim && this.src[this.pos - 1] !== "`") {
+        flush();
+        verbatim[2].split("\n").forEach((line, n) => {
+          if (n) out.push({ t: "br" });
+          if (line) out.push({ t: "text", s: escapeHtml(line) });
+        });
+        this.pos += verbatim[0].length;
+        continue;
+      }
       if (this.at("[[")) {
         const end = this.src.indexOf("]]", this.pos + 2);
         if (end === -1) throw new StoryError(`Unclosed link: ${rest.slice(0, 60)}`);

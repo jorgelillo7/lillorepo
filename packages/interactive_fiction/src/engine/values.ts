@@ -303,3 +303,8 @@ export const COLOURS: Record<string, string> = {
   grey: "#888888",
   gray: "#888888",
 };
+
+/** Text as HTML that shows it unchanged. */
+export function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}

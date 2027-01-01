@@ -39,6 +39,14 @@ describe("markup", () => {
     expect(show({ Start: "* one\n* two" }).html).toBe("* one<br>* two");
   });
 
+  test("text between backticks is printed as written, with no markup in it", () => {
+    expect(show({ Start: "//`[a sound; steps]`// x" }).html).toBe("<i>[a sound; steps]</i> x");
+    expect(show({ Start: "(if:true)[`]` ``a ` $b``]" }).html).toBe("] a ` $b");
+    expect(show({ Start: "`(set:$n to 1)\n<b>`" }).html).toBe("(set:$n to 1)<br>&lt;b&gt;");
+    expect(show({ Start: "a ` b" }).html).toBe("a ` b");
+    expect(show({ Start: "``a` ''b''" }).html).toBe("``a` <b>b</b>");
+  });
+
   test("(num:) turns a string into a number, and says so when it cannot", () => {
     expect(show({ Start: '(print:(num:"4") * 31 + 1)' }).html).toBe("125");
     expect(() => show({ Start: '(print:(num:"four"))' })).toThrow("cannot turn");

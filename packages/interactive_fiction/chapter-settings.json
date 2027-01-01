@@ -11,6 +11,9 @@
         "_frag/codigo/reaccion/sobrante",
         "_frag/codigo/reaccion/desconocido"
       ]
+    },
+    "04": {
+      "unreached": ["_frag/cap4/codigo/erroneo"]
     }
   }
 }

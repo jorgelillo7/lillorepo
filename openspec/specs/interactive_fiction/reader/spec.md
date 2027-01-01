@@ -194,6 +194,7 @@ missed paragraphs run together in the author's chapter 2; this one finds them
   `runtime.test.ts: (num:) turns a string into a number, and says so when it cannot`,
   `runtime.test.ts: % is the remainder, worked out before a sum as * and / are`,
   `runtime.test.ts: asterisks around text are emphasis, and one nothing closes is text`,
+  `runtime.test.ts: text between backticks is printed as written, with no markup in it`,
   `runtime.test.ts: a backslash at the end or the start of a line joins the two, and any other is text`,
   `runtime.test.ts: a collapsed block keeps the line breaks of what it displays or prints, as Harlowe does`,
   `runtime.test.ts: a bare hook shows its text without the brackets, as Harlowe does`,

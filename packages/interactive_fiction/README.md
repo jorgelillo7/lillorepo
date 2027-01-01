@@ -424,7 +424,7 @@ the build with the passage name, so nothing renders silently wrong.
 - **Temp variables:** scoped as in Harlowe — a hook or a displayed passage sees
   and sets the ones around it, and the ones it creates end with it.
 - **Markup:** `[[label|target]]` (and `->`, `<-`), hooks, `{collapsed}`,
-  `''bold''`, `//italic//`, `*emphasis*`, `**strong emphasis**`, raw HTML, `$variables` in text. A `\` at the end or
+  `''bold''`, `//italic//`, `*emphasis*`, `**strong emphasis**`, `` `text as written` ``, raw HTML, `$variables` in text. A `\` at the end or
   the start of a line joins it to the next.
 - **Tags:** `startup` runs once, `header` renders above every passage and
   `footer` below, several of one tag in order of name; the rest are passed to the author's CSS as

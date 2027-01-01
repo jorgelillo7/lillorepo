@@ -7,6 +7,7 @@ import { Run, bumpVisit, forks, keysOf, peekValue, provenance, provenanceOf, rea
 import { parseMarkup, parseLink, type Node } from "./markup.ts";
 import type { Passage, Story } from "./source.ts";
 import {
+  escapeHtml,
   COLOURS,
   StoryError,
   add,
@@ -207,10 +208,6 @@ function inside(ctx: Ctx, own: Vars = {}): Ctx {
 }
 
 const RESTART_OUTSIDE_LINK = "(restart:) is supported only inside a (link:) hook the reader clicks.";
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
 
 export class Runtime {
   readonly story: Story;
