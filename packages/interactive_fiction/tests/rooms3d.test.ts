@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { readMeshRoom } from "../src/app/glb.ts";
-import { isSlow, keyTurn, qualityPlan, roomFile, roomsToKeep, showingFor, stageHotspots, TURN_STEP } from "../src/app/rooms.ts";
+import { figureShown, isSlow, keyTurn, qualityPlan, roomFile, roomsToKeep, showingFor, stageHotspots, TURN_STEP } from "../src/app/rooms.ts";
 import type { ShownHotspot } from "../src/engine/scenes.ts";
 
 const can = { webgl2: true, fellBack: false };
@@ -166,5 +166,21 @@ describe("a room drawn from a mesh", () => {
     expect(() => readMeshRoom(new TextEncoder().encode("not a model, a web page saying so").buffer as ArrayBuffer)).toThrow(/binary glTF/);
     const whole = glb([{ positions: [0, 0, 1, 1, 0, 1, 0, 1, 1], uvs: [0, 0, 1, 0, 0, 1], indices: [0, 1, 2] }], [1]);
     expect(() => readMeshRoom(whole.slice(0, whole.byteLength - 16))).toThrow();
+  });
+});
+
+describe("who is in the room", () => {
+  const along = (who: string) => ({ state: { kind: "datamap", entries: { who } } }) as never;
+
+  test("a cut-out is in the room only on its passages and while the state it was entered with says so", () => {
+    expect(figureShown(undefined, "Hall", {})).toBe(true);
+    expect(figureShown({ passages: ["Hall"] }, "Hall", {})).toBe(true);
+    expect(figureShown({ passages: ["Hall"] }, "Attic", {})).toBe(false);
+
+    const when = { variable: "$state's who", is: ["here", "looking"], except: ["Attic"] };
+    expect(figureShown(when, "Hall", along("here"))).toBe(true);
+    expect(figureShown(when, "Hall", along("gone"))).toBe(false);
+    expect(figureShown(when, "Attic", along("here"))).toBe(false);
+    expect(figureShown(when, "Hall", {})).toBe(false);
   });
 });

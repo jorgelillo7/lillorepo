@@ -69,6 +69,10 @@ export function checkShared(series: Series, scenes: (SceneFile | null)[], exists
   return [
     ...(bible ? under("art bible", validateBible(bible, chapters, images, exists)) : []),
     ...under("game", validateGame(series.game, chapters, setAnywhere, exists)),
+    ...under(
+      "chapters",
+      series.manifest.chapters.flatMap((c, i) => (c.cover && !(c.cover in (scenes[i]?.scenes ?? {})) ? [`${c.id}: its cover names the scene "${c.cover}", which the chapter does not have.`] : [])),
+    ),
     ...under("credits", validateCredits(series.manifest.credits ?? [])),
   ];
 }

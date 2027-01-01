@@ -82,6 +82,6 @@ export function figureCorners(world: WorldSource, scene: Scene, collider: THREE.
 export function bakeRoom(world: WorldSource, scene: Scene, collider: THREE.Object3D, image: (path: string) => string): BakedRoom {
   return {
     anchors: anchorsFor(world, scene, collider),
-    figures: (world.figures ?? []).map((f) => ({ image: image(f.image), corners: figureCorners(world, scene, collider, f.rect!) })),
+    figures: (world.figures ?? []).map((f) => ({ image: image(f.image), corners: figureCorners(world, scene, collider, f.rect!), ...(f.when ? { when: f.when } : {}) })),
   };
 }

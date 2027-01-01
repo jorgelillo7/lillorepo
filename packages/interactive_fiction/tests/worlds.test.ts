@@ -25,7 +25,7 @@ import {
   type ScenePin,
   type WorldSource,
 } from "../scripts/worlds.ts";
-import { worldsFile } from "../src/contract.ts";
+import { worldsFile, type FigureWhen } from "../src/contract.ts";
 
 /** A room built by tools/worlds/own: drawn from a mesh, which is also what its hotspots are cast onto. */
 const meshWorld: WorldSource = { mesh: "worlds/room-mesh.glb", crop: [0.03, 0.06], fovY: 47, pitch: -9, bounds: [-58, 72] };
@@ -240,6 +240,19 @@ describe("worlds checked against the story", () => {
     "worlds/huge-mesh.glb": MAX_FILE_BYTES + 1,
   };
   const size = (path: string) => sizes[path] ?? null;
+
+  test("a cut-out that depends on the story names passages and a variable its chapters have, and the values it shows with", () => {
+    const image = "worlds/someone.png";
+    const rect: [number, number, number, number] = [10, 20, 30, 40];
+    const story = { passages: new Set(["Hall"]), variables: new Set(["state"]) };
+    const problems = (when: FigureWhen) => worldProblems({ room: { ...world, figures: [{ image, rect, when }] } }, new Set(["room"]), size, story);
+    expect(problems({ passages: ["Hall"], variable: "$state's who", is: ["here"] })).toEqual([]);
+    expect(problems({ except: ["Attic"] })).toEqual([`room: cut-out "${image}" names a passage no chapter has, "Attic".`]);
+    expect(problems({ variable: "mood", is: ["calm"] })).toEqual([`room: cut-out "${image}" reads a variable no chapter sets, "mood".`]);
+    for (const when of [{ variable: "state" }, { is: ["here"] }, { variable: "state", is: [] }]) {
+      expect(problems(when)).toEqual([`room: cut-out "${image}" needs a variable and the values it shows with.`]);
+    }
+  });
 
   test("a world naming a missing scene, a missing file, a file over 25 MiB or a cut-out without a rectangle is an error", () => {
     // A collider may be any size: it is read at build and never served.

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { STATUS_MS, armed, openModal, showStatus } from "../src/app/dom.ts";
 import { openStatus } from "../src/app/hud.ts";
-import { openSheet } from "../src/app/panels.ts";
+import { chapterState, openChapters, openSheet } from "../src/app/panels.ts";
 
 describe("the sheets and controls around the story", () => {
   beforeEach(() => {
@@ -138,5 +138,30 @@ describe("the status button", () => {
     expect(items?.name).toBe("Estado: Objetos");
     expect(statusButton({ value: 1, label: "Pánico", level: "critical" }, undefined)?.html).toContain("ecg-critical");
     expect(statusButton(undefined, undefined)).toBeNull();
+  });
+});
+
+describe("the list of chapters", () => {
+  test("a chapter reads as untouched, under way or finished, and a restart does not forget its endings", () => {
+    expect(chapterState(null, 0)).toEqual({ state: "new", label: "Sin empezar" });
+    expect(chapterState({ finished: false }, 0).label).toBe("En curso");
+    expect(chapterState({ finished: true }, 1)).toEqual({ state: "finished", label: "Terminado\u00a0· 1 final" });
+    expect(chapterState(null, 2)).toEqual({ state: "finished", label: "Terminado\u00a0· 2 finales" });
+    expect(chapterState({ finished: false }, 2)).toEqual({ state: "reading", label: "En curso\u00a0· 2 finales" });
+  });
+
+  test("each chapter is one button with its number, title and state, and picking it closes the list", () => {
+    const pick = vi.fn();
+    const chapters = [
+      { id: "01", title: "Capitulo 1 - Uno", draft: false, cover: "stories/s/scenes/a.jpg" },
+      { id: "02", title: "Capitulo 2 - Dos", draft: false },
+    ];
+    openChapters({ id: "s", title: "S", carry: null, about: [], credits: [], game: {}, chapters }, pick);
+    const cards = [...document.querySelectorAll<HTMLButtonElement>("dialog .chapter-card")];
+    expect(cards.map((c) => c.textContent)).toEqual(["Capítulo 1 Uno Sin empezar", "Capítulo 2 Dos Sin empezar"]);
+    expect(cards.map((c) => c.querySelectorAll("img[alt='']").length)).toEqual([1, 0]);
+    cards[1].click();
+    expect(pick).toHaveBeenCalledWith("02");
+    expect(document.querySelector("dialog")).toBeNull();
   });
 });

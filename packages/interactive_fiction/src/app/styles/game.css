@@ -211,7 +211,6 @@ tw-passage:focus-visible { outline: none; }
 .title-menu { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .title-start { background: none; border: 0; font-size: 19px; color: var(--muted); cursor: pointer; padding: 0; text-align: left; }
 .title-start:hover, .title-start:focus-visible { color: #fff; }
-.title-chapter { color: var(--muted); font-style: italic; }
 .title-foot { display: grid; gap: 6px; }
 #title .title-menu { flex-direction: row; flex-wrap: wrap; gap: 0 clamp(18px, 3.2cqi, 44px); }
 #title .title-start { min-height: 44px; font-size: 1.0625rem; color: var(--ink); text-decoration: underline transparent 1px; text-underline-offset: 7px; transition: text-decoration-color 0.15s; }
@@ -242,6 +241,21 @@ dialog.panel { width: 100%; max-width: none; height: 100%; max-height: none; mar
 .panel-body { max-width: 760px; }
 .panel-body p { margin: 0 0 10px; font-size: 15px; color: var(--muted); }
 .panel-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+/* The chapters: each its picture, grey until it is opened, with its words on the dark foot of it. */
+.panel-body:has(> .chapter-cards) { max-width: none; }
+.chapter-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(8rem, 21%), 1fr)); gap: 14px; }
+.chapter-card { position: relative; display: grid; align-content: end; justify-items: start; gap: 2px; width: 100%; height: 100%; aspect-ratio: 3 / 4; max-height: 62dvh; padding: 14px;
+  overflow: hidden; border: 1px solid #3a3730; border-radius: 4px; background: #0b0b0c; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.chapter-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter 0.3s, scale 0.6s; }
+.chapter-card[data-state="new"] .chapter-picture { filter: grayscale(0.85) brightness(0.72); }
+.chapter-card::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(transparent 25%, rgba(0, 0, 0, 0.88) 72%); }
+.chapter-card > span { position: relative; z-index: 1; }
+.chapter-number { font-size: 0.8125rem; color: var(--accent); }
+.chapter-name { font: 500 1.625rem/1.05 var(--display); text-wrap: balance; }
+.chapter-state { margin-top: 4px; text-wrap: balance; font-size: 0.8125rem; color: var(--muted); }
+.chapter-card[data-state="reading"] .chapter-state { color: #fff; }
+.chapter-card:hover, .chapter-card:focus-visible { border-color: var(--accent); }
+.chapter-card:is(:hover, :focus-visible) .chapter-picture { filter: none; scale: 1.04; }
 .path-choices { margin: 12px 0; color: var(--muted); }
 .path-choices summary { cursor: pointer; }
 .credits { list-style: none; padding: 0; margin: 0 0 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
@@ -272,6 +286,9 @@ dialog.panel { width: 100%; max-width: none; height: 100%; max-height: none; mar
   dialog.panel { padding: 12px 6vw; }
   .panel-title { margin: 0 0 8px; font-size: 22px; }
   .panel-body p { margin: 0 0 6px; font-size: 13px; line-height: 1.4; }
+  .chapter-cards { gap: 10px; }
+  .chapter-card { padding: 10px 12px; }
+  .chapter-name { font-size: 1.375rem; }
   .credits { margin-bottom: 8px; gap: 8px; }
   .credit { padding: 6px 12px; gap: 0; }
   .credit-name { font-size: 15px; }
@@ -301,7 +318,7 @@ dialog.panel { width: 100%; max-width: none; height: 100%; max-height: none; mar
   .rotate-phone { width: 34px; height: 58px; margin-bottom: 18px; border: 2px solid var(--accent); border-radius: 7px; animation: turn 2.2s ease-in-out infinite; }
 }
 @keyframes turn { 0%, 25% { transform: rotate(0); } 55%, 100% { transform: rotate(-90deg); } }
-@media (prefers-reduced-motion: reduce) { .veil { transition: none; } .title { transition: none; } .veil-bar::after { transition: none; } .loading-track { --progress-bar-indeterminate-animation-duration: 10s; } .loading-unknown .veil-bar::after { animation-duration: 10s; } }
+@media (prefers-reduced-motion: reduce) { .veil { transition: none; } .title { transition: none; } .chapter-picture { transition: none; } .veil-bar::after { transition: none; } .loading-track { --progress-bar-indeterminate-animation-duration: 10s; } .loading-unknown .veil-bar::after { animation-duration: 10s; } }
 
 .panel .title-menu { margin-bottom: 18px; }
 .panel h3 { margin: 14px 0 6px; font: 600 20px/1.2 var(--serif); }

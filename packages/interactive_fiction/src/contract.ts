@@ -37,7 +37,7 @@ export interface ChapterSummary {
   id: string;
   title: string;
   draft: boolean;
-  /** The picture of the scene the chapter opens on, for the index; absent without scenes. */
+  /** The chapter's picture in the list of chapters: the scene its `cover` names, else the one it opens on; absent without scenes. */
   cover?: string;
 }
 
@@ -85,10 +85,22 @@ export interface ServedWorld {
   placed?: string[];
 }
 
+/**
+ * When a cut-out is in its room: all that is given has to hold. The state is the one the passage
+ * is entered with, before it sets anything. `passages` are the only ones it shows on, `except`
+ * those it does not; `variable` (`$state's who`) has to hold one of the values in `is`.
+ */
+export interface FigureWhen {
+  passages?: string[];
+  except?: string[];
+  variable?: string;
+  is?: (string | number | boolean)[];
+}
+
 /** One scene of one chapter, baked: where each of its hotspots is, and each cut-out's four corners (top-left, top-right, bottom-left, bottom-right). */
 export interface BakedRoom {
   anchors: Record<string, Point>;
-  figures: { image: string; corners: [Point, Point, Point, Point] }[];
+  figures: { image: string; corners: [Point, Point, Point, Point]; when?: FigureWhen }[];
 }
 
 /** `<series>/worlds.json` as served. `rooms` is keyed `chapter/scene`: one scene's hotspots differ between chapters. */

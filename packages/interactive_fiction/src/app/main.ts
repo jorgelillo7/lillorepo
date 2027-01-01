@@ -18,9 +18,9 @@ import { openStatus, statusButton } from "./hud.ts";
 import { segment, tidyBreaks } from "./pacing.ts";
 import { chapterLabel, chapterName, make, openAchievements, openChapters, openCredits, openPath, openSettings, openSheet } from "./panels.ts";
 import { picture, upgradeImages } from "./picture.ts";
-import { advance, endingOf, finish, freshStart, isStale, outcomeOf, undo, withCarriedCode, withNewVariables, type Outcome, type Progress } from "./progression.ts";
+import { advance, endingOf, finish, freshStart, isStale, outcomeOf, undo, withCarriedCode, withNewVariables, type Outcome, type Progress, type Snapshot } from "./progression.ts";
 import type { LoadedRoom, Placed, Room3d } from "./room3d.ts";
-import { isSlow, roomFile, roomsToKeep, routeOf, showingFor, stageHotspots, type Connection, type Showing } from "./rooms.ts";
+import { figureShown, isSlow, roomFile, roomsToKeep, routeOf, showingFor, stageHotspots, type Connection, type Showing } from "./rooms.ts";
 import { clear, lastPlayed, load, loadCodes, loadFound, recordFound, store, storeCode, storeLastPlayed } from "./save.ts";
 import { applySettings, settings, updateSettings } from "./settings.ts";
 
@@ -291,7 +291,7 @@ function spotButton(s: ShownHotspot, at: Placed["at"]): HTMLButtonElement {
  * the next room's world is still downloading. Returns the choices the room
  * holds, which are found by exploring rather than read in the text.
  */
-async function showScene(c: Chapter, id: string | undefined, actions: Action[], tags: string[], current: () => boolean): Promise<Set<number>> {
+async function showScene(c: Chapter, id: string | undefined, entered: Snapshot, actions: Action[], tags: string[], current: () => boolean): Promise<Set<number>> {
   const scene = id ? c.scenes.scenes[id] : undefined;
   const throughDoor = scene?.room !== room && room !== undefined && scene?.room !== undefined;
   if (throughDoor) door();
@@ -305,7 +305,7 @@ async function showScene(c: Chapter, id: string | undefined, actions: Action[], 
   }
   const waiting = setTimeout(() => veil.classList.add("waiting"), 250);
   try {
-    return await setScene(c, id, actions, current);
+    return await setScene(c, id, entered, actions, current);
   } finally {
     clearTimeout(waiting);
     veil.classList.remove("waiting");
@@ -349,7 +349,7 @@ function emptyHooks(names: string[]): void {
 }
 
 /** Nothing is drawn once `current` says another page has been asked for meanwhile. */
-async function setScene(c: Chapter, id: string | undefined, actions: Action[], current: () => boolean): Promise<Set<number>> {
+async function setScene(c: Chapter, id: string | undefined, entered: Snapshot, actions: Action[], current: () => boolean): Promise<Set<number>> {
   const scene = id ? c.scenes.scenes[id] : undefined;
   const world = id ? served.worlds[id] : undefined;
   const all = scene ? hotspotsFor(scene, actions, c.scenes.scenes).shown : [];
@@ -376,6 +376,8 @@ async function setScene(c: Chapter, id: string | undefined, actions: Action[], c
     else showAs("none");
     return new Set();
   }
+  const people = served.rooms[placed!.key]?.figures ?? [];
+  placed!.figures.forEach((f, i) => (f.visible = figureShown(people[i]?.when, entered.passage, entered.vars)));
   await r!.place(placed);
   if (!current()) return new Set();
   showAs("room");
@@ -569,7 +571,7 @@ async function showPage(s: Session, arrived: boolean, current: () => boolean): P
   const sceneId = s.chapter.scenes.passages[page.passage];
   const before = room;
   const choices = s.chapter.rt.asLinks(s.vars, page.actions);
-  const onStage = await showScene(s.chapter, sceneId, choices, page.tags, current);
+  const onStage = await showScene(s.chapter, sceneId, { passage: page.passage, vars: s.progress.vars }, choices, page.tags, current);
   if (session !== s || !current()) return;
   renderText(page.html, page.tags, onStage, doc);
   if (arrived) {
