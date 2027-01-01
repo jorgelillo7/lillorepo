@@ -333,6 +333,7 @@ jobs:
             --platform managed \
             --region ${{ env.REGION }} \
             --project ${{ env.PROJECT_ID }} \
+            --max-instances=3 \
             --update-secrets="FLASK_WEB_CONFIG_JSON=biwenger-web:latest" \
             --set-env-vars="\
           TEMPORADA_ACTUAL=${{ env.TEMPORADA_ACTUAL }},\
@@ -509,6 +510,7 @@ jobs:
             --memory=256Mi \
             --cpu=0.5 \
             --concurrency=1 \
+            --max-instances=3 \
             --update-secrets="TELEGRAM_BOT_CONFIG_JSON=biwenger-telegram:latest" \
             --set-env-vars="\
           BIWENGER_API_URL=${{ steps.api_url.outputs.url }},\
@@ -622,6 +624,7 @@ jobs:
             --memory=512Mi \
             --cpu=1 \
             --concurrency=10 \
+            --max-instances=3 \
             --update-secrets="BIWENGER_CREDENTIALS_JSON=biwenger-credentials:latest,TELEGRAM_BOT_CONFIG_JSON=biwenger-telegram:latest" \
             --set-env-vars="\
           TEMPORADA_ACTUAL=${{ env.TEMPORADA_ACTUAL }},\
@@ -715,6 +718,7 @@ jobs:
             --memory=256Mi \
             --cpu=0.5 \
             --concurrency=1 \
+            --max-instances=3 \
             --update-secrets="CHUCKNORRIS_BOT_CONFIG_JSON=chucknorris-secrets:latest" \
             --set-env-vars="\
           GIT_COMMIT=${GITHUB_SHA::7},\

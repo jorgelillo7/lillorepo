@@ -221,7 +221,7 @@ off**, so nothing spends money or touches your team until step 10 checks out.
 bazel run //packages/biwenger_tools/api:push_image_to_gcp --platforms=//platforms:linux_amd64
 gcloud run deploy biwenger-api --image $REGISTRY/api --region $REGION \
   --service-account=run-biwenger-api@$PROJECT_ID.iam.gserviceaccount.com \
-  --no-allow-unauthenticated --memory=512Mi --cpu=1 --concurrency=10 --timeout=300 \
+  --no-allow-unauthenticated --memory=512Mi --cpu=1 --concurrency=10 --max-instances=3 --timeout=300 \
   --update-secrets="BIWENGER_CREDENTIALS_JSON=biwenger-credentials:latest,TELEGRAM_BOT_CONFIG_JSON=biwenger-telegram:latest" \
   --set-env-vars="TEMPORADA_ACTUAL=26-27,GCP_PROJECT_ID=$PROJECT_ID,PERIODICO_BUCKET=$BUCKET,DRAFT_APPLY_TO_BIWENGER=false,AUTO_BID_PAUSED_UNTIL=2099-01-01,CHOLLO_MAX_BIDS=0,DAILY_LINEUP_ENABLED=false"
 API_URL=$(gcloud run services describe biwenger-api --region $REGION --format='value(status.url)')
@@ -234,7 +234,7 @@ done
 bazel run //packages/biwenger_tools/bot:push_image_to_gcp --platforms=//platforms:linux_amd64
 gcloud run deploy biwenger-bot --image $REGISTRY/bot --region $REGION \
   --service-account=run-biwenger-bot@$PROJECT_ID.iam.gserviceaccount.com \
-  --allow-unauthenticated --memory=256Mi --cpu=0.5 --concurrency=1 --timeout=300 \
+  --allow-unauthenticated --memory=256Mi --cpu=0.5 --concurrency=1 --max-instances=3 --timeout=300 \
   --update-secrets="TELEGRAM_BOT_CONFIG_JSON=biwenger-telegram:latest" \
   --set-env-vars="BIWENGER_API_URL=$API_URL"
 
@@ -317,7 +317,7 @@ whether picks are also written to Biwenger.
 
 | Piece | Free limit | What keeps you inside it |
 |---|---|---|
-| Cloud Run | 2M requests, 360k vCPU-s, 180k GiB-s / month | `min-instances` at its default **0**: nothing bills while idle |
+| Cloud Run | 2M requests, 180k vCPU-s, 360k GiB-s / month | `min-instances` at its default **0**: nothing bills while idle; `--max-instances=3` caps a flood of requests |
 | Secret Manager | 6 active versions per billing account | Regional secrets (step 6); destroy replaced versions |
 | Cloud Scheduler | 3 jobs per billing account | Two used |
 | Artifact Registry | 0.5 GB | The shared base image; delete old image digests now and then |
@@ -351,7 +351,7 @@ no key file. Skip it if the bot is all you want.
 
 ```bash
 bazel run //packages/biwenger_tools/web:push_image_to_gcp --platforms=//platforms:linux_amd64
-gcloud run deploy biwenger-summary --image $REGISTRY/web --region $REGION \
+gcloud run deploy biwenger-summary --image $REGISTRY/web --region $REGION --max-instances=3 \
   --service-account=run-biwenger-web@$PROJECT_ID.iam.gserviceaccount.com \
   --allow-unauthenticated --timeout=300 \
   --update-secrets="FLASK_WEB_CONFIG_JSON=biwenger-web:latest" \

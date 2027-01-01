@@ -109,6 +109,10 @@ if [ -z "$PROJECT" ]; then
     else
         echo "  ✅ OK — $ACCOUNT_VERSIONS/${FREE_SECRETS} versiones en la cuenta"
     fi
+    echo
+
+    python3 "$(dirname "$0")/gcp_usage.py" \
+        || echo "  🚨 Algo se pasa del free tier, o no se pudo leer el uso"
     exit 0
 fi
 
@@ -214,8 +218,8 @@ else
     SVC_COUNT=$(echo "$RUN_SERVICES" | wc -l | tr -d ' ')
     echo "  Servicios desplegados ($SVC_COUNT):"
     echo "$RUN_SERVICES" | sed 's/^/    - /'
-    echo "  Free tier: 2M requests/mes, 360k vCPU-s, 180k GiB-s (compartido con Jobs)"
-    echo "  ℹ️  Para uso real de CPU/memoria ver Cloud Console > Cloud Run > Metrics"
+    echo "  Free tier: 2M requests/mes, 180k vCPU-s, 360k GiB-s por CUENTA"
+    echo "  ℹ️  El uso real de la cuenta sale al final (modo sin --project)"
     SUM_RUN_SERVICES="$STATUS_OK — $SVC_COUNT services"
 fi
 echo
@@ -343,7 +347,7 @@ PROJECT_NUMBER=$(gcloud projects describe "$PROJECT" \
     --format="value(projectNumber)" 2>/dev/null)
 if [ -z "$BILLING_ACCOUNT" ]; then
     warn
-    SUM_BUDGET="$STATUS_WARN — sin billing account"
+    SUM_BUDGET="$STATUS_WARN — no se pudo leer (repite en un minuto: la API limita las peticiones)"
 else
     BUDGETS=$(gcloud billing budgets list --billing-account "$BILLING_ACCOUNT" \
         --format="value(displayName,amount.specifiedAmount.units,amount.specifiedAmount.currencyCode,budgetFilter.projects)" \

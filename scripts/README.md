@@ -38,7 +38,8 @@ person or a session runs it when the question comes up.
 | Script | What it does | Runs |
 |---|---|---|
 | `merge_and_watch.sh` | The `merge-deploy` skill in one command: waits for the checks, refuses a head GitHub did not check, merges, watches `deploy.yml`, lists both projects' services, lints. Only with the owner's yes for that PR | hand |
-| `check-gcp-costs.sh` | Cost and quota check for the whole billing account against the free tiers | hand |
+| `check-gcp-costs.sh` | Cost and quota check for the whole billing account against the free tiers, closing with `gcp_usage.py` | hand |
+| `gcp_usage.py` | What the account really used in a month (Cloud Run, outbound traffic, image storage) against the free tiers; `--month 2026-12` for a past one | hand |
 | `clean-images-artifact.sh` | Deletes old Artifact Registry images to stay inside the free tier, keeping every tagged index and its children | CI |
 | `security_sweep.py` | Sweeps repositories for leaked secrets, key files, advisories and risky GitHub or workflow settings (the `security-sweep` skill) | hand |
 

@@ -94,7 +94,9 @@ def label_for(path: str) -> str | None:
 
 
 def query_tests(labels: list[str]) -> list[str]:
-    expr = "kind('py_test', rdeps(//..., set({})))".format(" ".join(labels))
+    # The universe is the tests, not `//...`: that one also loads the image
+    # targets, and loading them downloads the base image (billed traffic).
+    expr = "kind('py_test', rdeps(tests(//...), set({})))".format(" ".join(labels))
     result = subprocess.run(
         ["bazel", "query", expr, "--output=label", "--keep_going"],
         cwd=REPO_ROOT,
