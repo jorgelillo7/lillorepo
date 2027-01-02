@@ -194,7 +194,17 @@ Opening the start page asks once for some of this browser's tables, at most twic
 
 ### What an evening spends
 
-**No real evening has been measured yet**, with sockets or without. Without sockets,
+**Measured, with sockets**, as `/gasto` tells it: whole UTC days of the whole account, so
+each figure is the most La penúltima can have spent.
+
+| Day | Tables in use, phones, rounds | Worker requests | Durable Object duration |
+|---|---|---|---|
+| New Year's Eve, the busiest | 3, 7, 9 | 213 (0.2 % of the day) | under 1 GB-s of 13,000 |
+| New Year's Day | 1, 3, 13 | 139 | under 1 GB-s |
+| The four days before | 0 to 1 a day, 2 phones at most | 41 to 92 | under 1 GB-s |
+
+(The tables are counted from 09:00 to 09:00 UTC, the rounds are all those of a table in
+use.) These are small evenings: a day that fills `TABS_PER_DAY` is still an estimate. Without sockets,
 the figures come from a model that replayed invented evenings against `pace`, made
 before the start page listed the tables:
 
@@ -220,12 +230,12 @@ questions and the one the notification makes to say who calls: some 70 more.
 | Durable Object duration, if every change, every socket opened and every socket closed kept the object awake 10 s on its own | 432 × 10 s × 0.128 GB = about 550 GB-s | about 23 |
 | D1 rows written | about 230 | about 430 |
 
-The duration row is the worst reading, not an expectation, and it holds fewer evenings
-than `TABS_PER_DAY`. The pricing page says that an idle object that qualifies for
-hibernation incurs no duration charges, not even in the moments before it hibernates, and
-`src/live.ts` keeps no timer and no work pending; then only the handlers' own time counts,
-a small part of this. It is the row nobody can work out from the code, so it is **the figure to read on the dashboard after the
-first real evening**: the `Live` object's duration, in GB-s, next to the requests.
+The duration row is the worst reading, and the measured days rule it out: read that way,
+New Year's Eve would have spent hundreds of GB-s, and it spent under one. An idle object
+that qualifies for hibernation incurs no duration charges, as the pricing page says, and
+`src/live.ts` keeps no timer and no work pending, so only the handlers' own time counts.
+At that pace the 55,000 requests of a full day would take under 300 GB-s: the limit that
+comes first is the Worker requests.
 
 ### What the cap does and does not guarantee
 
@@ -234,8 +244,8 @@ everybody together, so a stranger who finds the address cannot open thousands. A
 value there today, 100, a day of typical evenings is about 100 × 550 = 55,000 Worker
 requests with sockets, a little over half the allowance. With ten big evenings among
 them and twenty tables of earlier days it comes to between 80,000 and 90,000. Without sockets it is
-100 × 2,280 = 228,000, over twice it: **if the switch is left off, or the day's Durable
-Object duration proves to run out, lower `TABS_PER_DAY`** to what polling holds,
+100 × 2,280 = 228,000, over twice it: **if the switch is left off, lower
+`TABS_PER_DAY`** to what polling holds,
 about 43 such evenings. The owner is told on Telegram when the day reaches
 `MANY_TABS` tables, `NEARLY_FULL` and `TABS_PER_DAY`.
 
