@@ -115,12 +115,12 @@ of Cloudflare's free plan (Worker requests, Durable Object requests and duration
 read and written) and, for the last seven days, the Worker requests and the duration. Every
 hour the Worker SHALL look at the same figures and warn the owner when one passes `WARN_AT`
 of its limit, once a day for each limit. Figures that cannot be read SHALL NOT be told as
-zero. Without `CF_ACCOUNT` and `CF_ANALYTICS_TOKEN` Cloudflare SHALL NOT be asked.
+zero: a measure without data for a day is "–", and one under 1 is "<1". Without `CF_ACCOUNT` and `CF_ANALYTICS_TOKEN` Cloudflare SHALL NOT be asked.
 
 #### Scenario: today and the week
 - **WHEN** the connection has spent 9,100 of its 13,000 GB-s today and the owner asks
 - **THEN** each limit is told with its share, the connection's marked, and then seven days, today last
-- *Verifies:* `spend.test.ts: today is told against each limit, and the week day by day`, `spend.test.ts: in summer the day starts at two`
+- *Verifies:* `spend.test.ts: today is told against each limit and the week day by day, with no data and next to nothing told apart from zero`, `spend.test.ts: in summer the day starts at two`
 
 #### Scenario: nearly spent
 - **WHEN** one limit passes 70 %, an hour later still does, then a second one does, and the next day one does again

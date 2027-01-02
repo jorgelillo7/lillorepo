@@ -17,8 +17,8 @@ beforeEach(() => {
   Object.assign(world.env, { TELEGRAM_TOKEN: "123:secret", TELEGRAM_CHAT: "42", SITE: "https://penultima.test", CF_ACCOUNT: "acc", CF_ANALYTICS_TOKEN: "key" });
   account = {
     workers: [one("2026-12-31", { requests: 2000 }), one("2027-01-02", { requests: 1000 }), one("2027-01-02", { requests: 234 })],
-    calls: [one("2027-01-02", { requests: 50 })],
-    time: [one("2026-12-31", { duration: 550.4 }), one("2027-01-02", { duration: 9100 })],
+    calls: [],
+    time: [one("2026-12-31", { duration: 550.4 }), one("2027-01-01", { duration: 0.2 }), one("2027-01-02", { duration: 9100 })],
     rows: [one("2027-01-02", { rowsRead: 471, rowsWritten: 0 })],
   };
   analytics = () => Response.json({ data: { viewer: { accounts: [account] } }, errors: null });
@@ -31,25 +31,25 @@ afterEach(() => {
 const hour = (now: number) => worker.scheduled({ scheduledTime: now * 1000, cron: HOURLY }, world.env);
 const warnings = () => sent.mock.calls.filter(([address]) => address.endsWith("/sendMessage")).map(([, init]) => JSON.parse(init.body as string).text as string);
 
-test("today is told against each limit, and the week day by day", async () => {
+test("today is told against each limit and the week day by day, with no data and next to nothing told apart from zero", async () => {
   const text = await spend(world.env, NOW);
   expect(text).toContain("desde la 1:00");
-  expect(text.match(/^(🟢|⚠️).*/gmu)).toEqual([
-    "🟢 Peticiones: <b>1 %</b> · 1.234 de 100.000",
-    "🟢 Avisos en directo: <b>menos del 1 %</b> · 50 de 100.000",
-    "⚠️ Conexión encendida: <b>70 %</b> · 9.100 de 13.000",
-    "🟢 Lecturas: <b>menos del 1 %</b> · 471 de 5.000.000",
-    "🟢 Escrituras: <b>0 %</b> · 0 de 100.000",
+  expect(text.match(/^(🟢|⚪|⚠️).*/gmu)).toEqual([
+    "🟢 Peticiones: <b>1.234</b> · 1 %",
+    "⚪ Avisos en directo: –",
+    "⚠️ Conexión encendida: <b>9.100</b> · 70 %",
+    "🟢 Lecturas: <b>471</b> · &lt;1 %",
+    "🟢 Escrituras: <b>0</b> · 0 %",
   ]);
-  const lines = text.match(/<pre>(.*)<\/pre>/s)![1].split("\n");
+  const lines = text.match(/<pre>(.*)<\/pre>/s)![1].replaceAll("&lt;", "<").split("\n");
   expect(lines.map((line) => line.trim().split(/ {2,}/))).toEqual([
     ["peticiones", "conexión"],
-    ["dom 27", "0", "0"],
-    ["lun 28", "0", "0"],
-    ["mar 29", "0", "0"],
-    ["mié 30", "0", "0"],
+    ["dom 27", "–", "–"],
+    ["lun 28", "–", "–"],
+    ["mar 29", "–", "–"],
+    ["mié 30", "–", "–"],
     ["jue 31", "2.000", "550"],
-    ["vie 1", "0", "0"],
+    ["vie 1", "–", "<1"],
     ["sáb 2", "1.234", "9.100"],
   ]);
   expect(new Set(lines.map((line) => line.length))).toEqual(new Set([28]));
