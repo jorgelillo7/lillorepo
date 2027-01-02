@@ -18,7 +18,8 @@ const LIMITS = {
   written: { name: "Escrituras", most: 100_000 },
 };
 type Measure = keyof typeof LIMITS;
-export type Spent = Record<Measure, number>;
+/** A measure Cloudflare has nothing of that day is null, which is not the same as zero. */
+type Spent = Record<Measure, number | null>;
 const MEASURES = Object.keys(LIMITS) as Measure[];
 
 const QUERY = `query Spend($account: string!, $from: Date!, $to: Date!) {
@@ -54,16 +55,20 @@ async function spent(env: Env, now: number, before: number): Promise<[string, Sp
   const { data, errors } = (await answer.json()) as { data?: { viewer?: { accounts?: Groups[] } }; errors?: { message: string }[] | null };
   const groups = data?.viewer?.accounts?.[0];
   if (errors?.length || !groups) throw new Error(`analytics: ${errors?.[0]?.message ?? "no account"}`);
-  const total = (date: string, [group, field]: [string, string]) =>
-    groups[group].filter(({ dimensions }) => dimensions.date === date).reduce((sum, one) => sum + one.sum[field], 0);
+  const total = (date: string, [group, field]: [string, string]) => {
+    const found = groups[group].filter(({ dimensions }) => dimensions.date === date);
+    return found.length ? found.reduce((sum, one) => sum + one.sum[field], 0) : null;
+  };
   return days.map((date) => [date, Object.fromEntries(MEASURES.map((measure) => [measure, total(date, FIELDS[measure])])) as Spent]);
 }
 
-const number = (n: number) => Math.round(n).toLocaleString("es-ES", { useGrouping: "always" } as Intl.NumberFormatOptions);
-function share(measure: Measure, n: number): string {
-  const part = (100 * n) / LIMITS[measure].most;
-  return part > 0 && part < 1 ? "menos del 1 %" : `${Math.floor(part)} %`;
+/** As the phone shows it: "–" for no data, "<1" for a little that would read as nothing. */
+function number(n: number | null): string {
+  if (n === null) return "–";
+  return n > 0 && n < 1 ? "<1" : Math.floor(n).toLocaleString("es-ES", { useGrouping: "always" } as Intl.NumberFormatOptions);
 }
+const share = (measure: Measure, n: number) => `${number((100 * n) / LIMITS[measure].most)} %`;
+const html = (text: string) => text.replaceAll("<", "&lt;");
 
 /** Today against each limit and the week day by day, in Telegram's HTML. */
 export async function spend(env: Env, now: number): Promise<string> {
@@ -72,12 +77,14 @@ export async function spend(env: Env, now: number): Promise<string> {
   const today = days[days.length - 1][1];
   const from = new Date(new Date(now * 1000).setUTCHours(0, 0)).toLocaleTimeString("es-ES", { hour: "numeric", minute: "2-digit", timeZone: "Europe/Madrid" });
   const lines = MEASURES.map((measure) => {
-    const mark = today[measure] >= WARN_AT * LIMITS[measure].most ? "⚠️" : "🟢";
-    return `${mark} ${LIMITS[measure].name}: <b>${share(measure, today[measure])}</b> · ${number(today[measure])} de ${number(LIMITS[measure].most)}`;
+    const { name, most } = LIMITS[measure];
+    const n = today[measure];
+    if (n === null) return `⚪ ${name}: –`;
+    return `${n >= WARN_AT * most ? "⚠️" : "🟢"} ${name}: <b>${html(number(n))}</b> · ${html(share(measure, n))}`;
   });
   const row = (name: string, requests: string, awake: string) => name.padEnd(6) + requests.padStart(12) + awake.padStart(10);
   const week = [row("", "peticiones", "conexión"), ...days.map(([date, one]) => row(weekday(date), number(one.requests), number(one.awake)))];
-  return `💶 <b>Gasto gratis de hoy</b> · desde ${from.startsWith("1:") ? "la" : "las"} ${from}\n\n${lines.join("\n")}\n\n<pre>${week.join("\n")}</pre>\n<i>Es de toda la cuenta. Cloudflare tarda unos minutos en contarlo, y si se acaba, se para: no cobra.</i>`;
+  return `💶 <b>Gasto gratis de hoy</b> · desde ${from.startsWith("1:") ? "la" : "las"} ${from}\n\n${lines.join("\n")}\n\n<pre>${html(week.join("\n"))}</pre>\n<i>Es de toda la cuenta; «–» es que no hay dato. Cloudflare tarda unos minutos en contarlo, y si se acaba, se para: no cobra.</i>`;
 }
 
 /** Warns the owner when today's spending passes `WARN_AT` of a limit, once a day for each. */
@@ -86,10 +93,11 @@ export async function watch(env: Env, now: number): Promise<void> {
   try {
     const [[date, today]] = await spent(env, now, 0);
     for (const measure of MEASURES) {
-      if (today[measure] < WARN_AT * LIMITS[measure].most) continue;
+      const n = today[measure];
+      if (n === null || n < WARN_AT * LIMITS[measure].most) continue;
       const { meta } = await env.DB.prepare("INSERT OR IGNORE INTO warned (day, measure) VALUES (?, ?)").bind(date, measure).run();
       if (!meta.changes) continue;
-      await telegram(env, `⚠️ <b>Cloudflare, al ${share(measure, today[measure])}</b>\n\n${LIMITS[measure].name}: ${number(today[measure])} de ${number(LIMITS[measure].most)} hoy. Si se acaba, parte de La penúltima se para hasta mañana, pero no cobra. Mira /gasto`);
+      await telegram(env, `⚠️ <b>Cloudflare, al ${share(measure, n)}</b>\n\n${LIMITS[measure].name}: ${number(n)} de ${number(LIMITS[measure].most)} hoy. Si se acaba, parte de La penúltima se para hasta mañana, pero no cobra. Mira /gasto`);
     }
   } catch (error) {
     console.warn("spend not read", error instanceof Error ? error.message : "");
