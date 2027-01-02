@@ -219,7 +219,7 @@ Spanish.
   tables, phones, rounds. No name, drink or amount leaves the site. A day nobody used
   the page says nothing, except on Mondays. The owner is also told when the day's new
   tables reach `MANY_TABS`, `NEARLY_FULL` and `TABS_PER_DAY`, and can ask the bot at any time: `/ahora`,
-  `/hoy` and `/semana` (`src/bot.ts`). It answers that one chat. Without the bot's two secrets nothing
+  `/hoy`, `/semana` and `/gasto`, what is spent of the free plan (`src/bot.ts`, `src/spend.ts`). It answers that one chat. Without the bot's two secrets nothing
   is sent.
 - **The free plan** is the budget: what a night costs, and what happens at the limit,
   is in [OPERATIONS.md](OPERATIONS.md#the-free-plan-budget).
@@ -268,6 +268,7 @@ penultima/
 ├── src/live.ts           # The Durable Object of a table: its open pages' sockets, no data
 ├── src/daily.ts          # The daily task: old tables deleted, the owner's figures by Telegram
 ├── src/bot.ts            # What the owner can ask the bot
+├── src/spend.ts          # What is spent of Cloudflare's free plan, and the warning
 ├── src/push.ts           # Who to ring for a round, and the signed Web Push
 ├── src/tab.ts            # The rules of a table: one pure function per action, `LIMITS`
 ├── src/worker.ts         # Only exports the Worker, its daily task and the Durable Object

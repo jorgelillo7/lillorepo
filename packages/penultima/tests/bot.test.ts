@@ -36,7 +36,7 @@ test("every hour Telegram is told where to call and what the owner can ask, and 
   expect(hook.body.url).toBe(`${ORIGIN}/api/bot`);
   expect(password).toMatch(/^[0-9a-f]{64}$/);
   expect(commands.body.scope).toEqual({ type: "chat", chat_id: "42" });
-  expect(commands.body.commands.map(({ command }: { command: string }) => command)).toEqual(["ahora", "hoy", "semana", "help"]);
+  expect(commands.body.commands.map(({ command }: { command: string }) => command)).toEqual(["ahora", "hoy", "semana", "gasto", "help"]);
   expect(readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8")).toContain(`"${HOURLY}"`);
 });
 
@@ -80,15 +80,15 @@ test("with nobody around, now still says how many tables fit", async () => {
 });
 
 test("anything else gets the list of what can be asked", async () => {
-  for (const text of ["hola", "/start", "/help"]) expect((await ask(text)).text.match(/^\/\w+/gm)).toEqual(["/ahora", "/hoy", "/semana", "/help"]);
+  for (const text of ["hola", "/start", "/help"]) expect((await ask(text)).text.match(/^\/\w+/gm)).toEqual(["/ahora", "/hoy", "/semana", "/gasto", "/help"]);
 });
 
 test("every answer leaves the buttons in place, and each one asks what its command asks", async () => {
   const { reply_markup } = await ask("/start");
   const labels = reply_markup.keyboard.flat().map(({ text }) => text);
-  expect(labels).toHaveLength(3);
+  expect(labels).toHaveLength(4);
   expect(await Promise.all(labels.map(async (label) => (await ask(label)).text))).toEqual(
-    await Promise.all(["/ahora", "/hoy", "/semana"].map(async (command) => (await ask(command)).text)),
+    await Promise.all(["/ahora", "/hoy", "/semana", "/gasto"].map(async (command) => (await ask(command)).text)),
   );
 });
 

@@ -50,6 +50,9 @@ export interface Env {
   /** The bot and the chat that get the day's figures and may ask for more. Without them nothing is sent. */
   TELEGRAM_TOKEN?: string;
   TELEGRAM_CHAT?: string;
+  /** The account and a key that may only read its analytics, for what is spent of the free plan. Without them it is not looked at. */
+  CF_ACCOUNT?: string;
+  CF_ANALYTICS_TOKEN?: string;
   /** This site's own address, for Telegram to call. */
   SITE?: string;
 }
