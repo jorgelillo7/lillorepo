@@ -2,6 +2,12 @@
 
 What changed in the reader, newest first. The stories have their own history, in their author's repository. 📖
 
+### **Chapter 4, Outside (2 January 2027)**
+
+* **🌲 Chapter 4 is out**: the way out of the hospital, nine scenes, each in its 3D room.
+* **🧍 Who is with you is in the picture**: a character stands in the room while the story has them there, and is gone from the next page once they leave.
+* **🎴 Chapters as picture cards**: each chapter is chosen by its picture, which says whether it is not started, under way or finished, and with how many endings found.
+
 ### **Chapter 3, The Escape (17 December 2026)**
 
 * **🏫 Chapter 3 is out**: the escape through the hall, the library, the consulting room and the courtyard, each scene in its 3D room.

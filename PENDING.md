@@ -52,8 +52,7 @@ Where a chapter stands: `npm run chapter`; the order of work is the package's [`
 
 | | What is missing | Waiting on |
 |---|---|---|
-| 👤 | Chapter 3 played on a phone, from the live site | You |
-| 👤 | **Chapter 4**: the text is approved and unchanged, and played through once with the gate that covers a large chapter. Eight pictures and five rooms are made. Left: the author's word on the pictures, your yes to the rooms, three rooms, the final gate (hours: once per version of the text, well before step 8 of the skill) and the deploy | The author, then you · mid January 2027 · the package's [`chapter` skill](packages/interactive_fiction/.claude/skills/chapter/SKILL.md) |
+| ⏳ | Chapter 5: nothing to do until the author says its text is ready | The author · the package's [`chapter` skill](packages/interactive_fiction/.claude/skills/chapter/SKILL.md) |
 | 🚧 | A library page listing every series (today the root opens the first one; a second series is reachable only by its link) | A second series · the "Historias" mark on the cover is where its door goes |
 | 🚧 | Phones held upright: the game is landscape-only; the title screen shows upright, and past it a screen asks to turn (and mentions the rotation lock) | A portrait layout, if readers ask |
 | 🚧 | A custom domain and a save export code, then the Android app (a Trusted Web Activity of the site; Google Play US$25 once, content rating for horror) | Your decision: the domain costs money, and saves live per origin, so it comes before any promotion |
