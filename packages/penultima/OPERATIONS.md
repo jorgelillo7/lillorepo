@@ -10,7 +10,7 @@ is stored.
 `npm run deploy` installs the pinned Wrangler, applies the pending D1 migrations to the
 remote database and uploads the Worker with the page. It is manual, run from `master`
 after a merge; nothing in CI deploys it. There is no build step: `web/` is uploaded as
-it is. The secrets (`VAPID_KEY`, `TELEGRAM_TOKEN`, `TELEGRAM_CHAT`) are set once with
+it is. The secrets (`VAPID_KEY`, `TELEGRAM_TOKEN`, `TELEGRAM_CHAT`, `CF_ACCOUNT`, `CF_ANALYTICS_TOKEN`) are set once with
 `wrangler secret put` and a deploy keeps them; without any of them the site works,
 and only what that secret is for does not happen.
 
@@ -259,8 +259,19 @@ not sent, never with a bill. Redo this when `pace`, `CHECK`, `PING` or `TABS_PER
 changes; the test of `pace` pins its order (shorter with a round open, longer with
 quiet, then nothing), not its numbers.
 
-Usage is on the Cloudflare dashboard: the Worker's metrics for requests, the D1
-database's for rows, the Durable Object's for requests and duration.
+Usage is on the Cloudflare dashboard (the Worker's metrics for requests, the D1
+database's for rows, the Durable Object's for requests and duration) and in the bot:
+`/gasto` (`src/spend.ts`) tells today's share of each limit in the table above, for the
+whole account, and the last seven days. Every hour, at half past, the Worker looks at the
+same figures and warns the owner once a day for each limit past `WARN_AT` (70 %); the
+`warned` table remembers it. They come from Cloudflare's GraphQL analytics, some minutes
+late, so a burst can spend the day before the warning.
+
+It needs two secrets, and without them `/gasto` says so and nothing is watched:
+
+- `CF_ANALYTICS_TOKEN`: an API token with one permission, Account Analytics: Read, made
+  under My Profile → API Tokens.
+- `CF_ACCOUNT`: the account's id, which `wrangler whoami` prints.
 
 ## The day's figures
 
@@ -281,8 +292,8 @@ the clean-up. A phone is a browser's hash at a table, so the same person on two
 browsers counts twice.
 
 The owner can also ask the bot (`src/bot.ts`): `/ahora` (the last hour, and the tables
-with a round open), `/hoy` (the last 24 hours) and `/semana` (the last seven days, one
-by one), by command or with the buttons that stay under the text box. Telegram calls `/api/bot` with each message, which costs one Worker request, and
+with a round open), `/hoy` (the last 24 hours) `/semana` (the last seven days, one
+by one) and `/gasto` (the free plan, above), by command or with the buttons that stay under the text box. Telegram calls `/api/bot` with each message, which costs one Worker request, and
 the answer to that call is the bot's message. The call carries a password made from the
 bot's token; without it the address answers 404. A message from any other chat than
 `TELEGRAM_CHAT` gets no answer. Telegram is told the address (`SITE` in `wrangler.toml`)

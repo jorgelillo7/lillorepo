@@ -1,7 +1,8 @@
 // The owner asks the bot and it answers with counts. Telegram calls the Worker for each message;
 // whoever else writes to the bot gets no answer.
 
-import { DAY, count, figures, report, room, tables, type Figures } from "./daily.ts";
+import { DAY, count, figures, report, room, tables, weekday, type Figures } from "./daily.ts";
+import { spend } from "./spend.ts";
 import type { Env } from "./types.ts";
 
 const HOUR = 60 * 60;
@@ -11,12 +12,14 @@ const COMMANDS = [
   { command: "ahora", description: "Mesas en uso en la última hora" },
   { command: "hoy", description: "Las últimas 24 horas" },
   { command: "semana", description: "Los últimos 7 días, uno a uno" },
+  { command: "gasto", description: "Lo gastado hoy del plan gratis de Cloudflare" },
   { command: "help", description: "Qué sé hacer" },
 ];
 /** The buttons that stay under the text box; a tap arrives as a message with the label. */
-const BUTTONS: Record<string, string> = { "⚡ Ahora": "/ahora", "📅 Hoy": "/hoy", "🗓️ Semana": "/semana" };
+const BUTTONS: Record<string, string> = { "⚡ Ahora": "/ahora", "📅 Hoy": "/hoy", "🗓️ Semana": "/semana", "💶 Gasto": "/gasto" };
+const KEYS = Object.keys(BUTTONS).map((text) => ({ text, style: "primary" }));
 const KEYBOARD = {
-  keyboard: [Object.keys(BUTTONS).map((text) => ({ text, style: "primary" }))],
+  keyboard: [KEYS.slice(0, 2), KEYS.slice(2)],
   is_persistent: true,
   resize_keyboard: true,
   input_field_placeholder: "¿Qué miramos?",
@@ -35,9 +38,6 @@ function same(given: string, right: string): boolean {
   return different === 0;
 }
 
-const WEEK = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
-const weekday = (day: string) => `${WEEK[new Date(day).getUTCDay()]} ${Number(day.slice(8))}`;
-
 /** One line per day, in columns that fit a phone. */
 function table(days: [string, Figures][]): string {
   const lines = [["", "nuevas", "en uso", "rondas"], ...days.map(([name, { opened, used, rounds }]) => [name, opened, used, rounds].map(String))];
@@ -55,6 +55,7 @@ async function reply(env: Env, command: string, now: number, cap: number): Promi
     return `⚡ <b>Ahora mismo</b> · última hora\n\n🪑 ${count(used, "mesa en uso", "mesas en uso")}\n📱 ${count(phones, "móvil", "móviles")}\n🍻 ${count(open, "ronda abierta", "rondas abiertas")}${today}`;
   }
   if (command === "/hoy") return report(await tables(env), now, cap);
+  if (command === "/gasto") return spend(env, now);
   if (command === "/semana") {
     const { results } = await env.DB.prepare("SELECT * FROM days ORDER BY day DESC LIMIT 7").all<Figures & { day: string }>();
     const days = results.reverse().map((one): [string, Figures] => [weekday(one.day), one]);
@@ -63,7 +64,7 @@ async function reply(env: Env, command: string, now: number, cap: number): Promi
     // The short first line leaves room for the icon Telegram draws in the corner.
     return `🗓️ <b>Día a día</b>\n\n<pre>Cada día, de ${hour} a ${hour}\n${rows}</pre>\n<i>«hoy» son las últimas 24 horas.</i>`;
   }
-  return `🍻 <b>La penúltima</b>\n\n${COMMANDS.map(({ command, description }) => `/${command} · ${description}`).join("\n")}\n\n<i>Cada mañana te mando el resumen, y te aviso si el día se llena.</i>`;
+  return `🍻 <b>La penúltima</b>\n\n${COMMANDS.map(({ command, description }) => `/${command} · ${description}`).join("\n")}\n\n<i>Cada mañana te mando el resumen, y te aviso si el día se llena o si el plan gratis va por el 70 %.</i>`;
 }
 
 /** Answers a message from Telegram, or null when it is not Telegram who asks. */

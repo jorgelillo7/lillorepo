@@ -2,13 +2,14 @@
 
 Once a day the tables past their time are deleted and the owner gets the day's
 figures on Telegram; the owner is also told when a day fills up, and can ask the bot
-for the figures at any time. Only counts leave the site.
+for the figures at any time, and for what the account has spent of Cloudflare's free
+plan, which it also watches every hour. Only counts leave the site.
 
-- **Source:** `packages/penultima/src/daily.ts`, `packages/penultima/src/bot.ts`, `packages/penultima/src/app.ts`
+- **Source:** `packages/penultima/src/daily.ts`, `packages/penultima/src/bot.ts`, `packages/penultima/src/spend.ts`, `packages/penultima/src/app.ts`
   (`warn`), `packages/penultima/src/worker.ts` (`scheduled`),
   `packages/penultima/wrangler.toml` (the cron)
-- **Verified by:** `packages/penultima/tests/daily.test.ts` and `tests/bot.test.ts` (Vitest;
-  Telegram is a stand-in for `fetch`). Not covered by the tests: the crons' hours, and the cap of
+- **Verified by:** `packages/penultima/tests/daily.test.ts`, `tests/bot.test.ts` and `tests/spend.test.ts`
+  (Vitest; Telegram and Cloudflare's analytics are a stand-in for `fetch`). Not covered by the tests: the crons' hours, and the cap of
   `MOST` tables (`src/daily.ts`) on what is counted.
 
 ---
@@ -64,9 +65,9 @@ number, and none for a table that was refused.
 
 The bot SHALL answer the owner's chat with counts: `/ahora`, the tables in use in the
 last hour, their phones, how many have a round open and how many new tables still fit; `/hoy`, the last 24 hours as in
-the daily message; `/semana`, the last seven days kept and the last 24 hours. Anything
+the daily message; `/semana`, the last seven days kept and the last 24 hours; `/gasto`, the free plan (below). Anything
 else, `/start` and `/help` included, SHALL be answered with the list of commands. Every
-answer SHALL keep three buttons under the text box, one for each question. A call without the password that
+answer SHALL keep four buttons under the text box, one for each question. A call without the password that
 Telegram was given SHALL get 404, and a message from another chat SHALL get no answer.
 Every hour the Worker SHALL tell Telegram its address, that password and the commands,
 which SHALL be offered in the owner's chat only. When the figures cannot be read the owner
@@ -93,7 +94,7 @@ SHALL be told so, with a 200, and a day that cannot be kept SHALL NOT stop the d
 - *Verifies:* `bot.test.ts: anything else gets the list of what can be asked`
 
 #### Scenario: the buttons
-- **WHEN** the owner taps each of the three buttons
+- **WHEN** the owner taps each of the four buttons
 - **THEN** each gives the answer of its command
 - *Verifies:* `bot.test.ts: every answer leaves the buttons in place, and each one asks what its command asks`
 
@@ -106,6 +107,35 @@ SHALL be told so, with a 200, and a day that cannot be kept SHALL NOT stop the d
 - **WHEN** the hourly task runs, and when Telegram cannot be reached
 - **THEN** Telegram is told the address, the password and the commands for the owner's chat; a failure is logged without the token
 - *Verifies:* `bot.test.ts: every hour Telegram is told where to call and what the owner can ask, and the token is not the password`, `bot.test.ts: a bot that cannot be reached is logged without its token`
+
+### Requirement: The owner knows how much of the free plan is left
+
+`/gasto` SHALL tell what the whole account has spent since 00:00 UTC of each daily limit
+of Cloudflare's free plan (Worker requests, Durable Object requests and duration, D1 rows
+read and written) and, for the last seven days, the Worker requests and the duration. Every
+hour the Worker SHALL look at the same figures and warn the owner when one passes `WARN_AT`
+of its limit, once a day for each limit. Figures that cannot be read SHALL NOT be told as
+zero. Without `CF_ACCOUNT` and `CF_ANALYTICS_TOKEN` Cloudflare SHALL NOT be asked.
+
+#### Scenario: today and the week
+- **WHEN** the connection has spent 9,100 of its 13,000 GB-s today and the owner asks
+- **THEN** each limit is told with its share, the connection's marked, and then seven days, today last
+- *Verifies:* `spend.test.ts: today is told against each limit, and the week day by day`, `spend.test.ts: in summer the day starts at two`
+
+#### Scenario: nearly spent
+- **WHEN** one limit passes 70 %, an hour later still does, then a second one does, and the next day one does again
+- **THEN** three warnings are sent: one for each limit, and one for the new day
+- *Verifies:* `spend.test.ts: the owner is warned once a day for each limit that is nearly spent`
+
+#### Scenario: Cloudflare does not answer
+- **WHEN** the analytics refuse the key, answer with an error or know no such account
+- **THEN** no figure is told, no warning is sent, and the log has neither the key nor the account
+- *Verifies:* `spend.test.ts: figures that cannot be read are never told as zero, and the key stays out of the log`
+
+#### Scenario: no key
+- **WHEN** the key is not set and the owner asks `/gasto`
+- **THEN** the answer says the key is missing, and Cloudflare is not asked
+- *Verifies:* `spend.test.ts: without the key Cloudflare is not asked, and the owner is told what is missing`
 
 ### Requirement: The bot is optional and its token stays out of the log
 

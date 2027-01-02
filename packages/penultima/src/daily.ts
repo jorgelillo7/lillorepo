@@ -27,6 +27,9 @@ export interface Figures {
   rounds: number;
 }
 
+const WEEK = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+/** "jue 31", from a date in UTC. */
+export const weekday = (day: string) => `${WEEK[new Date(day).getUTCDay()]} ${Number(day.slice(8))}`;
 export const count = (n: number, one: string, many: string) => `<b>${n}</b> ${n === 1 ? one : many}`;
 
 /** How many tables each phone has. */
