@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { DRINKS, isOddLine, isOddPrice } from "../web/drinks.js";
+import { DRINKS, OTHERS, isOddLine, isOddPrice } from "../web/drinks.js";
 import { looksOf } from "../web/icons.js";
 
 test("a price nobody charges for a drink is told, and no usual one is", () => {
@@ -18,9 +18,12 @@ test("what was free, has no price or is no drink of the menu is never odd", () =
   expect(isOddPrice("otra:mariscada", 9000)).toBe(false);
 });
 
-test("each cola has a can of its own, and every other drink the one of its card", () => {
-  expect(["coca-cola", "coca-cola zero", "coca-cola zero zero"].map((name) => looksOf(`refresco:${name}`))).toEqual(["refresco", "zero", "zerozero"]);
-  expect(["refresco", "refresco:fanta naranja", "cubata:ron con coca-cola zero", "otra:coca-cola zero", "sin:cerveza 0,0"].map(looksOf)).toEqual(["refresco", "refresco", "cubata", "otra", "sin"]);
+test("whatever is offered by name has a drawing of its own, and what is written takes the one of its card", () => {
+  const offered = [...DRINKS.filter(({ mixers }) => !mixers).flatMap(({ id, kinds = [] }) => kinds.map((t) => `${id}:${t.toLocaleLowerCase("es")}`)), ...OTHERS.map(({ t }) => `otra:${t.toLocaleLowerCase("es")}`)];
+  const same = (of: string) => offered.filter((other) => looksOf(other) === looksOf(of));
+  expect(offered.filter((of) => same(of).length > 1)).toEqual(["vino:vino tinto", "vino:crianza"]);
+  expect(offered.filter((of) => looksOf(of) === looksOf("otra"))).toEqual([]);
+  for (const [of, card] of [["refresco:coca-cola", "refresco"], ["vino:crianza", "vino"], ["cubata:ron con coca-cola zero", "cubata"], ["otra:coca-cola zero", "otra"], ["sin:cerveza 0,0", "sin"], ["gone:x", "otra"]]) expect(looksOf(of)).toBe(looksOf(card));
 });
 
 test("a bucket or a bottle between several is not judged as one drink, and one for each is", () => {

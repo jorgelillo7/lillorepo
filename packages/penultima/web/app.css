@@ -936,7 +936,7 @@ button.kind {
   font: 400 1.2rem/1.1 var(--cartel);
 }
 
-/* The three colas, told apart by their can */
+/* The ones with a drawing, told apart without reading */
 .kind:has(.glass) {
   display: grid;
   grid-template-columns: 1.9rem 1fr;

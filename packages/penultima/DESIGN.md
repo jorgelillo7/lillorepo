@@ -56,7 +56,8 @@ vermouth with its olive and orange slice, the can, the grapes for a mosto. They 
 drink buttons, the sticker next to what somebody ordered, and the three glasses over
 the title on the way in. The three colas are the same can in three looks, for who reads the
 list from afar: red, black with a white ring (no sugar) and white with two red ones (nor
-caffeine), without any brand's drawing. No drink is a picture file, and no emoji stands for one.
+caffeine), without any brand's drawing. Whatever a list offers by name has a drawing of its own
+(`LOOKS`), the spirits of a cubata apart, and crianza shares the red wine's; what is typed by hand takes its card's. No drink is a picture file, and no emoji stands for one.
 
 ## The paper ticket
 

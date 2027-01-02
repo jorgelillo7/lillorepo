@@ -14,7 +14,7 @@ export const DRINKS = [
   { id: "tercio", one: "Tercio", many: "Tercios", cents: 350 },
   { id: "sin", one: "Cerveza 0,0", many: "Cervezas 0,0", cents: 250, told: true },
   { id: "vermu", one: "Vermú", many: "Vermús", cents: 300 },
-  { id: "vino", one: "Vino", many: "Vinos", cents: 300, kinds: ["Vino tinto", "Vino blanco", "Vino rosado"] },
+  { id: "vino", one: "Vino", many: "Vinos", cents: 300, kinds: ["Vino tinto", "Crianza", "Vino blanco", "Verdejo", "Vino rosado"] },
   {
     id: "refresco",
     one: "Refresco",
@@ -55,6 +55,7 @@ export const OTHERS = [
   { t: "Sidra", as: "cana" },
   { t: "Zumo", as: "refresco" },
   { t: "Chupito", as: "cana" },
+  { t: "Zurito", as: "cana" },
 ];
 
 export const OTHER = "otra";

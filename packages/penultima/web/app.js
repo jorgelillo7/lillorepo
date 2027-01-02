@@ -442,9 +442,10 @@ const whichSheet = (id, round, person, then) => ({
         LIKE[like],
       ),
     );
-    const group = (label, names, isOn, on) => {
+    /** `art` gives the key of each one's drawing; without it they have none. */
+    const group = (label, names, isOn, on, art) => {
       const buttons = names.map((name) => {
-        const button = h("button", { type: "button", class: "kind", "aria-pressed": String(isOn(name)), on: (event) => on(event, name, buttons) }, name.startsWith("Coca") && drinkIcon(`refresco:${name.toLocaleLowerCase("es")}`), h("span", {}, name));
+        const button = h("button", { type: "button", class: "kind", "aria-pressed": String(isOn(name)), on: (event) => on(event, name, buttons) }, art && drinkIcon(art(name.toLocaleLowerCase("es"))), h("span", {}, name));
         button.style.background = drinkColour(id);
         return button;
       });
@@ -462,11 +463,11 @@ const whichSheet = (id, round, person, then) => ({
         h("h2", {}, "¿De qué?"),
         group("Alcohol", kinds, (name) => now?.startsWith(`${name} con `), half("spirit")),
         h("h2", {}, "¿Con qué?"),
-        group("Mezcla", mixers, (name) => now?.endsWith(mixed("", name)), half("mixer")),
+        group("Mezcla", mixers, (name) => now?.endsWith(mixed("", name)), half("mixer"), (name) => `refresco:${/^(limón|naranja)$/.test(name) ? `fanta ${name}` : name}`),
       ];
     };
     return [
-      ...(mixers ? mix() : [group("Los de siempre", common.map(({ t }) => t), (name) => name === now, (event, name) => choose(event, common.find(({ t }) => t === name)))]),
+      ...(mixers ? mix() : [group("Los de siempre", common.map(({ t }) => t), (name) => name === now, (event, name) => choose(event, common.find(({ t }) => t === name)), (name) => `${id}:${name}`)]),
       h(
         "form",
         {
@@ -2836,7 +2837,7 @@ function pasteForm() {
 
 /** How many tables are asked for their news when the start page opens: the first ones, and the ones not asked for longest. */
 const FRESH = 3;
-const VERSION = "1.8.0";
+const VERSION = "1.8.1";
 const PRIVACY = "https://jorgelillo7.github.io/privacy/penultima/";
 const PLAY = "https://play.google.com/store/apps/details?id=com.jorgelillo.penultima";
 /** An iPad says it is a Mac, but no Mac has a touch screen. */
