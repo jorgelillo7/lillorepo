@@ -72,3 +72,4 @@ Where a chapter stands: `npm run chapter`; the order of work is the package's [`
 | | What is missing | Waiting on |
 |---|---|---|
 | ⏳ | Pillow past 13.0.0, for CVE-2026-137940 (medium: a crafted TIFF crashes an `ImageMath` division). Not reachable here: nothing uses `ImageMath`, and `be_water` opens only JPEG, PNG and WebP. Bump `requirements_lock.txt` and `docker/Dockerfile.base` together and rebuild the base image | A Pillow release that the [Dependabot alert](https://github.com/jorgelillo7/lillorepo/security/dependabot/59) lists as patched |
+| ⏳ | Drop the `ws` override in the `deploy/package.json` of `wishlist`, `penultima` and `interactive_fiction`: `miniflare` 5.20261217.1 pins `ws` 8.23.1, which has two denial-of-service advisories | A `wrangler` whose `miniflare` asks for `ws` 8.23.4 or later (`npm view miniflare dependencies.ws`) |

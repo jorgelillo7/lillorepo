@@ -4,5 +4,10 @@
   "description": "Cloudflare's wrangler, kept apart so the test job never installs it.",
   "devDependencies": {
     "wrangler": "4.177.0"
+  },
+  "overrides": {
+    "miniflare": {
+      "ws": "8.23.4"
+    }
   }
 }
