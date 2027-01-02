@@ -2,6 +2,12 @@
 
 What changed for whoever sits at a table, newest first. 🍻
 
+### **v1.8.1 - A Drawing for Every Drink (2 January 2027)**
+
+* **🥤 Every drink has its own drawing**: each refresco, wine, coffee and water, what is in «Otra cosa» and the mixers of a cubata, where you choose it and next to what each one ordered.
+* **🍺 Cerveza 0,0 looks like a beer**: a green bottle with its 0,0 on the label.
+* **🍷 Crianza and Verdejo** are in Vino, and **Zurito** in «Otra cosa».
+
 ### **v1.8.0 - A Photo of the Ticket (1 January 2027)**
 
 * **📸 «Foto del ticket»**: take a photo of the bar's ticket, in a round or in the final bill, and the prices fill in by themselves. Everybody pays what they had.

@@ -174,10 +174,10 @@ and in no bill) SHALL be kept and marked late, unless it is a pass.
 - **THEN** «Coca-Cola Zero Zero» comes right after «Coca-Cola Zero»
 - *Verifies:* `match.test.ts: comes right after the Zero, alone and in a cubata`
 
-#### Scenario: three colas in one list
-- **WHEN** a round has a cola, one without sugar and one with neither sugar nor caffeine
-- **THEN** each has a can of its own wherever it is drawn: where it is chosen, beside who ordered it, in the list for the bar and in its prices
-- *Verifies:* `drinks.test.ts: each cola has a can of its own, and every other drink the one of its card`
+#### Scenario: told apart without reading
+- **WHEN** a round has several drinks that a list offers by name, such as the three colas, and one typed by hand
+- **THEN** each offered one has a drawing of its own, except a crianza, which has the red wine's, and the typed one has its card's, wherever they are drawn: where it is chosen, beside who ordered it, in the list for the bar and in its prices
+- *Verifies:* `drinks.test.ts: whatever is offered by name has a drawing of its own, and what is written takes the one of its card`
 
 ### Requirement: The usual for everybody in one go
 
