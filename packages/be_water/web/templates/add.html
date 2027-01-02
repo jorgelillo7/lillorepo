@@ -3,18 +3,22 @@
 
 {% block title %}Añadir agua · Be Water{% endblock %}
 
+{% macro field_class(field, extra="") %}field{{ " " ~ extra if extra }}{{ " field--doubt" if field in doubts }}{% endmacro %}
+{% macro doubt_note(field) %}{% if field in doubts %}<p class="doubt" id="{{ field }}-doubt">Revísalo</p>{% endif %}{% endmacro %}
+{% macro described(field) %}{% if field in doubts %} aria-describedby="{{ field }}-doubt"{% endif %}{% endmacro %}
+
 {% block content %}
 <header class="page-head">
     <div>
         <h1 class="page-title">Añadir agua</h1>
-        <p class="page-lede">Haz una foto a la composición y la IA rellena los datos. Tú solo los revisas.</p>
+        <p class="page-lede">Haz una foto a la composición y se rellenan los datos. Tú solo los revisas.</p>
     </div>
 </header>
 
 <div id="processing" class="overlay" role="status" hidden>
     {{ icon('label') }}
     <p class="font-bold text-lg">Leyendo la etiqueta…</p>
-    <p class="text-sm text-ink-3">La IA está rellenando la ficha y preparando la foto. Son unos segundos.</p>
+    <p class="text-sm text-ink-3">Y preparando la foto. Son unos segundos.</p>
 </div>
 
 <div class="narrow">
@@ -26,11 +30,14 @@
 {% endif %}
 
 {% if not photo_tmp %}
-<!-- Step 1: photos. The composition one feeds the OCR and stays as proof of
-     verification; the front one (optional) is the one the ficha shows. -->
+<!-- Step 1: photos. The composition one is read in the browser and stays as proof
+     of verification; the front one (optional) is the one the ficha shows. -->
 <form id="photo-form" method="post" action="{{ url_for('add_water_photo') }}" enctype="multipart/form-data"
-      class="card card--pad mb-4 space-y-4">
+      data-reader-files="{{ reader_files }}" class="card card--pad mb-4 space-y-4">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="photo_reading">
+    <input type="hidden" name="beauty_reading">
+    <input type="file" name="studio" hidden>
     <div class="flex items-center gap-3">
         <span class="water__photo w-12 h-12 shrink-0" data-tone="1">{{ icon('camera') }}</span>
         <h2 class="section-title">Con la cámara</h2>
@@ -39,26 +46,21 @@
         <label for="photo" class="label">Foto de la composición</label>
         <!-- No `capture`: it forces the camera on mobile and hides the gallery. -->
         <input id="photo" name="photo" type="file" accept="image/*" required class="field">
-        <p class="hint">Que se lea la tabla de minerales; suele estar en el lateral o detrás.</p>
+        <p class="hint">Acércate a la tabla de minerales; suele estar en el lateral o detrás. Se lee en tu navegador (la primera vez descarga unos 20 MB) y se guarda como prueba de los datos.</p>
     </div>
+    <div aria-live="polite"><p id="reader-state" class="text-sm"></p></div>
+    <progress id="reader-bar" class="reader-bar" max="1" value="0" aria-label="Lectura de la etiqueta" hidden></progress>
     <div>
         <label for="beauty" class="label">Foto para la ficha <small>(opcional)</small></label>
         <input id="beauty" name="beauty" type="file" accept="image/*" class="field">
-        <p class="hint">El frontal de la botella. Si no la subes, se usa la de la composición.</p>
+        <p class="hint">El frontal, con la botella entera sobre una mesa y sin dedos. Si no la subes, se usa la de la composición.</p>
     </div>
-    <button class="btn btn--primary btn--block">Leer la etiqueta con IA</button>
+    <div id="bottle" class="bottle" hidden>
+        <img id="bottle-photo" alt="La botella recortada sobre blanco" class="bottle__photo">
+        <label class="check"><input type="checkbox" id="bottle-use" checked> Usar la botella recortada en la ficha</label>
+    </div>
+    <button class="btn btn--primary btn--block">Seguir</button>
 </form>
-<script nonce="{{ csp_nonce() }}">
-    document.getElementById('photo-form').addEventListener('submit', function () {
-        document.getElementById('processing').hidden = false;
-        this.querySelector('button').disabled = true;
-    });
-    // Back from a failed read can restore this page as it was left.
-    addEventListener('pageshow', function () {
-        document.getElementById('processing').hidden = true;
-        document.querySelector('#photo-form button').disabled = false;
-    });
-</script>
 <p class="text-center text-sm text-ink-3 mb-4">O rellena la ficha a mano:</p>
 {% else %}
 <div class="mb-4">
@@ -72,18 +74,18 @@
     {% if label_tmp %}<input type="hidden" name="label_tmp" value="{{ label_tmp }}">{% endif %}
     {% if ocr_fields %}<input type="hidden" name="ocr_fields" value="{{ ocr_fields }}">{% endif %}
     {% if photo_tmp and not (prefill.get('spring') and prefill.get('province')) %}
-    <div class="alert alert--warn mb-6 items-start">
+    <div class="alert alert--warn mb-6 items-start" data-reader-files="{{ reader_files }}">
         {{ icon('map') }}
         <div class="flex-1 min-w-0">
             <p class="alert__title">Falta el origen</p>
             <p class="mt-1 mb-3">
                 El manantial y la provincia suelen ir en otra cara, en la letra pequeña junto a
-                la dirección del envasador. Si la fotografías, la leo; esa foto no se guarda.
+                la dirección del envasador. Si la fotografías, la leo; esa foto no sale de tu navegador.
             </p>
             <label for="origin" class="sr-only">Foto del origen</label>
-            <input id="origin" name="origin" type="file" accept="image/*" class="field mb-3">
-            <button type="submit" formaction="{{ url_for('add_water_origin') }}"
-                    formenctype="multipart/form-data" formnovalidate
+            <input id="origin" type="file" accept="image/*" class="field mb-3">
+            <input type="hidden" id="origin_reading" name="origin_reading">
+            <button type="submit" id="origin-read" formaction="{{ url_for('add_water_origin') }}" formnovalidate
                     class="btn btn--warn btn--block">Leer esta cara</button>
         </div>
     </div>
@@ -93,11 +95,13 @@
         <div class="grid sm:grid-cols-2 gap-4">
             <div class="sm:col-span-2">
                 <label class="label" for="name">Nombre</label>
-                <input id="name" name="name" required placeholder="Agua de Benassal" value="{{ prefill.get('name', '') }}" class="field">
+                <input id="name" name="name" required placeholder="Agua de Benassal" value="{{ prefill.get('name', '') }}" class="{{ field_class('name') }}"{{ described('name') }}>
+                {{ doubt_note('name') }}
             </div>
             <div>
                 <label class="label" for="spring">Manantial</label>
-                <input id="spring" name="spring" placeholder="Font d'en Segures" value="{{ prefill.get('spring', '') }}" class="field">
+                <input id="spring" name="spring" placeholder="Font d'en Segures" value="{{ prefill.get('spring', '') }}" class="{{ field_class('spring') }}"{{ described('spring') }}>
+                {{ doubt_note('spring') }}
             </div>
             <div>
                 <label class="label" for="brand">Marca <small>(si difiere del nombre)</small></label>
@@ -114,17 +118,31 @@
             </div>
             <div>
                 <label class="label" for="province">Provincia <small>(o región)</small></label>
-                <input id="province" name="province" placeholder="Castellón" value="{{ prefill.get('province', '') }}" class="field">
+                <input id="province" name="province" placeholder="Castellón" value="{{ prefill.get('province', '') }}" class="{{ field_class('province') }}"{{ described('province') }}>
+                {{ doubt_note('province') }}
             </div>
             <div class="sm:col-span-2">
                 <label class="label" for="community">Comunidad</label>
-                <input id="community" name="community" placeholder="Comunidad Valenciana" value="{{ prefill.get('community', '') }}" class="field">
+                <input id="community" name="community" placeholder="Comunidad Valenciana" value="{{ prefill.get('community', '') }}" class="{{ field_class('community') }}"{{ described('community') }}>
+                {{ doubt_note('community') }}
             </div>
         </div>
         <label class="check">
             <input type="checkbox" name="sparkling" {% if prefill.get('sparkling') %}checked{% endif %}>
             Es agua con gas
         </label>
+        <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+                <label class="label" for="registry_id">Registro sanitario <small>(RGSEAA)</small></label>
+                <input id="registry_id" name="registry_id" placeholder="27.01234/SG" value="{{ prefill.get('registry_id', '') }}" class="{{ field_class('registry_id') }}"{{ described('registry_id') }}>
+                {{ doubt_note('registry_id') }}
+            </div>
+            <div>
+                <label class="label" for="bottler">Envasador</label>
+                <input id="bottler" name="bottler" value="{{ prefill.get('bottler', '') }}" class="{{ field_class('bottler') }}"{{ described('bottler') }}>
+                {{ doubt_note('bottler') }}
+            </div>
+        </div>
     </fieldset>
 
     <fieldset class="fieldset">
@@ -135,7 +153,8 @@
             <div>
                 <label class="label" for="{{ field }}">{{ mineral_labels[field] }}</label>
                 <input id="{{ field }}" name="{{ field }}" inputmode="decimal" placeholder="—"
-                       value="{{ prefill.get(field, '') }}" class="field num">
+                       value="{{ prefill.get(field, '') }}" class="{{ field_class(field, 'num') }}"{{ described(field) }}>
+                {{ doubt_note(field) }}
             </div>
             {% endfor %}
         </div>
@@ -149,14 +168,16 @@
             <div>
                 <label class="label" for="{{ field }}">{{ mineral_labels[field] }}</label>
                 <input id="{{ field }}" name="{{ field }}" inputmode="decimal" placeholder="—"
-                       value="{{ prefill.get(field, '') }}" class="field num">
+                       value="{{ prefill.get(field, '') }}" class="{{ field_class(field, 'num') }}"{{ described(field) }}>
+                {{ doubt_note(field) }}
             </div>
             {% endfor %}
         </div>
         <div>
             <label class="label" for="analysis_date">Fecha del análisis <small>(«CNTA, Febrero 2025» → 2025-02)</small></label>
             <input id="analysis_date" name="analysis_date" placeholder="2025-02"
-                   value="{{ prefill.get('analysis_date', '') }}" class="field num sm:w-48">
+                   value="{{ prefill.get('analysis_date', '') }}" class="{{ field_class('analysis_date', 'num sm:w-48') }}"{{ described('analysis_date') }}>
+            {{ doubt_note('analysis_date') }}
             <p class="hint">Sirve para saber qué etiqueta manda cuando dos no coinciden. No todas la imprimen.</p>
         </div>
     </fieldset>
@@ -183,4 +204,5 @@
     </div>
 </form>
 </div>
+<script type="module" src="{{ url_for('static', filename='label/add.js') }}"></script>
 {% endblock %}

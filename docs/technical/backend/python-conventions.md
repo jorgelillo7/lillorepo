@@ -155,8 +155,8 @@ A client that more than one package needs lives in `core/sdk/` and carries
 no business logic: it speaks a protocol. A client only one package needs lives
 in that package (`packages/biwenger_tools/sdk/` holds the Biwenger, Jornada
 Perfecta and Oráculo clients), and the same rule applies to it. The exception
-is a generic client the next package is likely to need: `core/sdk/http.py` and
-`core/sdk/gemini.py` have one consumer each and stay in `core`.
+is a generic client the next package is likely to need: `core/sdk/http.py`
+has one consumer and stays in `core`.
 
 **Why.** Pure logic is tested with no mocks, the service with small fakes, and
 the route only pins the wiring. A bot that decides something duplicates a rule

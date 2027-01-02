@@ -36,31 +36,15 @@ if not SECRET_KEY:
     else:
         SECRET_KEY = "dev-only-secret-key"
 
-# --- Photos + Gemini OCR ---
+# --- Photos ---
 PHOTOS_BUCKET = os.getenv("PHOTOS_BUCKET", "be-water-photos")
-GEMINI_API_KEY = _FLASK_CFG.get("gemini_api_key") or os.getenv("GEMINI_API_KEY") or ""
-# Optional second key, used only when the first one's free allowance is spent.
-# The tier belongs to the key's *project*: this one lives in a project with a
-# billing account attached, the default one does not. Empty means "never spend"
-# — the calls simply fail on quota as they did before.
-GEMINI_API_KEY_PAID = (
-    _FLASK_CFG.get("gemini_api_key_paid") or os.getenv("GEMINI_API_KEY_PAID") or ""
+# The label reader's engine and models, downloaded by the browser that reads a
+# label: the bucket serves them because Cloud Run's free egress is 1 GiB a month.
+# Published by `scripts/publish_reader.sh`; the CSP allows this folder only.
+READER_FILES_URL = os.getenv(
+    "READER_FILES_URL",
+    f"https://storage.googleapis.com/{PHOTOS_BUCKET}/reader/1",
 )
-# Pinned deliberately — see `core/sdk/gemini.DEFAULT_MODEL`. Changing it needs
-# no deploy:
-#   gcloud run services update be-water --update-env-vars GEMINI_MODEL=...
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
-# Nano Banana 2. Measured against the paid key: the 2.5 flash image model it
-# replaces answered 503 "experiencing high demand" through every retry, while
-# this one returned first time.
-GEMINI_IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image")
-
-# Paid calls a day, across the whole service, once the free allowance is spent.
-# Counted in Firestore (`repository.claim_paid_call`), so the limit holds across
-# instances and restarts. Image generation costs far more per call than the
-# label reader, hence the separate, smaller number.
-PAID_IMAGE_DAILY_CAP = int(os.getenv("BEWATER_PAID_IMAGE_DAILY_CAP", "20"))
-PAID_OCR_DAILY_CAP = int(os.getenv("BEWATER_PAID_OCR_DAILY_CAP", "100"))
 
 # --- Google Sign-In (admin + future public login) ---
 # Empty until the OAuth client exists (runbook in packages/be_water/OPERATIONS.md):

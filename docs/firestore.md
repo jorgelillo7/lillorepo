@@ -499,7 +499,7 @@ same doc and re-adds/updates are idempotent.
 | `retailer` | string / null | Supermarket own-brand owner (Lidl, Dia…), else null |
 | `sparkling` | bool | Con gas |
 | `minerals` | map&lt;string,number&gt; | Mineral vector keyed by `MINERAL_FIELDS` (mg/L except `ph`) |
-| `photo_url` | string / null | Front shot (studio-treated); the ficha image |
+| `photo_url` | string / null | Front shot, cut out on white when the contributor chose it; the ficha image |
 | `label_photo_url` | string / null | Raw composition-label shot — verification proof |
 | `verified_fields` | array&lt;string&gt; | Mineral fields confirmed against a photographed label (drive the ✓) |
 | `sources` | map&lt;string,string&gt; | Provenance of **non-label** fields: `manufacturer` / `aesan` / `manual` (label fields are implied by `verified_fields`) |

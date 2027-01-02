@@ -127,24 +127,15 @@ def scan_catalog(catalog: Optional[list[Water]] = None) -> list[PhotoStatus]:
 # production (GCS + Firestore) and returns the resulting state.
 
 
-def set_main_photo(water: Water, image_bytes: bytes, studioise: bool = True) -> str:
-    """Replace the display photo from raw bytes. With ``studioise`` (default)
-    the bytes go through the studio treatment first. Returns the public URL."""
+def set_main_photo(water: Water, image_bytes: bytes) -> str:
+    """Replace the display photo from raw bytes; a bottle already cut out on
+    the white square gets the watermark. Returns the public URL."""
     processed = photos.process_image(image_bytes)
-    final = photos.studio_photo(processed) if studioise else processed
+    final = photos.studio_photo(processed) or processed
     url = photos.upload_photo(f"{water.id}.jpg", final)
     water.photo_url = url
     repository.save_water(water)
     return url
-
-
-def rerun_studio(water: Water) -> str:
-    """Re-generate the studio photo from the current display shot and overwrite
-    it — the fix for a ``main_not_studio`` water that already has a good raw
-    front shot. Requires GEMINI_API_KEY."""
-    if not water.photo_url:
-        raise ValueError(f"{water.id} has no main photo to studio-ise")
-    return set_main_photo(water, fetch_image(water.photo_url), studioise=True)
 
 
 def replace_label(water: Water, image_bytes: bytes) -> str:

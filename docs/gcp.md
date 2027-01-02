@@ -30,7 +30,7 @@ Project: `biwenger-tools` · Region: `europe-southwest1` (Madrid)
 | `biwenger-telegram` | `{"bot_token", "chat_id", "draft_chat_id", "draft_admin_telegram_id", "webhook_secret"}` | api, scraper and bot (`TELEGRAM_BOT_CONFIG_JSON`); CI reads it to register the bot's webhook |
 | `biwenger-web` | `{"secret_key", "admin_password"}` | web (`FLASK_WEB_CONFIG_JSON`) |
 | `chucknorris-secrets` | `{"bot_token", "webhook_secret"}` | chucknorris-bot |
-| `be-water-secrets` (project `be-water-app`) | `{"secret_key", "gemini_api_key", "gemini_api_key_paid", "telegram_bot_token", "telegram_chat_id"}` | be-water |
+| `be-water-secrets` (project `be-water-app`) | `{"secret_key", "telegram_bot_token", "telegram_chat_id"}` | be-water |
 
 All secrets are regional (`europe-southwest1`). See "Cost decisions" below.
 

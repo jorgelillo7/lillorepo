@@ -29,7 +29,6 @@ logger = get_logger(__name__)
 
 WATERS = "waters"
 USERS = "users"
-USAGE = "usage"
 ANALYSES = "water_analyses"
 REVISIONS = "water_revisions"
 
@@ -293,35 +292,3 @@ def get_favorites(nickname: str, catalog: list[Water]) -> list[Water]:
         return []
     fav_ids = set(user.get("favorites", []))
     return [w for w in catalog if w.id in fav_ids]
-
-
-def claim_paid_call(kind: str, cap: int) -> bool:
-    """Count one paid call of `kind` against today's cap; False when spent.
-
-    One document per kind and UTC day, incremented in a transaction so two
-    instances cannot both take the last slot. A call is counted when it is
-    allowed, whether or not it then succeeds. If the count cannot be read or
-    written the answer is no: spend is refused rather than left uncounted.
-    """
-    if cap <= 0:
-        return False
-    doc_id = f"{kind}__{datetime.now(timezone.utc):%Y-%m-%d}"
-
-    def claim(transaction) -> bool:
-        reference = firestore.get_client().collection(USAGE).document(doc_id)
-        count = int(
-            (reference.get(transaction=transaction).to_dict() or {}).get("count", 0)
-        )
-        if count >= cap:
-            return False
-        transaction.set(reference, {"kind": kind, "count": count + 1})
-        return True
-
-    try:
-        allowed = bool(firestore.run_transaction(claim))
-    except Exception:  # any failure means "do not spend"
-        logger.error("Paid-call counter unavailable; refusing.", extra={"kind": kind})
-        return False
-    if not allowed:
-        logger.warning("Daily paid-call cap reached.", extra={"kind": kind, "cap": cap})
-    return allowed

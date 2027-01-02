@@ -215,6 +215,12 @@ chevron turns when its fold opens. Nothing else moves.
 `background_color` are the light `--bar`, so the splash is the icon on its own
 blue.
 
+## A value to look at twice
+
+`field--doubt` paints a field the label reader filled but is not sure of in the
+warning pair (`--warn-soft`, `--warn-ink`), with "Revísalo" under it, tied by
+`aria-describedby`: the colour never says it alone. Typing in it clears both.
+
 ## JS conventions
 
 Vanilla JS, as in Biwenger's DESIGN.md. Jinja renders every card once; the
@@ -225,7 +231,7 @@ as `data-pct` / `data-left` and a script in `base.html` applies them, because a
 ## Looking at it
 
 `scripts/be_water_web_fixture.py` runs the site on invented waters (no
-Firestore, no bucket, no Gemini); `/fixture/entrar/<nick>` signs in, `admin` is
+Firestore, no bucket); `/fixture/entrar/<nick>` signs in, `admin` is
 the admin. `scripts/web_shots.py` screenshots it or, with `--check`, loads every
 page at five widths in both schemes and fails on a sideways scroll or a console
 error.

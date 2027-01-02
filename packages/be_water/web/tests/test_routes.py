@@ -1,6 +1,7 @@
 """Route smoke tests with the repository patched (no Firestore)."""
 
 import io
+import json
 import re
 from unittest.mock import MagicMock, patch
 
@@ -291,7 +292,7 @@ def test_photo_uploads_are_rate_limited(client, monkeypatch):
     with (
         patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
         patch(f"{_APP}.photos.upload_photo"),
-        patch(f"{_APP}.label_ocr.extract_label", return_value={"name": "X"}),
+        _read_as({"name": "X"}),
     ):
         first = client.post(
             "/anadir/foto",
@@ -376,6 +377,12 @@ def test_places_selector_offers_waterless_provinces(client):
 
 
 _APP = "packages.be_water.web.app"
+
+
+def _read_as(*reads):
+    """What the browser read on each face, as the route gets it."""
+    answers = [{"doubts": [], **read} for read in reads] + [{"doubts": []}] * 2
+    return patch(f"{_APP}.label_reading.fields_of", side_effect=answers)
 
 
 def _login(client):
@@ -860,81 +867,101 @@ def test_slug_strips_accents_so_dedup_catches_lanjaron(client):
     mock_get.assert_called_once_with("lanjaron")
 
 
-def test_photo_flow_prefills_form_and_runs_studio(client):
-    _login(client)
-    with (
-        patch(f"{_APP}.helpers.studio_enabled", return_value=True),
-        patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
-        patch(f"{_APP}.photos.studio_photo", return_value=b"studio"),
-        patch(f"{_APP}.photos.upload_photo") as mock_upload,
-        patch(
-            f"{_APP}.label_ocr.extract_label",
-            return_value={"name": "Font Nova", "tds": 180, "spring": None},
-        ),
-    ):
-        resp = client.post(
-            "/anadir/foto",
-            data={"photo": (__import__("io").BytesIO(b"raw"), "label.jpg")},
-            content_type="multipart/form-data",
-        )
-    assert resp.status_code == 200
-    body = resp.get_data(as_text=True)
-    assert 'value="Font Nova"' in body
-    assert 'value="180"' in body
-    assert 'name="photo_tmp"' in body
-    assert 'name="label_tmp"' in body
-    assert "revisa los valores" in body
-    assert "estudio" in body
-    # Two uploads, both under uploads/ so the lifecycle rule reclaims
-    # abandoned forms: {uid}-label.jpg (raw proof) + {uid}.jpg (studio).
-    assert mock_upload.call_count == 2
-    names = [c.args[0] for c in mock_upload.call_args_list]
-    assert names[0].startswith("uploads/")
-    assert names[0].endswith("-label.jpg")
-    assert names[1].startswith("uploads/")
-    assert not names[1].endswith("-label.jpg")
-    assert mock_upload.call_args_list[1].args[1] == b"studio"
-
-
-def test_beauty_photo_becomes_the_display_shot(client):
-    """The optional front shot feeds the ficha photo — and is now read too.
-
-    Both faces go to the reader, the composition shot first; it stays the
-    verification proof and wins every field it declares."""
-    _login(client)
-    import io
-
-    with (
-        patch(f"{_APP}.photos.process_image", side_effect=[b"label", b"front"]),
-        patch(f"{_APP}.photos.upload_photo") as mock_upload,
-        patch(
-            f"{_APP}.label_ocr.extract_label", return_value={"name": "Font Nova"}
-        ) as mock_ocr,
-    ):  # noqa: E501
-        resp = client.post(
-            "/anadir/foto",
-            data={
-                "photo": (io.BytesIO(b"raw-label"), "label.jpg"),
-                "beauty": (io.BytesIO(b"raw-front"), "front.jpg"),
-            },
-            content_type="multipart/form-data",
-        )
-    assert resp.status_code == 200
-    assert mock_upload.call_count == 2
-    label_call, display_call = mock_upload.call_args_list
-    assert label_call.args[0].endswith("-label.jpg")
-    assert label_call.args[1] == b"label"
-    assert display_call.args[1] == b"front"
-    assert [c.args[0] for c in mock_ocr.call_args_list] == [b"label", b"front"]
-    # The processing overlay ships with the form for the next visitor.
-    assert 'id="processing"' in resp.get_data(as_text=True)
-
-
 _AESAN_FAKE = [
     {"name": "Font Nova", "spring": "Font Nova", "place": "X", "province": "Girona"},
     {"name": "Doble", "spring": "Sondeo 1", "place": "A", "province": "Teruel"},
     {"name": "Doble", "spring": "Sondeo 2", "place": "B", "province": "Teruel"},
 ]
+
+
+def _post_photos(client, **data):
+    data.setdefault("photo", (io.BytesIO(_real_image_bytes()), "label.jpg"))
+    with patch(f"{_APP}.photos.upload_photo") as upload:
+        response = client.post(
+            "/anadir/foto", data=data, content_type="multipart/form-data"
+        )
+    return response, {
+        "label" if c.args[0].endswith("-label.jpg") else "display": c.args[1]
+        for c in upload.call_args_list
+    }
+
+
+_LABEL_READ = json.dumps(
+    {
+        "minerals": {
+            "tds": {"value": 48, "doubt": False},
+            "sodium": {"value": 5.3, "doubt": True},
+        },
+        "lines": ["MANANTIAL ENCINAS (BADAJOZ)", "CNTA, Febrero 2025"],
+    }
+)
+
+
+def test_what_the_browser_read_prefills_the_form(client):
+    _login(client)
+    response, stored = _post_photos(client, photo_reading=_LABEL_READ)
+    body = response.get_data(as_text=True)
+    assert 'value="48"' in body and 'value="5.3"' in body
+    assert 'value="Badajoz"' in body and 'value="2025-02"' in body
+    assert re.search(r'name="ocr_fields" value="tds,sodium"', body)
+    assert set(stored) == {"label", "display"}
+    assert stored["label"] == stored["display"]
+
+
+def test_only_the_doubtful_values_are_marked(client):
+    _login(client)
+    response, _ = _post_photos(client, photo_reading=_LABEL_READ)
+    body = response.get_data(as_text=True)
+    assert 'id="sodium-doubt"' in body and 'id="tds-doubt"' not in body
+    # What is found in the text is always a guess.
+    assert 'id="province-doubt"' in body
+
+
+@pytest.mark.parametrize("reading", [None, "", "not json", "[]", '{"minerals": 3}'])
+def test_a_photo_nothing_was_read_on_is_kept(client, reading):
+    """The contributor is in front of a bottle they may not own: the photo is
+    the one thing that cannot be made again."""
+    _login(client)
+    data = {} if reading is None else {"photo_reading": reading}
+    response, stored = _post_photos(client, **data)
+    body = response.get_data(as_text=True)
+    assert "rellena a mano" in body
+    assert 'name="photo_tmp"' in body and 'name="label_tmp"' in body
+    assert set(stored) == {"label", "display"}
+
+
+def _square(color="white", size=1080) -> bytes:
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGB", (size, size), color).save(out, "JPEG")
+    return out.getvalue()
+
+
+def test_the_front_shot_or_the_cut_out_bottle_is_the_display_photo(client):
+    _login(client)
+    front = (io.BytesIO(_square("green", 60)), "front.jpg")
+    _, stored = _post_photos(client, beauty=front)
+    assert stored["display"] == photos_module.process_image(_square("green", 60))
+
+    front = (io.BytesIO(_square("green", 60)), "front.jpg")
+    _, stored = _post_photos(
+        client, beauty=front, studio=(io.BytesIO(_square()), "bottle.jpg")
+    )
+    assert stored["display"] == photos_module.studio_photo(
+        photos_module.process_image(_square())
+    )
+    # The proof stays the photo as it was taken.
+    assert stored["label"] == photos_module.process_image(_real_image_bytes())
+
+
+@pytest.mark.parametrize(
+    "cutout", [_square("black"), _square(size=500), b"not a photo"]
+)
+def test_a_cut_out_that_is_not_ours_is_not_used(client, cutout):
+    _login(client)
+    _, stored = _post_photos(client, studio=(io.BytesIO(cutout), "bottle.jpg"))
+    assert stored["display"] == stored["label"]
 
 
 def test_ocr_prefill_completes_provenance_from_aesan(client):
@@ -945,7 +972,7 @@ def test_ocr_prefill_completes_provenance_from_aesan(client):
     with (
         patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
         patch(f"{_APP}.photos.upload_photo"),
-        patch(f"{_APP}.label_ocr.extract_label", return_value={"name": "Font Nova"}),
+        _read_as({"name": "Font Nova"}),
         patch(f"{_APP}.aesan.AESAN_WATERS", _AESAN_FAKE),
     ):
         resp = client.post(
@@ -968,7 +995,7 @@ def test_aesan_prefill_skips_disagreeing_fields_on_multi_spring(client):
     with (
         patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
         patch(f"{_APP}.photos.upload_photo"),
-        patch(f"{_APP}.label_ocr.extract_label", return_value={"name": "Doble"}),
+        _read_as({"name": "Doble"}),
         patch(f"{_APP}.aesan.AESAN_WATERS", _AESAN_FAKE),
     ):
         resp = client.post(
@@ -981,96 +1008,24 @@ def test_aesan_prefill_skips_disagreeing_fields_on_multi_spring(client):
     assert "Sondeo" not in body  # spring left empty — the label must decide
 
 
-def test_non_admin_upload_skips_studio_but_keeps_ocr(client):
-    """Everyone gets the free OCR prefill; only admins pay for the studio."""
-    _login(client)  # "jorge" is not in the default admin set
-    with (
-        patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
-        patch(f"{_APP}.photos.studio_photo") as mock_studio,
-        patch(f"{_APP}.photos.upload_photo") as mock_upload,
-        patch(f"{_APP}.label_ocr.extract_label", return_value={"name": "Font Nova"}),
-    ):
-        resp = client.post(
-            "/anadir/foto",
-            data={"photo": (__import__("io").BytesIO(b"raw"), "label.jpg")},
-            content_type="multipart/form-data",
-        )
-    assert resp.status_code == 200
-    mock_studio.assert_not_called()
-    assert 'value="Font Nova"' in resp.get_data(as_text=True)  # OCR still on
-    assert mock_upload.call_args_list[1].args[1] == b"jpg"  # raw photo kept
-
-
-def test_photo_flow_studio_failure_falls_back_to_raw(client):
-    from core.sdk.gemini import GeminiError
-
+def test_an_origin_nothing_was_read_on_keeps_the_form(client):
     _login(client)
-    with (
-        patch(f"{_APP}.helpers.studio_enabled", return_value=True),
-        patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
-        patch(f"{_APP}.photos.studio_photo", side_effect=GeminiError("img boom")),
-        patch(f"{_APP}.photos.upload_photo") as mock_upload,
-        patch(f"{_APP}.label_ocr.extract_label", return_value={"name": "X"}),
-    ):
-        resp = client.post(
-            "/anadir/foto",
-            data={"photo": (__import__("io").BytesIO(b"raw"), "label.jpg")},
-            content_type="multipart/form-data",
-        )
-    assert resp.status_code == 200
-    # Display upload falls back to the processed raw photo.
-    assert mock_upload.call_args_list[1].args[1] == b"jpg"
-    body = resp.get_data(as_text=True)
-    assert "ha pasado por el estudio" not in body  # success note absent
-    assert "no pudo retocar la foto" in body  # honest failure note shown
+    response = client.post(
+        "/anadir/origen",
+        data={"name": "Fuente Dehesa", "photo_tmp": "uploads/" + "b" * 32 + ".jpg"},
+    )
+    body = response.get_data(as_text=True)
+    assert "No he encontrado el origen" in body
+    assert 'value="Fuente Dehesa"' in body and "b" * 32 in body
 
 
-def test_photo_flow_survives_gemini_failure(client):
-    """OCR down ≠ photo lost: empty form, photo kept, honest banner."""
-    from core.sdk.gemini import GeminiError
-
+def test_the_origin_readings_are_rate_limited(client):
     _login(client)
-    with (
-        patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
-        patch(f"{_APP}.photos.studio_photo", return_value=b"studio"),
-        patch(f"{_APP}.photos.upload_photo"),
-        patch(f"{_APP}.label_ocr.extract_label", side_effect=GeminiError("boom")),
-    ):
-        resp = client.post(
-            "/anadir/foto",
-            data={"photo": (__import__("io").BytesIO(b"raw"), "label.jpg")},
-            content_type="multipart/form-data",
+    with patch(f"{_APP}.helpers.PHOTO_LIMITER.allow", return_value=False):
+        body = client.post("/anadir/origen", data={"name": "Fuente Dehesa"}).get_data(
+            as_text=True
         )
-    assert resp.status_code == 200
-    body = resp.get_data(as_text=True)
-    assert 'name="photo_tmp"' in body
-    assert 'name="label_tmp"' in body
-    assert "rellena a mano" in body
-
-
-def test_photo_flow_gemini_overload_gets_honest_copy(client):
-    """A 503/429 from Gemini gets a 'try again later' banner, not a generic one."""
-    from core.sdk.gemini import GeminiError
-
-    _login(client)
-    with (
-        patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
-        patch(f"{_APP}.photos.studio_photo", return_value=b"studio"),
-        patch(f"{_APP}.photos.upload_photo"),
-        patch(
-            f"{_APP}.label_ocr.extract_label",
-            side_effect=GeminiError("busy", status_code=503),
-        ),
-    ):
-        resp = client.post(
-            "/anadir/foto",
-            data={"photo": (__import__("io").BytesIO(b"raw"), "label.jpg")},
-            content_type="multipart/form-data",
-        )
-    assert resp.status_code == 200
-    body = resp.get_data(as_text=True)
-    assert "saturado" in body
-    assert "prueba de nuevo en unos minutos" in body
+    assert "Demasiadas fotos" in body and 'value="Fuente Dehesa"' in body
 
 
 def test_add_with_photo_tmp_promotes_both_and_stores_urls(client):
@@ -1471,137 +1426,6 @@ def test_no_snapshot_when_the_composition_did_not_move(client):
     ):
         client.post("/anadir", data={"name": "Bezoya", "spring": "Sierra"})
     mock_revision.assert_not_called()
-
-
-def test_the_studio_photo_and_the_ocr_run_at_the_same_time(client, monkeypatch):
-    """They used to run in a queue and the wait was their sum.
-
-    The studio call alone can take ninety seconds, and the OCR — the one the
-    user is actually waiting for, the one that fills the form — started only
-    after it finished. Both are independent HTTP calls, so the wall clock
-    should be the slower of the two, not the total.
-    """
-    import io
-    import threading
-
-    started = threading.Barrier(2, timeout=5)
-
-    def _slow_studio(_src):
-        started.wait()  # only returns if the OCR reached here too
-        return b"studio"
-
-    def _slow_ocr(_img):
-        started.wait()
-        return {"name": "Agua"}
-
-    _login(client)
-    monkeypatch.setattr("packages.be_water.web.helpers.studio_enabled", lambda: True)
-    with client.session_transaction() as session:
-        session["nickname"] = "tester"
-
-    with (
-        patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
-        patch(f"{_APP}.photos.upload_photo"),
-        patch(f"{_APP}.photos.studio_photo", side_effect=_slow_studio),
-        patch(f"{_APP}.label_ocr.extract_label", side_effect=_slow_ocr),
-    ):
-        response = client.post(
-            "/anadir/foto",
-            data={"photo": (io.BytesIO(b"raw"), "a.jpg")},
-            content_type="multipart/form-data",
-        )
-
-    # The barrier would have timed out if either call waited for the other.
-    assert response.status_code == 200
-    assert "Agua" in response.get_data(as_text=True)
-
-
-def test_a_failed_ocr_still_saves_the_studio_photo(client, monkeypatch):
-    """Running them together must not couple their failures: the studio
-    result is uploaded even when the read that follows it fails."""
-    import io
-
-    from requests import RequestException
-
-    _login(client)
-    monkeypatch.setattr("packages.be_water.web.helpers.studio_enabled", lambda: True)
-    with client.session_transaction() as session:
-        session["nickname"] = "tester"
-
-    with (
-        patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
-        patch(f"{_APP}.photos.upload_photo") as upload,
-        patch(f"{_APP}.photos.studio_photo", return_value=b"studio"),
-        patch(
-            f"{_APP}.label_ocr.extract_label",
-            side_effect=RequestException("read timeout"),
-        ),
-    ):
-        response = client.post(
-            "/anadir/foto",
-            data={"photo": (io.BytesIO(b"raw"), "a.jpg")},
-            content_type="multipart/form-data",
-        )
-
-    assert "rellena a mano" in response.get_data(as_text=True)
-    assert any(call.args[1] == b"studio" for call in upload.call_args_list), (
-        "la foto de estudio se sube aunque el OCR falle"
-    )
-
-
-def test_a_read_timeout_is_reported_as_an_overloaded_reader(client):
-    """A timeout is what an overloaded model looks like from here.
-
-    Only a *reply* carries a 429/503, and when Gemini is busy enough the
-    request gets no reply at all. That fell through to wording that reads as
-    "your photo is unreadable", and the owner re-shot the same bottle three
-    times while the model was returning "experiencing high demand".
-    """
-    import io
-
-    from requests import Timeout
-
-    _login(client)
-    with (
-        patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
-        patch(f"{_APP}.photos.upload_photo"),
-        patch(f"{_APP}.label_ocr.extract_label", side_effect=Timeout("read timed out")),
-    ):
-        response = client.post(
-            "/anadir/foto",
-            data={"photo": (io.BytesIO(b"raw"), "a.jpg")},
-            content_type="multipart/form-data",
-        )
-
-    body = response.get_data(as_text=True)
-    assert "saturado" in body
-    assert "prueba de nuevo en unos minutos" in body
-
-
-def test_an_unreadable_label_does_not_blame_the_photo_alone(client):
-    """When the reader answers and simply could not parse it, the message
-    should not assert which of the two was at fault — we do not know."""
-    import io
-
-    from core.sdk.gemini import GeminiError
-
-    _login(client)
-    with (
-        patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
-        patch(f"{_APP}.photos.upload_photo"),
-        patch(
-            f"{_APP}.label_ocr.extract_label",
-            side_effect=GeminiError("malformed output"),
-        ),
-    ):
-        response = client.post(
-            "/anadir/foto",
-            data={"photo": (io.BytesIO(b"raw"), "a.jpg")},
-            content_type="multipart/form-data",
-        )
-
-    body = response.get_data(as_text=True)
-    assert "puede ser la foto o el lector" in body
 
 
 # --- Compositions as a dated series ----------------------------------------
@@ -2422,7 +2246,7 @@ def test_the_front_shot_is_read_too_and_only_fills_gaps(client):
     with (
         patch(f"{_APP}.photos.upload_photo"),
         patch(f"{_APP}.photos.process_image", side_effect=lambda raw: raw),
-        patch(f"{_APP}.label_ocr.extract_label", side_effect=reads),
+        _read_as(*reads),
         patch(f"{_REPO}.get_all_waters", return_value=[]),
     ):
         resp = client.post(
@@ -2457,7 +2281,7 @@ def test_the_tick_belongs_to_the_photo_that_is_stored_as_proof(client):
     with (
         patch(f"{_APP}.photos.upload_photo"),
         patch(f"{_APP}.photos.process_image", side_effect=lambda raw: raw),
-        patch(f"{_APP}.label_ocr.extract_label", side_effect=reads),
+        _read_as(*reads),
         patch(f"{_REPO}.get_all_waters", return_value=[]),
     ):
         resp = client.post(
@@ -2503,7 +2327,7 @@ def _photo_post(client, reads, extra=None):
     with (
         patch(f"{_APP}.photos.upload_photo"),
         patch(f"{_APP}.photos.process_image", side_effect=lambda raw: raw),
-        patch(f"{_APP}.label_ocr.extract_label", side_effect=reads),
+        _read_as(*reads),
         patch(f"{_REPO}.get_all_waters", return_value=[]),
     ):
         data = {
@@ -2521,12 +2345,12 @@ def test_the_origin_upload_appears_only_when_the_origin_is_missing(client):
     49. It is offered when the reader found no spring or no province."""
     _login(client)
     body = _photo_post(client, [{"name": "X", "spring": None, "province": None}])
-    assert 'name="origin"' in body.get_data(as_text=True)
+    assert 'id="origin-read"' in body.get_data(as_text=True)
 
     body = _photo_post(
         client, [{"name": "X", "spring": "Encinas", "province": "Badajoz"}]
     )
-    assert 'name="origin"' not in body.get_data(as_text=True)
+    assert 'id="origin-read"' not in body.get_data(as_text=True)
 
 
 def test_the_origin_photo_fills_the_gaps_and_keeps_what_was_typed(client):
@@ -2535,17 +2359,14 @@ def test_the_origin_photo_fills_the_gaps_and_keeps_what_was_typed(client):
     _login(client)
     with (
         patch(f"{_APP}.photos.process_image", side_effect=lambda raw: raw),
-        patch(
-            f"{_APP}.label_ocr.extract_label",
-            return_value={"spring": "Encinas", "province": "Badajoz", "tds": 999},
-        ),
+        _read_as({"spring": "Encinas", "province": "Badajoz", "tds": 999}),
         patch(f"{_REPO}.get_all_waters", return_value=[]),
     ):
         resp = client.post(
             "/anadir/origen",
             data={
                 "csrf_token": _csrf_from(client.get("/anadir").get_data(as_text=True)),
-                "origin": (io.BytesIO(b"origin-face"), "o.jpg"),
+                "origin_reading": "{}",
                 "name": "Fuente Dehesa",
                 "tds": "48",
                 "ocr_fields": "tds",
@@ -2561,29 +2382,6 @@ def test_the_origin_photo_fills_the_gaps_and_keeps_what_was_typed(client):
     # The proof photo is still the composition shot, so the ✓ set is unchanged.
     assert re.search(r'name="ocr_fields" value="tds"', body)
     assert 'value="uploads/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-label.jpg"' in body
-
-
-def test_the_origin_photo_never_becomes_the_stored_proof(client):
-    """It is a third face, read and discarded. `label_photo_url` must stay the
-    composition shot, which is what the ✓ refers to."""
-    _login(client)
-    with (
-        patch(f"{_APP}.photos.process_image", side_effect=lambda raw: raw),
-        patch(f"{_APP}.photos.upload_photo") as mock_upload,
-        patch(f"{_APP}.label_ocr.extract_label", return_value={"province": "Badajoz"}),
-        patch(f"{_REPO}.get_all_waters", return_value=[]),
-    ):
-        client.post(
-            "/anadir/origen",
-            data={
-                "csrf_token": _csrf_from(client.get("/anadir").get_data(as_text=True)),
-                "origin": (io.BytesIO(b"origin-face"), "o.jpg"),
-                "name": "X",
-                "label_tmp": "uploads/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-label.jpg",
-            },
-            content_type="multipart/form-data",
-        )
-    mock_upload.assert_not_called()
 
 
 def test_admin_page_lists_the_stranded_photos(client):
@@ -2635,17 +2433,6 @@ def test_logout_without_a_token_keeps_the_session(client):
         assert sess.get("google_email") == "admin@x.com"
 
 
-def test_the_label_read_waits_90_seconds_and_retries_once():
-    """Slow reads used to be thrown away as timeouts; the read now waits well
-    past the client default, and retries once."""
-    from packages.be_water.web import label_ocr
-
-    with patch.object(label_ocr.gemini, "generate_json", return_value={}) as call:
-        label_ocr.extract_label(b"jpeg")
-    assert call.call_args.kwargs["timeout"] == 90
-    assert call.call_args.kwargs["retries"] == 1
-
-
 # --- An upload that is not a photo ---
 
 _NOT_AN_IMAGE = b"%PDF-1.7 this is a document, not a photo"
@@ -2666,7 +2453,6 @@ def test_a_non_image_photo_gets_a_message_not_a_500(client):
     _login(client)
     with (
         patch(f"{_APP}.photos.upload_photo") as mock_upload,
-        patch(f"{_APP}.label_ocr.extract_label") as mock_read,
     ):
         resp = client.post(
             "/anadir/foto",
@@ -2676,14 +2462,12 @@ def test_a_non_image_photo_gets_a_message_not_a_500(client):
     assert resp.status_code == 200
     assert "no parece una foto" in resp.get_data(as_text=True)
     mock_upload.assert_not_called()
-    mock_read.assert_not_called()
 
 
 def test_a_non_image_front_shot_gets_a_message_not_a_500(client):
     _login(client)
     with (
         patch(f"{_APP}.photos.upload_photo"),
-        patch(f"{_APP}.label_ocr.extract_label") as mock_read,
     ):
         resp = client.post(
             "/anadir/foto",
@@ -2695,34 +2479,6 @@ def test_a_non_image_front_shot_gets_a_message_not_a_500(client):
         )
     assert resp.status_code == 200
     assert "no parece una foto" in resp.get_data(as_text=True)
-    mock_read.assert_not_called()
-
-
-def test_a_non_image_origin_photo_keeps_the_form(client):
-    """The origin face is the third photo of a form already half filled in;
-    losing the form to a bad file would cost the contributor everything."""
-    _login(client)
-    with (
-        patch(f"{_APP}.label_ocr.extract_label") as mock_read,
-        patch(f"{_REPO}.get_all_waters", return_value=[]),
-    ):
-        resp = client.post(
-            "/anadir/origen",
-            data={
-                "csrf_token": _csrf_from(client.get("/anadir").get_data(as_text=True)),
-                "origin": (io.BytesIO(_NOT_AN_IMAGE), "origen.pdf"),
-                "name": "Fuente Dehesa",
-                "photo_tmp": "uploads/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg",
-                "label_tmp": "uploads/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-label.jpg",
-            },
-            content_type="multipart/form-data",
-        )
-    body = resp.get_data(as_text=True)
-    assert resp.status_code == 200
-    assert "no parece una foto" in body
-    assert 'value="Fuente Dehesa"' in body
-    assert "uploads/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-label.jpg" in body
-    mock_read.assert_not_called()
 
 
 # --- the Telegram notice on save ---
@@ -2945,7 +2701,7 @@ def test_the_names_the_photo_flow_mints_are_names_the_save_accepts(client):
     with (
         patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
         patch(f"{_APP}.photos.upload_photo") as mock_upload,
-        patch(f"{_APP}.label_ocr.extract_label", return_value={"name": "Agua"}),
+        _read_as({"name": "Agua"}),
     ):
         resp = client.post(
             "/anadir/foto",
@@ -2963,14 +2719,14 @@ def test_a_foreign_photo_name_is_never_echoed_back_into_the_form(client):
     _login(client)
     with (
         patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
-        patch(f"{_APP}.label_ocr.extract_label", return_value={"name": "Agua"}),
+        _read_as({"name": "Agua"}),
     ):
         resp = client.post(
             "/anadir/origen",
             data={
                 "photo_tmp": "originals/font-nova.jpg",
                 "label_tmp": _GOOD_LABEL,
-                "origin": (__import__("io").BytesIO(b"raw"), "o.jpg"),
+                "origin_reading": "{}",
             },
             content_type="multipart/form-data",
         )
@@ -3012,94 +2768,6 @@ def test_a_name_that_slugs_to_nothing_is_refused_before_any_read(client):
 
 
 # --- Who may use the paid studio ---------------------------------------------
-
-
-def _as_google_admin(client, email="owner@example.com", nickname="jorgelillo"):
-    with client.session_transaction() as sess:
-        sess["nickname"] = nickname
-        sess["google_email"] = email
-
-
-def _post_photo(client):
-    return client.post(
-        "/anadir/foto",
-        data={"photo": (__import__("io").BytesIO(b"raw"), "label.jpg")},
-        content_type="multipart/form-data",
-    )
-
-
-def test_a_typed_nickname_never_reaches_the_studio(client, monkeypatch):
-    """Whatever the nickname says, nobody is an admin without a verified Google
-    identity, and with no Sign-In configured the studio is off for everyone."""
-    monkeypatch.setattr("packages.be_water.web.config.GOOGLE_CLIENT_ID", "")
-    monkeypatch.setattr(
-        "packages.be_water.web.config.ADMIN_EMAILS", {"owner@example.com"}
-    )
-    with client.session_transaction() as sess:
-        sess["nickname"] = "jorgelillo"
-    with (
-        patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
-        patch(f"{_APP}.photos.studio_photo") as mock_studio,
-        patch(f"{_APP}.photos.upload_photo"),
-        patch(f"{_APP}.label_ocr.extract_label", return_value={"name": "Agua"}),
-    ):
-        resp = _post_photo(client)
-    assert resp.status_code == 200
-    mock_studio.assert_not_called()
-
-
-def test_a_google_admin_gets_the_studio_once_sign_in_exists(client, monkeypatch):
-    monkeypatch.setattr("packages.be_water.web.config.GOOGLE_CLIENT_ID", "client-id")
-    monkeypatch.setattr(
-        "packages.be_water.web.config.ADMIN_EMAILS", {"owner@example.com"}
-    )
-    _as_google_admin(client)
-    with (
-        patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
-        patch(f"{_APP}.photos.studio_photo", return_value=b"studio") as mock_studio,
-        patch(f"{_APP}.photos.upload_photo"),
-        patch(f"{_APP}.label_ocr.extract_label", return_value={"name": "Agua"}),
-    ):
-        resp = _post_photo(client)
-    assert resp.status_code == 200
-    mock_studio.assert_called_once()
-
-
-def test_a_google_account_that_is_not_an_admin_does_not(client, monkeypatch):
-    monkeypatch.setattr("packages.be_water.web.config.GOOGLE_CLIENT_ID", "client-id")
-    monkeypatch.setattr(
-        "packages.be_water.web.config.ADMIN_EMAILS", {"owner@example.com"}
-    )
-    _as_google_admin(client, email="someone@example.com")
-    with (
-        patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
-        patch(f"{_APP}.photos.studio_photo") as mock_studio,
-        patch(f"{_APP}.photos.upload_photo"),
-        patch(f"{_APP}.label_ocr.extract_label", return_value={"name": "Agua"}),
-    ):
-        _post_photo(client)
-    mock_studio.assert_not_called()
-
-
-# --- What reaches the logs when a call fails ---------------------------------
-
-
-def test_a_failed_label_read_logs_no_exception_text(client, caplog):
-    from requests import ConnectionError as RequestsConnectionError
-
-    leaky = RequestsConnectionError(
-        "HTTPSConnectionPool: Max retries exceeded with url: /x?token=SECRET-TOKEN"
-    )
-    _login(client)
-    with (
-        caplog.at_level("INFO"),
-        patch(f"{_APP}.photos.process_image", return_value=b"jpg"),
-        patch(f"{_APP}.photos.upload_photo"),
-        patch(f"{_APP}.label_ocr.extract_label", side_effect=leaky),
-    ):
-        _post_photo(client)
-    assert "SECRET-TOKEN" not in caplog.text
-    assert any(getattr(r, "error", "") == "ConnectionError" for r in caplog.records)
 
 
 def test_the_first_row_of_photos_loads_at_once_and_the_first_first(client):
@@ -3500,29 +3168,6 @@ def test_the_same_form_sent_twice_keeps_the_photos_of_the_first(client):
         assert saved.photo_promotion_failed is False
 
 
-def test_the_origin_button_sends_the_file_and_not_only_its_name(client):
-    """The form around it is urlencoded, so the button names the encoding."""
-    _login(client)
-    page = _photo_post(client, [{"name": "X", "spring": None, "province": None}])
-    [button] = re.findall(
-        r'<button[^>]*formaction="[^"]*origen"[^>]*>', page.get_data(as_text=True)
-    )
-    assert 'formenctype="multipart/form-data"' in button
-
-
-def test_an_origin_photo_refused_early_keeps_the_reviewed_form(client):
-    _login(client)
-    with patch(f"{_APP}.helpers.PHOTO_LIMITER.allow", return_value=False):
-        resp = client.post(
-            "/anadir/origen",
-            data={"name": "Fuente Dehesa", "photo_tmp": "uploads/" + "b" * 32 + ".jpg"},
-        )
-    body = resp.get_data(as_text=True)
-    assert "Demasiadas fotos" in body
-    assert 'value="Fuente Dehesa"' in body
-    assert "b" * 32 in body
-
-
 @pytest.mark.parametrize("step", [1, 2])
 def test_a_photo_the_storage_refuses_gets_a_sentence(client, step):
     _login(client)
@@ -3530,8 +3175,7 @@ def test_a_photo_the_storage_refuses_gets_a_sentence(client, step):
     with (
         patch(f"{_APP}.photos.process_image", return_value=b"label"),
         patch(f"{_APP}.photos.upload_photo", side_effect=uploads),
-        patch(f"{_APP}.photos.studio_photo", return_value=b"studio"),
-        patch(f"{_APP}.label_ocr.extract_label", return_value={}),
+        _read_as({}),
     ):
         resp = client.post(
             "/anadir/foto",

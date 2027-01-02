@@ -1,8 +1,7 @@
 """Tests for the image pipeline in `photos.py` — process, studio, watermark.
 
 These exercise the real Pillow byte transforms (previously always mocked at the
-caller). `studio_photo`'s only external call, Gemini image generation, is
-stubbed; everything after it (canvas composition + watermark) runs for real.
+caller).
 """
 
 import io
@@ -11,7 +10,6 @@ from unittest.mock import patch
 import pytest
 from PIL import Image
 
-from core.sdk.gemini import GeminiError
 from packages.be_water.web import photos
 
 _MOD = "packages.be_water.web.photos"
@@ -60,69 +58,24 @@ def test_process_image_strips_exif():
 # --- studio_photo -----------------------------------------------------------
 
 
-def test_studio_photo_builds_square_watermarked_canvas():
-    """Gemini returns an isolated bottle; Pillow squares it onto a 1080 white
-    canvas and stamps the watermark bottom-right."""
-    bottle = _img_bytes((300, 800), color="black")
-    with patch(f"{_MOD}.gemini.generate_image", return_value=bottle):
-        out = photos.studio_photo(b"raw-bottle-photo")
-
-    canvas = Image.open(io.BytesIO(out))
-    assert canvas.format == "JPEG"
-    assert canvas.size == (photos.STUDIO_SIZE, photos.STUDIO_SIZE)  # square
-    # Top-left corner stays the white studio background.
-    assert canvas.getpixel((5, 5)) == (255, 255, 255)
-    # The watermark leaves non-white pixels in the bottom-right quadrant.
-    w, h = canvas.size
-    assert _has_non_white(canvas.crop((w // 2, h // 2, w, h)))
+def test_a_cut_out_bottle_on_white_gets_the_watermark():
+    side = photos.STUDIO_SIZE
+    cutout = Image.new("RGB", (side, side), "white")
+    cutout.paste("red", (400, 100, 680, 980))
+    buffer = io.BytesIO()
+    cutout.save(buffer, "JPEG", quality=92)
+    out = Image.open(io.BytesIO(photos.studio_photo(buffer.getvalue())))
+    assert out.format == "JPEG" and out.size == (side, side)
+    assert out.getpixel((540, 500))[0] > 200  # the bottle is still there
+    assert _has_non_white(out.crop((side * 3 // 4, side - 80, side, side)))
 
 
-def _bottle_on_backdrop(backdrop, size=(400, 800)) -> bytes:
-    """A dark bottle centred on a coloured backdrop, as the model returns it."""
-    img = Image.new("RGB", size, backdrop)
-    img.paste(Image.new("RGB", (120, 400), "navy"), (140, 200))
-    out = io.BytesIO()
-    img.save(out, "JPEG")
-    return out.getvalue()
-
-
-def test_a_near_white_studio_backdrop_is_flattened_to_white():
-    """The prompt asks for pure white and the model does not always deliver:
-    it returns its own light-grey sweep, which the square canvas then frames as
-    a grey rectangle — one ficha looking unlike every other in the grid."""
-    with patch(
-        f"{_MOD}.gemini.generate_image",
-        return_value=_bottle_on_backdrop((245, 245, 245)),
-    ):
-        out = photos.studio_photo(b"raw")
-
-    canvas = Image.open(io.BytesIO(out)).convert("RGB")
-    # Inside where the model's own backdrop landed (the 400x800 cutout is
-    # centred on the 1080 canvas), not the white margin around it.
-    assert canvas.getpixel((380, 200)) == (255, 255, 255)
-    # The bottle itself survives.
-    assert canvas.getpixel((540, 500)) != (255, 255, 255)
-
-
-def test_a_deliberately_dark_backdrop_is_left_alone():
-    """Only a white that drifted is repaired. Whitening a dark or coloured
-    background would rewrite the photograph rather than fix it."""
-    with patch(
-        f"{_MOD}.gemini.generate_image",
-        return_value=_bottle_on_backdrop((40, 40, 60)),
-    ):
-        out = photos.studio_photo(b"raw")
-
-    canvas = Image.open(io.BytesIO(out)).convert("RGB")
-    assert canvas.getpixel((380, 200)) != (255, 255, 255)
-
-
-def test_studio_photo_propagates_gemini_failure():
-    """The docstring contract: any failure raises so the caller can fall back
-    to the raw photo instead of shipping a broken studio image."""
-    with patch(f"{_MOD}.gemini.generate_image", side_effect=GeminiError("overloaded")):
-        with pytest.raises(GeminiError):
-            photos.studio_photo(b"raw")
+@pytest.mark.parametrize(
+    ("size", "color"),
+    [((1080, 1080), "black"), ((1080, 800), "white"), ((500, 500), "white")],
+)
+def test_a_photo_that_is_not_the_white_square_is_no_cut_out(size, color):
+    assert photos.studio_photo(_img_bytes(size, color)) is None
 
 
 # --- _stamp_watermark -------------------------------------------------------
@@ -240,12 +193,6 @@ def test_a_phone_jpeg_with_a_second_image_inside_is_a_jpeg(monkeypatch):
     assert photos.process_image(raw.getvalue())
 
 
-def test_a_studio_answer_that_is_no_photo_falls_back_like_any_other_failure():
-    with patch(f"{_MOD}.gemini.generate_image", return_value=b"not an image"):
-        with pytest.raises(photos.gemini.GeminiError):
-            photos.studio_photo(b"raw")
-
-
 @pytest.mark.parametrize(
     "tmp",
     [
@@ -296,18 +243,3 @@ def test_upload_names_round_trip_through_the_check():
     assert photos.is_upload_name(photos.upload_name(uid))
     assert photos.is_upload_name(photos.upload_name(uid, label=True))
     assert not photos.is_upload_name(photos.upload_name(uid.upper()))
-
-
-def test_the_studio_asks_the_daily_cap_before_the_paid_key():
-    calls = []
-    with (
-        patch(f"{_MOD}.repository.claim_paid_call", return_value=False) as claim,
-        patch(f"{_MOD}.gemini.generate_image") as generate,
-    ):
-        generate.side_effect = GeminiError("429", status_code=429)
-        with pytest.raises(GeminiError):
-            photos.studio_photo(_img_bytes((10, 10)))
-        allow = generate.call_args.kwargs["allow_fallback"]
-        assert allow() is False
-    claim.assert_called_once_with("image", photos.config.PAID_IMAGE_DAILY_CAP)
-    assert calls == []

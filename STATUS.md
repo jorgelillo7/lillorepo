@@ -105,13 +105,12 @@ Infrastructure inventory lives in `INFRA.md`; this is the capability list.
   still counts. Clausulazos are never deleted either.
 - **Reverse-engineered APIs** — Biwenger `/api/v2/*` and Jornada Perfecta
   `fitness-daily` (token captured with Frida; see `docs/external/`).
-- **Rendering** — squad and market tables to PNG (matplotlib); be_water studio
-  photos (Gemini).
+- **Rendering** — squad and market tables to PNG (matplotlib).
 - **Security** — one service account per service with minimal grants (the
   default compute account holds no role), keyless deploys from `master` only
   with every action pinned to a commit, a shared secret on the webhooks, service-to-service OIDC,
   nonce-based CSP on both webs, CSRF, rate limits keyed on the real client IP,
-  daily caps on Gemini (quota overrides on the paid project, plus a per-day counter of paid calls kept in Firestore), HTML sanitisation. No key files anywhere.
+  HTML sanitisation. No key files anywhere.
 
 ## What we know vs what we assume
 
@@ -147,7 +146,7 @@ and facts merely believed. The second table is the useful one.
 |---|---|
 | **Unverified provider facts** (table above). Three shipped defects: a legal pick rejected mid-draft, a legal XI declared impossible, and a status branch that never fired because JP spells it `sanctioned`, not `suspended`. All three were the code holding a rule the game does not have. The 2026-08-09 audit closed most of the class by reading the league settings and the live JP payload, and Biwenger's statuses are now read and compared; what remains is the two assumptions above. | **−0.05** |
 | **No revision rollback.** `clean-images-artifact.sh` keeps one digest per service, so the images older Cloud Run revisions point at are gone (verified: one surviving `biwenger-api` image against hundreds of revisions). Deliberate — free-tier headroom was preferred. Recovery from a bad deploy is revert + wait for CI, ~10 min. | **−0.10** |
-| **Boundaries assumed, not enforced.** Input from outside taken as the app's own: `be_water` promoted any object name the add form handed back, gated its paid studio on a typed nickname and sent the Gemini key in the query string — one of them with a test asserting the behaviour as correct. Closed in #728 (names accepted only in the shape the app mints, the studio behind Google Sign-In, a counted daily cap). What remains is that no review step or check looks for the class. | **−0.15** |
+| **Boundaries assumed, not enforced.** Input from outside taken as the app's own: `be_water` promoted any object name the add form handed back, gated its paid studio on a typed nickname and sent the Gemini key in the query string — one of them with a test asserting the behaviour as correct. Closed in #728 (names accepted only in the shape the app mints); the paid studio and its key are gone. What remains is that no review step or check looks for the class. | **−0.15** |
 | **Runtime dependencies wait on a hand-built image.** The lock and the base image move together and by hand, so a security release reaches production when someone rebuilds `python-base`. In November 2026 the lock was four packages behind their fixes. | **−0.10** |
 | **Bus factor 1.** Every service, SDK and runbook has one author and one operator. Not fixable with engineering. | caps the rest |
 

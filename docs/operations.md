@@ -79,7 +79,7 @@ covers keeping them alive across a dropped connection or an idle Mac.
 
 ## 🧪 Core (shared library) tests
 
-`core` is shared by every package (Firestore, GCP, Telegram, Gemini, HTTP
+`core` is shared by every package (Firestore, GCP, Telegram, HTTP
 retry, serving, web helpers, utils). Run its suite with:
 
 ```bash
@@ -212,7 +212,7 @@ packages that link that slice:
 
 | Target | When to add here |
 |---|---|
-| `//core:firestore` · `:gcp` · `:gemini` · `:http` · `:serving` · `:telegram` · `:web` | Library used by the matching `core/sdk/`, `core/serving/` or `core/web/` module |
+| `//core:firestore` · `:gcp` · `:http` · `:serving` · `:telegram` · `:web` | Library used by the matching `core/sdk/`, `core/serving/` or `core/web/` module |
 | `//packages/biwenger_tools:biwenger_sdk` · `:jp_sdk` · `:oraculo_sdk` · `:domain` | Library used by Biwenger's own clients and models (`packages/biwenger_tools/sdk/`, `domain/`); list the files in `package_srcs` too |
 | `//core:_init` (private) | Library used by `utils.py` or `constants.py` — **every** slice deps on it, so a dependency added here reaches every package |
 | `//core` (umbrella) | Never add here: it holds no sources, only the other targets |

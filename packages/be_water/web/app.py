@@ -23,7 +23,7 @@ from packages.be_water.web import (  # noqa: F401
     auth,
     config,
     helpers,
-    label_ocr,
+    label_reading,
     photos,
     repository,
 )
@@ -44,6 +44,7 @@ CSP = {
         "'self'",
         "'nonce-{nonce}'",
         "https://accounts.google.com/gsi/client",
+        "'wasm-unsafe-eval'",  # the label reader's engine, and nothing else
     ],
     "style-src": [
         "'self'",
@@ -57,9 +58,13 @@ CSP = {
     # writes itself; only attributes are allowed inline, <style> stays nonced.
     "style-src-attr": ["'unsafe-inline'"],
     "font-src": ["'self'"],
-    "img-src": ["'self'", "data:", "https://storage.googleapis.com"],
+    "img-src": ["'self'", "data:", "blob:", "https://storage.googleapis.com"],
     "frame-src": ["https://accounts.google.com/gsi/"],
-    "connect-src": ["'self'", "https://accounts.google.com/gsi/"],
+    "connect-src": [
+        "'self'",
+        "https://accounts.google.com/gsi/",
+        f"{config.READER_FILES_URL}/",
+    ],
     "manifest-src": ["'self'"],
     "worker-src": ["'self'"],
     "object-src": ["'none'"],

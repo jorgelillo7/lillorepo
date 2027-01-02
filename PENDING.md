@@ -38,7 +38,8 @@ in `STATUS.md` — neither belongs here.
 
 | | What is missing | Waiting on |
 |---|---|---|
-| ⏳ | One slow request holds the whole site: `core/serving/gunicorn.py` runs one worker with one thread and Cloud Run sends an instance up to 80 requests, so while a label is read (seconds, at worst minutes) everybody else on that instance waits. Threads, or a lower concurrency, for `be_water` alone: the launcher is shared, the rate limiter in `core/web` is not written for threads, and the photo limits count on one decoded at a time in 256 MiB | Somebody noticing it: today few people use it at once and labels are read by contributors · `core/serving/gunicorn.py`, `deploy.yml` |
+| ⏳ | One slow request holds the whole site: `core/serving/gunicorn.py` runs one worker with one thread and Cloud Run sends an instance up to 80 requests, so while photos are decoded and stored (a few seconds) everybody else on that instance waits. Threads, or a lower concurrency, for `be_water` alone: the launcher is shared, the rate limiter in `core/web` is not written for threads, and the photo limits count on one decoded at a time in 256 MiB | Somebody noticing it: today few people use it at once and labels are read in the browser · `core/serving/gunicorn.py`, `deploy.yml` |
+| 👤 | Remove what Gemini leaves behind: `gemini_api_key` and `gemini_api_key_paid` from `be-water-secrets` (new version, then destroy the old one), both keys in their projects, and the `gemini_paid` budget in `infra/budgets.tf` | The owner, once labels read well in production · `packages/be_water/OPERATIONS.md` |
 
 ## my_photos
 

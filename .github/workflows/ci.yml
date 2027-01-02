@@ -148,6 +148,11 @@ jobs:
             echo "Testing:"; echo "$TARGETS" | sed 's/^/  /'
           fi
 
+      # The label reader runs in the visitor's browser, outside Bazel. It has no
+      # dependencies and takes a second, so it is never skipped.
+      - name: Test Be Water's label reader
+        run: node --test packages/be_water/web/tests/label.test.mjs
+
       - name: Run the affected tests, with coverage
         # Deliberately not `if:` on the job — a skipped job never reports, and
         # `Test` is a required check, so the PR would block forever. The job

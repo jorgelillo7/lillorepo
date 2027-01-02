@@ -23,7 +23,7 @@ then `scripts/web_shots.py` (both docstrings say how).</sub>
 
 A collaborative catalog of Spanish bottled mineral waters, served with Flask on
 Cloud Run. Anyone with the link photographs a bottle label and the entry fills
-itself in (OCR via Gemini); the catalog crosses **mineral profile × origin** to
+itself in, read by the browser that took the photo; the catalog crosses **mineral profile × origin** to
 recommend waters similar to your favorites wherever you are.
 
 ## Architecture
@@ -45,15 +45,14 @@ graph TD
     subgraph GCP["GCP · be-water-app"]
         RUN["be-water · Cloud Run service<br/>europe-southwest1 · min 0 / max 3"]
         FS[("Firestore · europe-southwest1<br/>waters · water_analyses<br/>users · water_revisions")]
-        GCS[("be-water-photos · us-central1<br/>id.jpg · originals/<br/>uploads/ 30-day TTL")]
+        GCS[("be-water-photos · us-central1<br/>id.jpg · originals/<br/>uploads/ 30-day TTL · reader/")]
         SEC["Secret Manager<br/>be-water-secrets"]
     end
 
-    GEM["Gemini<br/>label OCR + studio photo"]
     TG["Telegram<br/>@be_water_app_bot"]
 
-    USR -->|"browse · favourite · photograph a label"| RUN
-    RUN -->|"one call, structured JSON"| GEM
+    USR -->|"browse · favourite · photos + what the browser read"| RUN
+    GCS -->|"label reader's files, once per browser"| USR
     RUN -->|"reads + writes"| FS
     RUN -->|"photos + label proof"| GCS
     SNAP -->|"compiled into the image"| RUN
@@ -77,13 +76,14 @@ Two things the picture is meant to make obvious:
 ## Main pieces (under `web/`)
 
 - **App** (`app.py` factory + `routes/`) — catalog, water page, favorites, /comunidad (ranking +
-  achievements), recommender, photo + OCR add flow, /acerca, /admin (for admins signed in with Google).
+  achievements), recommender, photo add flow, /acerca, /admin (for admins signed in with Google).
 - **Data** — `domain.py` (`Water`, with **per-field provenance** in `sources`
   and `verified_fields`), `repository.py` (Firestore), `aesan_snapshot.py` +
   `eu_snapshot.py` (the EU list of recognised waters: Spain, and the rest),
   `aesan.py` (lookups), `notifications.py` (a Telegram notice per save).
-- **Photos + AI** — `photos.py` (GCS + admin-gated *studio* treatment with
-  Gemini), `label_ocr.py` (label OCR). Shared SDK in `core/sdk/gemini.py`.
+- **Photos and labels** — `photos.py` (GCS, watermark), `static/label/` (reads
+  the label and cuts the bottle out, in the browser), `label_reading.py` (what
+  the browser read → form fields).
 - **Reusable engines** (`data_audit` is also reused by `/admin`): `provenance.py` (derives each
   value's source), `photo_audit.py` (photo diagnosis/repair), `data_audit.py`
   (verification sign-off, duplicates, suspicious values), `similarity.py`.
@@ -104,7 +104,7 @@ label from a figure somebody typed.
 
 ```mermaid
 graph LR
-    LBL["📸 Label photo<br/><i>a contributor's bottle</i>"] -->|OCR + human review| V["verified_fields<br/><b>✓ etiqueta</b>"]
+    LBL["📸 Label photo<br/><i>a contributor's bottle</i>"] -->|read in the browser + human review| V["verified_fields<br/><b>✓ etiqueta</b>"]
     TYPED["✍️ Submitted in the form"] -->|no label behind it| H["sources<br/><b>a mano</b>"]
     REG["aesan_snapshot.py<br/><i>state register</i>"] -->|name + spring + province only| A["sources<br/><b>AESAN</b>"]
 
@@ -153,10 +153,15 @@ at least one confirmed value).
   difference in TDS doesn't weigh the same as 100 mg in sodium. The
   location-based recommender reuses the engine: centroid of your favorites ×
   candidates from the area.
-- **OCR via Gemini multimodal, not Cloud Vision.** One call with the photo + a
-  structured schema returns the mineral vector already parsed as JSON, with no
-  fragile per-label regex. A human reviews and corrects before saving; if Gemini
-  fails, the form opens empty without losing the photo.
+- **Labels are read in the visitor's browser, by small open models.** The add
+  page downloads a WebAssembly engine (onnxruntime-web) and two PP-OCRv5 models
+  once, about 20 MB, and a Web Worker runs them on the phone: no key, no quota,
+  no cost per label. They return lines of text, so the minerals come out of rules
+  (`static/label/label.js`), checked by reading the table more than once and by
+  the balance of its charges. What is not sure shows in yellow for the
+  contributor to review. Measured on 27 real labels: about nine values in ten
+  right, the rest marked or left empty but for a few. A third model, U²-Net p,
+  cuts the bottle out on white for the ficha.
 - **Lightweight "auth".** Nickname login (no password), enough for use among
   friends. Google Sign-In protects a nickname that links it, and opens /admin to the
   admins' accounts (runbook in `OPERATIONS.md`).
@@ -172,5 +177,5 @@ at least one confirmed value).
   now points here too.
 - [IGME — recognised mineral waters](https://aguasmineralesytermales.igme.es/introduccion/aguas-minerales-reconocidas)
   — geological inventory with a map viewer.
-- **Real labels** (photos + Gemini) — the composition, always from the bottle.
+- **Real labels** (photos) — the composition, always from the bottle.
 - [mineralwaters.org](https://mineralwaters.org/) — cross-check for dubious compositions.

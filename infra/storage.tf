@@ -29,6 +29,15 @@ resource "google_storage_bucket" "be_water_photos" {
     retention_duration_seconds = 604800
   }
 
+  # The add page downloads the label reader's files (`reader/`) with a hash to
+  # check, which a browser only does for an answer that allows its origin.
+  cors {
+    origin          = ["https://be-water-lzqhg7kcoa-no.a.run.app", "http://localhost:8080"]
+    method          = ["GET"]
+    response_header = ["Content-Type"]
+    max_age_seconds = 86400
+  }
+
   # Unreviewed uploads expire; approved photos live outside uploads/.
   lifecycle_rule {
     action {

@@ -8,17 +8,15 @@ phone photos carry GPS and this bucket is public.
 
 import io
 import re
-from collections import Counter
 
 import google.auth
 import google.auth.transport.requests
 import requests
-from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-from core.sdk import gemini
 from core.sdk.gcp import upload_object
 from core.utils import get_logger
-from packages.be_water.web import config, repository
+from packages.be_water.web import config
 
 logger = get_logger(__name__)
 
@@ -59,49 +57,12 @@ def is_upload_name(name: str) -> bool:
 
 
 STUDIO_SIZE = 1080  # square, timeline-friendly
-# No emoji here: PIL's default font has no emoji glyphs (the 💧 silently
-# vanished from the first studio photo) — the droplet is drawn as a vector.
+MAX_CUTOUT_BYTES = 2 * 1024 * 1024
+# JPEG rounding shaves a couple of levels off pure white.
+_WHITE = 250
+# No emoji here: PIL's default font has no emoji glyphs — the droplet is drawn
+# as a vector.
 WATERMARK = "Be Water · Jorge Lillo"
-_STUDIO_PROMPT = (
-    "Aísla la botella de agua de esta foto y colócala perfectamente vertical, "
-    "centrada, sobre un fondo blanco puro uniforme, estilo fotografía de "
-    "producto de estudio. Conserva la botella y su etiqueta tal cual son, "
-    "sin inventar ni retocar texto. Devuelve solo la imagen."
-)
-
-
-# How far a pixel may sit from the detected backdrop and still count as part
-# of it. Wide enough for the gradient a studio backdrop carries, narrow enough
-# to leave a bottle's own highlights alone.
-_BACKDROP_TOLERANCE = 15
-# Below this the backdrop is a deliberate dark or coloured one, not a white
-# that drifted, and flattening it would rewrite the photo rather than fix it.
-_BACKDROP_MIN_CHANNEL = 200
-
-
-def _flatten_backdrop(img: Image.Image) -> Image.Image:
-    """Force a near-white backdrop to pure white.
-
-    The prompt asks for pure white and the model does not always deliver it: it
-    returns the bottle on its own light-grey studio sweep, which the square
-    canvas then frames as a visible grey rectangle — one ficha looking unlike
-    every other in the grid. Detected from the border rather than assumed, and
-    left alone when the backdrop is genuinely dark or coloured.
-    """
-    width, height = img.size
-    border = [img.getpixel((x, int(height * 0.06))) for x in range(0, width, 7)]
-    border += [img.getpixel((int(width * 0.04), y)) for y in range(0, height, 7)]
-    backdrop = Counter(border).most_common(1)[0][0]
-    if not isinstance(backdrop, tuple):  # an RGB image always yields a tuple
-        return img
-    if backdrop == (255, 255, 255) or min(backdrop) < _BACKDROP_MIN_CHANNEL:
-        return img
-    distance = ImageChops.difference(img, Image.new("RGB", img.size, backdrop)).convert(
-        "L"
-    )
-    mask = distance.point(lambda v: 255 if v <= _BACKDROP_TOLERANCE else 0)
-    img.paste((255, 255, 255), mask=mask.convert("1"))
-    return img
 
 
 def public_url(object_name: str) -> str:
@@ -117,6 +78,10 @@ def is_stored(object_name: str) -> bool:
 
 class NotAnImage(ValueError):
     """The upload could not be decoded as a photo."""
+
+
+class TooLarge(ValueError):
+    """The upload is past `MAX_UPLOAD_BYTES`."""
 
 
 def process_image(data: bytes) -> bytes:
@@ -142,46 +107,25 @@ def process_image(data: bytes) -> bytes:
     return out.getvalue()
 
 
-def studio_photo(raw_photo: bytes) -> bytes:
-    """Bottle shot → product-style studio photo with the brand watermark.
+def studio_photo(cutout: bytes) -> bytes | None:
+    """The bottle the browser cut out and stood on white, with the brand watermark.
 
-    Nano banana isolates the bottle upright on pure white; Pillow squares
-    the canvas and stamps the watermark. Raises on any failure — the
-    caller falls back to the raw photo (a kitchen background is worse
-    than no studio, but better than losing the add flow).
+    None when it is not the white square `static/label/cutout.js` makes: the
+    caller then keeps the photo as it was taken.
     """
-    cutout = gemini.generate_image(
-        api_key=config.GEMINI_API_KEY,
-        prompt=_STUDIO_PROMPT,
-        image_bytes=raw_photo,
-        model=config.GEMINI_IMAGE_MODEL,
-        fallback_api_key=config.GEMINI_API_KEY_PAID,
-        allow_fallback=lambda: repository.claim_paid_call(
-            "image", config.PAID_IMAGE_DAILY_CAP
-        ),
-        # 90 s (the default) is not enough once the free allowance is gone: the
-        # request is then made twice, and the paid attempt starts after the
-        # first has already burned its round trip. The add flow allows the
-        # worker 240 s and runs this beside the OCR, so waiting is affordable.
-        timeout=180,
-        # The image model answers 503 "experiencing high demand" often enough
-        # that a single attempt loses the studio photo on a busy morning. The
-        # caller degrades to the raw shot either way, so the cost of trying
-        # again is latency the add flow already budgets for.
-        retries=2,
-    )
     try:
-        opened = Image.open(io.BytesIO(cutout), formats=ACCEPTED_FORMATS).convert("RGB")
-    except (OSError, ValueError) as exc:
-        raise gemini.GeminiError("the studio answer is not a photo") from exc
-    img = _flatten_backdrop(opened)
-    img.thumbnail((int(STUDIO_SIZE * 0.86), int(STUDIO_SIZE * 0.86)))
-
-    canvas = Image.new("RGB", (STUDIO_SIZE, STUDIO_SIZE), "white")
-    canvas.paste(img, ((STUDIO_SIZE - img.width) // 2, (STUDIO_SIZE - img.height) // 2))
-
+        image = Image.open(io.BytesIO(cutout), formats=("JPEG",))
+        # Read from the header, before any pixel takes memory.
+        if image.size != (STUDIO_SIZE, STUDIO_SIZE):
+            return None
+        canvas = image.convert("RGB")
+    except (OSError, ValueError, SyntaxError):
+        return None
+    last = STUDIO_SIZE - 1
+    for x, y in ((0, 0), (last, 0), (0, last), (last, last)):
+        if min(canvas.crop((x, y, x + 1, y + 1)).tobytes()) < _WHITE:
+            return None
     _stamp_watermark(canvas)
-
     out = io.BytesIO()
     canvas.save(out, "JPEG", quality=88, optimize=True)
     return out.getvalue()

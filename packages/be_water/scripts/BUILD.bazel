@@ -3,7 +3,7 @@ load("@pypi//:requirements.bzl", "requirement")
 
 # Interactive photo audit (local, uses ADC). Read-only by default; --fix
 # mutates GCS + Firestore behind confirmations. Reuses the web library so it
-# shares the exact photo/studio/repository logic the service runs.
+# shares the exact photo/repository logic the service runs.
 py_binary(
     name = "audit_photos",
     srcs = ["audit_photos.py"],
@@ -46,15 +46,6 @@ py_binary(
     deps = ["//packages/be_water/web:web_lib"],
 )
 
-# One-shot backfill of Water.analysis_date by re-reading the stored label
-# photos through the OCR. Dry-run by default.
-py_binary(
-    name = "backfill_analysis_date",
-    srcs = ["backfill_analysis_date.py"],
-    main = "backfill_analysis_date.py",
-    deps = ["//packages/be_water/web:web_lib"],
-)
-
 # Keeps only minerals backed by a label or a recorded source: re-marks the
 # label-backed ones, removes the rest behind a revision snapshot. Dry-run
 # by default.
@@ -76,7 +67,6 @@ py_library(
         "audit_data.py",
         "audit_photos.py",
         "backfill_analyses.py",
-        "backfill_analysis_date.py",
         "backfill_sources.py",
         "purge_unbacked_minerals.py",
         "refresh_aesan_snapshot.py",

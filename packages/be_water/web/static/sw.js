@@ -1,6 +1,8 @@
 // Offline fallback for page navigations. Every other request goes straight to
 // the network: nothing else is cached, so a deploy is visible on the next load.
 const CACHE = "offline-v2";
+// The label reader keeps its own files and throws its old ones away.
+const READER = "reader-";
 const OFFLINE_URL = "/static/offline.html";
 
 self.addEventListener("install", (event) => {
@@ -13,7 +15,11 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))),
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE && !key.startsWith(READER))
+            .map((key) => caches.delete(key)),
+        ),
       )
       .then(() => self.clients.claim()),
   );

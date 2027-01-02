@@ -6,13 +6,12 @@ Two passes over the same local JSON map (resumable, git-ignored):
     # 1. Diagnose — count fichas with photos, review each, record a verdict.
     bazel run //packages/be_water/scripts:audit_photos
 
-    # 2. Fix — walk the flagged verdicts and repair (studio / re-upload / delete).
+    # 2. Fix — walk the flagged verdicts and repair (re-upload / delete).
     bazel run //packages/be_water/scripts:audit_photos -- --fix
 
 Runs locally against the be-water-app project via ADC
 (`gcloud auth application-default login`). The audit pass is read-only; --fix
-mutates GCS + Firestore and asks before every write. Studio regeneration needs
-GEMINI_API_KEY (from packages/be_water/web/.env)."""
+mutates GCS + Firestore and asks before every write."""
 
 import argparse
 import json
@@ -143,20 +142,13 @@ def _read_file_bytes(prompt: str) -> bytes | None:
 
 def _fix_main(water) -> bool:
     print("    Foto principal:")
-    choice = _prompt(
-        "      [r] regenerar studio desde la actual / [f] subir nueva foto "
-        "(ruta) / [enter] dejar: "
-    ).lower()
-    if choice == "r":
-        url = photo_audit.rerun_studio(water)
-        print(f"      studio regenerada → {url}")
+    data = _read_file_bytes(
+        "      ruta de la nueva foto principal (enter para dejar): "
+    )
+    if data:
+        url = photo_audit.set_main_photo(water, data)
+        print(f"      subida → {url}")
         return True
-    if choice == "f":
-        data = _read_file_bytes("      ruta de la nueva foto principal: ")
-        if data:
-            url = photo_audit.set_main_photo(water, data, studioise=True)
-            print(f"      subida y pasada por studio → {url}")
-            return True
     return False
 
 

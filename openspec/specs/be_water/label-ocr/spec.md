@@ -1,138 +1,122 @@
 # Capability: label-ocr
 
-Reading a bottle's composition label from a photograph: the photo the
-contributor takes becomes a prefilled form, and stays as the proof behind the
-numbers.
+Reading a bottle's label from a photograph: the photo the contributor takes
+becomes a prefilled form, and stays as the proof behind the numbers.
 
-- **Source:** `packages/be_water/web/label_ocr.py`,
-  `packages/be_water/web/routes/add.py` (`add_water_photo`)
-- **Verified by:** `packages/be_water/web/tests/test_routes.py`
+- **Source:** `packages/be_water/web/static/label/` (the reader, in the browser),
+  `packages/be_water/web/label_reading.py`,
+  `packages/be_water/web/routes/add.py` (`add_water_photo`, `add_water_origin`)
+- **Verified by:** `packages/be_water/web/tests/test_label_reading.py`,
+  `packages/be_water/web/tests/test_routes.py`, and
+  `packages/be_water/web/tests/label.test.mjs` for the browser's side
 
 ---
 
-### Requirement: The label is read into a fixed schema, and never invented
+### Requirement: Labels are read in the visitor's browser
 
-`extract_label` SHALL ask for a structured response covering the water's name,
-spring, province, community, sparkling flag, analysis date and every field in
-`MINERAL_FIELDS`, with every field nullable, and SHALL instruct the model to
-return `null` for anything the label does not print.
+The text SHALL be found and read by models that run in the contributor's own
+browser, in a Web Worker. No photo or text SHALL be sent to any outside
+service, and reading a label SHALL cost the project nothing beyond the one
+download of the reader's files.
 
-A guessed mineral value is indistinguishable from a read one once it is in the
-form, and the contributor is reviewing values they cannot check against a label
-that never carried them. Absent has to stay absent.
+Each of those files SHALL carry a hash the browser checks, and the security
+policy SHALL let the page connect only to the folder that holds them.
 
-The analysis date SHALL come back as `YYYY-MM`, or `YYYY` when the label prints
-only a year, and SHALL NOT be confused with the batch or the best-before date.
+Without JavaScript, or when the reader cannot run, the photos SHALL still be
+sent and the form filled by hand.
 
-#### Scenario: prefilled form
-- **WHEN** a label photo is uploaded **THEN** the form comes back filled with
-  what the label declared, and those mineral fields marked as label-read
-- *Verifies:* `test_photo_flow_prefills_form_and_runs_studio`,
+#### Scenario: nothing was read
+- **WHEN** the photo arrives with no reading, or with a malformed one **THEN**
+  both photos are kept and the form opens to be filled by hand
+- *Verifies:* `test_a_photo_nothing_was_read_on_is_kept`
+
+### Requirement: A reading is a proposal, and it is never trusted
+
+`fields_of` SHALL accept only a JSON reading under its size limit, and from it
+only known mineral fields whose value is a number between 0 and
+`MAX_MINERAL_VALUE`. Anything else SHALL be left out without an error: the
+reading comes from a browser, so from anybody. No text SHALL take more than a
+moment to go through, since the site serves one request at a time.
+
+#### Scenario: malformed readings and impossible values
+- **WHEN** the reading is not JSON, not an object or too long **THEN** no field
+  comes out
+- **WHEN** a value is text, negative, not finite or out of range, or the
+  mineral is unknown **THEN** it is left out and the rest stays
+- *Verifies:* `test_a_reading_that_is_not_one_gives_nothing`,
+  `test_minerals_keep_their_value_and_their_doubt`,
+  `test_an_impossible_mineral_is_left_out`,
+  `test_an_unknown_mineral_is_left_out`,
+  `test_half_a_character_is_dropped`,
+  `test_a_hostile_text_does_not_hold_the_site`
+
+### Requirement: What is in doubt says so
+
+The browser SHALL read the table more than once and mark as doubtful a value
+the readings do not agree on, or one that looks like a lost decimal comma.
+Everything taken from the running text SHALL be doubtful always. The review
+form SHALL show each doubtful field in the warning colour and with the word
+"Revísalo".
+
+The contributor has the bottle in hand: pointing at the three values worth
+checking is what makes a reader that errs now and then useful.
+
+#### Scenario: sure and doubtful
+- **WHEN** a mineral is sure and another is not **THEN** only the second is marked
+- **WHEN** a province is found in the text **THEN** it is marked
+- *Verifies:* `test_what_the_browser_read_prefills_the_form`,
+  `test_only_the_doubtful_values_are_marked`
+
+### Requirement: The rest of the label is looked for in its text
+
+From the lines of text, `fields_of` SHALL propose the spring, the province and
+its community, the date of the analysis, the sanitary registry number, the
+bottler and whether it says it has gas; and, when the text names a water of the
+recognised list, that water's name. What is not found SHALL be absent, never
+guessed.
+
+The province SHALL be the one that follows the spring: another one on the label
+is usually the bottler's address. A date SHALL be taken only beside the
+analysis or its laboratory, never the best-before date or the batch. "Sin gas"
+SHALL NOT be recorded as an answer.
+
+#### Scenario: origin, date, registry
+- **WHEN** the text names the spring, its province and a laboratory with a date
+  **THEN** all of them are proposed
+- **WHEN** the bottler is in another province **THEN** the spring's stands
+- **WHEN** a year belongs to the best-before date or to a trademark **THEN** it
+  is not taken
+- *Verifies:* `test_the_text_gives_the_identity_and_all_of_it_is_in_doubt`,
+  `test_the_province_is_the_spring_s_and_not_the_bottler_s`,
+  `test_only_the_date_of_the_analysis_is_taken`,
+  `test_a_registry_number_broken_by_spaces_is_put_together`,
+  `test_gas_is_said_and_never_denied`,
   `test_ocr_prefill_completes_provenance_from_aesan`
 
 ### Requirement: The composition shot is kept as proof, the pretty shot is optional
 
 The uploaded composition photo SHALL be processed and stored as the label
-photo, and an optional second "front of bottle" upload SHALL become the display
-photo instead of the label shot.
+photo, as it was taken. The display photo SHALL be the optional front shot, or
+the composition shot when there is none; and, when the contributor keeps the box
+ticked, the bottle the browser cut out of it and stood on white.
 
-A composition label is usually the ugly side of the bottle. Showing it as the
-catalogue thumbnail is the wrong trade — but it is the only thing that proves
-the numbers, so it is kept either way.
+The contributor SHALL see the cut-out before sending it. It is offered to
+everyone, as it costs nothing.
 
-#### Scenario: one photo or two
+#### Scenario: one photo, two, and the cut-out
 - **WHEN** only the composition photo is uploaded **THEN** it is both proof and
   display
 - **WHEN** a front shot is uploaded too **THEN** it becomes the display photo
-- *Verifies:* `test_beauty_photo_becomes_the_display_shot`
-
-### Requirement: The OCR and the studio photo run at the same time
-
-The label read and the studio-photo generation SHALL be dispatched
-concurrently, not in sequence. The studio call SHALL fire only for a
-Google-verified admin (`identity-and-moderation`); every other contributor SHALL
-still get the OCR prefill and keep their raw photo.
-
-Sequentially the wait was their sum, and the studio call alone can take ninety
-seconds — the user was waiting on the one thing they did not ask for before the
-one they did. Image generation is also the only paid call in the project, which
-is why it is restricted while the OCR is not.
-
-#### Scenario: concurrency and the admin gate
-- **WHEN** a Google-verified admin uploads a photo **THEN** both calls are in flight together
-- **WHEN** a non-admin uploads **THEN** no studio call is made and the OCR
-  prefill still arrives
-- *Verifies:* `test_the_studio_photo_and_the_ocr_run_at_the_same_time`,
-  `test_non_admin_upload_skips_studio_but_keeps_ocr`
-
-### Requirement: Either call failing must not cost the other, or the photo
-
-A failed studio call SHALL fall back to the raw photo and say so. A failed OCR
-SHALL still store the photos and open the form for manual entry.
-
-The photo is the expensive thing to reproduce — the contributor is standing in
-front of a bottle they may not own. Losing it because a model was busy is the
-one outcome worth engineering against.
-
-#### Scenario: each failure in turn
-- **WHEN** the studio call fails **THEN** the raw photo is kept, with a note
-- **WHEN** the OCR fails **THEN** the form opens empty with both photos attached
-- **WHEN** the OCR fails after a successful studio photo **THEN** the studio
-  photo is still saved
-- *Verifies:* `test_photo_flow_studio_failure_falls_back_to_raw`,
-  `test_photo_flow_survives_gemini_failure`,
-  `test_a_failed_ocr_still_saves_the_studio_photo`
-
-### Requirement: An overloaded reader says so, instead of blaming the photo
-
-When the OCR fails with a 429 or 503, **or times out**, the message SHALL say
-the reader is busy and suggest trying later; any other failure SHALL name both
-possibilities — the photo or the reader — rather than the photo alone.
-
-Only a reply carries a status code, and when the model is busy enough the
-request often gets no reply at all. That case fell through to the generic
-wording, which reads as "your photo is unreadable" and had the owner
-re-shooting the same bottle three times while the API was telling everyone else
-it was experiencing high demand.
-
-#### Scenario: overloaded, timed out, and merely unreadable
-- **WHEN** the failure is a 429/503 or a read timeout **THEN** the message says
-  the reader is saturated
-- **WHEN** it is any other failure **THEN** the message names the photo *and*
-  the reader
-- *Verifies:* `test_photo_flow_gemini_overload_gets_honest_copy`,
-  `test_an_unreadable_label_does_not_blame_the_photo_alone`
-
-### Requirement: A failed call logs its kind, not its text
-
-A failed outbound call SHALL log the exception's type and HTTP status; a
-`GeminiError`, whose message the client builds from the response body, keeps it.
-No other exception text is logged, because it can repeat the request URL.
-
-#### Scenario: a connection failure
-- **WHEN** a label read fails with an exception whose text carries a URL query
-  **THEN** that text is absent from the log and the type is present
-- *Verifies:* `test_a_failed_label_read_logs_no_exception_text`
-
-### Requirement: A slow read is waited for, not discarded
-
-The label read SHALL allow 90 s, above the client default, and SHALL retry once.
-
-The observed failure was a read timeout rather than an API error: reads that
-were merely slow were being thrown away. The worker allows 240 s, and the call
-now runs beside the studio photo rather than after it, so the wait is
-affordable.
-
-#### Scenario: 90 seconds, one retry
-- **WHEN** a label is read **THEN** the Gemini call carries `timeout=90` and
-  `retries=1`
-- *Verifies:* `test_the_label_read_waits_90_seconds_and_retries_once`
+- **WHEN** a cut-out comes with them **THEN** it is the display photo, and the
+  proof does not change
+- **WHEN** what comes as a cut-out is not one **THEN** it is not used
+- *Verifies:* `test_the_front_shot_or_the_cut_out_bottle_is_the_display_photo`,
+  `test_a_cut_out_that_is_not_ours_is_not_used`
 
 ### Requirement: Both photographed faces are read, and only one carries the ✓
 
-When an optional front photo is uploaded it SHALL be read by the same
-extractor, in parallel with the composition shot. It is already uploaded and
-already paid for, and it is a second face of the same bottle: the composition
+When an optional front photo is uploaded its text SHALL be read too. It is a
+second face of the same bottle: the composition
 shot frames the mineral table, while spring, municipality and province usually
 live elsewhere. Reading one face is how a ficha reached `verified` with no
 origin at all.
@@ -149,8 +133,7 @@ composition read **before** the merge. That photo is what is stored as
 point at a photograph that does not show it. Such a value still prefills the
 form; it simply arrives unverified.
 
-A failure of the second read SHALL be logged and ignored. It is a bonus, and
-losing it must never cost the submission the composition shot already paid for.
+A failure of the second read SHALL be ignored: it is a bonus.
 
 #### Scenario: two faces, one prefill
 - **WHEN** the composition read has no spring or province and the front read
@@ -166,8 +149,7 @@ losing it must never cost the submission the composition shot already paid for.
   `test_an_empty_string_is_a_gap`,
   `test_no_second_face_changes_nothing`,
   `test_the_front_shot_is_read_too_and_only_fills_gaps`,
-  `test_the_tick_belongs_to_the_photo_that_is_stored_as_proof`,
-  `test_beauty_photo_becomes_the_display_shot`
+  `test_the_tick_belongs_to_the_photo_that_is_stored_as_proof`
 
 ### Requirement: A third face is offered only when the origin is still missing
 
@@ -176,8 +158,8 @@ one more upload for the face that carries the origin — typically the small
 print beside the bottler's address. It SHALL NOT appear otherwise: 2 fichas in
 51 need it, and the form must not get heavier for the other 49.
 
-`POST /anadir/origen` SHALL read that photo and **discard it**. It never
-becomes `label_photo_url` and never reaches storage: the composition shot stays
+That photo SHALL be read in the browser and **never sent**: `POST /anadir/origen`
+takes only its text. It never becomes `label_photo_url`: the composition shot stays
 the verification proof, and `ocr_fields` is carried through untouched, so
 nothing this face declares can earn a ✓.
 
@@ -193,7 +175,8 @@ can be typed by hand.
 - **WHEN** it found both **THEN** it is not
 - **WHEN** the origin face is read **THEN** the gaps fill, typed values stand,
   and `ocr_fields` is unchanged
-- **WHEN** it is read **THEN** no photo is uploaded to storage
+- **WHEN** nothing is found in it **THEN** the form keeps its state
 - *Verifies:* `test_the_origin_upload_appears_only_when_the_origin_is_missing`,
   `test_the_origin_photo_fills_the_gaps_and_keeps_what_was_typed`,
-  `test_the_origin_photo_never_becomes_the_stored_proof`
+  `test_an_origin_nothing_was_read_on_keeps_the_form`,
+  `test_the_origin_readings_are_rate_limited`

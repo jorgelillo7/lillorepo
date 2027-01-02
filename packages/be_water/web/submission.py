@@ -85,7 +85,7 @@ def parse_minerals(form: Mapping) -> dict:
     return minerals
 
 
-_MONTHS = {
+MONTHS = {
     "enero": "01",
     "febrero": "02",
     "marzo": "03",
@@ -126,8 +126,8 @@ def _parse_analysis_date(raw: Optional[str]) -> Optional[str]:
         year, month = iso.group(1), iso.group(2)
         return f"{year}-{int(month):02d}" if month and 1 <= int(month) <= 12 else year
     spanish = _ES_DATE.match(unidecode(text).replace("de ", "").strip())
-    if spanish and spanish.group(1) in _MONTHS:
-        return f"{spanish.group(2)}-{_MONTHS[spanish.group(1)]}"
+    if spanish and spanish.group(1) in MONTHS:
+        return f"{spanish.group(2)}-{MONTHS[spanish.group(1)]}"
     return None
 
 

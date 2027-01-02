@@ -25,7 +25,6 @@ python_service(
         core_deps = [
             "//core:firestore",
             "//core:gcp",
-            "//core:gemini",
             "//core:serving",
             "//core:telegram",
             "//core:web",

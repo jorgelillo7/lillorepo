@@ -3,6 +3,7 @@
 import io
 from unittest.mock import patch
 
+import pytest
 from PIL import Image
 
 from packages.be_water.web import photo_audit
@@ -82,21 +83,22 @@ def test_scan_catalog_survives_unreadable_photo():
 # --- repair operations ------------------------------------------------------
 
 
-def test_rerun_studio_overwrites_main():
-    water = _water("bezoya", photo_url="https://x/bezoya.jpg")
+@pytest.mark.parametrize(
+    ("cutout", "stored"), [(b"marked", b"marked"), (None, b"proc")]
+)
+def test_a_new_main_photo_overwrites_the_old_one(cutout, stored):
+    water = _water("bezoya", photo_url="https://x/old.jpg")
     with (
-        patch(f"{_MOD}.fetch_image", return_value=b"raw"),
         patch(f"{_MOD}.photos.process_image", return_value=b"proc"),
-        patch(f"{_MOD}.photos.studio_photo", return_value=b"studio") as studio,
+        patch(f"{_MOD}.photos.studio_photo", return_value=cutout),
         patch(
             f"{_MOD}.photos.upload_photo", return_value="https://x/bezoya.jpg"
         ) as upload,
         patch(f"{_MOD}.repository.save_water") as save,
     ):
-        url = photo_audit.rerun_studio(water)
+        url = photo_audit.set_main_photo(water, b"raw")
 
-    studio.assert_called_once_with(b"proc")
-    upload.assert_called_once_with("bezoya.jpg", b"studio")
+    upload.assert_called_once_with("bezoya.jpg", stored)
     save.assert_called_once()
     assert water.photo_url == url == "https://x/bezoya.jpg"
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the Be Water web on invented data: no Firestore, no bucket, no Gemini.
+"""Run the Be Water web on invented data: no Firestore, no bucket.
 
     bazel build //packages/be_water/web:tailwind
     python3 scripts/be_water_web_fixture.py [--port 8766]
@@ -10,6 +10,10 @@ contributors are made up; photos are drawn here and served by this process.
 
     /fixture/entrar/<nick>   signs in as that nickname (`admin` is the admin)
     /fixture/salir           signs out
+
+Adding a water works up to the review form, label reading included: set
+`READER_FILES_DIR` to a folder with the reader's files (`publish_reader.sh` says
+which). The uploaded photos stay in this process.
 
 Needs the web's own dependencies (packages/be_water/web/requirements.txt) and
 Pillow in the Python that runs it, outside the lock on purpose.
@@ -31,6 +35,9 @@ os.environ.update(
     SESSION_COOKIE_SECURE="false",
     GIT_COMMIT="a1b2c3d",
     BEWATER_ADMIN_EMAILS="admin@example.com",
+    READER_FILES_URL=os.environ.get(
+        "READER_FILES_URL", "http://127.0.0.1:8766/fixture/reader"
+    ),
     GOOGLE_CLIENT_ID="fixture.apps.googleusercontent.com",
 )
 
@@ -38,7 +45,7 @@ from flask import Response, redirect, request, send_file, session  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 
 from packages.be_water.web import app as app_module  # noqa: E402
-from packages.be_water.web import repository  # noqa: E402
+from packages.be_water.web import photos, repository  # noqa: E402
 from packages.be_water.web.domain import Water  # noqa: E402
 
 LABEL = ["tds", "calcium", "magnesium", "sodium", "bicarbonate"]
@@ -122,13 +129,16 @@ stubs = {
         w for w in catalog if w.id in USERS.get(nickname, {}).get("favorites", [])],
     "toggle_favorite": lambda nickname, water_id: True,
     "set_user_blocked": lambda nickname, blocked: None,
-    "claim_paid_call": lambda kind, cap: False,
 }
 for name, stub in stubs.items():
     setattr(repository, name, stub)
 for name in ("save_water", "save_revision", "save_analysis", "set_water_sources", "delete_water",
              "link_google_email", "delete_revision"):
     setattr(repository, name, lambda *a, **k: None)
+
+UPLOADS: dict[str, bytes] = {}
+photos.upload_photo = lambda name, data: UPLOADS.setdefault(name, data) and photos.public_url(name)
+photos.public_url = lambda name: f"/fixture/upload/{name}"
 
 app = app_module.app
 TINTS = {"fuente-clara": "#cfe8f3", "manantial-del-roble": "#d7eee6", "font-del-pi": "#f4e3c6",
@@ -148,6 +158,16 @@ def fixture_photo(name):
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     return Response(buffer.getvalue(), mimetype="image/png")
+
+
+@app.get("/fixture/upload/<path:name>")
+def fixture_upload(name):
+    return Response(UPLOADS[name], mimetype="image/jpeg")
+
+
+@app.get("/fixture/reader/<name>")
+def fixture_reader(name):
+    return send_file(Path(os.environ["READER_FILES_DIR"]) / Path(name).name)
 
 
 @app.get("/fixture/entrar/<nickname>")

@@ -120,7 +120,7 @@ def test_deleting_a_water_takes_its_series_with_it():
     assert (repository.WATERS, "bezoya") in deleted
 
 
-# --- The read cache and the daily paid-call counter ---------------------------
+# --- The read cache ---------------------------------------------------------
 
 
 @pytest.fixture(autouse=True)
@@ -182,76 +182,6 @@ def test_the_analyses_are_cached_and_a_saved_entry_drops_them():
         repository.save_analysis(_water(analysis_date="2024-01", minerals={"tds": 1}))
         repository.all_analyses()
         assert fs.list_documents.call_count == 2
-
-
-class _Snapshot:
-    def __init__(self, data):
-        self._data = data
-
-    def to_dict(self):
-        return self._data
-
-
-class _Reference:
-    def __init__(self, store, doc_id):
-        self.store, self.doc_id = store, doc_id
-
-    def get(self, transaction=None):
-        return _Snapshot(self.store.get(self.doc_id))
-
-
-class _Transaction:
-    def __init__(self, store):
-        self.store = store
-
-    def set(self, reference, data):
-        self.store[reference.doc_id] = data
-
-
-class _Client:
-    def __init__(self, store):
-        self.store = store
-
-    def collection(self, name):
-        assert name == repository.USAGE
-        return type(
-            "C", (), {"document": lambda _, doc_id: _Reference(self.store, doc_id)}
-        )()
-
-
-def _counter(store):
-    def run(fn):
-        return fn(_Transaction(store))
-
-    return patch.multiple(_FS, get_client=lambda: _Client(store), run_transaction=run)
-
-
-def test_paid_calls_are_counted_per_kind_and_stop_at_the_cap():
-    store = {}
-    with _counter(store):
-        assert [repository.claim_paid_call("image", 2) for _ in range(3)] == [
-            True,
-            True,
-            False,
-        ]
-        assert repository.claim_paid_call("ocr", 2) is True
-    assert sorted(k.split("__")[0] for k in store) == ["image", "ocr"]
-    assert next(v for k, v in store.items() if k.startswith("image"))["count"] == 2
-
-
-def test_a_cap_of_zero_never_allows_a_paid_call():
-    store = {}
-    with _counter(store):
-        assert repository.claim_paid_call("image", 0) is False
-    assert store == {}
-
-
-def test_when_the_counter_cannot_be_used_the_call_is_refused():
-    def broken(fn):
-        raise RuntimeError("firestore down")
-
-    with patch.multiple(_FS, get_client=lambda: None, run_transaction=broken):
-        assert repository.claim_paid_call("image", 5) is False
 
 
 @pytest.mark.parametrize(

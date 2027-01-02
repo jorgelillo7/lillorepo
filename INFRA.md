@@ -40,9 +40,9 @@ The Be Water catalog (package `be_water`).
 |---|---|---|
 | Cloud Run (services) | `be-water` | minScale=0, public |
 | Firestore | `(default)` — `europe-southwest1` | Top-level collections: users, water_analyses, water_revisions, waters |
-| Cloud Storage | `be-water-photos` — **`us-central1`** | bottle photos, public read. Deliberately US: Storage's 5 GB always-free tier only exists in US regions; Madrid would bill from byte one |
+| Cloud Storage | `be-water-photos` — **`us-central1`** | bottle photos and, under `reader/`, the label reader's files; public read. Deliberately US: Storage's 5 GB always-free tier only exists in US regions; Madrid would bill from byte one |
 | Artifact Registry | `be-water-docker` | `web` image (base pulled from `biwenger-docker`) |
-| Secret Manager | 1 secret ×1 version | `be-water-secrets` (JSON: flask key + Telegram bot + Gemini key — consolidated on purpose) |
+| Secret Manager | 1 secret ×1 version | `be-water-secrets` (JSON: flask key + Telegram bot — consolidated on purpose) |
 | Service account | `run-be-water` | Firestore, objects in `be-water-photos`, `be-water-secrets` — the compute default holds no role |
 | Budget | €1/month alert | filtered to this project |
 
@@ -55,7 +55,6 @@ repo so the CI cleanup job can delete old digests.
 
 | Thing | Where | Notes |
 |---|---|---|
-| Gemini API keys | free: `gen-lang-client-0434934257` · paid fallback: `gen-lang-client-0059905191` ("Be Water") | paid project: billing linked + €1 budget + a **daily cap** of 200 text / 50 image requests (`packages/be_water/OPERATIONS.md`) |
 | Telegram bots | `@be_water_app_bot` (catalog notifications) · biwenger league bot · Chuck Norris bot | tokens in Secret Manager |
 | GitHub secrets | 4 | `COMPETICIONES_SHEET_IDS_25_26`, `COMPETICIONES_SHEET_IDS_26_27` — one per season, `;`-separated ids — and `TF_BILLING_ACCOUNT` and `TF_ALERT_EMAIL` for `infra.yml` (+ WIF needs none) |
 

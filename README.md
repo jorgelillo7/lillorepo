@@ -30,7 +30,6 @@ graph TD
     CN[chucknorris.io] --> CBOT
     USR -->|browse + add waters| BW[be_water/web<br/>Cloud Run Service]
     BW --> BWFS[(Firestore + GCS<br/>be-water-app project)]
-    GEM[Gemini API] -->|label OCR + studio| BW
     EUL[EU recognised-waters list] -->|refreshed by hand, reviewed as a PR| BW
     GS[Google Sheets] -->|competiciones| WEB
     USR -->|browse| WEB
@@ -49,7 +48,7 @@ graph TD
 | `biwenger_tools/api` | Biwenger business logic over HTTP: `/teams`, `/lineups/auto-pick`, `/budget/recommendations`, `/digests/daily`, `/managers`, `/draft/*` (annual snake draft), etc. Renders PNG, sends to Telegram. | Cloud Run Service (`--no-allow-unauthenticated`) |
 | `biwenger_tools/bot` | Webhook handler for `/menu`, `/analizar`, `/mercado`, `/alinear`, `/preview`, `/recomendar`, `/comparar`, `/saldos`, `/top`, `/pujar`, `/ofertas`, `/emergencia`, `/pacto`, `/publico`, `/scrapper`, `/version`, `/help` plus inline-keyboard callbacks — calls the api with an ID token. Also arbitrates the annual draft (`/soy`, `/pick`, `/estado`, `/deshacer`, `/liberar`, `/exportar`) from a separate Telegram group, and answers allowlisted league mates a public set (`/saldos`, `/movimientos`, `/analizar`, `/top`, `/mercado`). | Cloud Run Service |
 | `chucknorris_bot` | Webhook handler that fetches jokes from chucknorris.io | Cloud Run Service |
-| `be_water/web` | Open catalog of Spanish bottled waters: composition, provenance, similarity recommender, photo adds with Gemini label OCR, community ranking + achievements | Cloud Run Service (own GCP project `be-water-app`) |
+| `be_water/web` | Open catalog of Spanish bottled waters: composition, provenance, similarity recommender, labels read from a photo in the browser itself, community ranking + achievements | Cloud Run Service (own GCP project `be-water-app`) |
 | `interactive_fiction` | Twine/Harlowe interactive stories played in 3D: each scene a room to look around (three.js + Spark), the text as subtitles, autosave, the end code carried between chapters, a validator and a path explorer that test a chapter before it ships. Node + Vite, outside Bazel; story text is not in the repo | Static site on Cloudflare (Workers static assets): `interactive-fiction.jorgelillo.workers.dev` |
 | `wishlist` | Shared gift list: a shop photo per gift, anyone with the link reserves one and marks it bought, no accounts; names only the owner sees. Node, outside Bazel | Cloudflare Worker with D1: `wishlist.jorgelillo.workers.dev` |
 | `penultima` | "La penúltima", rounds at a bar: anyone with a table's link answers "¡Otra ronda!" from their phone, one list comes out for the bar, and the bill is split by what each one drank; no accounts. Node, outside Bazel | Cloudflare Worker with D1 and a Durable Object: `penultima.jorgelillo.workers.dev` |
@@ -57,7 +56,7 @@ graph TD
 ## Repository Structure
 
 ```
-/core           Shared library: GCP, Firestore, Telegram, Gemini, HTTP retry, web helpers
+/core           Shared library: GCP, Firestore, Telegram, HTTP retry, web helpers
 /packages       Self-contained projects, one per subdirectory. Most are
                 deployed services (table above); my_photos is a personal
                 project: a plan and one script
@@ -132,7 +131,6 @@ This scopes the **build graph**, not the image: `docker/Dockerfile.base` pip-ins
 | `//core:base` | `utils.py` (logger, secret readers) and `constants.py` (`MADRID_TZ`) | every package |
 | `//core:firestore` | Thin Firestore CRUD helpers (get/set/list/query/count/batch_write/delete_collection) | be_water, biwenger_tools |
 | `//core:gcp` | Sheets API + Cloud Run Jobs trigger helpers + GCS object upload/download | be_water, biwenger_tools |
-| `//core:gemini` | Gemini client behind the label OCR | be_water |
 | `//core:http` | `retry_http_request` — the shared retry/backoff wrapper | biwenger_tools |
 | `//core:serving` | Gunicorn production runner | every service |
 | `//core:telegram` | Telegram Bot API client + webhook helpers (parse, secret validation) | every package |

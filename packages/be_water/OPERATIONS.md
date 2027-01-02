@@ -37,8 +37,7 @@ operational how-to; the specs are the single source of *what must be true*.
     `provenance` serve the CLIs and the add flow.
 
     ```bash
-      # Photos — audit every uploaded shot; --fix repairs (studio regenerate /
-      # re-upload / delete). Records verdicts to a local photo_audit.json.
+      # Photos — audit every uploaded shot; --fix repairs (re-upload / delete). Records verdicts to a local photo_audit.json.
       bazel run //packages/be_water/scripts:audit_photos
       bazel run //packages/be_water/scripts:audit_photos -- --fix
 
@@ -56,11 +55,6 @@ operational how-to; the specs are the single source of *what must be true*.
       # Provenance — one-shot backfill of Water.sources; dry-run by default.
       bazel run //packages/be_water/scripts:backfill_sources           # preview
       bazel run //packages/be_water/scripts:backfill_sources -- --apply
-
-      # Analysis date — re-read the stored label photos to fill
-      # Water.analysis_date. Only reaches fichas that have a label photo.
-      bazel run //packages/be_water/scripts:backfill_analysis_date            # preview
-      bazel run //packages/be_water/scripts:backfill_analysis_date -- --write
 
       # Analysis series — seed each dated water's first series entry from its
       # current composition. One-shot, idempotent.
@@ -219,95 +213,31 @@ The field is `lifecycle_config`, so `--format="json(lifecycle)"` prints `null`
 even when the rule is there — which is exactly how it looks when it is
 missing.
 
-## 🤖 Changing the Gemini model
+## 🔎 The label reader's files
 
-Models are retired **per API key**, and the local `.env` key is not the one
-production uses. Testing with the wrong one is how `gemini-2.5-flash` briefly
-got pinned while production could not call it at all — it answered locally and
-404'd in Cloud Run.
+The add page reads labels in the visitor's browser. Its code is in
+`web/static/label/`; the engine and the three models (32 MB, 20 MB compressed)
+are in the public bucket, under `reader/<number>/`, because Cloud Run's free
+egress is 1 GiB a month. Cloud Storage's is 100 GB: some 5,000 first visits to
+the add page, and each browser downloads them once.
 
-Always measure with the production key:
+`worker.js` refuses a file whose hash is not the one it lists. To change one:
 
-```bash
-gcloud secrets versions access latest --secret=be-water-secrets \
-  --project=be-water-app --out-file=/tmp/cfg.json
-KEY=$(python3 -c "import json; print(json.load(open('/tmp/cfg.json'))['gemini_api_key'])")
-rm /tmp/cfg.json
-```
-
-When a model is retired the 404 body names its replacement, which is where
-`gemini-3.6-flash` came from:
-
-```
-This model models/gemini-2.5-flash is no longer available to new users.
-Please update your code to use models/gemini-3.6-flash
-```
-
-Swap it without a deploy, then bump the defaults in `core/sdk/gemini.py` and
-`packages/be_water/web/config.py`:
+1. Put the four files in a folder, and their new sizes and hashes in `FILES`
+   (`openssl dgst -sha384 -binary <file> | base64`).
+2. Raise the number in `CACHE` (`worker.js`) and in `READER_FILES_URL`
+   (`config.py`): a published folder is never overwritten.
+3. Publish **before** the deploy, or labels stop being read:
 
 ```bash
-gcloud run services update be-water --update-env-vars GEMINI_MODEL=<model> \
-  --region europe-southwest1 --project be-water-app
+bash packages/be_water/scripts/publish_reader.sh <folder>           # checks the hashes
+bash packages/be_water/scripts/publish_reader.sh <folder> --write   # uploads
 ```
 
-**Do not go back to a `-latest` alias.** It read-timed out at 60 s for a whole
-morning, and there is no way to know which model is behind it — for a reader
-that fills a catalog people trust for being verified, the extraction changing
-without notice is worse than a loud 404.
+The bucket's CORS rule (`infra/storage.tf`) names the site's origins: a new
+domain needs adding there. Without the files the form still works by hand.
 
-## 🔑 Two Gemini keys, and the secret that serves them
-
-The Gemini **tier is a property of the key's project**, not of the call:
-
-| key | project | billing | tier |
-|---|---|---|---|
-| `gemini_api_key` | `gen-lang-client-0434934257` | ❌ | free |
-| `gemini_api_key_paid` | `gen-lang-client-0059905191` | ✅ | paid |
-
-Both live in `be-water-secrets`. The client tries the first, and only
-on a **429 that survives the retries** does it repeat the call with the second
-(`core/sdk/gemini.py`) — free while the free allowance lasts, paid only when it
-is spent. Leave `gemini_api_key_paid` empty and nothing is ever charged.
-
-### A daily cap on the paid project
-
-The upload limiters are per instance and per IP; the paid project also has a
-hard daily ceiling, so abuse is bounded in money whatever the code does.
-Consumer overrides on `generate_requests_per_model_per_day` (the tier-1
-quota) in `gen-lang-client-0059905191`:
-
-| Model | Cap per day | Google's default |
-|---|---|---|
-| `gemini-3.6-flash` | 200 | 10,000 |
-| `gemini-3.1-flash-image` | 50 | 1,000 |
-
-Set from measured use: the paid project peaked at 23 requests in a day. Over
-the cap Gemini answers 429 and the upload fails visibly. Read or change it
-through Service Usage (`consumerQuotaMetrics` → the limit →
-`consumerOverrides`, with `force=true` to lower it); switching `DEFAULT_MODEL`
-in `core/sdk/gemini.py` needs a cap for the new model too, or it runs on the
-default.
-
-The service also counts its own paid calls: one Firestore document per kind and
-UTC day in the `usage` collection (`image__2026-11-11`, `ocr__…`), incremented in
-a transaction. When a kind reaches its cap the paid key is not sent and the call
-fails as a 429 would. Caps are `BEWATER_PAID_IMAGE_DAILY_CAP` (default 20) and
-`BEWATER_PAID_OCR_DAILY_CAP` (default 100), kept below the project quotas above;
-a cap of 0 turns the paid key off. If the counter cannot be read, paid calls are
-refused. Read today's count in the Firestore console under `usage`.
-
-The studio photo (the image call) is available only to a Google-verified admin:
-it is off until Sign-In is configured, and is never granted by a nickname.
-
-A key in a billing-less project is why a 429 can arrive while the billing
-account still shows its credit untouched. Check which project a key belongs to
-before concluding the quota is a billing problem:
-
-```bash
-gcloud services api-keys list --project <project> --format="value(displayName,name)"
-gcloud services api-keys get-key-string <resource-name> --format="value(keyString)"
-```
+## 🔑 The secret
 
 ### Never disable the newest version of this secret
 
