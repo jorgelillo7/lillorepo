@@ -231,7 +231,7 @@ questions and the one the notification makes to say who calls: some 70 more.
 | D1 rows written | about 230 | about 430 |
 
 The duration row is the worst reading, and the measured days rule it out: read that way,
-New Year's Eve would have spent hundreds of GB-s, and it spent under one. An idle object
+New Year's Eve could have spent some 200 GB-s, and it spent under one. An idle object
 that qualifies for hibernation incurs no duration charges, as the pricing page says, and
 `src/live.ts` keeps no timer and no work pending, so only the handlers' own time counts.
 At that pace the 55,000 requests of a full day would take under 300 GB-s: the limit that
